@@ -69,9 +69,10 @@ RSpec.describe 'Media content in the text editor of a post', :js do
       .to eq("<p>a</p>\n<p><object data=\"a.swf\" width=\"300\" height=\"150\">#{media_content}</object></p>")
   end
 
-  # The media plugin shows a placeholder for each media element, and keeps its content in an
-  # attribute of the placeholder. The editor thus runs no script and no on* attribute of the content.
-  it 'runs no script and no on* attribute of media content in the editor' do
+  # The media plugin shows a placeholder for a media element, and keeps its content in an attribute
+  # of the placeholder. The document of the editor thus runs no script and no on* attribute of the
+  # content.
+  it 'runs no script and no on* attribute of media content in the document of the editor' do
     open_editor
 
     round_trip("<p>a</p><video controls>#{media_content}</video>" \

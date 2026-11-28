@@ -28,7 +28,7 @@ The placeholder holds the content of a media element only as the text of an attr
 thus puts no element of that content into its document. A live `iframe` embed gets a new `iframe`
 element with only the `src`, `allowfullscreen`, `style`, `class`, `width`, `height` and
 `frameborder` attributes, and no content. The filter changes neither of these. The spec checks that
-no script and no `on*` attribute of the content runs in the editor.
+no script and no `on*` attribute of the content runs in the document of the editor.
 
 The plugin makes no placeholder for a media element inside an element with a
 `data-ephox-embed-iri` attribute. The filter does not run on such an element either, so the
