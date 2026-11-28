@@ -30,7 +30,7 @@ save scan is the only control.
 ### New Capabilities
 
 - `text-editor-media-content`: a text editor returns the content of a media element as the author
-  wrote it, and runs no script of that content.
+  wrote it, and runs no script of that content in its document.
 
 ### Modified Capabilities
 

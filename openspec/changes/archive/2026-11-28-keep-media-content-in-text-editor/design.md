@@ -22,7 +22,7 @@ The HTML filter runs in both places, on the content of the media element only.
 function merges the settings of a page over its defaults with `$.extend`, so a page that gives its
 own value keeps it. A handler in `tinymce_global_settings["settings"]` can also change the default.
 
-### D2: The editor runs no script of media content, with or without the filter
+### D2: The document of the editor runs no script of media content, with or without the filter
 
 The placeholder holds the content of a media element only as the text of an attribute. The editor
 thus puts no element of that content into its document. A live `iframe` embed gets a new `iframe`
@@ -33,6 +33,10 @@ no script and no `on*` attribute of the content runs in the editor.
 The plugin makes no placeholder for a media element inside an element with a
 `data-ephox-embed-iri` attribute. The filter does not run on such an element either, so the
 setting does not change it.
+
+The Preview command of the editor writes the content into a frame with `sandbox="allow-scripts"`.
+Without the filter, the scripts and the `on*` attributes of media content run in that frame. With
+the filter, the Preview ran none of them.
 
 ## Risks / Trade-offs
 
