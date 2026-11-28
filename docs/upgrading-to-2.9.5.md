@@ -1650,6 +1650,16 @@ Check these points in a theme or a plugin:
   at its first write to a row that the other switch changed, and it rolls back. The `on_inactive`
   hook of the old theme ran before that write. Run your transaction again.
 
+### The text editors keep the content of a media element
+
+`cama_get_tinymce_settings` now sets `media_filter_html: false`. The media plugin of TinyMCE thus no
+longer changes the content of a `video`, `audio`, `iframe` or `object` element. Before, it removed
+the `script`, `noscript` and `svg` tags and the `on*` attributes there, and wrote `style` values and
+tag names again. The editor shows a placeholder for a media element and runs no script of its content.
+
+A page that wants the old behavior gives `media_filter_html: true` to `cama_get_tinymce_settings`.
+The function merges the settings of a page over its defaults, so the page keeps its value.
+
 ---
 
 ## Recommended rollout
