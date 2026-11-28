@@ -7,7 +7,7 @@ paragraph that has no attributes and no content as `<br />`. This also applies t
 the editor empties, for example when it removes a last `br`. A paragraph that still has an
 attribute or content after the changes of the editor SHALL stay a paragraph.
 A paragraph with no content or only one space SHALL give an empty string when it is all the
-content, whatever its attributes.
+content of the editor, whatever its attributes.
 
 #### Scenario: An empty paragraph between two paragraphs
 
