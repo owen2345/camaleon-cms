@@ -13,6 +13,8 @@ A TinyMCE text editor that takes the settings of `cama_get_tinymce_settings` SHA
 paragraph that has no attributes and no content as `<br />`. This also applies to a paragraph that
 the editor empties, for example when it removes a last `br`. A paragraph that still has an
 attribute or content after the changes of the editor SHALL stay a paragraph.
+A paragraph with no content or only one space SHALL give an empty string when it is all the
+content, whatever its attributes.
 
 #### Scenario: An empty paragraph between two paragraphs
 
@@ -40,6 +42,11 @@ attribute or content after the changes of the editor SHALL stay a paragraph.
 - **WHEN** the content holds `<p class="x"></p>`, `<p>&nbsp;</p>`, `<p><br><br></p>` or
   `<p><span></span></p>`
 - **THEN** the editor returns each of these paragraphs as a paragraph
+
+#### Scenario: All the content is one empty paragraph
+
+- **WHEN** the content is only `<p></p>`, `<p class="x"></p>` or `<p>&nbsp;</p>`
+- **THEN** the editor returns an empty string
 
 ### Requirement: The empty paragraph rule keeps markup that the editor keeps as text
 

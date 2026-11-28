@@ -131,6 +131,14 @@ RSpec.describe 'Empty paragraphs in the text editor of a post', :js do
       .to eq("<p>a</p>\n<p>&nbsp;</p>\n<p><br /><br /></p>\n<p><span></span></p>")
   end
 
+  it 'returns an empty string when all the content is one empty paragraph' do
+    open_editor_that_keeps_scripts
+
+    expect(round_trip('<p></p>')).to eq('')
+    expect(round_trip('<p class="x"></p>')).to eq('')
+    expect(round_trip('<p>&nbsp;</p>')).to eq('')
+  end
+
   # The rule marks each paragraph with a data-cama-paragraph attribute. A paragraph of the content
   # that has this attribute keeps its own value.
   it 'keeps a data-cama-paragraph attribute of the content' do
