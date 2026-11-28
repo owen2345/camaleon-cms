@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The TinyMCE text editors of Camaleon return the content of a media element as the author wrote it.
+The TinyMCE text editors of Camaleon do not filter the content of a media element.
 Camaleon refuses unsafe content at the save and never changes it, so the editor must not change it
 either. The document of the editor still runs no script of that content.
 
