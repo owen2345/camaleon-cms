@@ -88,6 +88,53 @@ RSpec.describe 'Media content in the text editor of a post', :js do
     expect(result).to eq([true, true, 0, 2])
   end
 
+  # The Preview command writes the content of the editor into a frame with sandbox="allow-scripts".
+  it 'runs a script of media content in the Preview' do
+    open_editor
+
+    page.execute_script(<<~JS)
+      window.camaPreviewRan = [];
+      window.addEventListener('message', function (event) {
+        if (event.data === 'cama-preview-ran') { window.camaPreviewRan.push(event.data); }
+      });
+      var editor = tinymce.get('post_content');
+      editor.setContent('<p>a</p><video controls><script>parent.postMessage("cama-preview-ran", "*");</script></video>');
+      editor.execCommand('mcePreview');
+    JS
+    wait_until { page.evaluate_script('window.camaPreviewRan.length').positive? }
+    expect(page.evaluate_script('window.camaPreviewRan')).to eq(['cama-preview-ran'])
+  end
+
+  # A resize of the placeholder and an OK in the media dialog write the content of the media
+  # element again, with the HTML parser and writer of the media plugin.
+  it 'writes the content of a media element again after a resize or an OK in the media dialog' do
+    open_editor
+    round_trip('<p>a</p><video controls><source src="a.mp4"><P></P></video>')
+
+    expect(page.evaluate_script(<<~JS))
+      (function () {
+        var editor = tinymce.get('post_content');
+        var placeholder = editor.getBody().querySelector('[data-mce-object]');
+        editor.fire('ObjectResized', { target: placeholder, width: 300, height: 150 });
+        return editor.getContent();
+      })()
+    JS
+      .to eq("<p>a</p>\n<p><video controls=\"controls\" width=\"300\" height=\"150\">" \
+             '<source src="a.mp4" /><p></p></video></p>')
+
+    round_trip('<p>a</p><video controls><source src="a.mp4"><P></P></video>')
+    page.execute_script(<<~JS)
+      var editor = tinymce.get('post_content');
+      editor.selection.select(editor.getBody().querySelector('[data-mce-object]'));
+      editor.execCommand('mceMedia');
+      editor.windowManager.getWindows()[0].submit();
+    JS
+    wait_until { !page.evaluate_script("tinymce.get('post_content').getContent()").include?('<P>') }
+    expect(page.evaluate_script("tinymce.get('post_content').getContent()"))
+      .to eq("<p>a</p>\n<p><video controls=\"controls\" width=\"300\" height=\"150\">" \
+             '<source src="a.mp4" type="video/mp4" /><p></p></video></p>')
+  end
+
   it 'keeps a media_filter_html value that a page gives' do
     open_editor_with(media_filter_html: true)
 
