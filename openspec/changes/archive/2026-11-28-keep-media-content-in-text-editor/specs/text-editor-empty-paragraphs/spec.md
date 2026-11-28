@@ -4,9 +4,9 @@
 
 The rule for empty paragraphs SHALL change elements only. The text of a script, a comment or a
 `noscript` element SHALL come back unchanged. This also applies when the text holds `<p></p>` or
-`<P></P>`. With the media plugin and the `media_filter_html: false` setting of
-`cama_get_tinymce_settings`, the content of an `iframe`, `video`, `audio` or `object` element SHALL
-also come back unchanged. This applies to the content of the editor and to the content of a
+`<P></P>`. With the media plugin and `media_filter_html: false`, the content of an `iframe`,
+`video`, `audio` or `object` element SHALL also come back unchanged. This does not apply when an
+ancestor has a `data-ephox-embed-iri` attribute. This applies to the content of the editor and of a
 selection.
 
 #### Scenario: Paragraph markup in the text of a script

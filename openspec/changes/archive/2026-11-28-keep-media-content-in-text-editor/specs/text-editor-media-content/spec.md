@@ -4,9 +4,9 @@
 
 This requirement applies to each TinyMCE text editor that takes the settings of
 `cama_get_tinymce_settings`. With the `media_filter_html: false` default, the editor SHALL return
-the content of a `video`, `audio`, `iframe` or `object` element as the author wrote it. The editor
-SHALL then keep each `script` element, each `on*` attribute and each `style` value of that content.
-A page that gives its own `media_filter_html` value to `cama_get_tinymce_settings` SHALL keep it.
+the content of a `video`, `audio`, `iframe` or `object` element as the author wrote it. This
+includes its scripts, `on*` attributes and `style` values. This does not apply when an ancestor has
+a `data-ephox-embed-iri` attribute. A page that gives its own `media_filter_html` value SHALL keep it.
 
 #### Scenario: A script and an on* attribute in a video element
 
