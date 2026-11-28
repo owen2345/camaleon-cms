@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Bug fix:** The text editors no longer change the content of a `video`, `audio`, `iframe` or `object` element. Before, the editor removed `script` tags and `on*` attributes there, and wrote `style` values and tag names again. A page can turn this filter on again with `media_filter_html: true`. [#1375](https://github.com/owen2345/camaleon-cms/pull/1375).
+
 - **Tests:** The theme settings spec now waits for the new page after a submit, so it no longer reads a stale editor frame. Development-only. [#1374](https://github.com/owen2345/camaleon-cms/pull/1374).
 
 - **Bug fix:** The text editors no longer change `<p></p>` to `<br />` in the text of a script, a comment or a CDATA section. The same applies to the content of a `noscript`, `noframes`, `iframe`, `video`, `audio` or `object` element, and to content that the `protect` setting keeps. An empty paragraph elsewhere still becomes a `<br />`, as before. [#1373](https://github.com/owen2345/camaleon-cms/pull/1373).
