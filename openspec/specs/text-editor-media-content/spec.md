@@ -10,11 +10,12 @@ either. The document of the editor still runs no script of that content.
 
 ### Requirement: A text editor returns the content of a media element as written
 
-This requirement applies to each TinyMCE text editor that takes the settings of
+This requirement applies to each TinyMCE editor with the settings of
 `cama_get_tinymce_settings`. With the `media_filter_html: false` default, the editor SHALL return
-the content of a `video`, `audio`, `iframe` or `object` element as the author wrote it. This
-includes its scripts, `on*` attributes and `style` values. This does not apply when an ancestor has
-a `data-ephox-embed-iri` attribute. A page that gives its own `media_filter_html` value SHALL keep it.
+the content of a `video`, `audio`, `iframe` or `object` element as written. This includes scripts,
+`on*` attributes and `style` values. This does not apply after a resize or an edit in the media
+dialog, or when an ancestor has a `data-ephox-embed-iri` attribute. A page that gives its own
+`media_filter_html` value SHALL keep it.
 
 #### Scenario: A script and an on* attribute in a video element
 
@@ -31,6 +32,11 @@ a `data-ephox-embed-iri` attribute. A page that gives its own `media_filter_html
 
 - **WHEN** a page gives `media_filter_html: true` to `cama_get_tinymce_settings`
 - **THEN** the editor of that page removes the `script` tags and the `onerror` attribute
+
+#### Scenario: A resize of a video element
+
+- **WHEN** the author resizes a `video` element that holds `<P></P>`, or clicks OK in its media dialog
+- **THEN** the editor returns `<p></p>` in the content of the `video` element
 
 ### Requirement: The document of a text editor runs no script of media content
 

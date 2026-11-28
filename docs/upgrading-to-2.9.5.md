@@ -1656,7 +1656,8 @@ Check these points in a theme or a plugin:
 `cama_get_tinymce_settings` now sets `media_filter_html: false`. The media plugin of TinyMCE thus no
 longer changes the content of a `video`, `audio`, `iframe` or `object` element. Before, it removed
 the `script`, `noscript` and `svg` tags and the `on*` attributes there, and wrote `style` values and
-tag names again.
+tag names again. A resize of the element, or an OK in the media dialog, still writes the content
+again, as before.
 
 The editor shows a placeholder for a media element and runs no script of its content in its
 document. The Preview command of the editor now runs these scripts and `on*` attributes, in a

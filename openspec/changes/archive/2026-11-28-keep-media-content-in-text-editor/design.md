@@ -42,5 +42,8 @@ the filter, the Preview ran none of them.
 
 - An `on*` attribute of the media element itself was never filtered. The plugin keeps it as a
   `data-mce-p-*` attribute, and the editor does not run it.
+- A resize of the placeholder and an OK in the media dialog write the content of the media element
+  again, with or without the filter. For example, `<P></P>` becomes `<p></p>`, and an `img` of the
+  content gets the new size.
 - A TinyMCE upgrade needs the spec run again. A later media plugin can show the content in a
   different way.

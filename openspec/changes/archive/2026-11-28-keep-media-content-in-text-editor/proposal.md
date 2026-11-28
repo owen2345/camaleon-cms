@@ -23,7 +23,8 @@ save scan is the only control.
   content of a media element as the author wrote it.
 - A page that gives its own `media_filter_html` value keeps that value.
 - The filter also wrote a tag name in lower case, for example `<P></P>` as `<p></p>`. The editor
-  now keeps the case of a tag name in the content of a media element.
+  now keeps the case of a tag name in the content of a media element. A resize or an edit in the
+  media dialog still writes that content again.
 
 ## Capabilities
 
