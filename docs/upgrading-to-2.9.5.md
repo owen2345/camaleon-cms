@@ -1657,6 +1657,8 @@ Check these points in a theme or a plugin:
 longer changes the content of a `video`, `audio`, `iframe` or `object` element. Before, it removed
 the `script`, `noscript` and `svg` tags and the `on*` attributes there, and wrote `style` values and
 tag names again. The editor shows a placeholder for a media element and runs no script of its content.
+The plugin shows no placeholder, and runs no filter, for a media element inside an element with a
+`data-ephox-embed-iri` attribute. The setting thus does not change such an element.
 
 A page that wants the old behavior gives `media_filter_html: true` to `cama_get_tinymce_settings`.
 The function merges the settings of a page over its defaults, so the page keeps its value.

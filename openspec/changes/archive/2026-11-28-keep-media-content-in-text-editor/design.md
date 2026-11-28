@@ -30,6 +30,10 @@ element with only the `src`, `allowfullscreen`, `style`, `class`, `width`, `heig
 `frameborder` attributes, and no content. The filter changes neither of these. The spec checks that
 no script and no `on*` attribute of the content runs in the editor.
 
+The plugin makes no placeholder for a media element inside an element with a
+`data-ephox-embed-iri` attribute. The filter does not run on such an element either, so the
+setting does not change it.
+
 ## Risks / Trade-offs
 
 - An `on*` attribute of the media element itself was never filtered. The plugin keeps it as a

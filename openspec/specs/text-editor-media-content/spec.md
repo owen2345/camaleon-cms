@@ -11,9 +11,9 @@ either. The editor still runs no script of that content.
 ### Requirement: A text editor returns the content of a media element as written
 
 This requirement applies to each TinyMCE text editor that takes the settings of
-`cama_get_tinymce_settings`. The editor SHALL return the content of a `video`, `audio`, `iframe` or
-`object` element as the author wrote it. The editor SHALL keep each `script` element, each `on*`
-attribute and each `style` value of that content.
+`cama_get_tinymce_settings`. With the `media_filter_html: false` default, the editor SHALL return
+the content of a `video`, `audio`, `iframe` or `object` element as the author wrote it. The editor
+SHALL then keep each `script` element, each `on*` attribute and each `style` value of that content.
 A page that gives its own `media_filter_html` value to `cama_get_tinymce_settings` SHALL keep it.
 
 #### Scenario: A script and an on* attribute in a video element
@@ -38,6 +38,8 @@ This requirement applies to each TinyMCE text editor that takes the settings of
 `cama_get_tinymce_settings`. The editor SHALL show a placeholder for a media element. It SHALL keep
 the content of that element out of its document.
 The editor thus SHALL run no `script` element and no `on*` attribute of that content.
+The media plugin shows no placeholder for a media element inside an element with a
+`data-ephox-embed-iri` attribute. This requirement does not apply to such an element.
 
 #### Scenario: A video and an iframe element with a script in the content
 

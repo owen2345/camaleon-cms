@@ -15,7 +15,8 @@ function cama_get_tinymce_settings(settings){
         // this in the browser before the save, so the stored content is not what the author wrote.
         // Camaleon refuses unsafe content at the save and never changes it (the remedy rule in
         // docs/security/permissions.md). The editor shows a placeholder for a media element and runs
-        // no script of its content, with or without the filter.
+        // no script of its content, with or without the filter. A media element inside an element
+        // with a data-ephox-embed-iri attribute gets no placeholder and no filter.
         media_filter_html: false,
         //forced_root_block: '',
         extended_valid_elements: 'i[*],div[*],p[*],li[*],a[*],ol[*],ul[*],span[*]',
