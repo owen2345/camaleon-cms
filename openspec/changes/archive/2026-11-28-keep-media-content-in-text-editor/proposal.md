@@ -19,8 +19,8 @@ save scan is the only control.
 
 ## What Changes
 
-- The settings of `cama_get_tinymce_settings` set `media_filter_html: false`. The editor returns the
-  content of a media element as the author wrote it.
+- The settings of `cama_get_tinymce_settings` set `media_filter_html: false`. The editor no longer
+  filters the content of a media element.
 - A page that gives its own `media_filter_html` value keeps that value.
 - The filter also wrote a tag name in lower case, for example `<P></P>` as `<p></p>`. The editor
   now keeps the case of a tag name in the content of a media element. A resize or an edit in the
@@ -30,13 +30,13 @@ save scan is the only control.
 
 ### New Capabilities
 
-- `text-editor-media-content`: a text editor returns the content of a media element as the author
-  wrote it, and runs no script of that content in its document.
+- `text-editor-media-content`: a text editor does not filter the content of a media element, and
+  runs no script of that content in its document.
 
 ### Modified Capabilities
 
-- `text-editor-empty-paragraphs`: the content of a media element comes back unchanged, also
-  `<P></P>`.
+- `text-editor-empty-paragraphs`: the filter no longer changes the content of a media element,
+  also `<P></P>`.
 
 ## Impact
 

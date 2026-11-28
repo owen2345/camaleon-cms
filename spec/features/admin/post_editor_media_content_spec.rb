@@ -2,8 +2,8 @@
 
 # The media plugin of TinyMCE keeps the content of a media element as text. With its HTML filter on,
 # the plugin removes scripts and on* attributes from that text, and writes style attributes again.
-# The text editors of Camaleon turn the filter off, so that the editor returns this content as the
-# author wrote it.
+# The text editors of Camaleon turn the filter off, so that a round trip through the editor keeps
+# this text.
 RSpec.describe 'Media content in the text editor of a post', :js do
   let(:post_type_id) { CamaleonCms::Site.first.post_types.where(slug: :post).pick(:id) }
   let(:media_content) do
