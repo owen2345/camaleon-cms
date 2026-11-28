@@ -95,12 +95,11 @@ RSpec.describe 'Empty paragraphs in the text editor of a post', :js do
       .to eq("<p>a</p>\n<p><iframe><p></p><P></P></iframe></p>")
   end
 
-  # The media plugin writes the content of a media element again, so the case of a tag can change.
-  it 'keeps an empty paragraph in the content of a media element' do
+  it 'keeps paragraph markup in the content of a media element' do
     open_editor_that_keeps_scripts
 
-    expect(round_trip('<p>a</p><video controls><p></p></video>'))
-      .to eq("<p>a</p>\n<p><video controls=\"controls\" width=\"300\" height=\"150\"><p></p></video></p>")
+    expect(round_trip('<p>a</p><video controls><p></p><P></P></video>'))
+      .to eq("<p>a</p>\n<p><video controls=\"controls\" width=\"300\" height=\"150\"><p></p><P></P></video></p>")
   end
 
   it 'writes an empty paragraph with no attributes as a line break' do

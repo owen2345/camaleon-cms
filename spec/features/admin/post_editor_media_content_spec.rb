@@ -1,0 +1,99 @@
+# frozen_string_literal: true
+
+# The media plugin of TinyMCE keeps the content of a media element as text. With its HTML filter on,
+# the plugin removes scripts and on* attributes from that text, and writes style attributes again.
+# The text editors of Camaleon turn the filter off, so that the editor returns this content as the
+# author wrote it.
+RSpec.describe 'Media content in the text editor of a post', :js do
+  let(:post_type_id) { CamaleonCms::Site.first.post_types.where(slug: :post).pick(:id) }
+  let(:media_content) do
+    '<source src="a.mp4" onerror="window.top.camaMediaRan = 1">' \
+      '<script>window.top.camaMediaRan = 2;</script>' \
+      '<span style="color:red">b</span>'
+  end
+
+  def wait_until(seconds = 10)
+    Timeout.timeout(seconds) { sleep(0.1) until yield }
+  end
+
+  def wait_for_content_editor
+    wait_until { page.evaluate_script(<<~JS) }
+      (function () {
+        var editor = window.tinymce && tinymce.get('post_content');
+        return !!(editor && editor.initialized);
+      })()
+    JS
+  end
+
+  def open_editor
+    admin_sign_in
+    visit "#{cama_root_relative_path}/admin/post_type/#{post_type_id}/posts/new"
+    wait_for_content_editor
+  end
+
+  # Creates the content editor again with the settings that a page gives.
+  def open_editor_with(settings)
+    open_editor
+    page.execute_script(<<~JS)
+      tinymce.get('post_content').remove();
+      tinymce.init(cama_get_tinymce_settings($.extend({ selector: '#post_content' }, #{settings.to_json})));
+    JS
+    wait_for_content_editor
+  end
+
+  def round_trip(html)
+    page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent(#{html.to_json});
+        return editor.getContent();
+      })()
+    JS
+  end
+
+  it 'returns the content of a video element as written' do
+    open_editor
+
+    expect(round_trip("<p>a</p><video controls>#{media_content}</video>"))
+      .to eq("<p>a</p>\n<p><video controls=\"controls\" width=\"300\" height=\"150\">#{media_content}</video></p>")
+  end
+
+  it 'returns the content of an audio, an iframe and an object element as written' do
+    open_editor
+
+    expect(round_trip("<p>a</p><audio controls>#{media_content}</audio>"))
+      .to eq("<p>a</p>\n<p><audio controls=\"controls\">#{media_content}</audio></p>")
+    expect(round_trip("<p>a</p><iframe src=\"about:blank\">#{media_content}</iframe>"))
+      .to eq("<p>a</p>\n<p><iframe src=\"about:blank\">#{media_content}</iframe></p>")
+    expect(round_trip("<p>a</p><object data=\"a.swf\">#{media_content}</object>"))
+      .to eq("<p>a</p>\n<p><object data=\"a.swf\" width=\"300\" height=\"150\">#{media_content}</object></p>")
+  end
+
+  # The media plugin shows a placeholder for each media element, and keeps its content in an
+  # attribute of the placeholder. The editor thus runs no script and no on* attribute of the content.
+  it 'runs no script and no on* attribute of media content in the editor' do
+    open_editor
+
+    round_trip("<p>a</p><video controls>#{media_content}</video>" \
+               "<iframe src=\"about:blank\">#{media_content}</iframe>")
+    sleep 1
+    result = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        return [window.camaMediaRan === undefined, editor.getWin().camaMediaRan === undefined,
+                editor.getBody().querySelectorAll('script, source, span[style]').length,
+                editor.getBody().querySelectorAll('[data-mce-html]').length];
+      })()
+    JS
+    expect(result).to eq([true, true, 0, 2])
+  end
+
+  it 'keeps a media_filter_html value that a page gives' do
+    open_editor_with(media_filter_html: true)
+
+    expect(round_trip("<p>a</p><video controls>#{media_content}</video>"))
+      .to eq('<p>a</p>' \
+             "\n<p><video controls=\"controls\" width=\"300\" height=\"150\"><source src=\"a.mp4\" />" \
+             'window.top.camaMediaRan = 2;<span style="color: red;">b</span></video></p>')
+  end
+end

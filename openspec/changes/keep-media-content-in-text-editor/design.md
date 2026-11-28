@@ -1,0 +1,38 @@
+# Design
+
+## Context
+
+See `proposal.md`, "Why". The media plugin of TinyMCE 4.9.11 changes a media element in two
+places:
+
+- When the editor reads content, a parser filter replaces each media element with a placeholder.
+  The placeholder is an `img` element, or a `span` element for a live `iframe` embed. The
+  attributes of the media element go to `data-mce-p-*` attributes of the placeholder. Its content
+  goes, escaped, to the `data-mce-html` attribute.
+- When the editor gives content, a serializer filter writes the media element again from the
+  placeholder.
+
+The HTML filter runs in both places, on the content of the media element only.
+
+## Decisions
+
+### D1: Turn the filter off in the default settings
+
+`cama_get_tinymce_settings` sets `media_filter_html: false` beside `convert_urls: false`. The
+function merges the settings of a page over its defaults with `$.extend`, so a page that gives its
+own value keeps it. A handler in `tinymce_global_settings["settings"]` can also change the default.
+
+### D2: The editor runs no script of media content, with or without the filter
+
+The placeholder holds the content of a media element only as the text of an attribute. The editor
+thus puts no element of that content into its document. A live `iframe` embed gets a new `iframe`
+element with only the `src`, `allowfullscreen`, `style`, `class`, `width`, `height` and
+`frameborder` attributes, and no content. The filter changes neither of these. The spec checks that
+no script and no `on*` attribute of the content runs in the editor.
+
+## Risks / Trade-offs
+
+- An `on*` attribute of the media element itself was never filtered. The plugin keeps it as a
+  `data-mce-p-*` attribute, and the editor does not run it.
+- A TinyMCE upgrade needs the spec run again. A later media plugin can show the content in a
+  different way.

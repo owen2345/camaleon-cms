@@ -1,0 +1,38 @@
+## ADDED Requirements
+
+### Requirement: A text editor returns the content of a media element as written
+
+This requirement applies to each TinyMCE text editor that takes the settings of
+`cama_get_tinymce_settings`. The editor SHALL return the content of a `video`, `audio`, `iframe` or
+`object` element as the author wrote it. The editor SHALL keep each `script` element, each `on*`
+attribute and each `style` value of that content.
+A page that gives its own `media_filter_html` value to `cama_get_tinymce_settings` SHALL keep it.
+
+#### Scenario: A script and an on* attribute in a video element
+
+- **WHEN** the content is a `video` element that holds a `source` element with an `onerror`
+  attribute, a `script` element and a `span` element with `style="color:red"`
+- **THEN** the editor returns that content of the `video` element as written
+
+#### Scenario: The content of an audio, an iframe and an object element
+
+- **WHEN** the content is an `audio`, an `iframe` or an `object` element with the same content
+- **THEN** the editor returns that content as written
+
+#### Scenario: A page turns the filter on
+
+- **WHEN** a page gives `media_filter_html: true` to `cama_get_tinymce_settings`
+- **THEN** the editor of that page removes the `script` tags and the `onerror` attribute
+
+### Requirement: A text editor runs no script of media content
+
+This requirement applies to each TinyMCE text editor that takes the settings of
+`cama_get_tinymce_settings`. The editor SHALL show a placeholder for a media element. It SHALL keep
+the content of that element out of its document.
+The editor thus SHALL run no `script` element and no `on*` attribute of that content.
+
+#### Scenario: A video and an iframe element with a script in the content
+
+- **WHEN** the content is a `video` and an `iframe` element that each hold a `script` element and an
+  `onerror` attribute
+- **THEN** the document of the editor holds no element of that content, and no script of it runs

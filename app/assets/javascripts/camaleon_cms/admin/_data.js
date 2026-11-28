@@ -10,6 +10,13 @@ function cama_get_tinymce_settings(settings){
         toolbar_items_size: 'small',
         content_css: tinymce_global_settings["custom_css"].join(","),
         convert_urls: false,
+        // The HTML filter of the media plugin removes scripts and on* attributes from the content of
+        // video, audio, iframe and object elements, and writes their style attributes again. It does
+        // this in the browser before the save, so the stored content is not what the author wrote.
+        // Camaleon refuses unsafe content at the save and never changes it (the remedy rule in
+        // docs/security/permissions.md). The editor shows a placeholder for a media element and runs
+        // no script of its content, with or without the filter.
+        media_filter_html: false,
         //forced_root_block: '',
         extended_valid_elements: 'i[*],div[*],p[*],li[*],a[*],ol[*],ul[*],span[*]',
         toolbar: "bold italic | alignleft aligncenter alignright alignjustify | fontselect fontsizeselect | bullist numlist | outdent indent | undo redo | link unlink image media | forecolor backcolor | styleselect template "+tinymce_global_settings["custom_toolbar"].join(","),
