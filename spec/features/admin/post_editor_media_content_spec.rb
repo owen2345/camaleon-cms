@@ -39,7 +39,7 @@ RSpec.describe 'Media content in the text editor of a post', :js do
   end
 
   # Creates the content editor again with the settings that a page gives.
-  def start_editor_again(settings = {})
+  def start_editor_again(settings)
     page.execute_script(<<~JS)
       tinymce.get('post_content').remove();
       tinymce.init(cama_get_tinymce_settings($.extend({ selector: '#post_content' }, #{settings.to_json})));
@@ -149,15 +149,26 @@ RSpec.describe 'Media content in the text editor of a post', :js do
     expect(round_trip("<p>a</p><video controls>#{media_content}</video>")).to eq(filtered_video)
   end
 
-  # A theme or a plugin turns the filter on for the editors of Camaleon with a settings handler.
+  # A theme or a plugin turns the filter on for the editors of Camaleon with a settings handler. Its
+  # script adds the handler before the post editor starts. Here, a script that Chrome runs in each
+  # new document adds the handler when the document is parsed, before the ready handlers of jQuery.
   it 'turns the filter on with a settings handler that changes the defaults' do
-    open_editor
-    page.execute_script(<<~JS)
-      tinymce_global_settings["settings"].push(function (settings, def) {
-        def.media_filter_html = true;
+    admin_sign_in
+    browser = page.driver.browser
+    script = browser.execute_cdp('Page.addScriptToEvaluateOnNewDocument', source: <<~JS)
+      document.addEventListener('DOMContentLoaded', function () {
+        if (!window.tinymce_global_settings) return;
+        tinymce_global_settings["settings"].push(function (settings, def) {
+          def.media_filter_html = true;
+        });
       });
     JS
-    start_editor_again
+    begin
+      visit "#{cama_root_relative_path}/admin/post_type/#{post_type_id}/posts/new"
+      wait_for_content_editor
+    ensure
+      browser.execute_cdp('Page.removeScriptToEvaluateOnNewDocument', identifier: script['identifier'])
+    end
 
     expect(round_trip("<p>a</p><video controls>#{media_content}</video>")).to eq(filtered_video)
   end
