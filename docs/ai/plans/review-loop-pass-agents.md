@@ -241,17 +241,21 @@ The ledgers hold 1,091 DEFERRED rows, about 3 in each run:
 - 463 rows ask for a change of a sentence that an earlier run polished.
 - 79 rows are findings that the check of the pass could not confirm.
 
-A run that converges applies a part of its DEFERRED rows before the STOP push. This step is the deferred pass. The table is a draft:
+A run that converges applies a part of its DEFERRED rows before the STOP push. This step is the deferred pass:
 
 | DEFERRED row | What the deferred pass does |
 |---|---|
 | Conventions: the PR breaks a rule of `AGENTS.md` | Applies the fix. |
 | Coverage only: the PR lacks a spec | Adds the spec. |
-| Wording that breaks a rule of `docs/ai/prose.md` | Applies the fix. |
+| Wording | Applies the fix. |
 | Reuse, simplification or efficiency | Applies the fix when it keeps the behavior and changes only lines that the PR added. |
-| A polished sentence | Leaves the row. Each reviewer prefers other words, so such changes never end. |
+| A finding on a polished sentence | Leaves the row. Each reviewer prefers other words, so such changes never end. |
 | Altitude, or another finding on the design | Leaves the row for the user. |
 | A finding that the check could not confirm | Asks for one more verifier vote or one probe. A confirmed finding gets a correctness fix. |
+
+The user decided the rows of conventions, coverage and wording. The row of reuse, simplification and efficiency is a draft.
+
+A polished sentence is a sentence that an earlier run polished and that no commit changed after that run. A finding there only asks for other words. In the ledgers, the runs with no correctness fix left 39 wording rows that were not on a polished sentence. The deferred pass now applies such rows.
 
 The rules of the deferred pass:
 
@@ -261,6 +265,17 @@ The rules of the deferred pass:
 - The report of the STOP lists the rows that the deferred pass left.
 
 The deferred pass costs one or two passes with a small scope. In the ledgers, 167 DEFERRED rows got a fix at the same location in a later run.
+
+### Two wording findings become correctness findings
+
+Today `procedure.md` gives the category wording to four findings on a Markdown file: an ambiguity, a dangling pointer, a missing case and an imprecise term. Two of them move to the category correctness (the decision of the user):
+
+- A dangling pointer: the text names a file, a section or a step that does not exist.
+- A missing case: a rule gives no action for a case that can occur.
+
+Each of the two is wrong for each reader, and it is not a choice of words. A pass then fixes such a finding also after the freeze of step 6. Such a fix also makes a run not quiet (see "The recommendation at the end of a run").
+
+An ambiguity and an imprecise term stay wording. A false sentence, in a comment or in a document, is a correctness defect today, and that does not change.
 
 ### Spec runs: CI is the whole-suite check
 
@@ -307,6 +322,52 @@ The ledger marks such a commit: its spec run appends the line `adjacent left out
 
 The ledgers give the size of this case. CI failed after 3 of 114 pushes of the loop that had a CI run. Only 4 of about 400 spec runs had an adjacent set of more than half of the suite.
 
+### The recommendation at the end of a run
+
+The orchestrator ends each stop that pushes with a recommendation: run the loop again, or merge the PR. The recommendation is an advice. The loop never merges a PR.
+
+The orchestrator gives the recommendation only when the run has no pending row:
+
+- A pending row waits for the user. It is a DECISION or CONFLICT row with no answer, or a design finding that the deferred pass left. A finding that the check could not confirm is pending too.
+- A skipped row does not wait. It is a REFUTED row, a row on a polished sentence, or a row that the user answered with "leave it".
+- With a pending row, the report of the STOP lists the pending rows and gives no recommendation.
+
+A quiet run is a run with no correctness fix, no security fix and no altitude fix (the decision of the user). An altitude finding says that a change is at the wrong level of the code. An example is a guard in one caller for a defect of the method that it calls.
+
+A fix of wording, of conventions or of coverage does not count, and a cleanup does not count. The passes and the deferred pass apply those fixes, so they need no other run.
+
+An altitude finding that a pass deferred is a design finding. The deferred pass leaves it for the user, so it is a pending row.
+
+The rule (the decision of the user):
+
+| The run | The recommendation |
+|---|---|
+| Quiet at the review level `medium` or `high` | Run the loop again at the next review level. |
+| Quiet at the review level `xhigh` or `max` | Merge the PR. |
+| Not quiet | Decision 9 is open. |
+
+The recommendation to merge has two more conditions:
+
+- The deferred pass left only rows on polished sentences.
+- The ci check is `ok`. With ci `watched`, the recommendation is to merge after CI passes.
+
+The orchestrator writes the recommendation in two places:
+
+- The report of the STOP gives the recommendation and its reason. For another run, it also gives the `/goal` line with the next review level in its `effort` parameter. A skill cannot start a goal, so the user types that line.
+- The ledger gets a `recommend` line. The next run then shows if the recommendation was right.
+
+The triage chooses the review level only when the `/goal` gives no `effort` parameter. Thus the triage chooses the level of the first run, and the recommendation chooses the level of each later run.
+
+The ledgers support the rule. The table shows the run after a quiet run that converged:
+
+| The quiet run | The next run | Found a correctness defect | Found one in code or a spec |
+|---|---|---|---|
+| `medium` | `high` | 7 of 22 | 3 of 22 |
+| `high` | `xhigh` | 11 of 22 | 10 of 22 |
+| `xhigh` or `max` | Any level | 11 of 24 | 5 of 24 |
+
+Thus the recommendation to merge accepts a risk. After a quiet run at `xhigh` or `max`, about 1 of 5 later runs still found a defect in code or a spec.
+
 ## Tests before a rule changes
 
 Do the tests in this order, in a new session, after the change of the settings. When a test fails, stop and report: the plan then changes.
@@ -331,7 +392,7 @@ Test 1 fails when a review sub-agent names its own model and that model is not S
 
 ## Changes
 
-The changes are five parts, in this order. Each part is a PR of camaleon-cms (decision 7).
+The changes are six parts, in this order. Each part is a PR of camaleon-cms (decision 7).
 
 ### Part 1: the spec-run rule
 
@@ -372,6 +433,7 @@ This part starts after part 2:
 1. Change `procedure.md`: the deferred pass after a run converges, its table, and its place in the stop rule.
 2. Change the report of the STOP: it lists the rows that the deferred pass left.
 3. Add the deferred pass to the ledger scripts, so that a resumed run does no second deferred pass.
+4. Change `procedure.md`, Verdicts steps 5 and 6: a dangling pointer and a missing case are correctness defects.
 
 ### Part 5: the diff with function context
 
@@ -380,6 +442,14 @@ This part starts after the `usage` lines of three runs of part 2 show how a find
 1. Review one PR two times at the same review level, with the plain diff and with the `-W` diff, and compare the `usage` lines.
 2. When `-W` uses fewer tokens, add the file of the diff drivers to the skill, and change the diff command and the brief in `procedure.md`.
 3. When it does not, record the numbers in this plan and stop this part.
+
+### Part 6: the recommendation
+
+This part starts after parts 3 and 4:
+
+1. Change `stop.md`: the recommendation, its conditions and the `/goal` line of another run.
+2. Change the report of the STOP in `procedure.md`: it gives the recommendation, or the pending rows.
+3. Add the `recommend` line to the ledger scripts.
 
 The specs under `spec/skills/review_loop` test the scripts of the skill. A part that changes a script changes its specs too.
 
@@ -398,14 +468,19 @@ The specs under `spec/skills/review_loop` test the scripts of the skill. A part 
 4. Does a pass with a small scope, from pass 3 on, use a lower review level?
 5. Do the agent definitions live in the repository or in `~/.claude/agents/`?
 6. Does the loop keep the old mode, a pass in the session, behind a parameter?
-7. Is each part a PR of its own, or do parts 2 to 5 share one PR?
-8. Which DEFERRED rows does the deferred pass apply? The table of the deferred pass is a draft.
+7. Is each part a PR of its own, or do parts 2 to 6 share one PR?
+8. Does the deferred pass apply a finding of reuse, simplification or efficiency? That row of its table is a draft.
+9. What does the loop recommend after a run that is not quiet? A draft: below `xhigh`, run again at the next review level. At `xhigh` or `max`, run again at the same level.
+10. Is `high` the merge level of a PR with only Markdown and OpenSpec files? With `xhigh` for each PR, such a PR needs three runs.
 
 Decided on 2026-11-29:
 
 - The stop rule and the scope rule stay as they are.
 - No session runs the whole suite on the developer machine to check a commit. CI is the whole-suite check.
-- A run applies a part of its DEFERRED rows in one deferred pass.
+- A run applies a part of its DEFERRED rows in one deferred pass. That pass applies each finding of wording, conventions and coverage, except on a polished sentence.
+- A dangling pointer and a missing case are correctness defects, not wording.
+- The orchestrator ends a run with a recommendation, only when no row is pending. A quiet run has no correctness fix, no security fix and no altitude fix. A quiet run at `medium` or `high` gives another run at the next review level. A quiet run at `xhigh` or `max` gives the merge.
+- The recommendation is the merge only when the deferred pass left nothing but rows on polished sentences.
 - No pass waits for CI, and the run ends at the push when the PR monitor watches CI.
 - The STOP waits for CI, as today, when a commit of the run left out its adjacent specs.
 - The orchestrator runs on Fable 5.2 with the reasoning effort `high`. The user sets both. Setup stops the run when the model of the session is not a Fable model.
