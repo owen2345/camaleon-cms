@@ -187,9 +187,9 @@ A risk path is a file whose change gives the PR Fable. Each repository has a lis
 
 - In the skill, the files are `.claude/skills/review-loop/risk-paths/<repo>.txt`, with one pattern on each line. `scripts/triage.sh` reads the file of `<repo>`.
 - A repository with no file has no risk path. There, only the `security/` prefix of the branch and the size of the PR can give Fable.
-- A PR that adds a file of a security mechanism adds its path to the list of its repository.
+- "The upkeep of the lists" below says how a list stays correct.
 
-The drafts of the lists are in `docs/ai/plans/review-loop-risk-paths/`, one file for each repository. Open only the file of the repository that you need:
+The user decided that the drafts of the lists are right. The drafts are in `docs/ai/plans/review-loop-risk-paths/`, one file for each repository. Open only the file of the repository that you need:
 
 | File | Repository | Patterns |
 |---|---|---|
@@ -208,6 +208,31 @@ The Camaleon list comes from a test on the merged PRs. A first list held each pa
 The lists of the members come from their code and from their security commits. A member has too few PRs for the same test.
 
 One member, `camaleon_website`, is a private repository. Its list is in this repository with the other lists (the decision of the user). That file names paths only, and it shows no code.
+
+#### The upkeep of the lists
+
+A list is wrong when a pattern matches no file, or when a new file of a security mechanism is not on it. One rule and three checks keep a list correct.
+
+The rule goes in `docs/ai/workflows.md`, Phase 2A. A PR that adds, renames or removes a file of a security mechanism changes the list of its repository. For Camaleon, that change is a commit of the same PR.
+
+Check 1 finds a pattern that matches no file:
+
+- A new script, `scripts/risk-paths-check.sh`, takes a repository and its checkout. It prints each pattern of the list that matches no file at HEAD.
+- The triage runs the script at setup, for each repository.
+- For Camaleon, a spec under `spec/skills/review_loop` runs the same test. Thus CI fails when a PR renames or removes a listed file and does not change the list.
+
+Check 2 finds a new file of a `security/` PR:
+
+- For a PR on a `security/` branch, the triage prints each code file that the PR adds and that no pattern matches.
+- The pass agent gives each such file a verdict. A file of a security mechanism gets a fix: its path goes on the list. For any other file, the ledger records the reason, so a later pass does not raise it again.
+
+Check 3 finds a list that the history no longer supports:
+
+- A new script, `scripts/risk-paths-report.rb`, does the test that made the Camaleon list. It counts, for each file, the `security/` PRs and the other PRs that changed it.
+- It prints each file that is not on the list and that a `security/` PR changes at least two times as often. It also prints each pattern that no `security/` PR of the newest 150 PRs changed.
+- The user runs it before a release, and decides on each line. `docs/releasing.md` gets that step. This check is for Camaleon only, because a member has too few PRs.
+
+The lists of the members are files of the skill, in Camaleon. Thus a PR of a member cannot change its own list. Check 1 or check 2 can find a change for the list of a member. The orchestrator then makes a task card for a PR of Camaleon. "A change that needs a PR of its own" gives the rules of that card.
 
 ### The `max` level
 
@@ -379,7 +404,7 @@ The rule (the decision of the user):
 |---|---|
 | Quiet at the review level `medium` or `high` | Run the loop again at the next review level. |
 | Quiet at the review level `xhigh` or `max` | Merge the PR. |
-| Not quiet | Decision 8 is open. |
+| Not quiet | Decision 7 is open. |
 
 The recommendation to merge has two more conditions:
 
@@ -534,7 +559,7 @@ Test 1 fails when a review sub-agent names its own model and that model is not S
 
 ## Changes
 
-The changes are six parts, in this order. Each part is a PR of camaleon-cms (decision 6).
+The changes are six parts, in this order. Each part is a PR of camaleon-cms (decision 5).
 
 ### Part 1: the spec-run rule
 
@@ -550,13 +575,14 @@ This part starts after tests 1 to 6 pass:
 1. Make the branch `feature/review-loop-pass-agents` from `master`.
 2. Add the agent definitions under `.claude/agents/`.
 3. Add `scripts/triage.sh`, the table in `setup.md` and the risk-path files of the skill, from the drafts. Take the values of the table from the 324 runs of the ledgers.
-4. Change `SKILL.md`: the parameters `model` and `reasoning`, the turn of the orchestrator, and the model test of setup.
-5. Change `procedure.md` and `stop.md`: the pass agent runs the pass, and the orchestrator does each stop that pushes. The brief of the pass agent names the ledger, the rule copies and the memory index.
-6. Change `resume.md`: a pass agent that stops without a PASS line leaves a cut-off pass.
-7. Change the ledger scripts, so that `run-state.sh` prints the `triage` line.
-8. Add `scripts/agent-usage.rb` and the `usage` lines of the ledger.
-9. Run the checks of `AGENTS.md`, "Verify before pushing".
-10. Run the new loop on one small PR, and compare its ledger with a ledger of the old loop.
+4. Add the upkeep of the risk paths: `scripts/risk-paths-check.sh` with its spec, `scripts/risk-paths-report.rb`, the rule in `docs/ai/workflows.md` and the step in `docs/releasing.md`.
+5. Change `SKILL.md`: the parameters `model` and `reasoning`, the turn of the orchestrator, and the model test of setup.
+6. Change `procedure.md` and `stop.md`: the pass agent runs the pass, and the orchestrator does each stop that pushes. The brief of the pass agent names the ledger, the rule copies and the memory index.
+7. Change `resume.md`: a pass agent that stops without a PASS line leaves a cut-off pass.
+8. Change the ledger scripts, so that `run-state.sh` prints the `triage` line.
+9. Add `scripts/agent-usage.rb` and the `usage` lines of the ledger.
+10. Run the checks of `AGENTS.md`, "Verify before pushing".
+11. Run the new loop on one small PR, and compare its ledger with a ledger of the old loop.
 
 ### Part 3: the CI reads
 
@@ -607,20 +633,20 @@ The specs under `spec/skills/review_loop` test the scripts of the skill. A part 
 
 ## Decisions for the user
 
-1. Are the drafts of the risk paths right? The files are in `docs/ai/plans/review-loop-risk-paths/`.
-2. Which facts cause the advice of `max`? The last row of the triage table is a draft.
-3. Does a pass with a small scope, from pass 3 on, use a lower review level?
-4. Do the agent definitions live in the repository or in `~/.claude/agents/`?
-5. Does the loop keep the old mode, a pass in the session, behind a parameter?
-6. Is each part a PR of its own, or do parts 2 to 6 share one PR?
-7. Does the deferred pass apply a finding of reuse, simplification or efficiency? That row of its table is a draft.
-8. What does the loop recommend after a run that is not quiet? A draft: below `xhigh`, run again at the next review level. At `xhigh` or `max`, run again at the same level.
-9. Is `high` the merge level of a PR with only Markdown and OpenSpec files? With `xhigh` for each PR, such a PR needs three runs.
+1. Which facts cause the advice of `max`? The last row of the triage table is a draft.
+2. Does a pass with a small scope, from pass 3 on, use a lower review level?
+3. Do the agent definitions live in the repository or in `~/.claude/agents/`?
+4. Does the loop keep the old mode, a pass in the session, behind a parameter?
+5. Is each part a PR of its own, or do parts 2 to 6 share one PR?
+6. Does the deferred pass apply a finding of reuse, simplification or efficiency? That row of its table is a draft.
+7. What does the loop recommend after a run that is not quiet? A draft: below `xhigh`, run again at the next review level. At `xhigh` or `max`, run again at the same level.
+8. Is `high` the merge level of a PR with only Markdown and OpenSpec files? With `xhigh` for each PR, such a PR needs three runs.
 
 Decided on 2026-11-29:
 
 - The risk of a PR chooses the model of the pass agent. A PR gets Fable for a `security/` branch, a risk path, or more than 1,000 changed lines of code. Each other PR gets Opus.
 - Each repository has its own file of risk paths, and the triage reads only the file of the repository of the PR. The Camaleon list has 22 patterns.
+- The drafts of the risk paths are right. One rule and three checks keep the lists correct.
 - The stop rule and the scope rule stay as they are.
 - No session runs the whole suite on the developer machine to check a commit. CI is the whole-suite check.
 - A run applies a part of its DEFERRED rows in one deferred pass. That pass applies each finding of wording, conventions and coverage, except on a polished sentence.
