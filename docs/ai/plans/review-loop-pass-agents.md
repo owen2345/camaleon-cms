@@ -164,17 +164,22 @@ A table in `setup.md` maps the facts to the three values. Setup appends one `tri
 
 A parameter of the user wins over the triage. The parameter `effort` gives the review level, as today. Two new parameters, `model` and `reasoning`, give the model and the reasoning effort of the pass agent. The `effort` parameter of the loop is not the `effort` parameter of the Agent tool. The orchestrator gives the value of `reasoning` to the Agent tool.
 
-This table is a first draft. Step 3 of "Changes" replaces its values with values from the ledgers.
+The risk of a PR chooses the model, and its size chooses the review level (the decision of the user). The pass agent gives the verdicts, and a wrong verdict costs the most in security work. A larger diff has more findings of the same kind, so it needs a wider review and not another model.
+
+The models of the table are decided. Its reasoning efforts and its review levels are a draft: step 3 of part 2 can change them with the values of the ledgers.
 
 | PR | Model of the pass agent | Reasoning effort | Review level |
 |---|---|---|---|
 | Only Markdown and OpenSpec files | Opus | `medium` | `medium` |
 | Code, 100 changed lines or fewer, no risk path | Opus | `high` | `high` |
-| Code, more than 100 changed lines, no risk path | Fable | `high` | `xhigh` |
+| Code, 101 to 1,000 changed lines, no risk path | Opus | `high` | `xhigh` |
+| Code, more than 1,000 changed lines, no risk path | Fable | `high` | `xhigh` |
 | A `security/` branch or a file on a risk path, 300 changed lines of code or fewer | Fable | `xhigh` | `xhigh` |
 | A `security/` branch or a file on a risk path, more than 300 changed lines of code | Fable | `xhigh` | `max` as advice: the user chooses `max` or `xhigh` |
 
 The last row gives an advice, not a value. The section "The `max` level" says how the user chooses.
+
+Of the last 80 merged PRs, 11 had a `security/` branch, and 23 changed more than 100 lines of code. None changed more than 1,000 lines of code, so that row is for a large refactor.
 
 ### The `max` level
 
@@ -346,7 +351,7 @@ The rule (the decision of the user):
 |---|---|
 | Quiet at the review level `medium` or `high` | Run the loop again at the next review level. |
 | Quiet at the review level `xhigh` or `max` | Merge the PR. |
-| Not quiet | Decision 9 is open. |
+| Not quiet | Decision 8 is open. |
 
 The recommendation to merge has two more conditions:
 
@@ -501,7 +506,7 @@ Test 1 fails when a review sub-agent names its own model and that model is not S
 
 ## Changes
 
-The changes are six parts, in this order. Each part is a PR of camaleon-cms (decision 7).
+The changes are six parts, in this order. Each part is a PR of camaleon-cms (decision 6).
 
 ### Part 1: the spec-run rule
 
@@ -574,18 +579,19 @@ The specs under `spec/skills/review_loop` test the scripts of the skill. A part 
 
 ## Decisions for the user
 
-1. Which PR gets Opus and which PR gets Fable? The triage table above is a draft.
-2. Which paths are on the list of risk paths?
-3. Which facts cause the advice of `max`? The last row of the triage table is a draft.
-4. Does a pass with a small scope, from pass 3 on, use a lower review level?
-5. Do the agent definitions live in the repository or in `~/.claude/agents/`?
-6. Does the loop keep the old mode, a pass in the session, behind a parameter?
-7. Is each part a PR of its own, or do parts 2 to 6 share one PR?
-8. Does the deferred pass apply a finding of reuse, simplification or efficiency? That row of its table is a draft.
-9. What does the loop recommend after a run that is not quiet? A draft: below `xhigh`, run again at the next review level. At `xhigh` or `max`, run again at the same level.
-10. Is `high` the merge level of a PR with only Markdown and OpenSpec files? With `xhigh` for each PR, such a PR needs three runs.
+1. Which paths are on the list of risk paths? With the `security/` prefix of a branch, that list decides which PR gets Fable.
+2. Which facts cause the advice of `max`? The last row of the triage table is a draft.
+3. Does a pass with a small scope, from pass 3 on, use a lower review level?
+4. Do the agent definitions live in the repository or in `~/.claude/agents/`?
+5. Does the loop keep the old mode, a pass in the session, behind a parameter?
+6. Is each part a PR of its own, or do parts 2 to 6 share one PR?
+7. Does the deferred pass apply a finding of reuse, simplification or efficiency? That row of its table is a draft.
+8. What does the loop recommend after a run that is not quiet? A draft: below `xhigh`, run again at the next review level. At `xhigh` or `max`, run again at the same level.
+9. Is `high` the merge level of a PR with only Markdown and OpenSpec files? With `xhigh` for each PR, such a PR needs three runs.
+
 Decided on 2026-11-29:
 
+- The risk of a PR chooses the model of the pass agent. A PR gets Fable for a `security/` branch, a risk path, or more than 1,000 changed lines of code. Each other PR gets Opus.
 - The stop rule and the scope rule stay as they are.
 - No session runs the whole suite on the developer machine to check a commit. CI is the whole-suite check.
 - A run applies a part of its DEFERRED rows in one deferred pass. That pass applies each finding of wording, conventions and coverage, except on a polished sentence.
