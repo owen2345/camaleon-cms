@@ -94,6 +94,23 @@ Claude Code has two more built-in agents. A run starts neither of them:
 | `Explore` | A search agent. It reads files and changes none. A session starts it for a wide search. | 1 of 502 sub-agents, and no review started it | Opus (docs) |
 | `Plan` | An agent that designs the plan of a change. It changes no file. | 0 of 502 sub-agents | The model of its parent |
 
+### The token use of the review sub-agents
+
+Each review sub-agent reads the diff and the files by itself, because Claude Code has no cache for one file. Two steps can lower that cost. The second step waits for the numbers of the first.
+
+Step 1 records the token use. Nobody measured where a review at the level `max` uses its tokens. The file reads can use the most tokens. The number of tool calls can use the most too, because each tool call sends the context of the sub-agent again.
+
+- Claude Code keeps a transcript of each sub-agent. Each message there holds its input tokens, its cache tokens and its output tokens. Each tool call there has the name of its tool.
+- A new script, `scripts/agent-usage.rb`, reads the transcripts of the sub-agents of one pass. For each sub-agent it prints one line: the description, the model, the tokens of each kind and the tool calls of each tool.
+- The orchestrator runs the script after each pass, and appends its lines to the ledger as `usage` lines.
+
+Step 2 saves the diff with function context. Today the loop saves a plain diff, and a finder reads the sections of the changed files in the checkout. With `git diff -W`, each hunk shows its whole function, so a finder needs fewer file reads.
+
+- `-W` needs a diff driver for each language. The repository has no `.gitattributes` file. Without a driver, `-W` shows a whole class for one changed method.
+- The loop names the drivers in a file of the skill, and gives that file to git: `git -c core.attributesFile=<file> diff -W`. Thus no file of the repository changes.
+- The diff becomes longer, and each finder reads it one time. On twelve merged PRs it had up to 5 times as many lines with the drivers, and up to 10 times without them.
+- Thus step 2 helps only when it removes more reads than it adds. The `usage` lines answer that question: compare the Read calls and the tokens of the finders on the same PR, with and without `-W`.
+
 ### The model of the orchestrator
 
 The orchestrator always runs on Fable 5.2 with the reasoning effort `high` (the decision of the user). A session cannot change its own model or its own reasoning effort, so the user sets both: type `/model claude-fable-5-2` and `/effort high` before the `/goal`.
@@ -314,7 +331,7 @@ Test 1 fails when a review sub-agent names its own model and that model is not S
 
 ## Changes
 
-The changes are four parts, in this order. Each part is a PR of camaleon-cms (decision 7).
+The changes are five parts, in this order. Each part is a PR of camaleon-cms (decision 7).
 
 ### Part 1: the spec-run rule
 
@@ -334,8 +351,9 @@ This part starts after tests 1 to 6 pass:
 5. Change `procedure.md` and `stop.md`: the pass agent runs the pass, and the orchestrator does each stop that pushes. The brief of the pass agent names the ledger, the rule copies and the memory index.
 6. Change `resume.md`: a pass agent that stops without a PASS line leaves a cut-off pass.
 7. Change the ledger scripts, so that `run-state.sh` prints the `triage` line.
-8. Run the checks of `AGENTS.md`, "Verify before pushing".
-9. Run the new loop on one small PR, and compare its ledger with a ledger of the old loop.
+8. Add `scripts/agent-usage.rb` and the `usage` lines of the ledger.
+9. Run the checks of `AGENTS.md`, "Verify before pushing".
+10. Run the new loop on one small PR, and compare its ledger with a ledger of the old loop.
 
 ### Part 3: the CI reads
 
@@ -355,6 +373,14 @@ This part starts after part 2:
 2. Change the report of the STOP: it lists the rows that the deferred pass left.
 3. Add the deferred pass to the ledger scripts, so that a resumed run does no second deferred pass.
 
+### Part 5: the diff with function context
+
+This part starts after the `usage` lines of three runs of part 2 show how a finder uses its tokens:
+
+1. Review one PR two times at the same review level, with the plain diff and with the `-W` diff, and compare the `usage` lines.
+2. When `-W` uses fewer tokens, add the file of the diff drivers to the skill, and change the diff command and the brief in `procedure.md`.
+3. When it does not, record the numbers in this plan and stop this part.
+
 The specs under `spec/skills/review_loop` test the scripts of the skill. A part that changes a script changes its specs too.
 
 ## Not in this plan
@@ -372,7 +398,7 @@ The specs under `spec/skills/review_loop` test the scripts of the skill. A part 
 4. Does a pass with a small scope, from pass 3 on, use a lower review level?
 5. Do the agent definitions live in the repository or in `~/.claude/agents/`?
 6. Does the loop keep the old mode, a pass in the session, behind a parameter?
-7. Is each part a PR of its own, or do parts 2 to 4 share one PR?
+7. Is each part a PR of its own, or do parts 2 to 5 share one PR?
 8. Which DEFERRED rows does the deferred pass apply? The table of the deferred pass is a draft.
 
 Decided on 2026-11-29:
