@@ -174,10 +174,9 @@ The models of the table are decided. Its reasoning efforts and its review levels
 | Code, 100 changed lines or fewer, no risk path | Opus | `high` | `high` |
 | Code, 101 to 1,000 changed lines, no risk path | Opus | `high` | `xhigh` |
 | Code, more than 1,000 changed lines, no risk path | Fable | `high` | `xhigh` |
-| A `security/` branch or a file on a risk path, 300 changed lines of code or fewer | Fable | `xhigh` | `xhigh` |
-| A `security/` branch or a file on a risk path, more than 300 changed lines of code | Fable | `xhigh` | `max` as advice: the user chooses `max` or `xhigh` |
+| A `security/` branch or a file on a risk path | Fable | `xhigh` | `max` as advice: the user chooses `max` or `xhigh` |
 
-The last row gives an advice, not a value. The section "The `max` level" says how the user chooses.
+The last row gives an advice, not a value, and the size of the PR does not count there. The section "The `max` level" says how the user chooses.
 
 Of the last 80 merged PRs, 11 had a `security/` branch, and 23 changed more than 100 lines of code. None changed more than 1,000 lines of code, so that row is for a large refactor.
 
@@ -253,7 +252,26 @@ Thus a run that must not wait for the user gets an `effort` parameter in its `/g
 
 The user can also see the advice before a run starts. The script runs alone: `scripts/triage.sh <repo> <pr>` prints the three values and the advice.
 
-The ledgers show that `max` can be worth its cost. After a run at the review level `xhigh` that converged, 4 of 5 runs at `max` found correctness defects, 50 in total. In the same case, 29 of 55 runs at `xhigh` found 55. The sample is small, and the user chose those five PRs.
+#### The facts that cause the advice
+
+A PR has a risk fact when it is on a `security/` branch or changes a file on a risk path. Three cases cause the advice of `max` (the decision of the user):
+
+- At setup, the PR has a risk fact. The size of the PR does not count.
+- At the end of a run, the run is quiet at the review level `xhigh` and the PR has a risk fact. The recommendation is then a run at `max`, and not the merge.
+- At the end of a run at `xhigh`, the run fixed three or more correctness defects in code or in specs. The recommendation is then a run at `max`, and not one more run at `xhigh`.
+
+A PR with only Markdown and OpenSpec files gets no advice of `max`. In the ledgers, most fixes of a `max` run are in Markdown files.
+
+The ledgers show that `max` can be worth its cost:
+
+| Review level | Runs | Runs with a correctness fix | Fixes in each run | Of them in code or specs |
+|---|---|---|---|---|
+| `max` | 43 | 36 | 14.8 | 2.1 |
+| `xhigh` | 117 | 71 | 1.4 | 0.7 |
+
+The size of the PR did not predict the result. A `max` run found defects in code on a PR of 22 changed lines and on a PR of 593. On three of four PRs, the last `xhigh` run before the `max` run was quiet. One of them was on a `security/` branch with 287 changed lines of code. Its `max` runs fixed 19 defects in code and specs.
+
+The user chose the PRs of the `max` runs, so those PRs were the hard ones.
 
 ### What a pass agent does not have
 
@@ -403,8 +421,13 @@ The rule (the decision of the user):
 | The run | The recommendation |
 |---|---|
 | Quiet at the review level `medium` or `high` | Run the loop again at the next review level. |
-| Quiet at the review level `xhigh` or `max` | Merge the PR. |
-| Not quiet | Decision 7 is open. |
+| Quiet at `xhigh`, and the PR has no risk fact | Merge the PR. |
+| Quiet at `xhigh`, and the PR has a risk fact | Run the loop again at `max`. |
+| Quiet at `max` | Merge the PR. |
+| Not quiet at `xhigh`, with three or more correctness fixes in code or in specs | Run the loop again at `max`. |
+| Not quiet, in any other case | Decision 6 is open. |
+
+"The facts that cause the advice" defines a risk fact. A recommendation of `max` is an advice, as each recommendation is: the user types the `/goal` of that run.
 
 The recommendation to merge has two more conditions:
 
@@ -559,7 +582,7 @@ Test 1 fails when a review sub-agent names its own model and that model is not S
 
 ## Changes
 
-The changes are six parts, in this order. Each part is a PR of camaleon-cms (decision 5).
+The changes are six parts, in this order. Each part is a PR of camaleon-cms (decision 4).
 
 ### Part 1: the spec-run rule
 
@@ -633,14 +656,13 @@ The specs under `spec/skills/review_loop` test the scripts of the skill. A part 
 
 ## Decisions for the user
 
-1. Which facts cause the advice of `max`? The last row of the triage table is a draft.
-2. Does a pass with a small scope, from pass 3 on, use a lower review level?
-3. Do the agent definitions live in the repository or in `~/.claude/agents/`?
-4. Does the loop keep the old mode, a pass in the session, behind a parameter?
-5. Is each part a PR of its own, or do parts 2 to 6 share one PR?
-6. Does the deferred pass apply a finding of reuse, simplification or efficiency? That row of its table is a draft.
-7. What does the loop recommend after a run that is not quiet? A draft: below `xhigh`, run again at the next review level. At `xhigh` or `max`, run again at the same level.
-8. Is `high` the merge level of a PR with only Markdown and OpenSpec files? With `xhigh` for each PR, such a PR needs three runs.
+1. Does a pass with a small scope, from pass 3 on, use a lower review level?
+2. Do the agent definitions live in the repository or in `~/.claude/agents/`?
+3. Does the loop keep the old mode, a pass in the session, behind a parameter?
+4. Is each part a PR of its own, or do parts 2 to 6 share one PR?
+5. Does the deferred pass apply a finding of reuse, simplification or efficiency? That row of its table is a draft.
+6. What does the loop recommend after a run that is not quiet? A draft: below `xhigh`, run again at the next review level. At `xhigh` or `max`, run again at the same level.
+7. Is `high` the merge level of a PR with only Markdown and OpenSpec files? With `xhigh` for each PR, such a PR needs three runs.
 
 Decided on 2026-11-29:
 
@@ -651,7 +673,7 @@ Decided on 2026-11-29:
 - No session runs the whole suite on the developer machine to check a commit. CI is the whole-suite check.
 - A run applies a part of its DEFERRED rows in one deferred pass. That pass applies each finding of wording, conventions and coverage, except on a polished sentence.
 - A dangling pointer and a missing case are correctness defects, not wording.
-- The orchestrator ends a run with a recommendation, only when no row is pending. A quiet run has no correctness fix, no security fix and no altitude fix. A quiet run at `medium` or `high` gives another run at the next review level. A quiet run at `xhigh` or `max` gives the merge.
+- The orchestrator ends a run with a recommendation, only when no row is pending. A quiet run has no correctness fix, no security fix and no altitude fix. A quiet run at `medium` or `high` gives another run at the next review level. A quiet run at `xhigh` gives the merge when the PR has no risk fact, and a quiet run at `max` gives the merge.
 - The recommendation is the merge only when the deferred pass left nothing but rows on polished sentences.
 - The orchestrator writes a brief for each pending row at the stop, with options and a recommendation. No sub-agent writes the briefs.
 - A brief recommends "leave it" only when the change costs more than it gives. The design of the PR is no reason by itself: the brief compares the two designs.
@@ -664,6 +686,7 @@ Decided on 2026-11-29:
 
 - The pass agent runs on Opus 5.5 or Fable 5.2, and the review sub-agents run on Sonnet 5.5.
 - The triage advises `max` and does not start it. The orchestrator asks the user with a question, not with a stop.
+- A risk fact causes the advice of `max` at any size of the PR. A quiet run at `xhigh` on such a PR gives a run at `max`. A run at `xhigh` with three or more correctness fixes in code or in specs gives one too.
 - The loop uses no Haiku agent.
 
 ## How to go back
