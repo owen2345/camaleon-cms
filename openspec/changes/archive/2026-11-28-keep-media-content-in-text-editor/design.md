@@ -21,6 +21,8 @@ The HTML filter runs in both places, on the content of the media element only.
 `cama_get_tinymce_settings` sets `media_filter_html: false` beside `convert_urls: false`. The
 function merges the settings of a page over its defaults with `$.extend`, so a page that gives its
 own value keeps it. A handler in `tinymce_global_settings["settings"]` can also change the default.
+With the filter on, the filter writes a tag name in lower case, so an empty paragraph in the
+content of a media element stays `<p></p>`.
 
 ### D2: The document of the editor runs no script of media content, with or without the filter
 

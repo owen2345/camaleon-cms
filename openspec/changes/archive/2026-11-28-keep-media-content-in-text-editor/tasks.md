@@ -12,6 +12,14 @@
   `<P></P>`. Verify: the example passes
 - [x] 1.5 Add the `text-editor-media-content` spec and the change of `text-editor-empty-paragraphs`.
   Verify: `openspec validate --all --strict` passes
+- [x] 1.6 Add spec examples for the Preview, a resize and an OK in the media dialog. Verify: the
+  examples pass
+- [x] 1.7 Add spec examples for a page value and a settings handler that turn the filter on.
+  Verify: the examples pass
+- [x] 1.8 Add the `text-editor-empty-paragraphs` requirement for the filter on, and its spec
+  example. Verify: the example passes, and `openspec validate --all --strict` passes
+- [x] 1.9 Describe the change in the 2.9.5 upgrade guide. Verify: the guide names the page value
+  and the handler
 
 ## 2. Archive
 

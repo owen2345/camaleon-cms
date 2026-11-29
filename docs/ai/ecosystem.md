@@ -392,6 +392,15 @@ Changes that look free from inside this repository and are not:
   reads the editors. The TinyMCE blur handler in `admin/_data.js` still makes it: `tinymce.triggerSave()`
   writes every editor's textarea, the grid's included, whenever any editor loses focus. The plugin can
   remove the hazard by writing TinyMCE's serialization into the textarea itself.
+- **Turning off the media filter of the text editors** (#1375) changes no surveyed consumer on its
+  default branch. `cama_get_tinymce_settings` now sets `media_filter_html: false`, and no surveyed
+  repository gives its own value. The editors of `cama_subscriber`, `camaleon-ecommerce`,
+  `cama-ecommerce-theme`, `camaleon-cms-efashion`, the `sky` and `e_shop` themes of
+  `camaleon_website` and the grid editor of `camaleon_editor` get the new default. The settings
+  handler of `cama_tinymce_template` changes only `templates` and `content_style`. The open
+  `camaleon_editor` PR #30 puts back a protected part in the `data-mce-html` attribute of a media
+  placeholder. Its code comment says that the filter is on by default. Check that branch with the
+  filter off.
 - **The `CamaleonCms::MultipartEncodingGuard` middleware** (#1319) changes no surveyed consumer. It
   goes directly after `ActionDispatch::Executor` in the stack of each host. It answers a multipart
   request with a 400 when the param parser of Rack raises an encoding error. No surveyed consumer

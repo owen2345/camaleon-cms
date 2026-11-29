@@ -25,6 +25,8 @@ save scan is the only control.
 - The filter also wrote a tag name in lower case, for example `<P></P>` as `<p></p>`. The editor
   now keeps the case of a tag name in the content of a media element. A resize or an edit in the
   media dialog still writes that content again.
+- A theme or a plugin turns the filter on for the editors of Camaleon with a
+  `tinymce_global_settings["settings"]` handler.
 
 ## Capabilities
 
@@ -36,7 +38,8 @@ save scan is the only control.
 ### Modified Capabilities
 
 - `text-editor-empty-paragraphs`: the filter no longer changes the content of a media element,
-  also `<P></P>`.
+  also `<P></P>`. A new requirement says that, with the filter on, an empty paragraph there stays
+  `<p></p>`.
 
 ## Impact
 
@@ -44,4 +47,8 @@ save scan is the only control.
   setting. It applies to each text editor that takes these settings.
 - The save scan does not change. Media elements are not in the content allowlist, so a role without
   the `post_content_unfiltered_html` permission cannot save them, before and after the change.
-- The spec is `spec/features/admin/post_editor_media_content_spec.rb`.
+- Without the filter, the Preview command of the editor runs the scripts of media content in its
+  frame (`design.md` D2).
+- The specs are `spec/features/admin/post_editor_media_content_spec.rb` and
+  `spec/features/admin/post_editor_empty_paragraph_spec.rb`.
+- The 2.9.5 upgrade guide describes the change, and how a page or a handler turns the filter on.
