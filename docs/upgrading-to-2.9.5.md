@@ -70,6 +70,7 @@ what theme/plugin developers should know.
 | Has code that calls `site_install_theme` or `site_after_install` with a theme key that comes from a request, or a `default_template` in `config/system.json` that is not installed | A key that no installed theme has now raises `ArgumentError` before the install changes the site. A site create with such a default theme now shows an error and creates no site ([details](#an-install-refuses-a-theme-that-is-not-installed)) |
 | Has a theme or plugin hook that runs in a theme switch, or code that rescues an error of `site_install_theme` | A switch whose hook raises now rolls back, and the site keeps its old theme. A hook that undoes its work with `ActiveRecord::Rollback` must open its block with `requires_new: true` ([details](#a-theme-switch-that-fails-rolls-back)) |
 | Lets a role without `media_unfiltered_upload`, or a visitor through a contact form, upload SVG, XML, XHTML, XSL or HTML files | The upload scan now reads the content of the DTD of such a file. List the stored files that the scan now refuses ([details](#the-upload-scan-reads-the-content-of-a-dtd)). The scan also refuses a file with a fatal XML error ([details](#an-upload-that-is-not-well-formed-xml-is-refused)), a file with an `xml-stylesheet` instruction and an XSLT stylesheet ([details](#an-upload-with-a-stylesheet-instruction-or-an-xslt-stylesheet-is-refused)). In a file of each type, the scan also refuses a blocked URI scheme that a named reference such as `&colon;` completes ([details](#the-upload-scan-reads-a-named-reference-in-a-uri-scheme)). It also reads an HTML file as a browser parses it ([details](#the-upload-scan-reads-an-html-file-as-a-browser-parses-it)) |
+| Has authors who save a `video`, `audio`, `iframe` or `object` element in a text editor, or a page that needs the HTML filter of the TinyMCE media plugin | The text editors no longer filter the content of such an element, so its scripts and `on*` attributes stay. A page that needs the filter gives `media_filter_html: true` to `cama_get_tinymce_settings`. A `tinymce_global_settings["settings"]` handler turns it on for the editors of Camaleon ([details](#the-text-editors-keep-the-content-of-a-media-element)) |
 
 ---
 
@@ -1649,6 +1650,33 @@ Check these points in a theme or a plugin:
   of another request. A switch in that transaction then raises `ActiveRecord::SerializationFailure`
   at its first write to a row that the other switch changed, and it rolls back. The `on_inactive`
   hook of the old theme ran before that write. Run your transaction again.
+
+### The text editors keep the content of a media element
+
+`cama_get_tinymce_settings` now sets `media_filter_html: false`. The media plugin of TinyMCE thus no
+longer changes the content of a `video`, `audio`, `iframe` or `object` element. Before, it removed
+the `script`, `noscript` and `svg` tags and the `on*` attributes there, and wrote `style` values and
+tag names again. A resize of the element, or an OK in the media dialog, still writes the content
+again, as before.
+
+The editor shows a placeholder for a media element and runs no script of its content in its
+document. The Preview command of the editor now runs these scripts and `on*` attributes, in a
+frame with `sandbox="allow-scripts"`. On Internet Explorer and the legacy Edge, that frame has no
+sandbox. The plugin shows no placeholder, and runs no filter, for a media element inside
+an element with a `data-ephox-embed-iri` attribute. The setting thus does not change such an element.
+
+A page that wants the old behavior gives `media_filter_html: true` to `cama_get_tinymce_settings`.
+The function merges the settings of a page over its defaults, so the page keeps its value.
+
+The post editor and the custom field editors call `cama_get_tinymce_settings` in the JavaScript of
+Camaleon. To turn the filter on for them, a theme or a plugin adds a handler that changes the
+defaults:
+
+```js
+tinymce_global_settings["settings"].push(function (settings, def) {
+  def.media_filter_html = true;
+});
+```
 
 ---
 

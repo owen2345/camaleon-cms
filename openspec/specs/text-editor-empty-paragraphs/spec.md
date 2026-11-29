@@ -51,11 +51,11 @@ content of the editor, whatever its attributes.
 ### Requirement: The empty paragraph rule keeps markup that the editor keeps as text
 
 The rule for empty paragraphs SHALL change elements only. The text of a script, a comment or a
-`noscript` element SHALL come back unchanged. This also applies when the text holds `<p></p>` or
-`<P></P>`. With the media plugin, an empty paragraph in the content of an `iframe`, `video`,
-`audio` or `object` element SHALL stay `<p></p>`. The media plugin writes this content again, for
-example `<P></P>` as `<p></p>`. This applies to the content of the editor and to the content of a
-selection.
+`noscript` element SHALL come back unchanged, also with `<p></p>` or `<P></P>` in it. With the
+media plugin and `media_filter_html: false`, the content of an `iframe`, `video`, `audio` or
+`object` element SHALL also come back unchanged. This does not apply after a resize or an edit in
+the media dialog, or when an ancestor has a `data-ephox-embed-iri` attribute. This applies also to
+a selection.
 
 #### Scenario: Paragraph markup in the text of a script
 
@@ -79,8 +79,8 @@ selection.
 
 #### Scenario: An empty paragraph in the content of a media element
 
-- **WHEN** the content holds `<video controls><p></p></video>`
-- **THEN** the editor returns the `video` element with `<p></p>` in its content
+- **WHEN** the content holds `<video controls><p></p><P></P></video>`
+- **THEN** the editor returns the `video` element with its content unchanged
 
 #### Scenario: Paragraph markup in an iframe element without the media plugin
 
@@ -91,3 +91,15 @@ selection.
 
 - **WHEN** a selection holds a script with `<p></p>` in its text, and an empty paragraph
 - **THEN** the content of the selection holds the script with its text unchanged, and a `<br />`
+
+### Requirement: The filter of the media plugin keeps an empty paragraph in media content
+
+With the media plugin and `media_filter_html: true`, an empty paragraph in the content of an
+`iframe`, `video`, `audio` or `object` element SHALL stay `<p></p>`. The filter writes this
+content again, for example `<P></P>` as `<p></p>`.
+
+#### Scenario: An empty paragraph in the content of a media element with the filter on
+
+- **WHEN** a page gives `media_filter_html: true`, and the content holds
+  `<video controls><p></p><P></P></video>`
+- **THEN** the editor returns the `video` element with `<p></p><p></p>` in its content
