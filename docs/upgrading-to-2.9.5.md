@@ -1661,7 +1661,8 @@ again, as before.
 
 The editor shows a placeholder for a media element and runs no script of its content in its
 document. The Preview command of the editor now runs these scripts and `on*` attributes, in a
-sandboxed frame. The plugin shows no placeholder, and runs no filter, for a media element inside
+frame with `sandbox="allow-scripts"`. On Internet Explorer and the legacy Edge, that frame has no
+sandbox. The plugin shows no placeholder, and runs no filter, for a media element inside
 an element with a `data-ephox-embed-iri` attribute. The setting thus does not change such an element.
 
 A page that wants the old behavior gives `media_filter_html: true` to `cama_get_tinymce_settings`.

@@ -35,6 +35,7 @@ The plugin makes no placeholder for a media element inside an element with a
 setting does not change it.
 
 The Preview command of the editor writes the content into a frame with `sandbox="allow-scripts"`.
+On Internet Explorer and the legacy Edge (`tinymce.Env.ie`), the frame has no sandbox.
 Without the filter, the scripts and the `on*` attributes of media content run in that frame. With
 the filter, the Preview ran none of them.
 

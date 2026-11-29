@@ -52,4 +52,4 @@ The media plugin shows no placeholder for a media element inside an element with
 #### Scenario: The Preview of a video element with a script in the content
 
 - **WHEN** the author opens the Preview of a `video` element that holds a `script` element
-- **THEN** the script runs in the sandboxed frame of the Preview, outside the document of the editor
+- **THEN** the script runs in the frame of the Preview, outside the document of the editor
