@@ -465,9 +465,14 @@ A brief can have the option that the change gets a PR of its own. The question t
 - The user starts the task with a click on the card. Nothing starts before that click.
 - The card holds the brief of the task: the finding, the design that the user chose, the files, and the result that ends the task. The new session starts with an empty context, so the card must hold all of it.
 - The card has these defaults (the decision of the user): no worktree, the model Opus 5.5 and the reasoning effort `high`. The app permits a model and a reasoning effort that are not above those of the orchestrator.
-- The row is then decided for this PR, and it is no pending row. The ledger records the answer and the name of the task.
+- The row is then decided for this PR, and it is no pending row. The ledger records the answer at once.
 
-With no worktree, the new session works in the checkout of the loop, and it makes its branch from `master` there. That changes the branch of the checkout, and the checkout test of a run then fails. Thus the brief of the card says that the task starts after the run ends.
+A task card does not keep the run open. The run ends with its PASS line, and the card waits for the click of the user.
+
+With no worktree, the new session works in the checkout of the loop, and it makes its branch from `master` there. That changes the branch of the checkout, and the checkout test of a run then fails. Two rules prevent that:
+
+- The orchestrator makes the cards as the last step of the stop, after the last push and the ci read. Thus no card of the run shows while the run is active. The ledger then records the name of each task.
+- The brief of the card starts with a test. The task reads the last PASS line of the ledger of the PR. When that line ends with `continue`, a run is active: the task stops and tells the user.
 
 ## Tests before a rule changes
 
