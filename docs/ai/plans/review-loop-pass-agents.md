@@ -283,6 +283,8 @@ The user chose the PRs of the `max` runs, so those PRs were the hard ones.
 
 The stop rule and the scope rule do not change (the decision of the user). Passes 1 and 2 review the whole PR. Each later pass reviews only the commits of the pass before it. A correctness defect in a Markdown file counts as it does today. The limit of 8 passes stays.
 
+Each pass of a run uses the review level of the run. A pass with a small scope does not get a lower level (the decision of the user).
+
 With an empty context, pass 2 is a real second review of the whole PR. Thus a run can have one or two passes more than today.
 
 ### Who does the stop
@@ -331,7 +333,7 @@ A run that converges applies a part of its DEFERRED rows before the STOP push. T
 | Altitude, or another finding on the design | Leaves the row for the user. |
 | A finding that the check could not confirm | Asks for one more verifier vote or one probe. A confirmed finding gets a correctness fix. |
 
-The user decided the rows of conventions, coverage and wording. The row of reuse, simplification and efficiency is a draft.
+The user decided each row of this table.
 
 A polished sentence is a sentence that an earlier run polished and that no commit changed after that run. A finding there only asks for other words. In the ledgers, the runs with no correctness fix left 39 wording rows that were not on a polished sentence. The deferred pass now applies such rows.
 
@@ -420,12 +422,17 @@ The rule (the decision of the user):
 
 | The run | The recommendation |
 |---|---|
-| Quiet at the review level `medium` or `high` | Run the loop again at the next review level. |
+| Quiet at `medium` | Run the loop again at `high`. |
+| Quiet at `high`, and the PR changes a code file | Run the loop again at `xhigh`. |
+| Quiet at `high`, on a PR with only Markdown and OpenSpec files, with no finding in each pass | Merge the PR. |
+| Quiet at `high`, on such a PR, with a finding in a pass | Run the loop again at `high`. |
 | Quiet at `xhigh`, and the PR has no risk fact | Merge the PR. |
 | Quiet at `xhigh`, and the PR has a risk fact | Run the loop again at `max`. |
 | Quiet at `max` | Merge the PR. |
 | Not quiet at `xhigh`, with three or more correctness fixes in code or in specs | Run the loop again at `max`. |
-| Not quiet, in any other case | Decision 6 is open. |
+| Not quiet, in any other case | Run the loop again at the same review level. |
+
+A PR with only Markdown and OpenSpec files has `high` as its last review level (the decision of the user). Its run at `high` gives the merge only when no pass of the run has a finding. No pass applies a fix of any kind, and no pass leaves a DEFERRED row. A REFUTED row does not count, because that finding was false. A row on a polished sentence does not count.
 
 "The facts that cause the advice" defines a risk fact. A recommendation of `max` is an advice, as each recommendation is: the user types the `/goal` of that run.
 
@@ -582,7 +589,7 @@ Test 1 fails when a review sub-agent names its own model and that model is not S
 
 ## Changes
 
-The changes are six parts, in this order. Each part is a PR of camaleon-cms (decision 4).
+The changes are six parts, in this order, in two PRs of camaleon-cms (the decision of the user). Part 1 is a PR of its own. Parts 2 to 6 share one PR.
 
 ### Part 1: the spec-run rule
 
@@ -628,7 +635,7 @@ This part starts after part 2:
 
 ### Part 5: the diff with function context
 
-This part starts after the `usage` lines of three runs of part 2 show how a finder uses its tokens:
+This part starts after the `usage` lines of three runs of the new loop show how a finder uses its tokens. The new loop can review the PR of these parts itself, from the branch of that PR:
 
 1. Review one PR two times at the same review level, with the plain diff and with the `-W` diff, and compare the `usage` lines.
 2. When `-W` uses fewer tokens, add the file of the diff drivers to the skill, and change the diff command and the brief in `procedure.md`.
@@ -654,15 +661,19 @@ The specs under `spec/skills/review_loop` test the scripts of the skill. A part 
 - **A project skill that replaces `/code-review`.** It gives control of the finder model, but the project must then maintain the review recipe.
 - **A change of the model of the orchestrator by the loop.** Only the user can type `/model` and `/effort`.
 
-## Decisions for the user
+## Decisions
 
-1. Does a pass with a small scope, from pass 3 on, use a lower review level?
-2. Do the agent definitions live in the repository or in `~/.claude/agents/`?
-3. Does the loop keep the old mode, a pass in the session, behind a parameter?
-4. Is each part a PR of its own, or do parts 2 to 6 share one PR?
-5. Does the deferred pass apply a finding of reuse, simplification or efficiency? That row of its table is a draft.
-6. What does the loop recommend after a run that is not quiet? A draft: below `xhigh`, run again at the next review level. At `xhigh` or `max`, run again at the same level.
-7. Is `high` the merge level of a PR with only Markdown and OpenSpec files? With `xhigh` for each PR, such a PR needs three runs.
+No decision is open.
+
+Decided on 2026-11-30:
+
+- Each pass of a run uses the review level of the run. A pass with a small scope does not get a lower level.
+- The agent definitions are files of the repository, in `.claude/agents/`.
+- The loop has one mode. No parameter keeps the old mode, where a pass runs in the session.
+- Part 1 of the changes is a PR of its own, and parts 2 to 6 share one PR.
+- The deferred pass applies a finding of reuse, simplification or efficiency, with the condition of its table.
+- After a run that is not quiet, the recommendation is one more run at the same review level.
+- A PR with only Markdown and OpenSpec files has `high` as its last review level. It gets the merge after a run at `high` with no finding in each pass.
 
 Decided on 2026-11-29:
 
