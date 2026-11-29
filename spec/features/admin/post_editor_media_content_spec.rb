@@ -11,6 +11,12 @@ RSpec.describe 'Media content in the text editor of a post', :js do
       '<script>window.top.camaMediaRan = 2;</script>' \
       '<span style="color:red">b</span>'
   end
+  # The video element of media_content, as the filter writes it.
+  let(:filtered_video) do
+    '<p>a</p>' \
+      "\n<p><video controls=\"controls\" width=\"300\" height=\"150\"><source src=\"a.mp4\" />" \
+      'window.top.camaMediaRan = 2;<span style="color: red;">b</span></video></p>'
+  end
 
   def wait_until(seconds = 10)
     Timeout.timeout(seconds) { sleep(0.1) until yield }
@@ -32,8 +38,7 @@ RSpec.describe 'Media content in the text editor of a post', :js do
   end
 
   # Creates the content editor again with the settings that a page gives.
-  def open_editor_with(settings)
-    open_editor
+  def start_editor_again(settings = {})
     page.execute_script(<<~JS)
       tinymce.get('post_content').remove();
       tinymce.init(cama_get_tinymce_settings($.extend({ selector: '#post_content' }, #{settings.to_json})));
@@ -137,11 +142,22 @@ RSpec.describe 'Media content in the text editor of a post', :js do
   end
 
   it 'keeps a media_filter_html value that a page gives' do
-    open_editor_with(media_filter_html: true)
+    open_editor
+    start_editor_again(media_filter_html: true)
 
-    expect(round_trip("<p>a</p><video controls>#{media_content}</video>"))
-      .to eq('<p>a</p>' \
-             "\n<p><video controls=\"controls\" width=\"300\" height=\"150\"><source src=\"a.mp4\" />" \
-             'window.top.camaMediaRan = 2;<span style="color: red;">b</span></video></p>')
+    expect(round_trip("<p>a</p><video controls>#{media_content}</video>")).to eq(filtered_video)
+  end
+
+  # A theme or a plugin turns the filter on for the editors of Camaleon with a settings handler.
+  it 'turns the filter on with a settings handler that changes the defaults' do
+    open_editor
+    page.execute_script(<<~JS)
+      tinymce_global_settings["settings"].push(function (settings, def) {
+        def.media_filter_html = true;
+      });
+    JS
+    start_editor_again
+
+    expect(round_trip("<p>a</p><video controls>#{media_content}</video>")).to eq(filtered_video)
   end
 end
