@@ -1,0 +1,401 @@
+# Review loop: one sub-agent for each pass
+
+Draft of 2026-11-29, in discussion. No part of this plan is done: the skill and the agent docs are as they were.
+
+## Goal
+
+Each pass of the review loop runs in a sub-agent that starts with an empty context. The session of the `/goal` only starts the sub-agents and reads their results.
+
+The review loop reads the PR first and chooses three values:
+
+- The model of the sub-agent.
+- The reasoning effort of that model.
+- The level of the `/code-review` command, which sets how wide the review is.
+
+## Why
+
+A pass finds few defects when its context holds the earlier passes of the run. The ledgers under `tmp/review-loop` hold 324 runs, and they show this difference:
+
+| Review pass | Passes that found a correctness defect |
+|---|---|
+| Pass 2 of a run, after a pass 1 with no correctness fix | 8 of 129 (6%) |
+| Pass 1 of the next run at the same level, after a run that converged | 43 of 93 (46%) |
+| The same, when 100 lines or fewer changed between the two runs | 13 of 33 (39%) |
+| Pass 1 of the first run of a PR | 21 of 54 (39%) |
+
+Pass 2 of a run reviews the whole PR, as pass 1 of the next run does. Thus the scope of the review does not explain the difference.
+
+A new session has the same model, the same settings, the same rule files and the same ledger rows. Only the conversation is different. Almost every run had its own session, so the ledgers cannot tell a new run from a new session. Test 7 below answers that question.
+
+## Terms
+
+- **Orchestrator:** the session where the user types the `/goal`.
+- **Pass agent:** the sub-agent that runs one pass. It runs `/code-review`, gives each finding a verdict, and commits the fixes.
+- **Review sub-agents:** the sub-agents that `/code-review` starts: the angle finders, the gap sweep finder and the verifiers.
+- **Review level:** the argument of `/code-review`: `low`, `medium`, `high`, `xhigh` or `max`.
+- **Reasoning effort:** the effort of the model of one agent: `low`, `medium`, `high`, `xhigh` or `max`. The `/effort` command sets it for a session. The app calls `xhigh` Extra. This is a different setting from the review level, with the same names.
+
+## Design
+
+### Who does what
+
+| Agent | Work | Model | Reasoning effort |
+|---|---|---|---|
+| Orchestrator | Setup, triage, the ci reads, one pass agent in each turn, the PASS line, each stop that pushes | Fable 5.2: the user sets it | `high`: the user sets it |
+| Pass agent | One whole pass: review, verdicts, fixes, checks, commits, PASS line | Opus 5.5 or Fable 5.2: the triage chooses | The triage chooses it |
+| Review sub-agents | The candidates and the votes of `/code-review` | `CLAUDE_CODE_SUBAGENT_MODEL` (Sonnet 5.5) | The default of that model |
+
+One turn of the orchestrator has these steps:
+
+1. Read the last run header or PASS line of the ledger, as `SKILL.md` says today.
+2. For a new run, do the setup and the triage, and write the brief of the pass agents.
+3. Start one pass agent with the agent definition and the reasoning effort of the triage.
+4. Wait for the notification that the pass agent stopped.
+5. Run the checkout test, and read the last PASS line of the ledger.
+6. Test the stop rule on the PASS lines of the run. Do the stop when the rule holds (see "Who does the stop").
+7. End the turn with the PASS line.
+
+The pass agent follows the copy of `procedure.md` from "Pass start". The ledger and the rule copies hold all the state of a run. Thus the pass agent needs no context of the orchestrator.
+
+When the pass agent stops and the ledger has no new PASS line, the pass is a cut-off pass. The next turn starts a new pass agent, which finishes the pass as `resume.md` says.
+
+### The sub-agents of a run
+
+Claude Code keeps a record of each sub-agent. The numbers below come from the records of 32 sessions of the maintainer. They hold 502 sub-agents, and 448 of them are review sub-agents.
+
+A run starts these sub-agents:
+
+| Sub-agent | Agent type | Who starts it | What it does | Model |
+|---|---|---|---|---|
+| Pass agent | `review-pass-opus` or `review-pass-fable`, new in this plan | The orchestrator, one for each pass | Runs `/code-review`, gives the verdicts, makes and commits the fixes, writes the PASS line | Opus 5.5 or Fable 5.2 |
+| Angle finder | `general-purpose` | `/code-review` | Reads the diff for one angle and writes its candidates to a file. It changes no file of the checkout. | Sonnet 5.5 |
+| Gap sweep finder | `general-purpose` | `/code-review` | Looks for the defects that the angle finders did not find | Sonnet 5.5 |
+| Verifier | `general-purpose` | `/code-review` | Tests one candidate against the code and gives its vote | Sonnet 5.5 |
+
+An angle is one way to read the diff. The records show ten angles:
+
+- Five angles look for defects: a scan of each line, removed behavior, a trace across files, pitfalls of the language, and wrappers.
+- Five angles look at quality: reuse, simplification, efficiency, altitude and conventions.
+
+A `max` review starts one finder for each of the ten angles. The docs do not give the number of finders for a lower review level.
+
+Each review sub-agent in the records is a `general-purpose` agent. That agent type names no model, so it takes Sonnet from `CLAUDE_CODE_SUBAGENT_MODEL`. Test 1 confirms this without FORCE.
+
+The gap sweep finder is a part of `/code-review`. It is not the deferred pass of this plan, which applies DEFERRED rows.
+
+Today `/code-review` runs in the session, so the review sub-agents are one level below the session. In this plan the pass agent is one level below the orchestrator, and the review sub-agents are two levels below it. Claude Code permits three levels.
+
+A spec run and a ci read are background tasks, not sub-agents.
+
+Claude Code has two more built-in agents. A run starts neither of them:
+
+| Agent | What it is | In the records | Model without FORCE |
+|---|---|---|---|
+| `Explore` | A search agent. It reads files and changes none. A session starts it for a wide search. | 1 of 502 sub-agents, and no review started it | Opus (docs) |
+| `Plan` | An agent that designs the plan of a change. It changes no file. | 0 of 502 sub-agents | The model of its parent |
+
+### The model of the orchestrator
+
+The orchestrator always runs on Fable 5.2 with the reasoning effort `high` (the decision of the user). A session cannot change its own model or its own reasoning effort, so the user sets both: type `/model claude-fable-5-2` and `/effort high` before the `/goal`.
+
+Setup tests the model of the session before the run header. The session reads its model ID in its own system prompt. The test accepts each ID that starts with `claude-fable-`, so a newer Fable model needs no change of the rule. For any other ID, the run stops in a `PASS 0/8` line that names the model of the session. The ledger gets no run header.
+
+That stop meets the `/goal`, so the goal ends. The user types `/model claude-fable-5-2` and then the `/goal` again.
+
+A session cannot read its own reasoning effort, so setup does not test it.
+
+The reasoning effort `high` is enough, because the orchestrator only follows a procedure. The pass agent gives the verdicts and makes the fixes, with the reasoning effort that the triage chooses.
+
+The model of the orchestrator does not change the model of a sub-agent. The pass agent takes its model from its agent definition, and the review sub-agents take Sonnet from `CLAUDE_CODE_SUBAGENT_MODEL`.
+
+### Settings
+
+- Remove `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` from `~/.claude/settings.json`. While it is on, Claude Code ignores the `model` field of each agent definition. Each pass agent then runs on Sonnet.
+- Keep `CLAUDE_CODE_SUBAGENT_MODEL`. Without FORCE, it is the default for an agent that names no model.
+- Start a new session after the change. A session reads these variables only at its start.
+
+The removal of FORCE has one more effect. The Claude Code docs say that `CLAUDE_CODE_SUBAGENT_MODEL` alone does not change the model of the built-in Explore and Plan agents. Without FORCE, a Plan agent runs on the model of its parent, and an Explore agent runs on Opus.
+
+The plan leaves both built-in agents as they are (the decision of the user). No review started an Explore agent or a Plan agent in the records of "The sub-agents of a run". An agent file with the name `Explore` can change its model to Sonnet, but that file also replaces the prompt of the built-in agent. The plan adds such a file only when test 1 shows an Explore agent in a review.
+
+### Agent definitions
+
+The Agent tool of the desktop app takes no model. Thus an agent definition is the only way to choose the model of a pass agent.
+
+The directory `.claude/agents/` of camaleon-cms gets one file for each model that the triage can choose:
+
+- `review-pass-opus.md` with `model: claude-opus-5-5`.
+- `review-pass-fable.md` with `model: claude-fable-5-2`.
+
+The pass agent never runs on Sonnet (the decision of the user). Sonnet is the model of the review sub-agents.
+
+Each definition has no `tools` field, so the pass agent gets all the tools, `Skill` and `Agent` too. The prompt of each definition is short: it tells the agent to read its brief.
+
+The orchestrator passes the reasoning effort in the `effort` parameter of the Agent tool. The docs say that this parameter needs Claude Code 2.1.292. The Agent tool of the desktop app has the parameter.
+
+### Triage
+
+Setup runs a new script, `scripts/triage.sh`. The script prints facts and decides nothing:
+
+- The changed lines of the code files, of the spec files, and of the Markdown and OpenSpec files.
+- The number of changed files.
+- The prefix of the branch.
+- The changed files that are on a list of risk paths.
+- The earlier runs of the ledger, with their levels and their results.
+
+A table in `setup.md` maps the facts to the three values. Setup appends one `triage` line to the ledger, with the facts and the three values. Each pass of the run reads the values from that line, also after a resume.
+
+A parameter of the user wins over the triage. The parameter `effort` gives the review level, as today. Two new parameters, `model` and `reasoning`, give the model and the reasoning effort of the pass agent. The `effort` parameter of the loop is not the `effort` parameter of the Agent tool. The orchestrator gives the value of `reasoning` to the Agent tool.
+
+This table is a first draft. Step 3 of "Changes" replaces its values with values from the ledgers.
+
+| PR | Model of the pass agent | Reasoning effort | Review level |
+|---|---|---|---|
+| Only Markdown and OpenSpec files | Opus | `medium` | `medium` |
+| Code, 100 changed lines or fewer, no risk path | Opus | `high` | `high` |
+| Code, more than 100 changed lines, no risk path | Fable | `high` | `xhigh` |
+| A `security/` branch or a file on a risk path, 300 changed lines of code or fewer | Fable | `xhigh` | `xhigh` |
+| A `security/` branch or a file on a risk path, more than 300 changed lines of code | Fable | `xhigh` | `max` as advice: the user chooses `max` or `xhigh` |
+
+The last row gives an advice, not a value. The section "The `max` level" says how the user chooses.
+
+### The `max` level
+
+The triage does not start a `max` review by itself. One `max` pass costs 3 to 4 million sub-agent tokens and about 90 minutes. The triage can advise `max`, and the user chooses.
+
+When the `/goal` gave no `effort` parameter and the triage advises `max`, the orchestrator asks the user at setup:
+
+- The question shows the facts that caused the advice, and two answers: `max` and `xhigh`.
+- The run waits for the answer. The first pass starts only after it.
+- The `triage` line of the ledger records the advice and the answer.
+- The orchestrator asks one time for each run. A resumed run reads the answer from the `triage` line.
+
+The orchestrator asks with the question tool of the session. A sub-agent cannot ask the user, and the triage runs in the orchestrator, so the question is possible.
+
+When the `/goal` gave an `effort` parameter, the orchestrator does not ask: the user chose the level already. The `triage` line records the advice, and the report of the STOP repeats it.
+
+Thus a run that must not wait for the user gets an `effort` parameter in its `/goal`.
+
+The user can also see the advice before a run starts. The script runs alone: `scripts/triage.sh <repo> <pr>` prints the three values and the advice.
+
+The ledgers show that `max` can be worth its cost. After a run at the review level `xhigh` that converged, 4 of 5 runs at `max` found correctness defects, 50 in total. In the same case, 29 of 55 runs at `xhigh` found 55. The sample is small, and the user chose those five PRs.
+
+### What a pass agent does not have
+
+- **The memory of the user.** A sub-agent loads `AGENTS.md`, but not `MEMORY.md`. The brief gives the path of the memory index, and the pass agent reads the entries that apply.
+- **The system prompt of a session.** A sub-agent gets its own prompt and the details of the environment.
+- **Questions to the user.** A sub-agent cannot ask the user. The loop asks nothing in a pass today: a stop reports the open rows.
+
+### Stop rule
+
+The stop rule and the scope rule do not change (the decision of the user). Passes 1 and 2 review the whole PR. Each later pass reviews only the commits of the pass before it. A correctness defect in a Markdown file counts as it does today. The limit of 8 passes stays.
+
+With an empty context, pass 2 is a real second review of the whole PR. Thus a run can have one or two passes more than today.
+
+### Who does the stop
+
+The orchestrator does each stop that pushes (the decision of the user). The pass agent ends its pass with a PASS line and pushes nothing.
+
+A stop that pushes nothing is only a PASS line, so the pass agent does it. Examples are a checkout that changed, a hang, and a failure with no cause found.
+
+The orchestrator does these steps of a stop that pushes:
+
+- The test of the stop rule on the PASS lines of the run.
+- The start of the deferred pass and of the pass after it.
+- The push.
+- The bind of the PR to the PR monitor, or the wait for CI.
+- The update of the PR description. The Markdown gate tests the new text.
+- The new rows of the memory entry of the PR.
+- The report of the run.
+
+The reasons:
+
+- Only the orchestrator starts agents, so it decides the stop when a run converges and a deferred pass must start.
+- The push, the ci read and the bind of the PR are one sequence. One owner keeps it whole when a pass agent stops early.
+- The push and the edit of the PR description are hard to undo. The user watches the orchestrator, and its permission prompts reach the user.
+- A sub-agent does not load `MEMORY.md`, and the orchestrator does.
+- A stop has no review of code, so an empty context gives no gain there.
+
+### Deferred findings: one deferred pass in each run
+
+The ledgers hold 1,091 DEFERRED rows, about 3 in each run:
+
+- 549 rows are step 6 findings that came after the freeze.
+- 463 rows ask for a change of a sentence that an earlier run polished.
+- 79 rows are findings that the check of the pass could not confirm.
+
+A run that converges applies a part of its DEFERRED rows before the STOP push. This step is the deferred pass. The table is a draft:
+
+| DEFERRED row | What the deferred pass does |
+|---|---|
+| Conventions: the PR breaks a rule of `AGENTS.md` | Applies the fix. |
+| Coverage only: the PR lacks a spec | Adds the spec. |
+| Wording that breaks a rule of `docs/ai/prose.md` | Applies the fix. |
+| Reuse, simplification or efficiency | Applies the fix when it keeps the behavior and changes only lines that the PR added. |
+| A polished sentence | Leaves the row. Each reviewer prefers other words, so such changes never end. |
+| Altitude, or another finding on the design | Leaves the row for the user. |
+| A finding that the check could not confirm | Asks for one more verifier vote or one probe. A confirmed finding gets a correctness fix. |
+
+The rules of the deferred pass:
+
+- A run has one deferred pass, so the run ends.
+- One pass agent runs the deferred pass, which is a pass of the run. Each fix is a commit with its checks, as any fix of a pass.
+- The stop rule does not change. After a deferred pass with a commit, the run needs one more quiet pass, which reviews only the commits of the deferred pass.
+- The report of the STOP lists the rows that the deferred pass left.
+
+The deferred pass costs one or two passes with a small scope. In the ledgers, 167 DEFERRED rows got a fix at the same location in a later run.
+
+### Spec runs: CI is the whole-suite check
+
+The user decided: no session runs the whole suite on the developer machine to check a commit. CI runs the whole suite on each push.
+
+Today `AGENTS.md` says: "When the adjacent set is more than half of the suite, run the whole suite instead". A branch with three such commits runs the suite three times, 5 to 8 minutes each time. CI then runs it again.
+
+The new rule is for a commit whose adjacent specs are more than half of the suite. Such a commit runs the specs of its fix and the spec files of the branch.
+
+The whole suite runs on the developer machine only in two cases:
+
+- The user asks for it.
+- A session reproduces a failed CI job (`docs/ai/failures.md`).
+
+This rule is for each session, not only for the review loop. In the ledgers, only 4 of about 400 spec runs of the loop were the whole suite.
+
+The effect: a failure outside the specs of a commit shows first in CI, about 18 minutes after the push. A push with a skip marker has no CI run. Thus it must hold no change of a code file, as `docs/ai/workflows.md` Phase 3 says today.
+
+### CI: no pass waits, and the run ends at the push
+
+A CI run of camaleon-cms takes 16 to 27 minutes. Today the loop waits for it two times: at the end of pass 1 and at the STOP.
+
+The read at setup:
+
+- The orchestrator starts the ci read of the `setup HEAD` as a background task, and no pass agent waits for it.
+- When the read ends, the orchestrator appends the `ci` line to the ledger.
+- The next pass agent traces a failed suite job first, as `trace.md` says.
+- When the run converges before the read ends, the orchestrator waits for the read before the STOP.
+
+The read at the STOP:
+
+- After the push, the orchestrator binds the PR to the PR monitor of the desktop app.
+- The orchestrator appends `ci <sha> watched` to the ledger, and the PASS line shows `ci watched`. The run ends there.
+- The app wakes the session when a CI job of the PR fails. The session then traces the failed job.
+- The setup of the next run reads the CI of its `setup HEAD` and traces a failed job, as today. Thus a failure that the session did not see is not lost.
+- The text of the `/goal` accepts a STOP that pushed with ci `ok`, `n/a` or `watched`.
+- When the monitor cannot watch the PR, the STOP waits for CI as today.
+
+One case keeps the wait of today (the decision of the user). When a commit of the run left out its adjacent specs, CI is the only check of those specs. The STOP of such a run waits for CI and ends with ci `ok`, or with the failed job.
+
+The wait decides who handles a failure. After a wait, a failed job does not meet the `/goal`. The goal then starts a new run, which traces and fixes the job. After `ci watched`, the goal ended already, and the user must type the `/goal` again.
+
+The ledger marks such a commit: its spec run appends the line `adjacent left out <sha>`. The STOP and a resumed run read that line.
+
+The ledgers give the size of this case. CI failed after 3 of 114 pushes of the loop that had a CI run. Only 4 of about 400 spec runs had an adjacent set of more than half of the suite.
+
+## Tests before a rule changes
+
+Do the tests in this order, in a new session, after the change of the settings. When a test fails, stop and report: the plan then changes.
+
+The transcript of a sub-agent records its model and its reasoning effort in each message. The file is `~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl`. This command counts the models: `grep -o '"model":"[^"]*"' <file> | sort | uniq -c`. The same command with `"effort"` counts the reasoning efforts.
+
+| # | Question | How | The test passes when |
+|---|---|---|---|
+| 1 | Do the review sub-agents stay on Sonnet without FORCE? | Run `/code-review low` and `/code-review high` on a small diff in the session. | Each sub-agent transcript shows `claude-sonnet-5-5`, also for an Explore agent. |
+| 2 | Can a sub-agent run `/code-review`? | Start a `general-purpose` agent that runs `/code-review low` with the Skill tool. | The review returns its result, and finder transcripts exist. |
+| 3 | Does a pass agent run on the model of its definition? | Start a `review-pass-opus` agent with the task of test 2. | The pass agent shows Opus, and its finders show Sonnet. |
+| 4 | Does the `effort` parameter of the Agent tool apply? | Start the agent of test 3 with `effort: xhigh`. | The transcript of the pass agent shows `xhigh`. |
+| 5 | Can a pass agent wait for a spec run? | The agent starts one spec file as a background task and waits for the result. | The agent reports the summary line of the spec run. |
+| 6 | Do the permission prompts reach the user? | The agent runs a command that needs an approval. | The user sees the prompt and can answer it. |
+| 7 | Does an empty context find more? | After a run converges, run one whole-PR pass in a pass agent, at the same HEAD and review level. Repeat on five PRs or more. | The rate is near 40%, not near 6%. |
+
+| 8 | Does the PR monitor report a failed CI job? | Bind a scratch PR of camaleon-cms and one of a plugin repository, each with one spec that fails. | The session gets the event of the failed job, for both repositories. |
+
+Tests 1 to 6 cost little: each uses a small diff. Test 7 costs one pass for each PR. Test 8 costs two CI runs.
+
+Test 1 fails when a review sub-agent names its own model and that model is not Sonnet. The plan then keeps FORCE, and the pass runs as a skill in a sub-agent with `model: inherit`. The docs say that such a skill runs on the model of its parent, also under FORCE. The loop then cannot choose the model of the pass agent: the user chooses it with `/model` before the `/goal`.
+
+## Changes
+
+The changes are four parts, in this order. Each part is a PR of camaleon-cms (decision 7).
+
+### Part 1: the spec-run rule
+
+This part needs no test of this plan, and it changes only Markdown files:
+
+1. Change `AGENTS.md`, "Verify before pushing": remove the whole-suite case of the adjacent set, and give the new rule.
+2. Change `docs/ai/testing.md`, "Which specs to run", and `spec-runs.md` of the skill in the same way.
+
+### Part 2: the pass agents and the triage
+
+This part starts after tests 1 to 6 pass:
+
+1. Make the branch `feature/review-loop-pass-agents` from `master`.
+2. Add the agent definitions under `.claude/agents/`.
+3. Add `scripts/triage.sh` and the table in `setup.md`. Take the values of the table from the 324 runs of the ledgers.
+4. Change `SKILL.md`: the parameters `model` and `reasoning`, the turn of the orchestrator, and the model test of setup.
+5. Change `procedure.md` and `stop.md`: the pass agent runs the pass, and the orchestrator does each stop that pushes. The brief of the pass agent names the ledger, the rule copies and the memory index.
+6. Change `resume.md`: a pass agent that stops without a PASS line leaves a cut-off pass.
+7. Change the ledger scripts, so that `run-state.sh` prints the `triage` line.
+8. Run the checks of `AGENTS.md`, "Verify before pushing".
+9. Run the new loop on one small PR, and compare its ledger with a ledger of the old loop.
+
+### Part 3: the CI reads
+
+This part starts after part 2 and after test 8 passes:
+
+1. Change `setup.md` and `ci.md`: the orchestrator owns the ci read, and `watched` is a value of the `ci` line.
+2. Change `stop.md`: the bind of the PR and the `watched` line. The STOP waits as today when the monitor cannot watch, or when the run has an `adjacent left out` line.
+3. Change `spec-runs.md`: a spec run that leaves out the adjacent specs appends the `adjacent left out` line.
+4. Change `SKILL.md`: the text of the `/goal` accepts ci `watched`.
+5. Change `procedure.md`: the values of the checks field of the PASS line.
+
+### Part 4: the deferred pass
+
+This part starts after part 2:
+
+1. Change `procedure.md`: the deferred pass after a run converges, its table, and its place in the stop rule.
+2. Change the report of the STOP: it lists the rows that the deferred pass left.
+3. Add the deferred pass to the ledger scripts, so that a resumed run does no second deferred pass.
+
+The specs under `spec/skills/review_loop` test the scripts of the skill. A part that changes a script changes its specs too.
+
+## Not in this plan
+
+- **Haiku for simple commands.** The start of a sub-agent costs more tokens than a direct pull, push or file read.
+- **Shared file reads.** Claude Code has no cache for one file. Only a fork reads the cache of its parent, and a fork gets the whole conversation.
+- **A project skill that replaces `/code-review`.** It gives control of the finder model, but the project must then maintain the review recipe.
+- **A change of the model of the orchestrator by the loop.** Only the user can type `/model` and `/effort`.
+
+## Decisions for the user
+
+1. Which PR gets Opus and which PR gets Fable? The triage table above is a draft.
+2. Which paths are on the list of risk paths?
+3. Which facts cause the advice of `max`? The last row of the triage table is a draft.
+4. Does a pass with a small scope, from pass 3 on, use a lower review level?
+5. Do the agent definitions live in the repository or in `~/.claude/agents/`?
+6. Does the loop keep the old mode, a pass in the session, behind a parameter?
+7. Is each part a PR of its own, or do parts 2 to 4 share one PR?
+8. Which DEFERRED rows does the deferred pass apply? The table of the deferred pass is a draft.
+
+Decided on 2026-11-29:
+
+- The stop rule and the scope rule stay as they are.
+- No session runs the whole suite on the developer machine to check a commit. CI is the whole-suite check.
+- A run applies a part of its DEFERRED rows in one deferred pass.
+- No pass waits for CI, and the run ends at the push when the PR monitor watches CI.
+- The STOP waits for CI, as today, when a commit of the run left out its adjacent specs.
+- The orchestrator runs on Fable 5.2 with the reasoning effort `high`. The user sets both. Setup stops the run when the model of the session is not a Fable model.
+- The orchestrator does each stop that pushes. The pass agent pushes nothing.
+
+- The pass agent runs on Opus 5.5 or Fable 5.2, and the review sub-agents run on Sonnet 5.5.
+- The triage advises `max` and does not start it. The orchestrator asks the user with a question, not with a stop.
+- The loop uses no Haiku agent.
+
+## How to go back
+
+Put `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` back in `~/.claude/settings.json`, and revert the PR.
+
+## Sources
+
+- Sub-agents, models and nesting: `https://code.claude.com/docs/en/sub-agents.md`
+- Model and effort settings: `https://code.claude.com/docs/en/model-config.md`
+- The cache of sub-agents: `https://code.claude.com/docs/en/prompt-caching.md`
+- The local `/code-review`: `https://code.claude.com/docs/en/code-review-local.md`
