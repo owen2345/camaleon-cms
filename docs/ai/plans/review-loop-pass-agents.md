@@ -181,6 +181,34 @@ The last row gives an advice, not a value. The section "The `max` level" says ho
 
 Of the last 80 merged PRs, 11 had a `security/` branch, and 23 changed more than 100 lines of code. None changed more than 1,000 lines of code, so that row is for a large refactor.
 
+### The risk paths
+
+A risk path is a file whose change gives the PR Fable. Each repository has a list of its own, in a file of its own. The triage reads only the file of the repository of the PR, and no session loads the other files.
+
+- In the skill, the files are `.claude/skills/review-loop/risk-paths/<repo>.txt`, with one pattern on each line. `scripts/triage.sh` reads the file of `<repo>`.
+- A repository with no file has no risk path. There, only the `security/` prefix of the branch and the size of the PR can give Fable.
+- A PR that adds a file of a security mechanism adds its path to the list of its repository.
+
+The drafts of the lists are in `docs/ai/plans/review-loop-risk-paths/`, one file for each repository. Open only the file of the repository that you need:
+
+| File | Repository | Patterns |
+|---|---|---|
+| `camaleon-cms.md` | Camaleon | 22: the content scan, the uploads, the sign-in, the users and roles |
+| `cama_contact_form.md` | The contact form plugin | 7: the form of a visitor, the form settings |
+| `camaleon_editor.md` | The editor plugin | 5: the script of the editor, the grid templates |
+| `camaleon-cms-seo.md` | The SEO plugin | 2: the options and the meta tags |
+| `camaleon-post-clone.md` | The post clone plugin | 3: the copy of a post, the settings, the hooks |
+| `florsan.md` | A host app | 15: the configuration, the theme files that print the input of a visitor |
+| `camaleon_website.md` | A private host app | 19: the store plugin, the other plugins, the themes, the configuration |
+
+These are the members of the ecosystem that have a CI pipeline and that the loop reviews. Three plugins of another owner have a build workflow too. They have no list, because the loop reviews no PR there.
+
+The Camaleon list comes from a test on the merged PRs. A first list held each path that the security documents name. It matched 57% of the PRs that are not on a `security/` branch, so it gave Fable to most PRs. The list of the draft keeps the 18 patterns that a `security/` PR changes at least two times as often as another PR. The user added four files. The whole list matches 29 of the newest 150 other PRs.
+
+The lists of the members come from their code and from their security commits. A member has too few PRs for the same test.
+
+One member, `camaleon_website`, is a private repository. Its list is in this repository with the other lists (the decision of the user). That file names paths only, and it shows no code.
+
 ### The `max` level
 
 The triage does not start a `max` review by itself. One `max` pass costs 3 to 4 million sub-agent tokens and about 90 minutes. The triage can advise `max`, and the user chooses.
@@ -521,7 +549,7 @@ This part starts after tests 1 to 6 pass:
 
 1. Make the branch `feature/review-loop-pass-agents` from `master`.
 2. Add the agent definitions under `.claude/agents/`.
-3. Add `scripts/triage.sh` and the table in `setup.md`. Take the values of the table from the 324 runs of the ledgers.
+3. Add `scripts/triage.sh`, the table in `setup.md` and the risk-path files of the skill, from the drafts. Take the values of the table from the 324 runs of the ledgers.
 4. Change `SKILL.md`: the parameters `model` and `reasoning`, the turn of the orchestrator, and the model test of setup.
 5. Change `procedure.md` and `stop.md`: the pass agent runs the pass, and the orchestrator does each stop that pushes. The brief of the pass agent names the ledger, the rule copies and the memory index.
 6. Change `resume.md`: a pass agent that stops without a PASS line leaves a cut-off pass.
@@ -579,7 +607,7 @@ The specs under `spec/skills/review_loop` test the scripts of the skill. A part 
 
 ## Decisions for the user
 
-1. Which paths are on the list of risk paths? With the `security/` prefix of a branch, that list decides which PR gets Fable.
+1. Are the drafts of the risk paths right? The files are in `docs/ai/plans/review-loop-risk-paths/`.
 2. Which facts cause the advice of `max`? The last row of the triage table is a draft.
 3. Does a pass with a small scope, from pass 3 on, use a lower review level?
 4. Do the agent definitions live in the repository or in `~/.claude/agents/`?
@@ -592,6 +620,7 @@ The specs under `spec/skills/review_loop` test the scripts of the skill. A part 
 Decided on 2026-11-29:
 
 - The risk of a PR chooses the model of the pass agent. A PR gets Fable for a `security/` branch, a risk path, or more than 1,000 changed lines of code. Each other PR gets Opus.
+- Each repository has its own file of risk paths, and the triage reads only the file of the repository of the PR. The Camaleon list has 22 patterns.
 - The stop rule and the scope rule stay as they are.
 - No session runs the whole suite on the developer machine to check a commit. CI is the whole-suite check.
 - A run applies a part of its DEFERRED rows in one deferred pass. That pass applies each finding of wording, conventions and coverage, except on a polished sentence.
