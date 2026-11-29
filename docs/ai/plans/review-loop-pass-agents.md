@@ -223,6 +223,8 @@ The orchestrator does these steps of a stop that pushes:
 - The bind of the PR to the PR monitor, or the wait for CI.
 - The update of the PR description. The Markdown gate tests the new text.
 - The new rows of the memory entry of the PR.
+- The recommendation, or the briefs of the pending rows.
+- The questions on the briefs, and the fixes of the answers.
 - The report of the run.
 
 The reasons:
@@ -330,7 +332,7 @@ The orchestrator gives the recommendation only when the run has no pending row:
 
 - A pending row waits for the user. It is a DECISION or CONFLICT row with no answer, or a design finding that the deferred pass left. A finding that the check could not confirm is pending too.
 - A skipped row does not wait. It is a REFUTED row, a row on a polished sentence, or a row that the user answered with "leave it".
-- With a pending row, the report of the STOP lists the pending rows and gives no recommendation.
+- With a pending row, the report of the STOP gives no recommendation. It gives a brief for each pending row (see "The briefs of the pending rows").
 
 A quiet run is a run with no correctness fix, no security fix and no altitude fix (the decision of the user). An altitude finding says that a change is at the wrong level of the code. An example is a guard in one caller for a defect of the method that it calls.
 
@@ -368,6 +370,105 @@ The ledgers support the rule. The table shows the run after a quiet run that con
 
 Thus the recommendation to merge accepts a risk. After a quiet run at `xhigh` or `max`, about 1 of 5 later runs still found a defect in code or a spec.
 
+### The briefs of the pending rows
+
+When a run has a pending row, the orchestrator writes a brief for each pending row at the stop (the decision of the user). A brief explains one row, gives the options and recommends one of them. In the ledgers, 133 of 329 runs have a pending row, and most of them have one.
+
+The orchestrator writes the briefs itself, with no sub-agent. The reasons:
+
+- The user asks about a brief and gives the answers in the session of the orchestrator. Thus the orchestrator needs the code of each row in its context.
+- The orchestrator runs on Fable with the reasoning effort `high`.
+- The orchestrator reads the rows of the whole run and the text at HEAD, and it has the memory of the user.
+- The run is over at the stop. A later run reviews in pass agents with an empty context, so the larger context of the orchestrator changes no review.
+
+A brief has these parts:
+
+- The question, in one sentence.
+- The text at HEAD.
+- The reason why the loop did not decide. For a CONFLICT row, the brief gives both sides.
+- Two to four options. Each option gives its gain and its cost.
+- The recommendation and its reason.
+
+The orchestrator puts the briefs in the report of the STOP, and in a file next to the ledger. A session wrote such briefs for one earlier PR, when the user asked for them. This plan takes their format.
+
+#### When a brief recommends to leave the code as it is
+
+"Leave it" is an option as any other option. A brief recommends it only when the change costs more than it gives, and the brief names that cost.
+
+These reasons count:
+
+- The change breaks a contract that a plugin or a theme uses.
+- The change guards against an action that a trusted role is permitted to do.
+- The change adds more risk than the defect has.
+
+These reasons do not count: the effort of the fix, the number of passes, and the end of the run.
+
+For a correctness or security defect that the check confirmed, "leave it" needs one of two reasons. The defect gives no wrong outcome, or the fix does more harm than the defect.
+
+When two options are equal, the brief says so and recommends none.
+
+A brief that recommends "leave it" also names the place of its record in the repository: a comment, a requirement or an upgrade note. A later run then finds the decision there and does not raise the finding again.
+
+#### A finding against the design of the PR
+
+The design of the PR is no reason to leave the code as it is. A finding can show a better design. The brief of such a row compares the two designs:
+
+- It gives the design of the PR and its reason, from the PR description and the `design.md` of the OpenSpec change.
+- It gives the design that the finding proposes.
+- It compares the cases that each design handles, the defects that each design leaves, and the cost of the change in code, specs and documents.
+- It recommends the better design. When that is the design of the finding, the brief says that the change alters the design of the PR. It also says if the change fits this PR or needs a PR of its own.
+
+The loop does not change the design by itself: a pass gives such a finding a DECISION verdict, as today. Such a row is `important`, so its brief comes first.
+
+#### Order
+
+- The briefs of the `important` rows come first.
+- Rows that ask the same question share one brief.
+- Each pending row gets a brief with all its parts. A run has no limit of briefs (the decision of the user).
+
+In the ledgers, 109 of 135 runs with a pending row have five rows or fewer. Only 15 runs, of three PRs, have more than ten.
+
+#### The answers of the user
+
+The orchestrator asks the user about each brief, and it applies the answers in the same run (the decision of the user). The steps:
+
+1. The run reaches its stop with a pending row. The orchestrator pushes the commits of the run first. Thus CI starts, and the PR shows the fixes while the user decides.
+2. The orchestrator gives the briefs, and asks one question for each brief. The options of the brief are the answers, with the recommended option first. Each question also has the answer "decide later", and the user can type another answer.
+3. For each answer, the orchestrator makes the change, runs the checks and commits, as for any fix of a pass. For the answer "leave it", it commits the record of the decision.
+4. One pass agent reviews the commits of the answers. The stop rule then decides if the run needs more passes.
+5. The orchestrator pushes again. When no row is pending now, it gives the recommendation.
+
+The orchestrator applies the answers itself. It wrote the brief, so the code is in its context. It also has the answer of the user with each detail that the user added. A sub-agent gets only a written copy of that answer.
+
+The orchestrator does not review its own fixes. A pass agent with an empty context reviews them, as it reviews each other fix.
+
+These rules apply:
+
+- A row with the answer "decide later" stays pending. When each row stays pending, the run ends as today.
+- A question waits for the user. Thus a run with a pending row waits at its questions.
+- An applied answer is a fix. A correctness, security or altitude fix makes the run not quiet. Thus a large answer gives the recommendation of a run that is not quiet.
+- The passes after the answers count for the limit of 8 passes.
+- A run with answers has two CI runs.
+
+Today the `decision` parameter says which row stops the run. In this plan it says when the orchestrator asks:
+
+| Value | The orchestrator asks |
+|---|---|
+| `stop` | After the pass that gave a DECISION or CONFLICT row |
+| `important` | After the pass, for a row that counts as `important` today. At the stop, for each other row. |
+| absent | At the stop |
+
+#### A change that needs a PR of its own
+
+A brief can have the option that the change gets a PR of its own. The question then has that answer. For that answer, the orchestrator makes a task card with the tool of the desktop app:
+
+- The user starts the task with a click on the card. Nothing starts before that click.
+- The card holds the brief of the task: the finding, the design that the user chose, the files, and the result that ends the task. The new session starts with an empty context, so the card must hold all of it.
+- The card has these defaults (the decision of the user): no worktree, the model Opus 5.5 and the reasoning effort `high`. The app permits a model and a reasoning effort that are not above those of the orchestrator.
+- The row is then decided for this PR, and it is no pending row. The ledger records the answer and the name of the task.
+
+With no worktree, the new session works in the checkout of the loop, and it makes its branch from `master` there. That changes the branch of the checkout, and the checkout test of a run then fails. Thus the brief of the card says that the task starts after the run ends.
+
 ## Tests before a rule changes
 
 Do the tests in this order, in a new session, after the change of the settings. When a test fails, stop and report: the plan then changes.
@@ -386,7 +487,10 @@ The transcript of a sub-agent records its model and its reasoning effort in each
 
 | 8 | Does the PR monitor report a failed CI job? | Bind a scratch PR of camaleon-cms and one of a plugin repository, each with one spec that fails. | The session gets the event of the failed job, for both repositories. |
 
-Tests 1 to 6 cost little: each uses a small diff. Test 7 costs one pass for each PR. Test 8 costs two CI runs.
+| 9 | Does a question of the orchestrator wait for the answer in a turn of a `/goal`? | In a turn of a `/goal`, ask one question with two answers. | The turn continues with the answer of the user. |
+| 10 | Can the orchestrator make task cards in a turn of a `/goal`? | Make four cards in one turn, each with no worktree, Opus 5.5 and the reasoning effort `high`. | Four cards show. A task that starts from a card has that checkout, that model and that reasoning effort. |
+
+Tests 1 to 6 cost little: each uses a small diff. Test 7 costs one pass for each PR. Test 8 costs two CI runs. Tests 9 and 10 cost little.
 
 Test 1 fails when a review sub-agent names its own model and that model is not Sonnet. The plan then keeps FORCE, and the pass runs as a skill in a sub-agent with `model: inherit`. The docs say that such a skill runs on the model of its parent, also under FORCE. The loop then cannot choose the model of the pass agent: the user chooses it with `/model` before the `/goal`.
 
@@ -443,13 +547,16 @@ This part starts after the `usage` lines of three runs of part 2 show how a find
 2. When `-W` uses fewer tokens, add the file of the diff drivers to the skill, and change the diff command and the brief in `procedure.md`.
 3. When it does not, record the numbers in this plan and stop this part.
 
-### Part 6: the recommendation
+### Part 6: the recommendation, the briefs and the answers
 
-This part starts after parts 3 and 4:
+This part starts after parts 3 and 4, and after tests 9 and 10 pass:
 
 1. Change `stop.md`: the recommendation, its conditions and the `/goal` line of another run.
 2. Change the report of the STOP in `procedure.md`: it gives the recommendation, or the pending rows.
 3. Add the `recommend` line to the ledger scripts.
+4. Change `stop.md`: the briefs of the pending rows, with their parts, their rules and their order.
+5. Change `stop.md` and `procedure.md`: the questions, the fixes of the answers, the pass that reviews them and the task card.
+6. Change `SKILL.md`: the `decision` parameter says when the orchestrator asks.
 
 The specs under `spec/skills/review_loop` test the scripts of the skill. A part that changes a script changes its specs too.
 
@@ -472,7 +579,6 @@ The specs under `spec/skills/review_loop` test the scripts of the skill. A part 
 8. Does the deferred pass apply a finding of reuse, simplification or efficiency? That row of its table is a draft.
 9. What does the loop recommend after a run that is not quiet? A draft: below `xhigh`, run again at the next review level. At `xhigh` or `max`, run again at the same level.
 10. Is `high` the merge level of a PR with only Markdown and OpenSpec files? With `xhigh` for each PR, such a PR needs three runs.
-
 Decided on 2026-11-29:
 
 - The stop rule and the scope rule stay as they are.
@@ -481,6 +587,10 @@ Decided on 2026-11-29:
 - A dangling pointer and a missing case are correctness defects, not wording.
 - The orchestrator ends a run with a recommendation, only when no row is pending. A quiet run has no correctness fix, no security fix and no altitude fix. A quiet run at `medium` or `high` gives another run at the next review level. A quiet run at `xhigh` or `max` gives the merge.
 - The recommendation is the merge only when the deferred pass left nothing but rows on polished sentences.
+- The orchestrator writes a brief for each pending row at the stop, with options and a recommendation. No sub-agent writes the briefs.
+- A brief recommends "leave it" only when the change costs more than it gives. The design of the PR is no reason by itself: the brief compares the two designs.
+- The orchestrator asks the user about each brief and applies the answers in the same run. A pass agent with an empty context reviews those fixes.
+- For a change that needs a PR of its own, the orchestrator makes a task card: no worktree, Opus 5.5 and the reasoning effort `high`.
 - No pass waits for CI, and the run ends at the push when the PR monitor watches CI.
 - The STOP waits for CI, as today, when a commit of the run left out its adjacent specs.
 - The orchestrator runs on Fable 5.2 with the reasoning effort `high`. The user sets both. Setup stops the run when the model of the session is not a Fable model.
