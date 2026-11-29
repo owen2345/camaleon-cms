@@ -11,7 +11,8 @@ RSpec.describe 'Media content in the text editor of a post', :js do
       '<script>window.top.camaMediaRan = 2;</script>' \
       '<span style="color:red">b</span>'
   end
-  # The video element of media_content, as the filter writes it.
+  # The content that the editor returns for a paragraph and a video element with media_content, when
+  # the filter is on.
   let(:filtered_video) do
     '<p>a</p>' \
       "\n<p><video controls=\"controls\" width=\"300\" height=\"150\"><source src=\"a.mp4\" />" \
