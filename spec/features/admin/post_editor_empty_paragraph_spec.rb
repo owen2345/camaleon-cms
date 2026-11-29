@@ -21,14 +21,15 @@ RSpec.describe 'Empty paragraphs in the text editor of a post', :js do
   end
 
   # Creates the content editor again, with the script element in its valid elements. With
-  # media: false, the editor has no media plugin.
-  def open_editor_that_keeps_scripts(media: true)
+  # media: false, the editor has no media plugin. With media_filter: true, the media plugin
+  # filters the content of a media element.
+  def open_editor_that_keeps_scripts(media: true, media_filter: false)
     admin_sign_in
     visit "#{cama_root_relative_path}/admin/post_type/#{post_type_id}/posts/new"
     wait_for_content_editor
     page.execute_script(<<~JS)
       tinymce.get('post_content').remove();
-      var settings = cama_get_tinymce_settings({ selector: '#post_content' });
+      var settings = cama_get_tinymce_settings({ selector: '#post_content', media_filter_html: #{media_filter} });
       settings.extended_valid_elements += ',script[*]';
       if (!#{media}) settings.plugins = settings.plugins.replace(/\\bmedia\\b/, '');
       tinymce.init(settings);
@@ -100,6 +101,15 @@ RSpec.describe 'Empty paragraphs in the text editor of a post', :js do
 
     expect(round_trip('<p>a</p><video controls><p></p><P></P></video>'))
       .to eq("<p>a</p>\n<p><video controls=\"controls\" width=\"300\" height=\"150\"><p></p><P></P></video></p>")
+  end
+
+  # The filter of the media plugin writes the content of a media element again, so the case of a tag
+  # can change.
+  it 'keeps an empty paragraph in the content of a media element that the filter writes again' do
+    open_editor_that_keeps_scripts(media_filter: true)
+
+    expect(round_trip('<p>a</p><video controls><p></p><P></P></video>'))
+      .to eq("<p>a</p>\n<p><video controls=\"controls\" width=\"300\" height=\"150\"><p></p><p></p></video></p>")
   end
 
   it 'writes an empty paragraph with no attributes as a line break' do

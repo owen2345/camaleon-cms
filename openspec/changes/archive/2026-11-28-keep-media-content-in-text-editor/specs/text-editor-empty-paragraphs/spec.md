@@ -43,3 +43,17 @@ a selection.
 
 - **WHEN** a selection holds a script with `<p></p>` in its text, and an empty paragraph
 - **THEN** the content of the selection holds the script with its text unchanged, and a `<br />`
+
+## ADDED Requirements
+
+### Requirement: The filter of the media plugin keeps an empty paragraph in media content
+
+With the media plugin and `media_filter_html: true`, an empty paragraph in the content of an
+`iframe`, `video`, `audio` or `object` element SHALL stay `<p></p>`. The filter writes this
+content again, for example `<P></P>` as `<p></p>`.
+
+#### Scenario: An empty paragraph in the content of a media element with the filter on
+
+- **WHEN** a page gives `media_filter_html: true`, and the content holds
+  `<video controls><p></p><P></P></video>`
+- **THEN** the editor returns the `video` element with `<p></p><p></p>` in its content
