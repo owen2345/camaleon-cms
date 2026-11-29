@@ -397,8 +397,8 @@ Changes that look free from inside this repository and are not:
   repository gives its own value. The editors of `cama_subscriber`, `camaleon-ecommerce`,
   `cama-ecommerce-theme`, `camaleon-cms-efashion`, the `sky` and `e_shop` themes of
   `camaleon_website` and the grid editor of `camaleon_editor` get the new default. The settings
-  handler of `cama_tinymce_template` changes only `templates` and `content_style`. The open
-  `camaleon_editor` PR #30 puts back a protected part in the `data-mce-html` attribute of a media
+  handler of `cama_tinymce_template` changes only `templates` and `content_style`. The
+  merged `camaleon_editor` PR #30 (not yet released) puts back a protected part in the `data-mce-html` attribute of a media
   placeholder. With the filter off, that part comes back as it was written, also in an attribute
   value of the media content.
 - **The `CamaleonCms::MultipartEncodingGuard` middleware** (#1319) changes no surveyed consumer. It
