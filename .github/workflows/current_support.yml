@@ -23,7 +23,7 @@ jobs:
         uses: nanasess/setup-chromedriver@v3
 
       - name: Setup Ruby and install gems
-        uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f
         with:
           bundler-cache: true
           ruby-version: ${{ matrix.ruby }}
