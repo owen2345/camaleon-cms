@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Docs:** A plan in `docs/ai/plans/review-loop-pass-agents.md` proposes that each pass of the `review-loop` skill runs in a sub-agent. The plan is a draft for discussion. No behavior change. [#1377](https://github.com/owen2345/camaleon-cms/pull/1377).
+
 - **Docs:** The ecosystem note on the media filter now records the check of `camaleon_editor` PR #30 with the filter off. No behavior change. [#1376](https://github.com/owen2345/camaleon-cms/pull/1376).
 
 - **Bug fix:** The text editors no longer filter the content of a `video`, `audio`, `iframe` or `object` element. Before, the editor removed `script`, `noscript` and `svg` tags and `on*` attributes there, and wrote `style` values and tag names again. [#1375](https://github.com/owen2345/camaleon-cms/pull/1375).
