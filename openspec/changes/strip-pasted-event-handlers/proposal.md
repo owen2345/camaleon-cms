@@ -1,0 +1,43 @@
+# Remove event handlers and scripts from pasted markup
+
+## Why
+
+The TinyMCE text editors of Camaleon give all attributes to the `i`, `div`, `p`, `li`, `a`, `ol`,
+`ul` and `span` elements (`extended_valid_elements` in `cama_get_tinymce_settings`). A paste thus
+keeps the `on*` attributes of these elements. A page can put any markup on the clipboard in its copy
+handler, and a browser copies the `on*` attributes of a selection. The document of the editor has
+the origin of the admin page, so a pasted handler runs there with the rights of the user when the
+mouse moves over the pasted text. An admin save also stores the handler, and the page shows it.
+
+The author did not write this markup and does not see it. The remedy rule of
+`docs/security/permissions.md` keeps the content that an author writes. It does not apply to markup
+from another page.
+
+## What Changes
+
+- At each paste, the text editors remove each `on*` attribute, each `script` element, each comment,
+  CDATA section and processing instruction, and each attribute whose name starts with `data-mce-`
+  from the pasted markup.
+- The filter reads the content of a `video`, `audio` and `object` element as markup, as a browser
+  does.
+- Content that the author writes in the editor, in the source view or in another way is not
+  changed.
+- A paste from the same editor also loses its `on*` attributes.
+- A paste with nothing to remove is not changed.
+
+## Capabilities
+
+### New Capabilities
+
+- `text-editor-paste-filter`: a text editor removes from pasted markup what could run a script.
+
+## Impact
+
+- `cama_get_tinymce_settings` in `app/assets/javascripts/camaleon_cms/admin/_data.js` holds the
+  filter, in its `setup`. Each text editor that takes these settings gets it: the post content, the
+  `editor` custom fields, and the surveyed editors of plugins and themes (`docs/ai/ecosystem.md`).
+  A page that gives its own `setup` replaces the setup of Camaleon and does not get it.
+- The save scan does not change.
+- The spec is `spec/features/admin/text_editor_paste_handlers_spec.rb`.
+- The 2.9.5 upgrade guide, `docs/ai/ecosystem.md` and `docs/security/permissions.md` describe the
+  change.
