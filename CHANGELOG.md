@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Security fix:** A paste into a text editor now loses its `on*` attributes, scripts, comments and `data-mce-` attributes. Before, a pasted event handler stayed and ran in the editor. Content that an author writes does not change. [#1381](https://github.com/owen2345/camaleon-cms/pull/1381)
+  - [Upgrade notes](docs/upgrading-to-2.9.5.md#a-paste-loses-its-event-handlers-and-scripts).
+
 - **Docs:** The ecosystem note on the media filter now records the check of `camaleon_editor` PR #30 with the filter off. No behavior change. [#1376](https://github.com/owen2345/camaleon-cms/pull/1376).
 
 - **Bug fix:** The text editors no longer filter the content of a `video`, `audio`, `iframe` or `object` element. Before, the editor removed `script`, `noscript` and `svg` tags and `on*` attributes there, and wrote `style` values and tag names again. [#1375](https://github.com/owen2345/camaleon-cms/pull/1375).
