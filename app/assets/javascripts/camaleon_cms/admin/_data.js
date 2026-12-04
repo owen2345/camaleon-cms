@@ -74,6 +74,52 @@ function cama_get_tinymce_settings(settings){
                 e.content = e.content.split('<p' + paragraph_mark_text + '></p>').join('<br />').split(paragraph_mark_text).join('');
             });
 
+            // A paste brings markup from another page. A page can put any markup on the clipboard,
+            // and a browser copies the on* attributes of a selection. The settings above give all
+            // attributes to some elements, so a pasted handler stayed. It ran in the document of the
+            // editor, which has the origin of the admin page, and an admin save stored it. The author
+            // did not write this markup and does not see it. For this reason, a paste loses:
+            // - each on* attribute, and each script element (a page can keep scripts);
+            // - each comment, CDATA section and processing instruction. The editor reads such a node
+            //   to its end, and a browser can end it at the first ">" ("<!--->") and read markup after it;
+            // - each attribute whose name starts with "data-mce-". The editor writes such an attribute
+            //   back under another name: the media plugin writes data-mce-p-onerror as onerror.
+            // Content that the author writes, also in the source view, does not change (the remedy
+            // rule in docs/security/permissions.md).
+            // - The listener is added at PreInit, after the plugins add theirs. The filters of the
+            //   paste plugin and the paste_preprocess setting of the page thus run first. In a WebKit
+            //   browser, the paste plugin removes style attributes from tags, which can make an on*
+            //   name from one that spelled none. At PastePostProcess, the markup is already in the
+            //   document of the editor.
+            // - The markup is parsed with a new schema and no validation. The media plugin makes the
+            //   content of video, audio and object raw text in the schema of the editor, but a browser
+            //   reads it as markup. The insert of the editor validates the markup later.
+            // - A paste with nothing to remove is not changed.
+            editor.on('PreInit', function () {
+                editor.on('PastePreProcess', function (e) {
+                    var schema = new tinymce.html.Schema(editor.settings);
+                    var root = new tinymce.html.DomParser({ validate: false }, schema).parse(e.content, { forced_root_block: false, isRootContent: true });
+                    var removed = [], changed = false;
+                    for (var node = root.firstChild; node; node = node.walk()) {
+                        if (node.name === 'script' || node.type === 4 || node.type === 7 || node.type === 8) {
+                            removed.push(node);
+                        } else if (node.type === 1 && node.attributes) {
+                            for (var i = node.attributes.length - 1; i >= 0; i--) {
+                                var name = node.attributes[i].name;
+                                if (/^(on|data-mce-)/i.test(name)) {
+                                    node.attr(name, null);
+                                    changed = true;
+                                }
+                            }
+                        }
+                    }
+                    if (!changed && removed.length === 0) return;
+                    // Collect first: remove() unlinks a node, and a walk from an unlinked node stops.
+                    for (var j = 0; j < removed.length; j++) removed[j].remove();
+                    e.content = new tinymce.html.Serializer({ validate: false }, schema).serialize(root);
+                });
+            });
+
             editor.addMenuItem('append_line', {
                 text: 'New line at the end',
                 context: 'insert',
