@@ -1690,9 +1690,9 @@ Now each paste loses each `on*` attribute, each `script` element, each comment, 
 processing instruction, and each attribute whose name starts with `data-mce-`. It also loses each
 `srcdoc` attribute, and each URL attribute, such as `href`, `src` or `action`, that holds a
 `javascript:`, `vbscript:` or `mhtml:` URL, and each `to`, `from`, `by` or `values` attribute
-with such a URL, which an SVG animation puts into a link. This also applies to
-the content of a `video`, `audio` or `object` element in the paste, and to a paste from the same
-editor. Content that an author writes in the editor or in its source view does not change.
+with such a URL, which an SVG animation puts into a link. This also applies to the content of a
+`video`, `audio` or `object` element in the paste, and to a paste from the same editor. Content
+that an author writes in the editor or in its source view does not change.
 
 The filter is in the `setup` of `cama_get_tinymce_settings`. A page that gives its own `setup`
 replaces it, and its editor does not get the filter.
