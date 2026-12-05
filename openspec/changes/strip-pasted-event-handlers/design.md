@@ -50,8 +50,7 @@ text holds `<`.
   another name. For example, the media plugin writes `data-mce-p-onerror` of a placeholder as
   `onerror` of the media element. The serializer of the editor removes some of these attributes,
   such as `data-mce-href`. A copy from the editor can hold another `data-mce-` attribute, and a
-  paste then loses that attribute. Examples are an attribute that the author wrote, and
-  `data-mce-fragment`, which the editor can leave on a pasted media element.
+  paste then loses that attribute. An example is an attribute that the author wrote.
 - Each `srcdoc` attribute. Its document has the origin of the page, and runs its scripts.
 - Each URL attribute with a script URL: `src`, `href`, `data`, `background`, `formaction`,
   `poster`, `xlink:href` and `action`. A script URL starts with `javascript:`, `vbscript:` or
@@ -98,3 +97,6 @@ The filter writes the markup again only when it removes something or when the pa
   removes these elements from a paste outside that content. A stylesheet of another host then
   applies to the whole page that shows the content. The filter does not remove them (intended):
   they run no script.
+- After a paste of a media element next to other markup, the saved content can hold
+  `data-mce-fragment="1"` on that element. TinyMCE adds this attribute after the filter, and it
+  does so without the filter too. The design keeps this (intended): the attribute runs nothing.
