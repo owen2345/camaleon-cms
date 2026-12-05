@@ -32,6 +32,11 @@ and of the page.
   or a media placeholder with a `data-mce-p-onerror` attribute
 - **THEN** the content holds no `on*` attribute
 
+#### Scenario: A paste with a script URL in a data-mce-href attribute
+
+- **WHEN** the author pastes an `a` element whose `data-mce-href` attribute holds a script URL
+- **THEN** the content holds no script URL
+
 #### Scenario: A paste with a media end tag in an attribute value or in raw text
 
 - **WHEN** the author pastes a `video`, an `audio` or an `object` element with its end tag in its

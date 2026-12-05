@@ -216,6 +216,8 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       '<p>pasted</p><object data="x.swf"><button formaction="javascript:x">go</button>' \
       '<video poster="javascript:x"></video><table background="javascript:x"></table>' \
       '<svg><a xlink:href="javascript:x"><text>x</text></a></svg></object>',
+      # The editor writes a data-mce-href attribute back as href, with no check of its URL.
+      '<p>pasted <a href="/x" data-mce-href="javascript:window.top.camaPasteRan = 27">x</a></p>',
       # An SVG animation puts its to, from, by or values into the href of the link.
       '<p>pasted</p><object data="x.swf"><svg><a><set attributeName="href" to="javascript:x"/>' \
       '<animate attributeName="href" values="/x;javascript:x" from="javascript:x" by="javascript:x"/>' \
