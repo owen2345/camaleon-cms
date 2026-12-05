@@ -5,7 +5,7 @@
 # all attributes to some elements (div, p, span, a and others), so a pasted on* attribute stayed in
 # the content. Its handler ran in the document of the editor, which has the origin of the admin
 # page, when the mouse moved over the pasted text. An admin save also stored it, and the page showed
-# it. The editor runs in the browser, so a request spec cannot show this; this spec pastes into the
+# it. The editor runs in the browser, so a request spec cannot show this. This spec pastes into the
 # editor of a post.
 RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   let(:post_type_id) { CamaleonCms::Site.first.post_types.where(slug: :post).pick(:id) }
@@ -202,7 +202,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # The editor removes a script URL from an attribute, but not from media content, which it reads as
   # text, and not from the action attribute of a form. It keeps a srcdoc attribute in media content.
   # A srcdoc document has the origin of the page. The browser removes white space and control
-  # characters from a URL, and the editor decodes %-escapes; the filter reads a URL the same way.
+  # characters from a URL, and the editor decodes %-escapes. The filter reads a URL the same way.
   it 'takes script URLs and srcdoc attributes out of pasted markup' do
     open_editor
     markups = [
