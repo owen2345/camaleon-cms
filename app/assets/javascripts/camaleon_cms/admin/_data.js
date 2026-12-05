@@ -79,13 +79,13 @@ function cama_get_tinymce_settings(settings){
             // attributes to some elements, so a pasted handler stayed. It ran in the document of the
             // editor, which has the origin of the admin page, and an admin save stored it. The author
             // did not write this markup and does not see it. For this reason, a paste loses:
-            // - each on* attribute, and each script element (a page can keep scripts);
+            // - each on* attribute, and each script element (a page can keep scripts).
             // - each comment, CDATA section and processing instruction. The editor reads such a node
-            //   to its end, and a browser can end it at the first ">" ("<!--->") and read markup after it;
+            //   to its end, and a browser can end it at the first ">" ("<!--->") and read markup after it.
             // - each attribute whose name starts with "data-mce-". The editor writes such an attribute
-            //   back under another name: the media plugin writes data-mce-p-onerror as onerror;
+            //   back under another name: the media plugin writes data-mce-p-onerror as onerror.
             // - each srcdoc attribute, and each script URL in a URL attribute or in the to, from, by
-            //   or values attribute of an SVG animation, which puts its value into href;
+            //   or values attribute of an SVG animation, which puts its value into href.
             // - each base element, and each meta element with a refresh. The page that shows the
             //   content resolves its relative URLs, also the src of a script, against the base. A
             //   refresh sends the visitor to another page. The editor keeps both in media content.
