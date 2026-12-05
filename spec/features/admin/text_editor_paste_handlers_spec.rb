@@ -346,6 +346,25 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(page.evaluate_script('window.camaPasteAfter')).to include('class="a"', '<br />')
   end
 
+  # The filter writes a paste with a video element again only in an editor with the media plugin,
+  # which makes the content of that element raw text.
+  it 'does not change a paste with a video element in an editor without the media plugin' do
+    open_editor
+    start_editor_again(<<~JS)
+      settings.plugins = settings.plugins.replace(' media', '');
+      settings.paste_preprocess = function (plugin, args) { window.camaPasteBefore = args.content; };
+      settings.init_instance_callback = function (editor) {
+        editor.on('PastePreProcess', function (e) { window.camaPasteAfter = e.content; });
+      };
+    JS
+
+    paste('<p class=a>pasted <b>x</b><br></p><video controls></video>')
+
+    expect(page.evaluate_script("'media' in tinymce.get('post_content').plugins")).to be(false)
+    expect(page.evaluate_script('window.camaPasteBefore')).to include('class=a', '<video')
+    expect(page.evaluate_script('window.camaPasteAfter')).to eq(page.evaluate_script('window.camaPasteBefore'))
+  end
+
   # The paste filter reads only pasted markup (the remedy rule of docs/security/permissions.md).
   # The editor keeps the on* attributes that the author writes on the elements that get all
   # attributes.

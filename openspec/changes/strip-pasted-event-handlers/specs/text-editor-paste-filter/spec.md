@@ -195,6 +195,13 @@ the paste was.
   element
 - **THEN** the filter writes the markup again, with quotes around the attribute value
 
+#### Scenario: A paste with a media element in an editor without the media plugin
+
+- **WHEN** the editor does not have the media plugin
+- **AND** the author pastes a `p` element with an attribute value without quotes, and a `video`
+  element
+- **THEN** the markup after the filter is the same as the markup before the filter
+
 ### Requirement: A text editor keeps the on* attributes of content that is not pasted
 
 This requirement applies to each TinyMCE text editor with the settings of
