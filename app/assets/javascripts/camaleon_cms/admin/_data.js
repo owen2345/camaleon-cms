@@ -148,7 +148,7 @@ function cama_get_tinymce_settings(settings){
                         }
                         return false;
                     };
-                    // A placeholder of the media plugin holds the attributes of its media element in
+                    // A placeholder of the media plugin holds most attributes of its media element in
                     // data-mce-p- attributes, and the content in data-mce-html. The markup of the
                     // element is parsed again, so the walk below reads all of it.
                     var placeholders = [];
