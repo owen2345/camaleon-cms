@@ -404,9 +404,10 @@ Changes that look free from inside this repository and are not:
 - **Removing event handlers and scripts from pasted markup** changes no surveyed consumer on its
   default branch. The filter is in the `setup` of `cama_get_tinymce_settings`, and no surveyed caller
   gives its own `setup`. `camaleon_editor` removes pasted scripts in its own `PastePreProcess`
-  listener, which runs before the filter of Camaleon. That listener reads the content of a `video`,
-  `audio` or `object` element as text, so it keeps a script there. The filter of Camaleon then
-  removes that script.
+  listener, which runs after the filter of Camaleon. TinyMCE runs the `setup` before the `AddEditor`
+  event, where `camaleon_editor` adds its listener. The filter of Camaleon removes each pasted
+  `script` element, also in the content of a `video`, `audio` or `object` element. The listener of
+  `camaleon_editor` then finds no `script` element.
 - **The `CamaleonCms::MultipartEncodingGuard` middleware** (#1319) changes no surveyed consumer. It
   goes directly after `ActionDispatch::Executor` in the stack of each host. It answers a multipart
   request with a 400 when the param parser of Rack raises an encoding error. No surveyed consumer
