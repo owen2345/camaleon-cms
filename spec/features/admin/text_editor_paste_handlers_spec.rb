@@ -117,6 +117,19 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(handler_ran).to be_nil
   end
 
+  # A browser uses the first of two attributes with the same name. The filter removes each of them.
+  it 'takes each copy of a repeated attribute out of pasted markup' do
+    open_editor
+
+    content = paste('<p>pasted</p><div onmouseover="window.top.camaPasteRan = 18" onmouseover="x">div</div>' \
+                    '<object data="x.swf"><a href="javascript:window.top.camaPasteRan = 19" href="/x">x</a></object>')
+    hover_and_click_everything
+
+    expect(content).to include('written', 'pasted', 'div')
+    expect(content).not_to match(/\son[a-z]|script:/i)
+    expect(handler_ran).to be_nil
+  end
+
   # The editor removes a script URL from an attribute, but not from media content, which it reads as
   # text, and not from the action attribute of a form. It keeps a srcdoc attribute in media content.
   # A srcdoc document has the origin of the page. The browser removes white space and control
