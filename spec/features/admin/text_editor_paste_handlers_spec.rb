@@ -2,8 +2,8 @@
 
 # A paste brings markup from another page. A page can put any markup on the clipboard in its copy
 # handler, and a browser copies the on* attributes of a selection. The text editors of Camaleon give
-# all attributes to some elements (div, p, span, a and others), so a pasted on* attribute stayed in
-# the content. Its handler ran in the document of the editor, which has the origin of the admin
+# all attributes to some elements (div, p, span, a and others). A pasted on* attribute thus stayed
+# in the content. Its handler ran in the document of the editor, which has the origin of the admin
 # page, when the mouse moved over the pasted text. An admin save also stored it, and the page showed
 # it. The editor runs in the browser, so a request spec cannot show this. This spec pastes into the
 # editor of a post.
@@ -106,9 +106,9 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
   # The media plugin reads the content of a video, an audio and an object element as text, but a
   # browser reads it as markup. A comment, a CDATA section and a processing instruction can hide
-  # markup from the editor: the editor reads it to its end, and a browser can end it at the first
-  # ">". An attribute whose name starts with data-mce- is written back under another name: the media
-  # plugin writes data-mce-p-onerror as onerror.
+  # markup from the editor. The editor reads such a node to its end, and a browser can end it at the
+  # first ">". An attribute whose name starts with data-mce- is written back under another name: the
+  # media plugin writes data-mce-p-onerror as onerror.
   it 'takes the on* attributes out of media content, and out of markup that the editor reads as text' do
     open_editor
     handler = 'onerror="window.top.camaPasteRan = 5"'
@@ -133,9 +133,9 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   end
 
   # The editor reads the content of a video, an audio and an object element as raw text. That text
-  # ends at the first end tag of the element, also one in an attribute value or in the raw text of an
-  # iframe or a style element. The markup after that end tag is then live in the editor, but a browser
-  # reads it inside the element.
+  # ends at the first end tag of the element. That end tag can also be in an attribute value, or in
+  # the raw text of an iframe or a style element. The markup after that end tag is then live in the
+  # editor, but a browser reads it inside the element.
   it 'takes the on* attributes out of markup after a media end tag in an attribute or in raw text' do
     open_editor
     markups = [
@@ -199,8 +199,9 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(handler_ran).to be_nil
   end
 
-  # The editor removes a script URL from an attribute, but not from media content, which it reads as
-  # text, and not from the action attribute of a form. It keeps a srcdoc attribute in media content.
+  # The editor removes a script URL from an attribute. It does not remove one from media content,
+  # which it reads as text, or from the action attribute of a form. It keeps a srcdoc attribute in
+  # media content.
   # A srcdoc document has the origin of the page. The browser removes white space and control
   # characters from a URL, and the editor decodes %-escapes. The filter reads a URL the same way.
   it 'takes script URLs and srcdoc attributes out of pasted markup' do
@@ -362,9 +363,9 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(content).to include('onmouseover="window.top.camaPasteRan = 1"', 'onclick="window.top.camaPasteRan = 4"')
   end
 
-  # A real copy from a page and a real paste, through the clipboard of the browser, and a real move
-  # of the mouse over the pasted text. The page has no copy handler: the browser writes the selection
-  # with its on* attributes.
+  # This example makes a real copy from a page and a real paste, through the clipboard of the
+  # browser. Then it moves the mouse over the pasted text. The page has no copy handler: the browser
+  # writes the selection with its on* attributes.
   it 'runs no handler of a selection copied from a page and pasted through the clipboard' do
     open_editor
     page.execute_script(<<~JS)

@@ -84,8 +84,9 @@ function cama_get_tinymce_settings(settings){
             //   to its end, and a browser can end it at the first ">" ("<!--->") and read markup after it.
             // - each attribute whose name starts with "data-mce-". The editor writes such an attribute
             //   back under another name: the media plugin writes data-mce-p-onerror as onerror.
-            // - each srcdoc attribute, and each script URL in a URL attribute or in the to, from, by
-            //   or values attribute of an SVG animation, which puts its value into href.
+            // - each srcdoc attribute, and each script URL in a URL attribute. A paste also loses a
+            //   script URL in the to, from, by or values attribute of an SVG animation, which puts its
+            //   value into href.
             // - each base element, and each meta element with a refresh. The page that shows the
             //   content resolves its relative URLs, also the src of a script, against the base. A
             //   refresh sends the visitor to another page. The editor keeps both in media content.
@@ -97,21 +98,22 @@ function cama_get_tinymce_settings(settings){
             //   name from one that spelled none. At PastePostProcess, the markup is already in the
             //   document of the editor.
             // - The markup is parsed with a new schema and no validation. The media plugin makes the
-            //   content of video, audio and object raw text in the schema of the editor, but a browser
-            //   reads it as markup. The insert of the editor validates the markup later.
-            // - The schema of the editor ends that raw text at the first end tag of its element, also
-            //   one in an attribute value or in the raw text of an iframe or a style element, and reads
-            //   the markup after it as markup. So a paste with such an element is written again, which
-            //   escapes "<" in text and attribute values. With a PastePostProcess listener of a page,
-            //   the paste plugin reads the markup back from the DOM, and an old browser writes "<" in
-            //   an attribute value as it is. The filter does not guard against that (intended).
+            //   content of video, audio and object raw text in the schema of the editor. A browser
+            //   reads that content as markup. The insert of the editor validates the markup later.
+            // - The schema of the editor ends that raw text at the first end tag of its element. That
+            //   end tag can also be in an attribute value, or in the raw text of an iframe or a style
+            //   element. The editor reads the markup after that end tag as markup. So a paste with such
+            //   an element is written again, which escapes "<" in text and attribute values. With a
+            //   PastePostProcess listener of a page, the paste plugin reads the markup back from the
+            //   DOM. An old browser then writes "<" in an attribute value as it is, and the filter does
+            //   not guard against that (intended).
             // - The text of an iframe, a style or another raw text element is written as it is. It can
             //   hold such an end tag, and a browser reads it as markup inside an svg or a math element.
             //   So a paste also loses each raw text element whose text holds "<".
             // - In media content, a paste keeps a link element, a plaintext element and a style element
             //   whose text holds no "<" (intended). They run no script. Outside media content, the
             //   editor removes them from a paste.
-            // - A drag from another text editor holds the DOM markup of that editor, where a video,
+            // - A drag from another text editor holds the DOM markup of that editor. There a video,
             //   audio, object, embed or iframe element is a placeholder of the media plugin. The
             //   filter makes the element from its placeholder again, as the serializer of that plugin
             //   does, and then reads it as any pasted media element.
