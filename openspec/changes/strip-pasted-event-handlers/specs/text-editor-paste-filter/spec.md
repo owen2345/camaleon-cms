@@ -31,7 +31,7 @@ filters of the paste plugin and of the page.
   `onerror` attribute
 - **THEN** the content holds no `on*` attribute
 
-#### Scenario: A paste of markup that a comment hides from the editor
+#### Scenario: A paste of markup that a comment, a CDATA section or a processing instruction hides
 
 - **WHEN** the author pastes a `div` with an `on*` attribute after `<!--->`, `<![CDATA[ >` or
   `<?x >`
