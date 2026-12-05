@@ -1,0 +1,73 @@
+## ADDED Requirements
+
+### Requirement: A text editor removes event handlers and scripts from pasted markup
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. At a paste, the editor SHALL remove from the pasted markup each `on*`
+attribute, each `script` element, each comment, CDATA section and processing instruction, and each
+attribute whose name starts with `data-mce-`. It SHALL do this after the filters of the paste plugin
+and of the page.
+
+#### Scenario: A paste with on* attributes
+
+- **WHEN** the author pastes a `div`, a `p`, a `span` and an `a` element with `on*` attributes
+- **THEN** the content holds these elements without the `on*` attributes, and no pasted handler
+  runs in the document of the editor
+
+#### Scenario: A real copy and paste through the clipboard
+
+- **WHEN** the author copies a selection with an `onmouseover` attribute from a page, pastes it,
+  and moves the mouse over the pasted text
+- **THEN** the content holds no `onmouseover` attribute, and the handler does not run
+
+#### Scenario: A paste with a repeated attribute
+
+- **WHEN** the author pastes a `div` with two `onmouseover` attributes
+- **THEN** the content holds neither of them
+
+#### Scenario: A paste of media content and of hidden markup
+
+- **WHEN** the author pastes an `object`, a `video` or an `audio` element whose content has an
+  `onerror` attribute, or a `div` with an `on*` attribute after `<!--->`, `<![CDATA[ >` or `<?x >`,
+  or a media placeholder with a `data-mce-p-onerror` attribute
+- **THEN** the content holds no `on*` attribute
+
+#### Scenario: A paste of scripts in an editor that keeps scripts
+
+- **WHEN** a page adds `script[*]` to the valid elements, and the author pastes a `script` element
+  and a `video` element with a `script` element
+- **THEN** the content holds no `script` element
+
+#### Scenario: The filter of a page adds an on* attribute
+
+- **WHEN** the `paste_preprocess` filter of a page adds a `div` with an `onclick` attribute
+- **THEN** the content holds the `div` without the `onclick` attribute
+
+### Requirement: A text editor removes script URLs and srcdoc attributes from pasted markup
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. At a paste, the editor SHALL remove from the pasted markup each `srcdoc`
+attribute, and each `src`, `href`, `data`, `background`, `formaction`, `poster`, `xlink:href`,
+`action`, `to`, `from`, `by` and `values` attribute that holds a `javascript:`, `vbscript:` or
+`mhtml:` URL. It SHALL read the URL without white space and control characters, and with its
+%-escapes decoded.
+
+#### Scenario: A paste of script URLs and srcdoc attributes
+
+- **WHEN** the author pastes an `a` or a `source` element with a script URL in the content of a
+  `video`, `audio` or `object` element, also with a tab or a %-escape in the scheme, an `iframe`
+  with a `srcdoc` attribute in the content of an `object` element, or a `form` with a
+  `javascript:` action, or an SVG `set` or `animate` element that puts a script URL into `href`
+- **THEN** the content holds no script URL and no `srcdoc` attribute
+
+### Requirement: A text editor keeps the on* attributes of content that is not pasted
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. The editor SHALL return the `on*` attributes of the `i`, `div`, `p`,
+`li`, `a`, `ol`, `ul` and `span` elements of content that is not pasted.
+
+#### Scenario: Content set in the editor
+
+- **WHEN** the content is set with a `div` that has an `onmouseover` attribute and an `a` that has an
+  `onclick` attribute
+- **THEN** the editor returns both attributes as written

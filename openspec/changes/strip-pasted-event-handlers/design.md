@@ -1,0 +1,70 @@
+# Design
+
+## Context
+
+See `proposal.md`, "Why". The paste plugin of TinyMCE 4.9.11 fires `PastePreProcess` with the pasted
+markup as text. Its own filters and the `paste_preprocess` setting of a page listen to that event.
+At `PastePostProcess`, the plugin puts the markup into the document of the editor. Then
+`insertContent` parses it with the parser of the editor.
+
+## Decisions
+
+### D1: Filter at PastePreProcess, after the other filters
+
+The setup adds the listener at `PreInit`, after the plugins add theirs. The filters of the paste
+plugin and of the page thus run first. In a WebKit browser, the paste plugin removes `style`
+attributes from tags, which can make an `on*` attribute from a name that spelled none. At
+`PastePostProcess`, the markup is already in the document of the editor, where a handler can run.
+
+### D2: Parse with a new schema and no validation
+
+The filter parses the markup with a TinyMCE parser, a new schema from the settings of the editor, and
+no validation. It removes nodes and attributes, and writes the rest back. The insert of the editor
+validates the markup later, as before.
+
+The schema of the editor is not used. The media plugin makes `video`, `audio`, `iframe` and `object`
+raw text there, but a browser reads the content of `video`, `audio` and `object` as markup. A new
+schema reads only the raw text elements that a browser also reads as raw text, for example `iframe`
+and `textarea`.
+
+### D3: What the filter removes
+
+- Each attribute whose name starts with `on`, whatever the element.
+- Each `script` element. A page can keep scripts, as `camaleon_editor` does.
+- Each comment, CDATA section and processing instruction. The editor reads such a node to its end.
+  A browser can end it at the first `>` (`<!--->`, `<![CDATA[ >`) and read markup after it. Pasted
+  markup has no use for them.
+- Each attribute whose name starts with `data-mce-`. The editor writes such an attribute back under
+  another name. For example, the media plugin writes `data-mce-p-onerror` of a placeholder as
+  `onerror` of the media element. The serializer of the editor writes no such attribute, so a
+  copy from the editor holds none.
+- Each `srcdoc` attribute. Its document has the origin of the page, and runs its scripts.
+- Each URL attribute with a script URL: `src`, `href`, `data`, `background`, `formaction`,
+  `poster`, `xlink:href` and `action`. A script URL starts with `javascript:`, `vbscript:` or
+  `mhtml:`. The filter reads a URL as the parser of the editor does: without white space and control
+  characters, and with its %-escapes decoded. The editor removes such a URL too, but not from the
+  content of a `video`, `audio` or `object` element, and not from `action`.
+- Each `to`, `from`, `by` and `values` attribute with a script URL. An SVG `set` or `animate`
+  element puts its value into another attribute, such as `href`, and a browser follows that link.
+
+The parser of the filter keeps script URLs (`allow_script_urls`). Else it drops them, the filter
+sees no change, and the paste stays as it was (D5).
+
+### D4: Only a paste
+
+Content that the author writes, in the editor, the source view, a dialog or `setContent`, keeps its
+`on*` attributes and its scripts. The save scan decides about them. A paste from the same editor is
+filtered too, because any markup can say that it comes from the editor.
+
+### D5: A paste with nothing to remove is not changed
+
+The filter writes the markup again only when it removes something. Other pastes go to the editor
+as before.
+
+## Risks / Trade-offs
+
+- An author who cuts an element with an `on*` attribute and pastes it loses the attribute.
+- A page that gives its own `setup` does not get the filter. No surveyed caller does.
+- A URL that has a script scheme after its start, such as `/go?to=javascript:x`, is removed too.
+  The parser of the editor does the same.
+- A `data:` URL is not removed. Its document has its own origin.

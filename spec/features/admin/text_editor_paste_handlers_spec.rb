@@ -1,0 +1,267 @@
+# frozen_string_literal: true
+
+# A paste brings markup from another page. A page can put any markup on the clipboard in its copy
+# handler, and a browser copies the on* attributes of a selection. The text editors of Camaleon give
+# all attributes to some elements (div, p, span, a and others), so a pasted on* attribute stayed in
+# the content. Its handler ran in the document of the editor, which has the origin of the admin
+# page, when the mouse moved over the pasted text. An admin save also stored it, and the page showed
+# it. The editor runs in the browser, so a request spec cannot show this; this spec pastes into the
+# editor of a post.
+RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
+  let(:post_type_id) { CamaleonCms::Site.first.post_types.where(slug: :post).pick(:id) }
+  let(:handlers) do
+    '<div onmouseover="window.top.camaPasteRan = 1">div</div>' \
+      '<p onclick="window.top.camaPasteRan = 2"><span onmouseover="window.top.camaPasteRan = 3">span</span>' \
+      '<a href="/x" onclick="window.top.camaPasteRan = 4">link</a></p>'
+  end
+
+  def wait_until(seconds = 10)
+    Timeout.timeout(seconds) { sleep(0.1) until yield }
+  end
+
+  def wait_for_content_editor
+    wait_until { page.evaluate_script(<<~JS) }
+      (function () {
+        var editor = window.tinymce && tinymce.get('post_content');
+        return !!(editor && editor.initialized);
+      })()
+    JS
+  end
+
+  def open_editor
+    admin_sign_in
+    visit "#{cama_root_relative_path}/admin/post_type/#{post_type_id}/posts/new"
+    wait_for_content_editor
+  end
+
+  # Creates the content editor again with the settings that a page gives.
+  def start_editor_again(settings_js)
+    page.execute_script(<<~JS)
+      tinymce.get('post_content').remove();
+      var settings = cama_get_tinymce_settings({ selector: '#post_content' });
+      #{settings_js}
+      tinymce.init(settings);
+    JS
+    wait_for_content_editor
+  end
+
+  # Pastes the markup at the end of the content with a paste event, as a browser sends it.
+  def paste(markup)
+    page.evaluate_script(<<~JS, markup)
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>written</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        var clipboard = new DataTransfer();
+        clipboard.setData('text/html', markup);
+        editor.getBody().dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+        return editor.getContent();
+      })(arguments[0])
+    JS
+  end
+
+  # Sends mouseover and click events to each element of the document of the editor.
+  def hover_and_click_everything
+    page.execute_script(<<~JS)
+      var elements = tinymce.get('post_content').getBody().querySelectorAll('*');
+      for (var i = 0; i < elements.length; i++) {
+        elements[i].dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        elements[i].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      }
+    JS
+    sleep 0.5
+  end
+
+  def handler_ran
+    page.evaluate_script('window.camaPasteRan')
+  end
+
+  it 'takes the on* attributes out of pasted markup, and runs no pasted handler' do
+    open_editor
+
+    content = paste("<p>pasted</p>#{handlers}")
+    hover_and_click_everything
+
+    expect(content).to include('written', 'pasted', 'div', 'span', '<a href="/x">link</a>')
+    expect(content).not_to match(/\son[a-z]/i)
+    expect(handler_ran).to be_nil
+  end
+
+  # The media plugin reads the content of a video, an audio and an object element as text, but a
+  # browser reads it as markup. A comment, a CDATA section and a processing instruction can hide
+  # markup from the editor: the editor reads it to its end, and a browser can end it at the first
+  # ">". An attribute whose name starts with data-mce- is written back under another name: the media
+  # plugin writes data-mce-p-onerror as onerror.
+  it 'takes the on* attributes out of media content, and out of markup that the editor reads as text' do
+    open_editor
+    handler = 'onerror="window.top.camaPasteRan = 5"'
+    markups = [
+      %(<p>pasted</p><object data="x.swf"><img src="x.png" alt="" #{handler}></object>),
+      %(<p>pasted</p><video controls><source src="x.mp4" #{handler}></video>),
+      %(<p>pasted</p><audio controls><source src="x.mp3" #{handler}></audio>),
+      %(<p>pasted</p><!---><div onmouseover="window.top.camaPasteRan = 6">x</div>-->),
+      %(<p>pasted</p><![CDATA[ ><div onmouseover="window.top.camaPasteRan = 7">x</div> ]]>),
+      %(<p>pasted</p><?x ><div onmouseover="window.top.camaPasteRan = 8">x</div>?>),
+      %(<p>pasted</p><img src="x.png" alt="" data-mce-object="video" data-mce-p-#{handler} data-mce-p-src="x.mp4">)
+    ]
+
+    markups.each do |markup|
+      content = paste(markup)
+
+      expect(content).to include('written', 'pasted')
+      expect(content).not_to match(/\son[a-z]/i), "#{markup} gave #{content}"
+    end
+    hover_and_click_everything
+    expect(handler_ran).to be_nil
+  end
+
+  # A browser uses the first of two attributes with the same name. The filter removes each copy that
+  # it removes alone: each on* copy, and the href copy with a script URL.
+  it 'takes each copy of a repeated on* attribute out of pasted markup' do
+    open_editor
+
+    content = paste('<p>pasted</p><div onmouseover="window.top.camaPasteRan = 18" onmouseover="x">div</div>' \
+                    '<object data="x.swf"><a href="javascript:window.top.camaPasteRan = 19" href="/x">x</a></object>')
+    hover_and_click_everything
+
+    expect(content).to include('written', 'pasted', 'div')
+    expect(content).not_to match(/\son[a-z]|script:/i)
+    expect(handler_ran).to be_nil
+  end
+
+  # The editor removes a script URL from an attribute, but not from media content, which it reads as
+  # text, and not from the action attribute of a form. It keeps a srcdoc attribute in media content.
+  # A srcdoc document has the origin of the page. The browser removes white space and control
+  # characters from a URL, and the editor decodes %-escapes; the filter reads a URL the same way.
+  it 'takes script URLs and srcdoc attributes out of pasted markup' do
+    open_editor
+    markups = [
+      '<p>pasted</p><video controls><a href="javascript:window.top.camaPasteRan = 13">x</a></video>',
+      '<p>pasted</p><video controls><source src="javascript:window.top.camaPasteRan = 14"></video>',
+      '<p>pasted</p><audio controls><a href="java&#9;script:window.top.camaPasteRan = 15">x</a></audio>',
+      '<p>pasted</p><object data="x.swf"><a href="%6Aavascript:window.top.camaPasteRan = 16">x</a></object>',
+      '<p>pasted</p><object data="x.swf"><iframe srcdoc="&lt;b&gt;x&lt;/b&gt;"></iframe></object>',
+      '<p>pasted</p><form action="javascript:window.top.camaPasteRan = 17"><button>go</button></form>',
+      '<p>pasted</p><object data="x.swf"><a href="vbscript:x" data="mhtml:x">x</a></object>',
+      '<p>pasted</p><object data="x.swf"><button formaction="javascript:x">go</button>' \
+      '<video poster="javascript:x"></video><table background="javascript:x"></table>' \
+      '<svg><a xlink:href="javascript:x"><text>x</text></a></svg></object>',
+      # An SVG animation puts its to, from, by or values into the href of the link.
+      '<p>pasted</p><object data="x.swf"><svg><a><set attributeName="href" to="javascript:x"/>' \
+      '<animate attributeName="href" values="/x;javascript:x" from="javascript:x" by="javascript:x"/>' \
+      '<text>x</text></a></svg></object>'
+    ]
+
+    markups.each do |markup|
+      content = paste(markup)
+
+      expect(content).to include('written', 'pasted')
+      expect(content).not_to match(/script:|mhtml:|srcdoc/i), "#{markup} gave #{content}"
+    end
+  end
+
+  # A page can keep scripts in a text editor, as the camaleon_editor plugin does.
+  it 'takes the scripts out of pasted markup in an editor that keeps scripts' do
+    open_editor
+    start_editor_again("settings.extended_valid_elements += ',script[*]';")
+
+    content = paste('<p>pasted</p><script>window.top.camaPasteRan = 9;</script>' \
+                    '<video controls><script>window.top.camaPasteRan = 10;</script></video>')
+
+    expect(content).to include('written', 'pasted')
+    expect(content).not_to include('script')
+    expect(handler_ran).to be_nil
+  end
+
+  # The filter of a page (paste_preprocess) runs before the filter of Camaleon.
+  it 'takes the on* attributes out of the markup that the filter of the page gives' do
+    open_editor
+    start_editor_again(<<~JS)
+      settings.paste_preprocess = function (plugin, args) { args.content += '<div onclick="window.top.camaPasteRan = 11">page</div>'; };
+    JS
+
+    content = paste('<p>pasted</p>')
+
+    expect(content).to include('pasted', 'page')
+    expect(content).not_to match(/\son[a-z]/i)
+  end
+
+  # Content that the author writes is stored as it was written (the remedy rule of
+  # docs/security/permissions.md). The editor changes only pasted markup.
+  it 'keeps the on* attributes of content that is not pasted' do
+    open_editor
+
+    content = page.evaluate_script(<<~JS, handlers)
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent(markup);
+        return editor.getContent();
+      })(arguments[0])
+    JS
+
+    expect(content).to include('onmouseover="window.top.camaPasteRan = 1"', 'onclick="window.top.camaPasteRan = 4"')
+  end
+
+  # A real copy from a page and a real paste, through the clipboard of the browser, and a real move
+  # of the mouse over the pasted text. The page has no copy handler: the browser writes the selection
+  # with its on* attributes.
+  it 'runs no handler of a selection copied from a page and pasted through the clipboard' do
+    open_editor
+    page.execute_script(<<~JS)
+      var source = document.createElement('div');
+      source.id = 'copied_source';
+      source.innerHTML = '<p>copied <span onmouseover="window.top.camaPasteRan = 12">text</span></p>';
+      document.body.insertBefore(source, document.body.firstChild);
+      if (document.activeElement) document.activeElement.blur();
+      var range = document.createRange();
+      range.selectNodeContents(source);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+    JS
+    key_command('c', 'KeyC', 'copy')
+    page.execute_script(<<~JS)
+      document.getElementById('copied_source').remove();
+      var editor = tinymce.get('post_content');
+      editor.setContent('<p>written</p>');
+      editor.focus();
+      editor.selection.select(editor.getBody(), true);
+      editor.selection.collapse(false);
+    JS
+    key_command('v', 'KeyV', 'paste')
+    wait_until { page.evaluate_script("tinymce.get('post_content').getContent()").include?('copied') }
+    move_mouse_over_editor_text('text')
+
+    expect(page.evaluate_script("tinymce.get('post_content').getContent()")).not_to include('onmouseover')
+    expect(handler_ran).to be_nil
+  end
+
+  def key_command(key, code, command)
+    browser = page.driver.browser
+    browser.execute_cdp('Input.dispatchKeyEvent', type: 'keyDown', key: key, code: code, modifiers: 4,
+                                                  windowsVirtualKeyCode: key.upcase.ord, commands: [command])
+    browser.execute_cdp('Input.dispatchKeyEvent', type: 'keyUp', key: key, code: code, modifiers: 4,
+                                                  windowsVirtualKeyCode: key.upcase.ord)
+  end
+
+  def move_mouse_over_editor_text(text)
+    page.execute_script("tinymce.get('post_content').getContentAreaContainer().scrollIntoView()")
+    x, y = page.evaluate_script(<<~JS, text)
+      (function (text) {
+        var editor = tinymce.get('post_content'), doc = editor.getDoc();
+        var walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT), node;
+        while ((node = walker.nextNode()) && node.nodeValue.indexOf(text) === -1) {}
+        var range = doc.createRange();
+        range.selectNodeContents(node);
+        var frame = editor.getContentAreaContainer().querySelector('iframe').getBoundingClientRect();
+        var rect = range.getBoundingClientRect();
+        return [frame.left + rect.left + rect.width / 2, frame.top + rect.top + rect.height / 2];
+      })(arguments[0])
+    JS
+    browser = page.driver.browser
+    browser.execute_cdp('Input.dispatchMouseEvent', type: 'mouseMoved', x: 0, y: 0)
+    browser.execute_cdp('Input.dispatchMouseEvent', type: 'mouseMoved', x: x, y: y)
+    sleep 0.5
+  end
+end
