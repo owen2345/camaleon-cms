@@ -38,6 +38,15 @@ and `textarea`.
   another name. For example, the media plugin writes `data-mce-p-onerror` of a placeholder as
   `onerror` of the media element. The serializer of the editor writes no such attribute, so a
   copy from the editor holds none.
+- Each `srcdoc` attribute. Its document has the origin of the page, and runs its scripts.
+- Each URL attribute with a script URL: `src`, `href`, `data`, `background`, `formaction`,
+  `poster`, `xlink:href` and `action`. A script URL starts with `javascript:`, `vbscript:` or
+  `mhtml:`. The filter reads a URL as the parser of the editor does: without white space and control
+  characters, and with its %-escapes decoded. The editor removes such a URL too, but not from the
+  content of a `video`, `audio` or `object` element, and not from `action`.
+
+The parser of the filter keeps script URLs (`allow_script_urls`). Else it drops them, the filter
+sees no change, and the paste stays as it was (D5).
 
 ### D4: Only a paste
 
@@ -54,6 +63,6 @@ as before.
 
 - An author who cuts an element with an `on*` attribute and pastes it loses the attribute.
 - A page that gives its own `setup` does not get the filter. No surveyed caller does.
-- A `javascript:` URL is not in this change. The editor removes a `javascript:` `href` from a paste,
-  but not from the content of a `video`, `audio` or `object` element. The editor reads that content
-  as text.
+- A URL that has a script scheme after its start, such as `/go?to=javascript:x`, is removed too.
+  The parser of the editor does the same.
+- A `data:` URL is not removed. Its document has its own origin.

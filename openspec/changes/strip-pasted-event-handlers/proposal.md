@@ -8,6 +8,8 @@ keeps the `on*` attributes of these elements. A page can put any markup on the c
 handler, and a browser copies the `on*` attributes of a selection. The document of the editor has
 the origin of the admin page, so a pasted handler runs there with the rights of the user when the
 mouse moves over the pasted text. An admin save also stores the handler, and the page shows it.
+The editor reads the content of a `video`, `audio` and `object` element as text, so it does not
+remove a script URL or a `srcdoc` attribute there either.
 
 The author did not write this markup and does not see it. The remedy rule of
 `docs/security/permissions.md` keeps the content that an author writes. It does not apply to markup
@@ -17,7 +19,8 @@ from another page.
 
 - At each paste, the text editors remove each `on*` attribute, each `script` element, each comment,
   CDATA section and processing instruction, and each attribute whose name starts with `data-mce-`
-  from the pasted markup.
+  from the pasted markup. They also remove each `srcdoc` attribute and each script URL, such as
+  `javascript:`, from a URL attribute.
 - The filter reads the content of a `video`, `audio` and `object` element as markup, as a browser
   does.
 - Content that the author writes in the editor, in the source view or in another way is not

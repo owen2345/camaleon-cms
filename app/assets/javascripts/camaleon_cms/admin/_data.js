@@ -98,15 +98,25 @@ function cama_get_tinymce_settings(settings){
             editor.on('PreInit', function () {
                 editor.on('PastePreProcess', function (e) {
                     var schema = new tinymce.html.Schema(editor.settings);
-                    var root = new tinymce.html.DomParser({ validate: false }, schema).parse(e.content, { forced_root_block: false, isRootContent: true });
+                    // allow_script_urls: the parser keeps a script URL, so that the walk sees it and
+                    // the markup is written again. Else the parser drops it, and the paste stays as it was.
+                    var root = new tinymce.html.DomParser({ validate: false, allow_script_urls: true }, schema).parse(e.content, { forced_root_block: false, isRootContent: true });
+                    var urlAttribute = /^(src|href|data|background|formaction|poster|xlink:href|action)$/i;
                     var removed = [], changed = false;
+                    var scriptUrl = function (value) {
+                        // As the parser of the editor reads a URL.
+                        var url = String(value).replace(/[\s\x00-\x1F]+/g, '');
+                        try { url = decodeURIComponent(url); } catch (ex) { url = unescape(url); }
+                        return /((java|vb)script|mhtml):/i.test(url);
+                    };
                     for (var node = root.firstChild; node; node = node.walk()) {
                         if (node.name === 'script' || node.type === 4 || node.type === 7 || node.type === 8) {
                             removed.push(node);
                         } else if (node.type === 1 && node.attributes) {
                             for (var i = node.attributes.length - 1; i >= 0; i--) {
                                 var name = node.attributes[i].name;
-                                if (/^(on|data-mce-)/i.test(name)) {
+                                if (/^(on|data-mce-|srcdoc$)/i.test(name) ||
+                                    (urlAttribute.test(name) && scriptUrl(node.attributes[i].value))) {
                                     node.attr(name, null);
                                     changed = true;
                                 }
