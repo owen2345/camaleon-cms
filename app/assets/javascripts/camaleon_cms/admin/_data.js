@@ -117,7 +117,10 @@ function cama_get_tinymce_settings(settings){
                                 var name = node.attributes[i].name;
                                 if (/^(on|data-mce-|srcdoc$)/i.test(name) ||
                                     (urlAttribute.test(name) && scriptUrl(node.attributes[i].value))) {
-                                    node.attr(name, null);
+                                    // Not node.attr(name, null): of two attributes with one name, it
+                                    // removes only the last, and a browser uses the first.
+                                    node.attributes.splice(i, 1);
+                                    delete node.attributes.map[name];
                                     changed = true;
                                 }
                             }
