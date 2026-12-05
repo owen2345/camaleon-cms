@@ -117,6 +117,30 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(handler_ran).to be_nil
   end
 
+  # The editor removes a script URL from an attribute, but not from media content, which it reads as
+  # text, and not from the action attribute of a form. It keeps a srcdoc attribute in media content.
+  # A srcdoc document has the origin of the page. The browser removes white space and control
+  # characters from a URL, and the editor decodes %-escapes; the filter reads a URL the same way.
+  it 'takes script URLs and srcdoc attributes out of pasted markup' do
+    open_editor
+    markups = [
+      '<p>pasted</p><video controls><a href="javascript:window.top.camaPasteRan = 13">x</a></video>',
+      '<p>pasted</p><video controls><source src="javascript:window.top.camaPasteRan = 14"></video>',
+      '<p>pasted</p><audio controls><a href="java&#9;script:window.top.camaPasteRan = 15">x</a></audio>',
+      '<p>pasted</p><object data="x.swf"><a href="%6Aavascript:window.top.camaPasteRan = 16">x</a></object>',
+      '<p>pasted</p><object data="x.swf"><iframe srcdoc="&lt;b&gt;x&lt;/b&gt;"></iframe></object>',
+      '<p>pasted</p><form action="javascript:window.top.camaPasteRan = 17"><button>go</button></form>',
+      '<p>pasted</p><object data="x.swf"><a href="vbscript:x" data="mhtml:x">x</a></object>'
+    ]
+
+    markups.each do |markup|
+      content = paste(markup)
+
+      expect(content).to include('written', 'pasted')
+      expect(content).not_to match(/script:|mhtml:|srcdoc/i), "#{markup} gave #{content}"
+    end
+  end
+
   # A page can keep scripts in a text editor, as the camaleon_editor plugin does.
   it 'takes the scripts out of pasted markup in an editor that keeps scripts' do
     open_editor
