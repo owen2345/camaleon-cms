@@ -72,9 +72,11 @@ sees no change, and the paste stays as it was (D5).
 
 ### D4: Only a paste
 
-Content that the author writes, in the editor, the source view, a dialog or `setContent`, keeps its
-`on*` attributes and its scripts. The save scan decides about them. A paste from the same editor is
-filtered too, because any markup can say that it comes from the editor.
+The filter reads only pasted markup. Content that the author writes in the editor, the source view,
+a dialog or `setContent` does not pass the filter. The editor keeps that content as before, for
+example the `on*` attributes of the `i`, `div`, `p`, `li`, `a`, `ol`, `ul` and `span` elements.
+The save scan decides about that content. A paste from the same editor is filtered too, because
+any markup can say that it comes from the editor.
 
 ### D5: A paste with nothing to remove is not changed
 
