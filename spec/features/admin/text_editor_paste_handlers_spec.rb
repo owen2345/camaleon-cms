@@ -117,8 +117,9 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(handler_ran).to be_nil
   end
 
-  # A browser uses the first of two attributes with the same name. The filter removes each of them.
-  it 'takes each copy of a repeated attribute out of pasted markup' do
+  # A browser uses the first of two attributes with the same name. The filter removes each copy that
+  # it removes alone: each on* copy, and the href copy with a script URL.
+  it 'takes each copy of a repeated on* attribute out of pasted markup' do
     open_editor
 
     content = paste('<p>pasted</p><div onmouseover="window.top.camaPasteRan = 18" onmouseover="x">div</div>' \
