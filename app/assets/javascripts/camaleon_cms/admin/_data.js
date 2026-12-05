@@ -111,6 +111,10 @@ function cama_get_tinymce_settings(settings){
             // - In media content, a paste keeps a link element, a plaintext element and a style element
             //   whose text holds no "<" (intended). They run no script. Outside media content, the
             //   editor removes them from a paste.
+            // - A drag from another text editor holds the DOM markup of that editor, where a video,
+            //   audio, object, embed or iframe element is a placeholder of the media plugin. The
+            //   filter makes the element from its placeholder again, as the serializer of that plugin
+            //   does, and then reads it as any pasted media element.
             // - A paste with nothing to remove and with no video, audio or object element is not changed.
             editor.on('PreInit', function () {
                 editor.on('PastePreProcess', function (e) {
@@ -121,7 +125,10 @@ function cama_get_tinymce_settings(settings){
                     for (var tag in editorSpecial) if (!special[tag]) rawInEditor.push(tag);
                     // allow_script_urls: the parser keeps a script URL, so that the walk sees it and
                     // the markup is written again. Else the parser drops it, and the paste stays as it was.
-                    var root = new tinymce.html.DomParser({ validate: false, allow_script_urls: true }, schema).parse(e.content, { forced_root_block: false, isRootContent: true });
+                    var parser = new tinymce.html.DomParser({ validate: false, allow_script_urls: true }, schema);
+                    var serializer = new tinymce.html.Serializer({ validate: false }, schema);
+                    var parse = function (markup) { return parser.parse(markup, { forced_root_block: false, isRootContent: true }); };
+                    var root = parse(e.content);
                     var urlAttribute = /^(src|href|data|background|formaction|poster|xlink:href|action)$/i;
                     // An SVG set or animate element puts the value of these attributes into another
                     // attribute, such as href.
@@ -141,6 +148,33 @@ function cama_get_tinymce_settings(settings){
                         }
                         return false;
                     };
+                    // A placeholder of the media plugin holds the attributes of its media element in
+                    // data-mce-p- attributes, and the content in data-mce-html. The markup of the
+                    // element is parsed again, so the walk below reads all of it.
+                    var placeholders = [];
+                    for (var found = root.firstChild; found; found = found.walk()) {
+                        if (found.type === 1 && /^(video|audio|object|embed|iframe)$/.test(found.attr('data-mce-object'))) placeholders.push(found);
+                    }
+                    for (var p = 0; p < placeholders.length; p++) {
+                        var placeholder = placeholders[p], mediaName = placeholder.attr('data-mce-object');
+                        var media = new tinymce.html.Node(mediaName, 1), endTag = '</' + mediaName + '>';
+                        // The placeholder of an iframe is a span around a preview, which has the size.
+                        var sized = /mce-preview-object/.test(placeholder.attr('class')) ? placeholder.firstChild : placeholder;
+                        if (mediaName !== 'audio' && sized) media.attr({ width: sized.attr('width'), height: sized.attr('height') });
+                        media.attr('style', placeholder.attr('style'));
+                        for (var a = 0; a < placeholder.attributes.length; a++) {
+                            var stored = placeholder.attributes[a];
+                            if (stored.name.indexOf('data-mce-p-') === 0 && stored.name.length > 11) media.attr(stored.name.substr(11), stored.value);
+                        }
+                        var markup = serializer.serialize(media);
+                        if (placeholder.attr('data-mce-html') && mediaName !== 'embed') {
+                            markup = markup.slice(0, -endTag.length) + unescape(placeholder.attr('data-mce-html')) + endTag;
+                        }
+                        var rebuilt = parse(markup);
+                        while (rebuilt.firstChild) placeholder.parent.insert(rebuilt.firstChild, placeholder, true);
+                        placeholder.remove();
+                        changed = true;
+                    }
                     for (var node = root.firstChild; node; node = node.walk()) {
                         if (node.name === 'script' || node.name === 'base' || metaRefresh(node) ||
                             node.type === 4 || node.type === 7 || node.type === 8) {
@@ -167,7 +201,7 @@ function cama_get_tinymce_settings(settings){
                     if (!changed && removed.length === 0) return;
                     // Collect first: remove() unlinks a node, and a walk from an unlinked node stops.
                     for (var j = 0; j < removed.length; j++) removed[j].remove();
-                    e.content = new tinymce.html.Serializer({ validate: false }, schema).serialize(root);
+                    e.content = serializer.serialize(root);
                 });
             });
 

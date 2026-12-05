@@ -26,6 +26,8 @@ from another page.
 - A paste also loses each raw text element, such as `style`, whose text holds `<`. A browser can
   read that text as markup.
 - A paste also loses each `base` element, and each `meta` element with a refresh.
+- A placeholder of the media plugin in the pasted markup becomes its media element again, and the
+  filter then reads that element. A drag from another text editor holds such placeholders.
 - Content that the author writes in the editor, in the source view or in another way is not
   changed.
 - A paste from the same editor also loses its `on*` attributes.

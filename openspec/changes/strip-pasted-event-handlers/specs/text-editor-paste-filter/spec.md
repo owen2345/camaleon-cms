@@ -117,6 +117,28 @@ attribute. The paste plugin of TinyMCE removes each `meta` element that is not i
   `http-equiv` attribute
 - **THEN** the content holds that `meta` element
 
+### Requirement: A text editor keeps the media element of a pasted media placeholder
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. At a paste, the editor SHALL replace each media plugin placeholder
+for a `video`, `audio`, `object`, `embed` or `iframe` element with that element. It SHALL then
+filter the element as any pasted media element. A placeholder that names another element SHALL
+lose its `data-mce-` attributes and give no element.
+
+#### Scenario: A paste of the markup of another editor
+
+- **WHEN** the author pastes the DOM markup of a text editor that holds a `video`, an `audio` and
+  an `iframe` element
+- **AND** the `video` element has a `source` element with an `onerror` attribute
+- **THEN** the content holds the three media elements and no placeholder
+- **AND** the content holds no `on*` attribute, and no pasted handler runs
+
+#### Scenario: A placeholder that names a script element
+
+- **WHEN** a page adds `script[*]` to the valid elements, and the author pastes a placeholder whose
+  `data-mce-object` attribute is `script`
+- **THEN** the content holds no `script` element
+
 ### Requirement: A text editor does not change a paste with nothing to remove
 
 This requirement applies to each TinyMCE text editor with the settings of

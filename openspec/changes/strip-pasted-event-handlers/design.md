@@ -46,11 +46,12 @@ text holds `<`.
 - Each comment, CDATA section and processing instruction. The editor reads such a node to its end.
   A browser can end it at the first `>` (`<!--->`, `<![CDATA[ >`) and read markup after it. Pasted
   markup has no use for them.
-- Each attribute whose name starts with `data-mce-`. The editor writes such an attribute back under
-  another name. For example, the media plugin writes `data-mce-p-onerror` of a placeholder as
-  `onerror` of the media element. The serializer of the editor removes some of these attributes,
-  such as `data-mce-href`. A copy from the editor can hold another `data-mce-` attribute, and a
-  paste then loses that attribute. An example is an attribute that the author wrote.
+- Each attribute whose name starts with `data-mce-`. The editor writes some of these attributes
+  back under another name. For example, the serializer of the editor writes `data-mce-href` as
+  `href`, with no check of the URL. The serializer writes some other `data-mce-` attributes as
+  they are, for example one that the author wrote. A copy from the editor can thus hold such an
+  attribute, and a paste loses it. The filter first reads the attributes of a media placeholder
+  (D6).
 - Each `srcdoc` attribute. Its document has the origin of the page, and runs its scripts.
 - Each URL attribute with a script URL: `src`, `href`, `data`, `background`, `formaction`,
   `poster`, `xlink:href` and `action`. A script URL starts with `javascript:`, `vbscript:` or
@@ -79,6 +80,22 @@ filtered too, because any markup can say that it comes from the editor.
 
 The filter writes the markup again only when it removes something or when the paste has a `video`,
 `audio` or `object` element (D2). Other pastes go to the editor as before.
+
+### D6: A media placeholder becomes its media element again
+
+A drag from another text editor holds the DOM markup of that editor, not the output of its
+serializer. In that markup, the media plugin shows a `video`, `audio`, `object`, `embed` or
+`iframe` element as a placeholder. The placeholder is an `img` or a `span` element with a
+`data-mce-object` attribute. It holds the attributes of the media element as `data-mce-p-`
+attributes, its size and style as its own attributes, and the content in `data-mce-html`.
+Without these attributes, a blank image stays and the media element is lost. A copy and paste
+holds the output of the serializer, which has no placeholder.
+
+So the filter makes the media element from its placeholder again, before the walk. It follows the
+serializer of the media plugin, but it parses the content of `data-mce-html` as markup. The walk
+then filters the element as any pasted media element (D3), and removes each `data-mce-` attribute
+that is left. A placeholder that names another element, such as `script`, gets no element and
+loses its `data-mce-` attributes.
 
 ## Risks / Trade-offs
 

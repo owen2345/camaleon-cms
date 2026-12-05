@@ -9,6 +9,8 @@
 - [x] 1.3 Add the `text-editor-paste-filter` spec. Verify: `openspec validate --all --strict` passes
 - [x] 1.4 Describe the change in the 2.9.5 upgrade guide and in `docs/ai/ecosystem.md`. Verify: the
   guide names what a paste loses
+- [x] 1.5 Make the media element from a pasted media placeholder again, as `design.md` D6 says.
+  Verify: the spec passes
 
 ## 2. Archive
 

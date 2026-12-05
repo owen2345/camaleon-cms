@@ -262,13 +262,42 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(content).to include('written', 'pasted', '<meta itemprop="name" content="x" />')
   end
 
-  # A page can keep scripts in a text editor, as the camaleon_editor plugin does.
+  # A drag from another text editor of the page holds the DOM markup of that editor. There a video,
+  # an audio or an iframe element is a placeholder of the media plugin, with data-mce- attributes.
+  # The filter makes the media element from its placeholder again, and then filters that element.
+  it 'keeps the media element of a pasted media placeholder, without its on* attributes' do
+    open_editor
+    markup = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p><video controls="controls" src="x.mp4" width="300" height="150">' +
+          '<source src="x.mp4" onerror="window.top.camaPasteRan = 28" /></video></p>' +
+          '<p><audio controls="controls" src="x.mp3"></audio></p>' +
+          '<p><iframe src="about:blank" width="300" height="150"></iframe></p>');
+        return editor.getBody().innerHTML;
+      })()
+    JS
+
+    content = paste(markup)
+    hover_and_click_everything
+
+    expect(markup).to include('data-mce-object="video"', 'data-mce-object="audio"', 'data-mce-object="iframe"')
+    expect(content).to include('<video src="x.mp4" controls="controls" width="300" height="150"',
+                               '<source src="x.mp4" />', '<audio src="x.mp3" controls="controls"',
+                               '<iframe src="about:blank" width="300" height="150"')
+    expect(content).not_to match(/\son[a-z]|mce-object|mce-shim/i)
+    expect(handler_ran).to be_nil
+  end
+
+  # A page can keep scripts in a text editor, as the camaleon_editor plugin does. A placeholder of
+  # the media plugin can also name a script element.
   it 'takes the scripts out of pasted markup in an editor that keeps scripts' do
     open_editor
     start_editor_again("settings.extended_valid_elements += ',script[*]';")
 
     content = paste('<p>pasted</p><script>window.top.camaPasteRan = 9;</script>' \
-                    '<video controls><script>window.top.camaPasteRan = 10;</script></video>')
+                    '<video controls><script>window.top.camaPasteRan = 10;</script></video>' \
+                    '<img src="x.png" alt="" data-mce-object="script" data-mce-p-src="x.js">')
 
     expect(content).to include('written', 'pasted')
     expect(content).not_to include('script')
