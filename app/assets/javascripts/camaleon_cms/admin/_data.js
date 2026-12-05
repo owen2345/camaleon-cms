@@ -85,7 +85,10 @@ function cama_get_tinymce_settings(settings){
             // - each attribute whose name starts with "data-mce-". The editor writes such an attribute
             //   back under another name: the media plugin writes data-mce-p-onerror as onerror;
             // - each srcdoc attribute, and each script URL in a URL attribute or in the to, from, by
-            //   or values attribute of an SVG animation, which puts its value into href.
+            //   or values attribute of an SVG animation, which puts its value into href;
+            // - each base element, and each meta element with a refresh. The page that shows the
+            //   content resolves its relative URLs, also the src of a script, against the base. A
+            //   refresh sends the visitor to another page. The editor keeps both in media content.
             // Content that the author writes, also in the source view, does not change (the remedy
             // rule in docs/security/permissions.md).
             // - The listener is added at PreInit, after the plugins add theirs. The filters of the
@@ -125,8 +128,17 @@ function cama_get_tinymce_settings(settings){
                         try { url = decodeURIComponent(url); } catch (ex) { url = unescape(url); }
                         return /((java|vb)script|mhtml):/i.test(url);
                     };
+                    var metaRefresh = function (node) {
+                        if (node.name !== 'meta' || !node.attributes) return false;
+                        // Each copy: a browser uses the first of two http-equiv attributes.
+                        for (var k = 0; k < node.attributes.length; k++) {
+                            if (node.attributes[k].name === 'http-equiv' && /refresh/i.test(node.attributes[k].value)) return true;
+                        }
+                        return false;
+                    };
                     for (var node = root.firstChild; node; node = node.walk()) {
-                        if (node.name === 'script' || node.type === 4 || node.type === 7 || node.type === 8) {
+                        if (node.name === 'script' || node.name === 'base' || metaRefresh(node) ||
+                            node.type === 4 || node.type === 7 || node.type === 8) {
                             removed.push(node);
                         } else if (node.type === 3 && node.parent.name !== 'script' &&
                                    special[node.parent.name] && node.value.indexOf('<') >= 0) {

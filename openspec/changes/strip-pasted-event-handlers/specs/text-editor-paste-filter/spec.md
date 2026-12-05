@@ -86,6 +86,31 @@ attribute, and each `src`, `href`, `data`, `background`, `formaction`, `poster`,
   `javascript:` action, or an SVG `set` or `animate` element that puts a script URL into `href`
 - **THEN** the content holds no script URL and no `srcdoc` attribute
 
+### Requirement: A text editor removes base elements and meta refresh elements from pasted markup
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. At a paste, the editor SHALL remove from the pasted markup each `base`
+element, and each `meta` element with an `http-equiv` attribute that holds `refresh`. It SHALL keep
+a `meta` element with no such attribute.
+
+#### Scenario: A paste of a base element or a meta refresh element in media content
+
+- **WHEN** the author pastes a `video` or an `object` element whose content has a `base` element,
+  or a `meta` element with a refresh
+- **THEN** the content holds no `base` element and no `meta` element
+
+#### Scenario: A meta element with two http-equiv attributes
+
+- **WHEN** the author pastes an `audio` element with a `meta` element whose first `http-equiv`
+  attribute holds `refresh`
+- **THEN** the content holds no `meta` element
+
+#### Scenario: A meta element with no refresh
+
+- **WHEN** the author pastes a `video` element whose content has a `meta` element with no
+  `http-equiv` attribute
+- **THEN** the content holds that `meta` element
+
 ### Requirement: A text editor keeps the on* attributes of content that is not pasted
 
 This requirement applies to each TinyMCE text editor with the settings of

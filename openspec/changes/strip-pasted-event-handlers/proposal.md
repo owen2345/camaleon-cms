@@ -25,6 +25,7 @@ from another page.
   does.
 - A paste also loses each raw text element, such as `style`, whose text holds `<`. A browser can
   read that text as markup.
+- A paste also loses each `base` element, and each `meta` element with a refresh.
 - Content that the author writes in the editor, in the source view or in another way is not
   changed.
 - A paste from the same editor also loses its `on*` attributes.

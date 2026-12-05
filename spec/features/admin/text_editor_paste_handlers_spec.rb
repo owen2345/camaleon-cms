@@ -230,6 +230,35 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
   end
 
+  # The editor removes a base element and a meta element from a paste, but not from media content,
+  # which it reads as text. The page that shows the content resolves its relative URLs, also the src
+  # of a script, against the base. A meta element with a refresh sends the visitor to another page.
+  # A browser uses the first of two http-equiv attributes.
+  it 'takes base elements and meta elements with a refresh out of pasted markup' do
+    open_editor
+    markups = [
+      '<p>pasted</p><video controls><base href="https://other.example/"></video>',
+      '<p>pasted</p><object data="x.swf"><meta http-equiv="Refresh" content="0;url=https://other.example/"></object>',
+      '<p>pasted</p><audio controls><meta http-equiv="refresh" http-equiv="x" content="0;url=/x"></audio>'
+    ]
+
+    markups.each do |markup|
+      content = paste(markup)
+
+      expect(content).to include('written', 'pasted')
+      expect(content).not_to match(/<base|<meta/i), "#{markup} gave #{content}"
+    end
+  end
+
+  # A meta element with no refresh stays.
+  it 'keeps a meta element with no refresh in pasted media content' do
+    open_editor
+
+    content = paste('<p>pasted</p><video controls><meta itemprop="name" content="x"></video>')
+
+    expect(content).to include('written', 'pasted', '<meta itemprop="name" content="x" />')
+  end
+
   # A page can keep scripts in a text editor, as the camaleon_editor plugin does.
   it 'takes the scripts out of pasted markup in an editor that keeps scripts' do
     open_editor

@@ -71,7 +71,7 @@ what theme/plugin developers should know.
 | Has a theme or plugin hook that runs in a theme switch, or code that rescues an error of `site_install_theme` | A switch whose hook raises now rolls back, and the site keeps its old theme. A hook that undoes its work with `ActiveRecord::Rollback` must open its block with `requires_new: true` ([details](#a-theme-switch-that-fails-rolls-back)) |
 | Lets a role without `media_unfiltered_upload`, or a visitor through a contact form, upload SVG, XML, XHTML, XSL or HTML files | The upload scan now reads the content of the DTD of such a file. List the stored files that the scan now refuses ([details](#the-upload-scan-reads-the-content-of-a-dtd)). The scan also refuses a file with a fatal XML error ([details](#an-upload-that-is-not-well-formed-xml-is-refused)), a file with an `xml-stylesheet` instruction and an XSLT stylesheet ([details](#an-upload-with-a-stylesheet-instruction-or-an-xslt-stylesheet-is-refused)). In a file of each type, the scan also refuses a blocked URI scheme that a named reference such as `&colon;` completes ([details](#the-upload-scan-reads-a-named-reference-in-a-uri-scheme)). It also reads an HTML file as a browser parses it ([details](#the-upload-scan-reads-an-html-file-as-a-browser-parses-it)) |
 | Has authors who save a `video`, `audio`, `iframe` or `object` element in a text editor, or a page that needs the HTML filter of the TinyMCE media plugin | The text editors no longer filter the content of such an element, so its scripts and `on*` attributes stay. A page that needs the filter gives `media_filter_html: true` to `cama_get_tinymce_settings`. A `tinymce_global_settings["settings"]` handler turns it on for the editors of Camaleon ([details](#the-text-editors-keep-the-content-of-a-media-element)) |
-| Has authors who paste markup with event handlers, such as `onclick`, into a text editor | A paste now loses its `on*` attributes, scripts, comments, `srcdoc` attributes, script URLs and `data-mce-` attributes. Content that an author writes keeps them ([details](#a-paste-loses-its-event-handlers-and-scripts)) |
+| Has authors who paste markup with event handlers, such as `onclick`, into a text editor | A paste now loses its `on*` attributes, scripts, comments, `srcdoc` attributes, script URLs, `data-mce-` attributes and `base` elements. Content that an author writes keeps them ([details](#a-paste-loses-its-event-handlers-and-scripts)) |
 
 ---
 
@@ -1691,10 +1691,13 @@ processing instruction, and each attribute whose name starts with `data-mce-`. I
 `srcdoc` attribute, and each URL attribute, such as `href`, `src` or `action`, that holds a
 `javascript:`, `vbscript:` or `mhtml:` URL, and each `to`, `from`, `by` or `values` attribute
 with such a URL, which an SVG animation puts into a link. This also applies to the content of a
-`video`, `audio` or `object` element in the paste, and to a paste from the same editor. A paste
-also loses an `iframe`, a `style` or another raw text element whose text holds `<`. A browser can
-read that text as markup. Content that an author writes in the editor or in its source view does
-not change.
+`video`, `audio` or `object` element in the paste, and to a paste from the same editor.
+
+A paste also loses an `iframe`, a `style` or another raw text element whose text holds `<`. A
+browser can read that text as markup. A paste also loses each `base` element, and each `meta`
+element with a refresh. A `base` element changes the host of the relative URLs of the page, and a
+refresh sends the visitor to another page. Content that an author writes in the editor or in its
+source view does not change.
 
 The filter is in the `setup` of `cama_get_tinymce_settings`. A page that gives its own `setup`
 replaces it, and its editor does not get the filter.
