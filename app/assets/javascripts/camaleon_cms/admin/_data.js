@@ -108,6 +108,9 @@ function cama_get_tinymce_settings(settings){
             // - The text of an iframe, a style or another raw text element is written as it is. It can
             //   hold such an end tag, and a browser reads it as markup inside an svg or a math element.
             //   So a paste also loses each raw text element whose text holds "<".
+            // - In media content, a paste keeps a link element, a plaintext element and a style element
+            //   whose text holds no "<" (intended). They run no script. Outside media content, the
+            //   editor removes them from a paste.
             // - A paste with nothing to remove and with no video, audio or object element is not changed.
             editor.on('PreInit', function () {
                 editor.on('PastePreProcess', function (e) {

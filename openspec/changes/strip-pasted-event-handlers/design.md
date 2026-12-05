@@ -91,3 +91,8 @@ The filter writes the markup again only when it removes something or when the pa
   Chrome 137, writes `<` in an attribute value as it is. A media end tag in such a value then ends
   the media element for the editor, and the markup after it is live. The filter does not guard
   against this (intended): no such listener exists by default, and a current browser escapes `<`.
+- A paste keeps a `link`, a `plaintext` and a `style` element in the content of a `video`, `audio`
+  or `object` element. The `style` element stays only when its text holds no `<` (D2). The editor
+  removes these elements from a paste outside that content. A stylesheet of another host then
+  applies to the whole page that shows the content. The filter does not remove them (intended):
+  they run no script.
