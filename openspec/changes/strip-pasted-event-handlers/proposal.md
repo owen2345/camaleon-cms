@@ -5,11 +5,12 @@
 The TinyMCE text editors of Camaleon give all attributes to the `i`, `div`, `p`, `li`, `a`, `ol`,
 `ul` and `span` elements (`extended_valid_elements` in `cama_get_tinymce_settings`). A paste thus
 keeps the `on*` attributes of these elements. A page can put any markup on the clipboard in its copy
-handler, and a browser copies the `on*` attributes of a selection. The document of the editor has
-the origin of the admin page, so a pasted handler runs there with the rights of the user when the
-mouse moves over the pasted text. An admin save also stores the handler, and the page shows it.
-The editor reads the content of a `video`, `audio` and `object` element as text, so it does not
-remove a script URL or a `srcdoc` attribute there either.
+handler, and a browser copies the `on*` attributes of a selection.
+
+The document of the editor has the origin of the admin page. A pasted handler thus runs there with
+the rights of the user, when the mouse moves over the pasted text. An admin save also stores the
+handler, and the page shows it. The editor reads the content of a `video`, `audio` and `object`
+element as text. It thus removes no script URL and no `srcdoc` attribute there.
 
 The author did not write this markup and does not see it. The remedy rule of
 `docs/security/permissions.md` keeps the content that an author writes. It does not apply to markup
@@ -17,10 +18,10 @@ from another page.
 
 ## What Changes
 
-- At each paste, the text editors remove each `on*` attribute, each `script` element, each comment,
-  CDATA section and processing instruction, and each attribute whose name starts with `data-mce-`
-  from the pasted markup. They also remove each `srcdoc` attribute and each script URL, such as
-  `javascript:`, from a URL attribute or from an attribute of an SVG animation.
+- At each paste, the text editors remove each `on*` attribute, each `script` element, and each
+  comment, CDATA section and processing instruction from the pasted markup. They also remove each
+  attribute whose name starts with `data-mce-`. They also remove each `srcdoc` attribute and each
+  script URL, such as `javascript:`, from a URL attribute or from an attribute of an SVG animation.
 - The filter reads the content of a `video`, `audio` and `object` element as markup, as a browser
   does.
 - A paste also loses each raw text element, such as `style`, whose text holds `<`. A browser can

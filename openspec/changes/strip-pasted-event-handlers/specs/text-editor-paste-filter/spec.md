@@ -4,9 +4,9 @@
 
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. At a paste, the editor SHALL remove from the pasted markup each `on*`
-attribute, each `script` element, each comment, CDATA section and processing instruction, and each
-attribute whose name starts with `data-mce-`. It SHALL do this after the filters of the paste plugin
-and of the page.
+attribute, each `script` element, and each comment, CDATA section and processing instruction. It
+SHALL also remove each attribute whose name starts with `data-mce-`. It SHALL do this after the
+filters of the paste plugin and of the page.
 
 #### Scenario: A paste with on* attributes
 
@@ -25,11 +25,21 @@ and of the page.
 - **WHEN** the author pastes a `div` with two `onmouseover` attributes
 - **THEN** the content holds neither of them
 
-#### Scenario: A paste of media content and of hidden markup
+#### Scenario: A paste of media content
 
 - **WHEN** the author pastes an `object`, a `video` or an `audio` element whose content has an
-  `onerror` attribute, or a `div` with an `on*` attribute after `<!--->`, `<![CDATA[ >` or `<?x >`,
-  or a media placeholder with a `data-mce-p-onerror` attribute
+  `onerror` attribute
+- **THEN** the content holds no `on*` attribute
+
+#### Scenario: A paste of markup that a comment hides from the editor
+
+- **WHEN** the author pastes a `div` with an `on*` attribute after `<!--->`, `<![CDATA[ >` or
+  `<?x >`
+- **THEN** the content holds no `on*` attribute
+
+#### Scenario: A paste of a media placeholder with an on* attribute
+
+- **WHEN** the author pastes a media placeholder with a `data-mce-p-onerror` attribute
 - **THEN** the content holds no `on*` attribute
 
 #### Scenario: A paste with a script URL in a data-mce-href attribute
@@ -74,22 +84,48 @@ text element whose text holds `<`. Examples of a raw text element are `style`, `
 - **THEN** the content holds no `on*` attribute as a browser reads it, and no `script` element
 - **AND** no pasted handler runs in the document of the editor
 
-### Requirement: A text editor removes script URLs and srcdoc attributes from pasted markup
+### Requirement: A text editor removes script URLs from pasted markup
 
 This requirement applies to each TinyMCE text editor with the settings of
-`cama_get_tinymce_settings`. At a paste, the editor SHALL remove from the pasted markup each `srcdoc`
-attribute, and each `src`, `href`, `data`, `background`, `formaction`, `poster`, `xlink:href`,
-`action`, `to`, `from`, `by` and `values` attribute that holds a `javascript:`, `vbscript:` or
-`mhtml:` URL. It SHALL read the URL without white space and control characters, and with its
-%-escapes decoded.
+`cama_get_tinymce_settings`. At a paste, the editor SHALL remove each `src`, `href`, `data`,
+`background`, `formaction`, `poster`, `xlink:href` and `action` attribute that holds a script URL.
+A script URL is a `javascript:`, `vbscript:` or `mhtml:` URL. The same SHALL apply to a `to`,
+`from`, `by` or `values` attribute. The editor SHALL read the URL without white space and control
+characters, and with decoded %-escapes.
 
-#### Scenario: A paste of script URLs and srcdoc attributes
+#### Scenario: A paste of a script URL in media content
 
 - **WHEN** the author pastes an `a` or a `source` element with a script URL in the content of a
-  `video`, `audio` or `object` element, also with a tab or a %-escape in the scheme, an `iframe`
-  with a `srcdoc` attribute in the content of an `object` element, or a `form` with a
-  `javascript:` action, or an SVG `set` or `animate` element that puts a script URL into `href`
-- **THEN** the content holds no script URL and no `srcdoc` attribute
+  `video`, `audio` or `object` element
+- **THEN** the content holds no script URL
+
+#### Scenario: A script URL with a tab or a %-escape in its scheme
+
+- **WHEN** the author pastes an `a` element whose `href` attribute has a tab or a %-escape in the
+  `javascript:` scheme
+- **THEN** the content holds no script URL
+
+#### Scenario: A paste of a form with a script URL
+
+- **WHEN** the author pastes a `form` element with a `javascript:` action
+- **THEN** the content holds no script URL
+
+#### Scenario: A paste of an SVG animation with a script URL
+
+- **WHEN** the author pastes an SVG `set` or `animate` element that puts a script URL into `href`
+- **THEN** the content holds no script URL
+
+### Requirement: A text editor removes srcdoc attributes from pasted markup
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. At a paste, the editor SHALL remove each `srcdoc` attribute from the
+pasted markup.
+
+#### Scenario: A paste of a srcdoc attribute
+
+- **WHEN** the author pastes an `iframe` with a `srcdoc` attribute in the content of an `object`
+  element
+- **THEN** the content holds no `srcdoc` attribute
 
 ### Requirement: A text editor removes base elements and meta refresh elements from pasted markup
 
