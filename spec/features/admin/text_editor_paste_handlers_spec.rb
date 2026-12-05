@@ -263,8 +263,8 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   end
 
   # A drag from another text editor of the page holds the DOM markup of that editor. There a video,
-  # an audio or an iframe element is a placeholder of the media plugin, with data-mce- attributes.
-  # The filter makes the media element from its placeholder again, and then filters that element.
+  # audio, object, embed or iframe element is a placeholder of the media plugin, with data-mce-
+  # attributes. The filter makes the media element from its placeholder again, and then filters it.
   it 'keeps the media element of a pasted media placeholder, without its on* attributes' do
     open_editor
     markup = page.evaluate_script(<<~JS)
@@ -273,7 +273,9 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
         editor.setContent('<p><video controls="controls" src="x.mp4" width="300" height="150">' +
           '<source src="x.mp4" onerror="window.top.camaPasteRan = 28" /></video></p>' +
           '<p><audio controls="controls" src="x.mp3"></audio></p>' +
-          '<p><iframe src="about:blank" width="300" height="150"></iframe></p>');
+          '<p><iframe src="about:blank" width="300" height="150"></iframe></p>' +
+          '<p><object data="x.swf" width="10" height="20"><param name="movie" value="x.swf" /></object></p>' +
+          '<p><embed src="x.swf" width="10" height="20" /></p>');
         return editor.getBody().innerHTML;
       })()
     JS
@@ -281,10 +283,13 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     content = paste(markup)
     hover_and_click_everything
 
-    expect(markup).to include('data-mce-object="video"', 'data-mce-object="audio"', 'data-mce-object="iframe"')
+    expect(markup).to include('data-mce-object="video"', 'data-mce-object="audio"', 'data-mce-object="iframe"',
+                              'data-mce-object="object"', 'data-mce-object="embed"')
     expect(content).to include('<video src="x.mp4" controls="controls" width="300" height="150"',
                                '<source src="x.mp4" />', '<audio src="x.mp3" controls="controls"',
-                               '<iframe src="about:blank" width="300" height="150"')
+                               '<iframe src="about:blank" width="300" height="150"',
+                               '<object data="x.swf" width="10" height="20"',
+                               '<param name="movie" value="x.swf" />', '<embed src="x.swf" width="10" height="20"')
     expect(content).not_to match(/\son[a-z]|mce-object|mce-shim/i)
     expect(handler_ran).to be_nil
   end

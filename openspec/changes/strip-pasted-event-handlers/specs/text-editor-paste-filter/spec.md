@@ -127,10 +127,10 @@ lose its `data-mce-` attributes, and SHALL NOT become that element.
 
 #### Scenario: A paste of the markup of another editor
 
-- **WHEN** the author pastes the DOM markup of a text editor that holds a `video`, an `audio` and
-  an `iframe` element
+- **WHEN** the author pastes the DOM markup of a text editor that holds a `video`, an `audio`, an
+  `iframe`, an `object` and an `embed` element
 - **AND** the `video` element has a `source` element with an `onerror` attribute
-- **THEN** the content holds the three media elements and no placeholder
+- **THEN** the content holds the five media elements and no placeholder
 - **AND** the content holds no `on*` attribute, and no pasted handler runs
 
 #### Scenario: A placeholder that names a script element
