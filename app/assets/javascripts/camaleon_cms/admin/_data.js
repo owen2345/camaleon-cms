@@ -84,6 +84,8 @@ function cama_get_tinymce_settings(settings){
             //   to its end, and a browser can end it at the first ">" ("<!--->") and read markup after it;
             // - each attribute whose name starts with "data-mce-". The editor writes such an attribute
             //   back under another name: the media plugin writes data-mce-p-onerror as onerror.
+            // - each srcdoc attribute, and each script URL in a URL attribute or in the to, from, by
+            //   or values attribute of an SVG animation, which puts its value into href.
             // Content that the author writes, also in the source view, does not change (the remedy
             // rule in docs/security/permissions.md).
             // - The listener is added at PreInit, after the plugins add theirs. The filters of the
@@ -102,6 +104,9 @@ function cama_get_tinymce_settings(settings){
                     // the markup is written again. Else the parser drops it, and the paste stays as it was.
                     var root = new tinymce.html.DomParser({ validate: false, allow_script_urls: true }, schema).parse(e.content, { forced_root_block: false, isRootContent: true });
                     var urlAttribute = /^(src|href|data|background|formaction|poster|xlink:href|action)$/i;
+                    // An SVG set or animate element puts the value of these attributes into another
+                    // attribute, such as href.
+                    var animationAttribute = /^(to|from|by|values)$/i;
                     var removed = [], changed = false;
                     var scriptUrl = function (value) {
                         // As the parser of the editor reads a URL.
@@ -116,7 +121,7 @@ function cama_get_tinymce_settings(settings){
                             for (var i = node.attributes.length - 1; i >= 0; i--) {
                                 var name = node.attributes[i].name;
                                 if (/^(on|data-mce-|srcdoc$)/i.test(name) ||
-                                    (urlAttribute.test(name) && scriptUrl(node.attributes[i].value))) {
+                                    ((urlAttribute.test(name) || animationAttribute.test(name)) && scriptUrl(node.attributes[i].value))) {
                                     // Not node.attr(name, null): of two attributes with one name, it
                                     // removes only the last, and a browser uses the first.
                                     node.attributes.splice(i, 1);

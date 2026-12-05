@@ -42,16 +42,17 @@ and of the page.
 
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. At a paste, the editor SHALL remove from the pasted markup each `srcdoc`
-attribute, and each `src`, `href`, `data`, `background`, `formaction`, `poster`, `xlink:href` and
-`action` attribute that holds a `javascript:`, `vbscript:` or `mhtml:` URL. It SHALL read the URL
-without white space and control characters, and with its %-escapes decoded.
+attribute, and each `src`, `href`, `data`, `background`, `formaction`, `poster`, `xlink:href`,
+`action`, `to`, `from`, `by` and `values` attribute that holds a `javascript:`, `vbscript:` or
+`mhtml:` URL. It SHALL read the URL without white space and control characters, and with its
+%-escapes decoded.
 
 #### Scenario: A paste of script URLs and srcdoc attributes
 
 - **WHEN** the author pastes an `a` or a `source` element with a script URL in the content of a
   `video`, `audio` or `object` element, also with a tab or a %-escape in the scheme, an `iframe`
   with a `srcdoc` attribute in the content of an `object` element, or a `form` with a
-  `javascript:` action
+  `javascript:` action, or an SVG `set` or `animate` element that puts a script URL into `href`
 - **THEN** the content holds no script URL and no `srcdoc` attribute
 
 ### Requirement: A text editor keeps the on* attributes of content that is not pasted
