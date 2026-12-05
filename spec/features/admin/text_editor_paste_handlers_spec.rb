@@ -345,8 +345,9 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(page.evaluate_script('window.camaPasteAfter')).to include('class="a"', '<br />')
   end
 
-  # Content that the author writes is stored as it was written (the remedy rule of
-  # docs/security/permissions.md). The editor changes only pasted markup.
+  # The paste filter reads only pasted markup (the remedy rule of docs/security/permissions.md).
+  # The editor keeps the on* attributes that the author writes on the elements that get all
+  # attributes.
   it 'keeps the on* attributes of content that is not pasted' do
     open_editor
 
