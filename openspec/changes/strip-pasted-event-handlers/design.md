@@ -24,15 +24,20 @@ validates the markup later, as before.
 
 The schema of the editor is not used. The media plugin makes `video`, `audio`, `iframe` and `object`
 raw text there, but a browser reads the content of `video`, `audio` and `object` as markup. A new
-schema reads only the raw text elements that a browser also reads as raw text, for example `iframe`
-and `textarea`.
+schema reads as raw text only the elements that a browser reads as raw text in HTML content, for
+example `iframe` and `textarea`.
 
 The schema of the editor ends the raw text of a `video`, `audio` or `object` element at the first
 end tag of that element. That end tag can also be in an attribute value, or in the raw text of an
 `iframe` or a `style` element. The editor reads the markup after that end tag as markup, which the
 walk read as text. So the filter writes a paste with such an element again, and the serializer escapes `<` in text and
-attribute values. It also removes each raw text element whose text holds such an end tag, because
-the serializer writes raw text as it is.
+attribute values.
+
+The serializer writes the text of a raw text element as it is. That text can hold such an end tag.
+Inside an `svg` or a `math` element, a browser reads that text as markup, and the walk read it as
+text. The editor validates nothing in the content of a `video`, `audio` or `object` element, so an
+`on*` attribute or a script in that text stayed. So the filter removes each raw text element whose
+text holds `<`.
 
 ### D3: What the filter removes
 

@@ -52,6 +52,23 @@ and of the page.
 - **WHEN** the `paste_preprocess` filter of a page adds a `div` with an `onclick` attribute
 - **THEN** the content holds the `div` without the `onclick` attribute
 
+### Requirement: A text editor removes raw text elements that hold markup from pasted markup
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. At a paste, the editor SHALL remove from the pasted markup each raw
+text element whose text holds `<`. Examples of a raw text element are `style`, `title`, `textarea`,
+`noscript` and `iframe`.
+
+#### Scenario: A paste with markup in raw text inside an svg or a math element
+
+- **WHEN** the author pastes a `video`, an `audio` or an `object` element with an `svg` or a `math`
+  element in its content
+- **AND** the `svg` or `math` element has a `style`, a `title`, a `textarea` or a `noscript` element
+- **AND** the text of that raw text element holds a `div` with an `on*` attribute, or a `script`
+  element
+- **THEN** the content holds no `on*` attribute as a browser reads it, and no `script` element
+- **AND** no pasted handler runs in the document of the editor
+
 ### Requirement: A text editor removes script URLs and srcdoc attributes from pasted markup
 
 This requirement applies to each TinyMCE text editor with the settings of

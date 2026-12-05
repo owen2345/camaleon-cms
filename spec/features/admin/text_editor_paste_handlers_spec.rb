@@ -157,6 +157,34 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
   end
 
+  # The editor reads the text of a style, a title or another raw text element as text. A browser
+  # reads that text as markup inside an svg or a math element. The editor validates nothing in the
+  # content of a video, an audio or an object element, so that markup stayed there. A video inside
+  # an element with a data-ephox-embed-iri attribute gets no placeholder: its content is live.
+  it 'takes the markup out of raw text that a browser reads as markup in an svg or a math element' do
+    open_editor
+    markups = [
+      %(<p>pasted</p><div data-ephox-embed-iri="x"><video controls><svg><style>) +
+        %(<div onmouseover="window.top.camaPasteRan = 23">x</div></style></svg></video></div>),
+      %(<p>pasted</p><object data="x.swf"><svg><title><div onmouseover="window.top.camaPasteRan = 24">) +
+        'x</div></title></svg></object>',
+      %(<p>pasted</p><audio controls><math><textarea><div onmouseover="window.top.camaPasteRan = 25">) +
+        'x</div></textarea></math></audio>',
+      '<p>pasted</p><video controls><svg><noscript><script>window.top.camaPasteRan = 26;</script>' \
+      '</noscript></svg></video>'
+    ]
+
+    markups.each do |markup|
+      content = paste(markup)
+      hover_and_click_everything
+
+      expect(content).to include('written', 'pasted')
+      expect(content).not_to include('<script'), "#{markup} gave #{content}"
+      expect(on_attributes_as_a_browser_reads(content)).to be_empty, "#{markup} gave #{content}"
+      expect(handler_ran).to be_nil
+    end
+  end
+
   # A browser uses the first of two attributes with the same name. The filter removes each copy that
   # it removes alone: each on* copy, and the href copy with a script URL.
   it 'takes each copy of a repeated on* attribute out of pasted markup' do

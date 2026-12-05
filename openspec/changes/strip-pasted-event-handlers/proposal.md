@@ -23,6 +23,8 @@ from another page.
   `javascript:`, from a URL attribute or from an attribute of an SVG animation.
 - The filter reads the content of a `video`, `audio` and `object` element as markup, as a browser
   does.
+- A paste also loses each raw text element, such as `style`, whose text holds `<`. A browser can
+  read that text as markup.
 - Content that the author writes in the editor, in the source view or in another way is not
   changed.
 - A paste from the same editor also loses its `on*` attributes.

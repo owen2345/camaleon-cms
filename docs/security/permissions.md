@@ -137,8 +137,8 @@ The pieces that implement the rule:
 - **Pasted markup is not authored.** A page can put any markup on the clipboard, and the author does
   not see all of it. So the text editors remove `on*` attributes, scripts, comments, CDATA sections,
   processing instructions, `srcdoc` attributes, script URLs and `data-mce-` attributes from a paste.
-  They also remove each raw text element that holds the end tag of a `video`, `audio` or `object`
-  element (`text-editor-paste-filter`). Content that the author writes is not changed.
+  They also remove each raw text element, such as `style`, whose text holds `<`
+  (`text-editor-paste-filter`). Content that the author writes is not changed.
 - **The post editor's metas and options** are refused the same way, though they are configuration
   rather than content (`post-editor-write-integrity`). The check sits in `PostsController`, which the
   drafts save shares, not on the model. The offered lists come from the theme and the
