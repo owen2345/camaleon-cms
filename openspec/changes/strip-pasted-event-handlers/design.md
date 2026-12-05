@@ -85,3 +85,8 @@ The filter writes the markup again only when it removes something or when the pa
 - A URL that has a script scheme after its start, such as `/go?to=javascript:x`, is removed too.
   The parser of the editor does the same.
 - A `data:` URL is not removed. Its document has its own origin.
+- A page that gives `paste_postprocess` makes the paste plugin read the filtered markup back from a
+  `div` of the editor document. A browser before the 2025 change of the HTML serializer, such as
+  Chrome 137, writes `<` in an attribute value as it is. A media end tag in such a value then ends
+  the media element for the editor, and the markup after it is live. The filter does not guard
+  against this (intended): no such listener exists by default, and a current browser escapes `<`.

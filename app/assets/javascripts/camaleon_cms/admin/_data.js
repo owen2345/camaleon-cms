@@ -102,7 +102,9 @@ function cama_get_tinymce_settings(settings){
             // - The schema of the editor ends that raw text at the first end tag of its element, also
             //   one in an attribute value or in the raw text of an iframe or a style element, and reads
             //   the markup after it as markup. So a paste with such an element is written again, which
-            //   escapes "<" in text and attribute values.
+            //   escapes "<" in text and attribute values. With a PastePostProcess listener of a page,
+            //   the paste plugin reads the markup back from the DOM, and an old browser writes "<" in
+            //   an attribute value as it is. The filter does not guard against that (intended).
             // - The text of an iframe, a style or another raw text element is written as it is. It can
             //   hold such an end tag, and a browser reads it as markup inside an svg or a math element.
             //   So a paste also loses each raw text element whose text holds "<".
