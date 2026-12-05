@@ -74,6 +74,21 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     sleep 0.5
   end
 
+  # The names of the on* attributes in the markup, as a browser parses it.
+  def on_attributes_as_a_browser_reads(markup)
+    page.evaluate_script(<<~JS, markup)
+      (function (markup) {
+        var elements = new DOMParser().parseFromString(markup, 'text/html').querySelectorAll('*'), names = [];
+        for (var i = 0; i < elements.length; i++) {
+          for (var j = 0; j < elements[i].attributes.length; j++) {
+            if (/^on/i.test(elements[i].attributes[j].name)) names.push(elements[i].attributes[j].name);
+          }
+        }
+        return names;
+      })(arguments[0])
+    JS
+  end
+
   def handler_ran
     page.evaluate_script('window.camaPasteRan')
   end
@@ -115,6 +130,31 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
     hover_and_click_everything
     expect(handler_ran).to be_nil
+  end
+
+  # The editor reads the content of a video, an audio and an object element as raw text. That text
+  # ends at the first end tag of the element, also one in an attribute value or in the raw text of an
+  # iframe or a style element. The markup after that end tag is then live in the editor, but a browser
+  # reads it inside the element.
+  it 'takes the on* attributes out of markup after a media end tag in an attribute or in raw text' do
+    open_editor
+    markups = [
+      %(<p>pasted</p><video controls><a title="</video><div onmouseover='window.top.camaPasteRan = 20'>x</div>">) +
+        'y</a></video>',
+      %(<p>pasted</p><object data="x.swf"><iframe></object><div onmouseover="window.top.camaPasteRan = 21">) +
+        'x</div></iframe></object>',
+      %(<p>pasted</p><audio controls><style></audio><div onmouseover="window.top.camaPasteRan = 22">) +
+        'x</div></style></audio>'
+    ]
+
+    markups.each do |markup|
+      content = paste(markup)
+      hover_and_click_everything
+
+      expect(content).to include('written', 'pasted')
+      expect(on_attributes_as_a_browser_reads(content)).to be_empty, "#{markup} gave #{content}"
+      expect(handler_ran).to be_nil
+    end
   end
 
   # A browser uses the first of two attributes with the same name. The filter removes each copy that

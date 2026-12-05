@@ -32,6 +32,15 @@ and of the page.
   or a media placeholder with a `data-mce-p-onerror` attribute
 - **THEN** the content holds no `on*` attribute
 
+#### Scenario: A paste with a media end tag in an attribute value or in raw text
+
+- **WHEN** the author pastes a `video`, an `audio` or an `object` element with its end tag in its
+  content
+- **AND** that end tag is in an attribute value, or in the text of an `iframe` or a `style` element
+- **AND** a `div` with an `on*` attribute follows that end tag
+- **THEN** the content holds no `on*` attribute as a browser reads it, and no pasted handler runs
+  in the document of the editor
+
 #### Scenario: A paste of scripts in an editor that keeps scripts
 
 - **WHEN** a page adds `script[*]` to the valid elements, and the author pastes a `script` element

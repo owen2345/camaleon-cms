@@ -96,10 +96,20 @@ function cama_get_tinymce_settings(settings){
             // - The markup is parsed with a new schema and no validation. The media plugin makes the
             //   content of video, audio and object raw text in the schema of the editor, but a browser
             //   reads it as markup. The insert of the editor validates the markup later.
-            // - A paste with nothing to remove is not changed.
+            // - The schema of the editor ends that raw text at the first end tag of its element, also
+            //   one in an attribute value or in the raw text of an iframe or a style element, and reads
+            //   the markup after it as markup. So a paste with such an element is written again, which
+            //   escapes "<" in text and attribute values. A paste also loses each raw text element
+            //   whose text holds such an end tag.
+            // - A paste with nothing to remove and with no such element is not changed.
             editor.on('PreInit', function () {
                 editor.on('PastePreProcess', function (e) {
                     var schema = new tinymce.html.Schema(editor.settings);
+                    // The elements whose content is raw text for the editor and markup for a browser.
+                    var special = schema.getSpecialElements(), editorSpecial = editor.schema.getSpecialElements();
+                    var rawInEditor = [];
+                    for (var tag in editorSpecial) if (!special[tag]) rawInEditor.push(tag);
+                    var rawEnd = rawInEditor.length ? new RegExp('</(' + rawInEditor.join('|') + ')', 'i') : null;
                     // allow_script_urls: the parser keeps a script URL, so that the walk sees it and
                     // the markup is written again. Else the parser drops it, and the paste stays as it was.
                     var root = new tinymce.html.DomParser({ validate: false, allow_script_urls: true }, schema).parse(e.content, { forced_root_block: false, isRootContent: true });
@@ -117,7 +127,12 @@ function cama_get_tinymce_settings(settings){
                     for (var node = root.firstChild; node; node = node.walk()) {
                         if (node.name === 'script' || node.type === 4 || node.type === 7 || node.type === 8) {
                             removed.push(node);
+                        } else if (node.type === 3 && rawEnd && node.parent.name !== 'script' &&
+                                   special[node.parent.name] && rawEnd.test(node.value)) {
+                            // The serializer writes raw text as it is.
+                            removed.push(node.parent);
                         } else if (node.type === 1 && node.attributes) {
+                            if (rawInEditor.indexOf(node.name) >= 0) changed = true;
                             for (var i = node.attributes.length - 1; i >= 0; i--) {
                                 var name = node.attributes[i].name;
                                 if (/^(on|data-mce-|srcdoc$)/i.test(name) ||
