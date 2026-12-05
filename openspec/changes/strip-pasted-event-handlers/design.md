@@ -54,4 +54,6 @@ as before.
 
 - An author who cuts an element with an `on*` attribute and pastes it loses the attribute.
 - A page that gives its own `setup` does not get the filter. No surveyed caller does.
-- A `javascript:` URL is not in this change. The editor already removes a `javascript:` `href` from a paste.
+- A `javascript:` URL is not in this change. The editor removes a `javascript:` `href` from a paste,
+  but not from the content of a `video`, `audio` or `object` element. The editor reads that content
+  as text.
