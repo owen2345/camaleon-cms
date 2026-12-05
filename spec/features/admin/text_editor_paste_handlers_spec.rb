@@ -143,7 +143,11 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       '<p>pasted</p><object data="x.swf"><a href="%6Aavascript:window.top.camaPasteRan = 16">x</a></object>',
       '<p>pasted</p><object data="x.swf"><iframe srcdoc="&lt;b&gt;x&lt;/b&gt;"></iframe></object>',
       '<p>pasted</p><form action="javascript:window.top.camaPasteRan = 17"><button>go</button></form>',
-      '<p>pasted</p><object data="x.swf"><a href="vbscript:x" data="mhtml:x">x</a></object>'
+      '<p>pasted</p><object data="x.swf"><a href="vbscript:x" data="mhtml:x">x</a></object>',
+      # An SVG animation puts its to, from, by or values into the href of the link.
+      '<p>pasted</p><object data="x.swf"><svg><a><set attributeName="href" to="javascript:x"/>' \
+      '<animate attributeName="href" values="/x;javascript:x" from="javascript:x" by="javascript:x"/>' \
+      '<text>x</text></a></svg></object>'
     ]
 
     markups.each do |markup|

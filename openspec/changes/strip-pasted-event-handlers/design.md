@@ -44,6 +44,8 @@ and `textarea`.
   `mhtml:`. The filter reads a URL as the parser of the editor does: without white space and control
   characters, and with its %-escapes decoded. The editor removes such a URL too, but not from the
   content of a `video`, `audio` or `object` element, and not from `action`.
+- Each `to`, `from`, `by` and `values` attribute with a script URL. An SVG `set` or `animate`
+  element puts its value into another attribute, such as `href`, and a browser follows that link.
 
 The parser of the filter keeps script URLs (`allow_script_urls`). Else it drops them, the filter
 sees no change, and the paste stays as it was (D5).

@@ -20,7 +20,7 @@ from another page.
 - At each paste, the text editors remove each `on*` attribute, each `script` element, each comment,
   CDATA section and processing instruction, and each attribute whose name starts with `data-mce-`
   from the pasted markup. They also remove each `srcdoc` attribute and each script URL, such as
-  `javascript:`, from a URL attribute.
+  `javascript:`, from a URL attribute or from an attribute of an SVG animation.
 - The filter reads the content of a `video`, `audio` and `object` element as markup, as a browser
   does.
 - Content that the author writes in the editor, in the source view or in another way is not
