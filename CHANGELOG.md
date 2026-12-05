@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Security fix:** The development lockfile now uses Rack 3.2.9, which fixes three Rack advisories, and current releases of other gems. The CI gemfiles now need cancancan 3.7.1 and Puma 8.1.4 or later. Development-only: a host app keeps the versions of its own lockfile. [#1383](https://github.com/owen2345/camaleon-cms/pull/1383).
+
 - **Docs:** The ecosystem note on the media filter now records the check of `camaleon_editor` PR #30 with the filter off. No behavior change. [#1376](https://github.com/owen2345/camaleon-cms/pull/1376).
 
 - **Bug fix:** The text editors no longer filter the content of a `video`, `audio`, `iframe` or `object` element. Before, the editor removed `script`, `noscript` and `svg` tags and `on*` attributes there, and wrote `style` values and tag names again. [#1375](https://github.com/owen2345/camaleon-cms/pull/1375).
