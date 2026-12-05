@@ -258,6 +258,7 @@ GEM
       date
       net-protocol
     net-pop (0.1.2)
+      net-protocol
     net-protocol (0.4.0)
       timeout
     net-smtp (0.5.2)
@@ -278,7 +279,6 @@ GEM
       ast (~> 2.4.1)
       racc
     pp (0.6.4)
-      prettyprint
     prettyprint (0.2.1)
     prism (2.1.0-arm64-darwin)
     prism (2.1.0-x86_64-darwin)
@@ -383,7 +383,7 @@ GEM
       rspec-core (>= 3.13, < 4)
     rubocop (1.92.2)
       json (>= 2.3)
-      language_server_protocol (~> 3.17.0.2)
+      language_server-protocol (~> 3.17.0.2)
       lint_roller (~> 1.1.0)
       parallel (>= 1.10)
       parser (>= 3.3.0.2)
