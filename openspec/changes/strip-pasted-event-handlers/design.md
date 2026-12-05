@@ -87,8 +87,9 @@ A drag from another text editor holds the DOM markup of that editor, not the out
 serializer. In that markup, the media plugin shows a `video`, `audio`, `object`, `embed` or
 `iframe` element as a placeholder. The placeholder is an `img` or a `span` element with a
 `data-mce-object` attribute. It holds most attributes of the media element as `data-mce-p-`
-attributes, and the content in `data-mce-html`. Without these attributes, a blank image stays and the media element is lost. A copy and paste
-holds the output of the serializer, which has no placeholder.
+attributes, and the content in `data-mce-html`. Without these attributes, a `video`, `audio`,
+`object` or `embed` element is lost, and a blank image stays. A copy and paste holds the output
+of the serializer, which has no placeholder.
 
 So the filter makes the media element from its placeholder again, before the walk. It follows the
 serializer of the media plugin, but it parses the content of `data-mce-html` as markup. The walk
