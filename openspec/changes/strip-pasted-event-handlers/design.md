@@ -94,7 +94,7 @@ So the filter makes the media element from its placeholder again, before the wal
 serializer of the media plugin, but it parses the content of `data-mce-html` as markup. The walk
 then filters the element as any pasted media element (D3), and removes each `data-mce-` attribute
 that is left. A placeholder that names another element, such as `script`, does not become that
-element. It only loses its `data-mce-` attributes.
+element. The walk filters it as any pasted element.
 
 ## Risks / Trade-offs
 
