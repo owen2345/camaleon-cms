@@ -48,8 +48,10 @@ text holds `<`.
   markup has no use for them.
 - Each attribute whose name starts with `data-mce-`. The editor writes such an attribute back under
   another name. For example, the media plugin writes `data-mce-p-onerror` of a placeholder as
-  `onerror` of the media element. The serializer of the editor writes no such attribute, so a
-  copy from the editor holds none.
+  `onerror` of the media element. The serializer of the editor removes some of these attributes,
+  such as `data-mce-href`. A copy from the editor can hold another `data-mce-` attribute, and a
+  paste then loses that attribute. Examples are an attribute that the author wrote, and
+  `data-mce-fragment`, which the editor can leave on a pasted media element.
 - Each `srcdoc` attribute. Its document has the origin of the page, and runs its scripts.
 - Each URL attribute with a script URL: `src`, `href`, `data`, `background`, `formaction`,
   `poster`, `xlink:href` and `action`. A script URL starts with `javascript:`, `vbscript:` or
