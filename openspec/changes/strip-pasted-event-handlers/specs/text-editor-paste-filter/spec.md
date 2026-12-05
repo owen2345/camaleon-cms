@@ -111,6 +111,25 @@ a `meta` element with no such attribute.
   `http-equiv` attribute
 - **THEN** the content holds that `meta` element
 
+### Requirement: A text editor does not change a paste with nothing to remove
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. The editor SHALL write the pasted markup again when it removes
+something from the paste. It SHALL also write a paste with a `video`, `audio` or `object` element
+again. It SHALL give each other paste to the paste plugin as the paste was.
+
+#### Scenario: A paste with nothing to remove
+
+- **WHEN** the author pastes a `p` element with an attribute value without quotes and a `br`
+  element
+- **THEN** the markup after the filter is the same as the markup before the filter
+
+#### Scenario: A paste with a media element and nothing to remove
+
+- **WHEN** the author pastes a `p` element with an attribute value without quotes, and a `video`
+  element
+- **THEN** the filter writes the markup again, with quotes around the attribute value
+
 ### Requirement: A text editor keeps the on* attributes of content that is not pasted
 
 This requirement applies to each TinyMCE text editor with the settings of

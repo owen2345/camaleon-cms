@@ -285,6 +285,29 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(content).not_to match(/\son[a-z]/i)
   end
 
+  # The filter writes a paste again only when it removes something, or when the paste has a video,
+  # an audio or an object element. The filter of the page runs before the filter of Camaleon. A
+  # listener that the page adds at the start of the editor runs after it.
+  it 'does not change a paste with nothing to remove' do
+    open_editor
+    start_editor_again(<<~JS)
+      settings.paste_preprocess = function (plugin, args) { window.camaPasteBefore = args.content; };
+      settings.init_instance_callback = function (editor) {
+        editor.on('PastePreProcess', function (e) { window.camaPasteAfter = e.content; });
+      };
+    JS
+    markup = '<p class=a>pasted <b>x</b><br></p>'
+
+    paste(markup)
+
+    expect(page.evaluate_script('window.camaPasteBefore')).to include('class=a')
+    expect(page.evaluate_script('window.camaPasteAfter')).to eq(page.evaluate_script('window.camaPasteBefore'))
+
+    paste("#{markup}<video controls></video>")
+
+    expect(page.evaluate_script('window.camaPasteAfter')).to include('class="a"', '<br />')
+  end
+
   # Content that the author writes is stored as it was written (the remedy rule of
   # docs/security/permissions.md). The editor changes only pasted markup.
   it 'keeps the on* attributes of content that is not pasted' do
