@@ -123,7 +123,7 @@ This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. At a paste, the editor SHALL replace each media plugin placeholder
 for a `video`, `audio`, `object`, `embed` or `iframe` element with that element. It SHALL then
 filter the element as any pasted media element. A placeholder that names another element SHALL
-lose its `data-mce-` attributes and give no element.
+lose its `data-mce-` attributes, and SHALL NOT become that element.
 
 #### Scenario: A paste of the markup of another editor
 
