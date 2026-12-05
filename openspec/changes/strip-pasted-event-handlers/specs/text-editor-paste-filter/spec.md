@@ -20,6 +20,11 @@ and of the page.
   and moves the mouse over the pasted text
 - **THEN** the content holds no `onmouseover` attribute, and the handler does not run
 
+#### Scenario: A paste with a repeated attribute
+
+- **WHEN** the author pastes a `div` with two `onmouseover` attributes
+- **THEN** the content holds neither of them
+
 #### Scenario: A paste of media content and of hidden markup
 
 - **WHEN** the author pastes an `object`, a `video` or an `audio` element whose content has an
