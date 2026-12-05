@@ -81,7 +81,8 @@ any markup can say that it comes from the editor.
 ### D5: A paste with nothing to remove is not changed
 
 The filter writes the markup again only when it removes something or when the paste has a `video`,
-`audio` or `object` element (D2). Other pastes go to the editor as before.
+`audio` or `object` element (D2). The second case applies only in an editor with the media plugin,
+which makes these elements raw text. Other pastes go to the editor as before.
 
 ### D6: A media placeholder becomes its media element again
 

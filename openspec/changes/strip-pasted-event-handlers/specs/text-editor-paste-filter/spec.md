@@ -180,7 +180,8 @@ lose its `data-mce-` attributes, and SHALL NOT become that element.
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. The editor SHALL write the pasted markup again when it removes
 something from the paste. It SHALL also write a paste with a `video`, `audio` or `object` element
-again. It SHALL give each other paste to the paste plugin as the paste was.
+again, when the editor has the media plugin. It SHALL give each other paste to the paste plugin as
+the paste was.
 
 #### Scenario: A paste with nothing to remove
 
