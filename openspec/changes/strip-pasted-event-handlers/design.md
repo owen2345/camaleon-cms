@@ -61,8 +61,9 @@ text holds `<`.
 - Each `base` element, and each `meta` element with an `http-equiv` attribute that holds `refresh`.
   The page that shows the content resolves its relative URLs, also the `src` of a script, against
   the `base` element. A refresh sends the visitor to another page. The editor removes both at the
-  top level, but not in the content of a `video`, `audio` or `object` element. A `meta` element with
-  no refresh stays.
+  top level, but not in the content of a `video`, `audio` or `object` element. In such content, the
+  filter keeps a `meta` element with no refresh. The paste plugin removes each `meta` element that
+  is not in such content.
 
 The parser of the filter keeps script URLs (`allow_script_urls`). Else it drops them, the filter
 sees no change, and the paste stays as it was (D5).

@@ -90,8 +90,9 @@ attribute, and each `src`, `href`, `data`, `background`, `formaction`, `poster`,
 
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. At a paste, the editor SHALL remove from the pasted markup each `base`
-element, and each `meta` element with an `http-equiv` attribute that holds `refresh`. It SHALL keep
-a `meta` element with no such attribute.
+element, and each `meta` element with an `http-equiv` attribute that holds `refresh`. In the content
+of a `video`, `audio` or `object` element, the editor SHALL keep a `meta` element with no such
+attribute. The paste plugin of TinyMCE removes each `meta` element that is not in such content.
 
 #### Scenario: A paste of a base element or a meta refresh element in media content
 

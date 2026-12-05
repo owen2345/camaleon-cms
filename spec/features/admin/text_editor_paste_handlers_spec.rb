@@ -250,7 +250,8 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
   end
 
-  # A meta element with no refresh stays.
+  # A meta element with no refresh stays in media content. Outside media content, the paste plugin
+  # of TinyMCE removes each meta element.
   it 'keeps a meta element with no refresh in pasted media content' do
     open_editor
 
