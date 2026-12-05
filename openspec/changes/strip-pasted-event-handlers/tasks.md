@@ -4,7 +4,7 @@
 
 - [x] 1.1 Add `spec/features/admin/text_editor_paste_handlers_spec.rb`. Verify: it fails before the
   filter
-- [x] 1.2 Add the filter to the setup of `cama_get_tinymce_settings`, as `design.md` D1 to D4 say.
+- [x] 1.2 Add the filter to the setup of `cama_get_tinymce_settings`, as `design.md` D1 to D5 say.
   Verify: the spec passes
 - [x] 1.3 Add the `text-editor-paste-filter` spec. Verify: `openspec validate --all --strict` passes
 - [x] 1.4 Describe the change in the 2.9.5 upgrade guide and in `docs/ai/ecosystem.md`. Verify: the
