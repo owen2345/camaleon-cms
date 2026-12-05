@@ -279,6 +279,7 @@ GEM
       ast (~> 2.4.1)
       racc
     pp (0.6.4)
+      prettyprint
     prettyprint (0.2.1)
     prism (2.1.0-arm64-darwin)
     prism (2.1.0-x86_64-darwin)
