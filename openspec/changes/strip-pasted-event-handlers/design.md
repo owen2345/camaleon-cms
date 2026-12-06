@@ -121,8 +121,9 @@ element writes its text as markup, so the walk removes such an element with its 
 The exception is an element whose first attribute is `data-mce-bogus="all"`. The parser of the
 filter skips such an element with its content, so the walk does not see that content. The parser of
 the editor skips it too, but not in each case. After an element that has an attribute and that its
-schema does not know, it does not find that first attribute on the next element. The skipped
-content was then live in the editor, with its `on*` attributes.
+schema does not know, it does not find that first attribute on the next element. When its schema
+does not know the next element either, it does not skip that element. The editor then read the
+content that the filter skipped, with its `on*` attributes.
 
 So the filter writes each paste that holds the text `data-mce-bogus` again. The markup that it
 writes holds only what the walk saw.
