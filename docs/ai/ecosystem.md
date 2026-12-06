@@ -401,6 +401,14 @@ Changes that look free from inside this repository and are not:
   `camaleon_editor` PR #30 (not yet released) puts back a protected part in the `data-mce-html`
   attribute of a media placeholder. With the filter off, that part comes back as it was written,
   also in an attribute value of the media content.
+- **Removing event handlers and scripts from pasted markup** changes no surveyed consumer on its
+  default branch. The filter is in the `setup` of `cama_get_tinymce_settings`, and no surveyed caller
+  gives its own `setup`. `camaleon_editor` removes pasted scripts in its own `PastePreProcess`
+  listener, which runs after the filter of Camaleon. Each adds its paste listener at `PreInit`, and
+  the `setup` adds its `PreInit` listener first: TinyMCE runs the `setup` before the `AddEditor`
+  listener of `camaleon_editor`. The filter of Camaleon removes each pasted `script` element, also
+  in the content of a `video`, `audio` or `object` element. The listener of `camaleon_editor` then
+  finds no `script` element.
 - **The `CamaleonCms::MultipartEncodingGuard` middleware** (#1319) changes no surveyed consumer. It
   goes directly after `ActionDispatch::Executor` in the stack of each host. It answers a multipart
   request with a 400 when the param parser of Rack raises an encoding error. No surveyed consumer

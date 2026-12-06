@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Security fix:** A paste into a text editor now loses its `on*` attributes, scripts, comments, script URLs and `srcdoc` and `data-mce-` attributes. It also loses `base` elements, `meta` refreshes, raw text elements that hold `<` and `data:` URLs in `use` elements. Before, a pasted handler ran in the editor. Authored content does not change. [#1381](https://github.com/owen2345/camaleon-cms/pull/1381).
+  - [Upgrade notes](docs/upgrading-to-2.9.5.md#a-paste-loses-its-event-handlers-and-scripts).
+
 - **Security fix:** The development lockfile now uses Rack 3.2.9, which fixes three Rack advisories, and current releases of other gems. The CI gemfiles now need cancancan 3.7.1 and Puma 8.1.4 or later. Development-only: a host app keeps the versions of its own lockfile. [#1383](https://github.com/owen2345/camaleon-cms/pull/1383).
 
 - **Docs:** The ecosystem note on the media filter now records the check of `camaleon_editor` PR #30 with the filter off. No behavior change. [#1376](https://github.com/owen2345/camaleon-cms/pull/1376).
