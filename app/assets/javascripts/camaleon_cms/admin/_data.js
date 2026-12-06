@@ -103,10 +103,10 @@ function cama_get_tinymce_settings(settings){
                     // An SVG set or animate element puts the value of these attributes into another
                     // attribute, such as href.
                     var animationAttribute = /^(to|from|by|values)$/i;
-                    // The parser skips an element whose first attribute is data-mce-bogus="all", with
-                    // its content, so the walk does not see that content. The parser of the editor does
-                    // not skip it in each case. So a paste with the text data-mce-bogus, in any form,
-                    // is always written again.
+                    // The parser can skip an element whose first attribute is data-mce-bogus="all", with
+                    // its content, and the walk then does not see that content. The parser of the editor
+                    // does not always skip the same element. So a paste with the text data-mce-bogus, in
+                    // any form, is always written again.
                     var removed = [], unwrapped = [], changed = /data-mce-bogus/i.test(e.content);
                     var scriptUrl = function (value) {
                         // As the parser of the editor reads a URL.

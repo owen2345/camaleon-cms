@@ -338,10 +338,11 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(content).not_to match(/mce-nbsp|mce-match-marker|mce-resizehandle|gone|rawtext|textarea|bogus/)
   end
 
-  # The parser of TinyMCE skips an element whose first attribute is data-mce-bogus="all", with its
-  # content, so the walk of the filter does not see that content. After an element that has an
-  # attribute and that its schema does not know, the parser of the editor does not always skip it.
-  # The filter thus writes a paste with the text data-mce-bogus again, without the skipped content.
+  # The parser of TinyMCE can skip an element whose first attribute is data-mce-bogus="all", with
+  # its content, and the walk of the filter then does not see that content. After an element that
+  # has an attribute and that its schema does not know, the parser of the editor does not always
+  # skip it. The filter thus writes a paste with the text data-mce-bogus again, without the skipped
+  # content.
   it 'takes the markup out of a pasted element that the parser of the filter skips' do
     open_editor
     markups = [
