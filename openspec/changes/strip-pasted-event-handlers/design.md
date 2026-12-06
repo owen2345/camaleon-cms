@@ -133,8 +133,8 @@ writes holds only what the walk saw.
 - A page that gives its own `setup` does not get the filter. No surveyed caller does.
 - A URL that has a script scheme after its start, such as `/go?to=javascript:x`, is removed too.
   The parser of the editor does the same.
-- A `data:` URL stays, except in a `use` element and in an SVG animation (D3). In another
-  attribute, its document has its own origin.
+- The filter removes an attribute because of its `data:` URL only in the cases of D3. In another
+  attribute, the document of such a URL has its own origin.
 - A page that gives `paste_postprocess` makes the paste plugin read the filtered markup back from a
   `div` of the editor document. A browser before the 2025 change of the HTML serializer, such as
   Chrome 137, writes `<` in an attribute value as it is. A media end tag in such a value then ends

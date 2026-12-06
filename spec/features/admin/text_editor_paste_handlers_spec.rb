@@ -235,7 +235,8 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
   # A use element copies the elements of its target into the page, with their on* attributes. The
   # target can be in the document of a data: URL, and an SVG animation can put such a URL into the
-  # href. A data: URL in another attribute, such as the poster of a video element, stays.
+  # href. The filter removes no other attribute because of its data: URL. The last paste holds one
+  # in the poster of a video element, and it stays.
   it 'takes data: URLs out of the SVG use elements of pasted markup' do
     open_editor
     target = "data:image/svg+xml,&lt;svg xmlns='http://www.w3.org/2000/svg'&gt;" \

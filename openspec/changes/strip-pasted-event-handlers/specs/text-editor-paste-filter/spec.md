@@ -120,8 +120,8 @@ characters, and with decoded %-escapes.
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. At a paste, the editor SHALL remove each `href` and `xlink:href`
 attribute of an SVG `use` element that holds a `data:` URL. It SHALL also remove each `to`, `from`,
-`by` or `values` attribute that holds a `data:` URL. The filter SHALL NOT remove a `data:` URL
-from another attribute.
+`by` or `values` attribute that holds a `data:` URL. The filter SHALL NOT remove another attribute
+because it holds a `data:` URL.
 
 #### Scenario: A paste of a use element with a data: URL
 
