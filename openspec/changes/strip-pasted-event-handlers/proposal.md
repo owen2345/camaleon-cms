@@ -36,7 +36,8 @@ from another page.
 - Content that the author writes in the editor, in the source view or in another way is not
   changed.
 - A paste from the same editor also loses its `on*` attributes.
-- A paste with nothing to remove and with no `video`, `audio` or `object` element is not changed.
+- A paste with nothing to remove is not changed, unless it has a `video`, `audio` or `object`
+  element or the text `data-mce-bogus`.
 
 ## Capabilities
 

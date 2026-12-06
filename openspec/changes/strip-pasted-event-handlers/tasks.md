@@ -15,6 +15,8 @@
   Verify: the spec passes
 - [x] 1.7 Remove a `data:` URL from a pasted SVG `use` element and from an SVG animation, as
   `design.md` D3 says. Verify: the spec passes
+- [x] 1.8 Write a paste that holds the text `data-mce-bogus` again, as `design.md` D7 says. Verify:
+  the spec passes
 
 ## 2. Archive
 

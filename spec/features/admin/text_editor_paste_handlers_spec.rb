@@ -337,6 +337,29 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(content).not_to match(/mce-nbsp|mce-match-marker|mce-resizehandle|gone|rawtext|textarea|bogus/)
   end
 
+  # The parser of TinyMCE skips an element whose first attribute is data-mce-bogus="all", with its
+  # content, so the walk of the filter does not see that content. The parser of the editor does not
+  # skip it after an element that has an attribute and that its schema does not know. The filter
+  # thus writes a paste with the text data-mce-bogus again, without the skipped content.
+  it 'takes the markup out of a pasted element that the parser of the filter skips' do
+    open_editor
+    markups = [
+      '<p>pasted</p><foo a="b"></foo><bar data-mce-bogus="all">' \
+      '<div onmouseover="window.top.camaPasteRan = 32">x</div></bar>',
+      '<p>pasted</p><foo a></foo><div data-mce-bogus="all" data-mce-bogus="">' \
+      '<div onmouseover="window.top.camaPasteRan = 33">x</div></div>'
+    ]
+
+    markups.each do |markup|
+      content = paste(markup)
+      hover_and_click_everything
+
+      expect(content).to include('written', 'pasted')
+      expect(content).not_to match(/\son[a-z]/i), "#{markup} gave #{content}"
+      expect(handler_ran).to be_nil
+    end
+  end
+
   # A page can keep scripts in a text editor, as the camaleon_editor plugin does. A placeholder of
   # the media plugin can also name a script element.
   it 'takes the scripts out of pasted markup in an editor that keeps scripts' do
@@ -365,9 +388,10 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(content).not_to match(/\son[a-z]/i)
   end
 
-  # The filter writes a paste again only when it removes something, or when the paste has a video,
-  # an audio or an object element. The filter of the page runs before the filter of Camaleon. A
-  # listener that the page adds at the start of the editor runs after it.
+  # The filter writes a paste again when it removes something, or when the paste has a video, an
+  # audio or an object element. It also writes a paste with the text data-mce-bogus again. It does
+  # not change another paste. The filter of the page runs before the filter of Camaleon. A listener
+  # that the page adds at the start of the editor runs after it.
   it 'does not change a paste with nothing to remove' do
     open_editor
     start_editor_again(<<~JS)
@@ -386,6 +410,10 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     paste("#{markup}<video controls></video>")
 
     expect(page.evaluate_script('window.camaPasteAfter')).to include('class="a"', '<br />')
+
+    paste("#{markup}<p>data-mce-bogus</p>")
+
+    expect(page.evaluate_script('window.camaPasteAfter')).to include('class="a"', '<br />', 'data-mce-bogus')
   end
 
   # The filter writes a paste with a video element again only in an editor with the media plugin,

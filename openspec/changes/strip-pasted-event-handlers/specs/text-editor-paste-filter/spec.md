@@ -226,13 +226,21 @@ the editor.
 - **WHEN** the author pastes a `textarea` element with `data-mce-bogus="1"`
 - **THEN** the content holds neither the `textarea` element nor its text
 
+#### Scenario: A helper element that the parser of the filter skips
+
+- **WHEN** the author pastes an element whose first attribute is `data-mce-bogus="all"`, after an
+  element that has an attribute and that the editor does not know
+- **AND** the helper element holds a `div` with an `on*` attribute
+- **THEN** the content holds no `on*` attribute, and no pasted handler runs in the document of the
+  editor
+
 ### Requirement: A text editor does not change a paste with nothing to remove
 
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. The editor SHALL write the pasted markup again when it removes
 something from the paste. It SHALL also write a paste with a `video`, `audio` or `object` element
-again, when the editor has the media plugin. It SHALL give each other paste to the paste plugin as
-the paste was.
+again, when the editor has the media plugin. It SHALL also write a paste that holds the text
+`data-mce-bogus` again. It SHALL give each other paste to the paste plugin as the paste was.
 
 #### Scenario: A paste with nothing to remove
 
@@ -244,6 +252,12 @@ the paste was.
 
 - **WHEN** the author pastes a `p` element with an attribute value without quotes, and a `video`
   element
+- **THEN** the filter writes the markup again, with quotes around the attribute value
+
+#### Scenario: A paste with the text data-mce-bogus and nothing to remove
+
+- **WHEN** the author pastes a `p` element with an attribute value without quotes, and a `p` element
+  with the text `data-mce-bogus`
 - **THEN** the filter writes the markup again, with quotes around the attribute value
 
 #### Scenario: A paste with a media element in an editor without the media plugin

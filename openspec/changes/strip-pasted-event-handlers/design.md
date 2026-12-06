@@ -85,9 +85,10 @@ any markup can say that it comes from the editor.
 
 ### D5: A paste with nothing to remove is not changed
 
-The filter writes the markup again only when it removes something or when the paste has a `video`,
+The filter writes the markup again when it removes something or when the paste has a `video`,
 `audio` or `object` element (D2). The second case applies only in an editor with the media plugin,
-which makes these elements raw text. Other pastes go to the editor as before.
+which makes these elements raw text. The filter also writes a paste that holds the text
+`data-mce-bogus` again (D7). Other pastes go to the editor as before.
 
 ### D6: A media placeholder becomes its media element again
 
@@ -111,11 +112,20 @@ The DOM markup of an editor also holds helper elements, which have a `data-mce-b
 with a value. Examples are the marks of the "Show invisible characters" command and of the search,
 and the resize handles. The parser of the editor removes such an element and keeps its content. It
 removes the element with its content when the value is `all`, or when the content is raw text for
-the editor. The parser of the filter does not validate, so it keeps the element. Without its
-`data-mce-bogus` attribute (D3), the element becomes content.
+the editor. The parser of the filter does not validate, so it keeps the element, with one exception
+(below). Without its `data-mce-bogus` attribute (D3), the element becomes content.
 
 So the walk does to a helper element what the parser of the editor does. An unwrap of a raw text
 element writes its text as markup, so the walk removes such an element with its content.
+
+The exception is an element whose first attribute is `data-mce-bogus="all"`. The parser of the
+filter skips such an element with its content, so the walk does not see that content. The parser of
+the editor skips it too, but not in each case. After an element that has an attribute and that its
+schema does not know, it does not find that first attribute on the next element. The skipped
+content was then live in the editor, with its `on*` attributes.
+
+So the filter writes each paste that holds the text `data-mce-bogus` again. The markup that it
+writes holds only what the walk saw.
 
 ## Risks / Trade-offs
 
