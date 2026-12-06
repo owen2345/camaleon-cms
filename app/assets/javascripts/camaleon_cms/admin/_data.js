@@ -145,6 +145,11 @@ function cama_get_tinymce_settings(settings){
                         try { url = decodeURIComponent(url); } catch (ex) { url = unescape(url); }
                         return /((java|vb)script|mhtml):/i.test(url);
                     };
+                    // A use element copies the elements of its target into the page, with their on*
+                    // attributes. The target can be in the document of a data: URL.
+                    var dataUrl = function (value) {
+                        return /(^|;)data:/i.test(String(value).replace(/[\s\x00-\x1F]+/g, ''));
+                    };
                     var metaRefresh = function (node) {
                         if (node.name !== 'meta' || !node.attributes) return false;
                         // Each copy: a browser uses the first of two http-equiv attributes.
@@ -211,9 +216,11 @@ function cama_get_tinymce_settings(settings){
                         } else if (node.type === 1 && node.attributes) {
                             if (rawInEditor.indexOf(node.name) >= 0) changed = true;
                             for (var i = node.attributes.length - 1; i >= 0; i--) {
-                                var name = node.attributes[i].name;
+                                var name = node.attributes[i].name, value = node.attributes[i].value;
+                                var useTarget = node.name === 'use' && /^(xlink:)?href$/i.test(name);
                                 if (/^(on|data-mce-|srcdoc$)/i.test(name) ||
-                                    ((urlAttribute.test(name) || animationAttribute.test(name)) && scriptUrl(node.attributes[i].value))) {
+                                    ((urlAttribute.test(name) || animationAttribute.test(name)) && scriptUrl(value)) ||
+                                    ((useTarget || animationAttribute.test(name)) && dataUrl(value))) {
                                     // Not node.attr(name, null): of two attributes with one name, it
                                     // removes only the last, and a browser uses the first.
                                     node.attributes.splice(i, 1);

@@ -27,6 +27,8 @@ from another page.
 - A paste also loses each raw text element, such as `style`, whose text holds `<`. A browser can
   read that text as markup.
 - A paste also loses each `base` element, and each `meta` element with a refresh.
+- A paste also loses each `data:` URL of an SVG `use` element and of an SVG animation. A `use`
+  element copies the elements of its target into the page.
 - A placeholder of the media plugin in the pasted markup becomes its media element again, and the
   filter then reads that element. A drag from another text editor holds such placeholders.
 - A helper element of an editor in the pasted markup, which has a `data-mce-bogus` attribute, is

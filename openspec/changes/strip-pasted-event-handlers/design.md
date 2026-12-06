@@ -60,6 +60,11 @@ text holds `<`.
   content of a `video`, `audio` or `object` element, and not from `action`.
 - Each `to`, `from`, `by` and `values` attribute with a script URL. An SVG `set` or `animate`
   element puts its value into another attribute, such as `href`, and a browser follows that link.
+- Each `href` and `xlink:href` attribute of an SVG `use` element with a `data:` URL. The same
+  applies to each `to`, `from`, `by` and `values` attribute with such a URL. A `use` element copies
+  the elements of its target into the page, with their `on*` attributes. The target can be in the
+  document of a `data:` URL. Chrome 158 loads no such target. No other browser was tested, so the
+  filter removes the URL.
 - Each `base` element, and each `meta` element with an `http-equiv` attribute that holds `refresh`.
   The page that shows the content resolves its relative URLs, also the `src` of a script, against
   the `base` element. A refresh sends the visitor to another page. The editor removes both at the
@@ -118,7 +123,8 @@ element writes its text as markup, so the walk removes such an element with its 
 - A page that gives its own `setup` does not get the filter. No surveyed caller does.
 - A URL that has a script scheme after its start, such as `/go?to=javascript:x`, is removed too.
   The parser of the editor does the same.
-- A `data:` URL is not removed. Its document has its own origin.
+- A `data:` URL stays, except in a `use` element and in an SVG animation (D3). In another
+  attribute, its document has its own origin.
 - A page that gives `paste_postprocess` makes the paste plugin read the filtered markup back from a
   `div` of the editor document. A browser before the 2025 change of the HTML serializer, such as
   Chrome 137, writes `<` in an attribute value as it is. A media end tag in such a value then ends

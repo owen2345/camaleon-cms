@@ -13,6 +13,8 @@
   Verify: the spec passes
 - [x] 1.6 Read a helper element in pasted markup as the editor reads it, as `design.md` D7 says.
   Verify: the spec passes
+- [x] 1.7 Remove a `data:` URL from a pasted SVG `use` element and from an SVG animation, as
+  `design.md` D3 says. Verify: the spec passes
 
 ## 2. Archive
 

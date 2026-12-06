@@ -115,6 +115,32 @@ characters, and with decoded %-escapes.
 - **WHEN** the author pastes an SVG `set` or `animate` element that puts a script URL into `href`
 - **THEN** the content holds no script URL
 
+### Requirement: A text editor removes data: URLs from the use elements of pasted markup
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. At a paste, the editor SHALL remove each `href` and `xlink:href`
+attribute of an SVG `use` element that holds a `data:` URL. It SHALL also remove each `to`, `from`,
+`by` or `values` attribute that holds a `data:` URL. The filter SHALL NOT remove a `data:` URL
+from another attribute.
+
+#### Scenario: A paste of a use element with a data: URL
+
+- **WHEN** the author pastes a `video` or an `object` element whose content has an SVG `use`
+  element with a `data:` URL in `href` or `xlink:href`
+- **THEN** the content holds the `use` element without that attribute
+
+#### Scenario: A paste of an SVG animation with a data: URL
+
+- **WHEN** the author pastes a `use` element with a `set` or an `animate` element that puts a
+  `data:` URL into `href`
+- **THEN** the content holds no `data:` URL
+
+#### Scenario: A data: URL in another attribute
+
+- **WHEN** the author pastes a `video` element whose `poster` attribute holds a `data:` URL of an
+  image
+- **THEN** the content holds that URL
+
 ### Requirement: A text editor removes srcdoc attributes from pasted markup
 
 This requirement applies to each TinyMCE text editor with the settings of

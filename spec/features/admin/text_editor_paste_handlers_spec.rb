@@ -233,6 +233,32 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
   end
 
+  # A use element copies the elements of its target into the page, with their on* attributes. The
+  # target can be in the document of a data: URL, and an SVG animation can put such a URL into the
+  # href. A data: URL in another attribute, such as the poster of a video element, stays.
+  it 'takes data: URLs out of the SVG use elements of pasted markup' do
+    open_editor
+    target = "data:image/svg+xml,&lt;svg xmlns='http://www.w3.org/2000/svg'&gt;" \
+             "&lt;image id='x' href='1' onerror='top.camaPasteRan = 31'/&gt;&lt;/svg&gt;#x"
+    markups = [
+      %(<p>pasted</p><video controls><svg><use href="#{target}"></use></svg></video>),
+      '<p>pasted</p><object data="x.swf"><svg><use xlink:href=" da&#9;ta:image/svg+xml,x#x"></use></svg></object>',
+      %(<p>pasted</p><audio controls><svg><use href="/x.svg#y"><set attributeName="href" to="#{target}"/>) +
+        %(<animate attributeName="href" values="/x.svg#y;#{target}"/></use></svg></audio>)
+    ]
+
+    markups.each do |markup|
+      content = paste(markup)
+
+      expect(content).to include('written', 'pasted', '<use')
+      expect(content).not_to match(/data:|onerror/i), "#{markup} gave #{content}"
+    end
+
+    content = paste('<p>pasted</p><video controls poster="data:image/png;base64,AAAA"></video>')
+
+    expect(content).to include('poster="data:image/png;base64,AAAA"')
+  end
+
   # The editor removes a base element and a meta element from a paste, but not from media content,
   # which it reads as text. The page that shows the content resolves its relative URLs, also the src
   # of a script, against the base. A meta element with a refresh sends the visitor to another page.

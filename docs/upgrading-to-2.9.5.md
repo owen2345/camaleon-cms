@@ -1690,9 +1690,10 @@ Now each paste loses each `on*` attribute, each `script` element, each comment, 
 processing instruction, and each attribute whose name starts with `data-mce-`. It also loses each
 `srcdoc` attribute. It loses each URL attribute, such as `href`, `src` or `action`, that holds a
 `javascript:`, `vbscript:` or `mhtml:` URL. It also loses each `to`, `from`, `by` or `values`
-attribute with such a URL, because an SVG animation puts that URL into a link. This also applies
-to the content of a `video`, `audio` or `object` element in the paste, and to a paste from the
-same editor.
+attribute with such a URL, because an SVG animation puts that URL into a link. An SVG `use`
+element loses a `data:` URL in its `href`, and an SVG animation loses one in these four
+attributes. This also applies to the content of a `video`, `audio` or `object` element in the
+paste, and to a paste from the same editor.
 
 A paste also loses an `iframe`, a `style` or another raw text element whose text holds `<`. A
 browser can read that text as markup. A paste also loses each `base` element, and each `meta`
