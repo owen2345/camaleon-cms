@@ -30,8 +30,8 @@ example `iframe` and `textarea`.
 The schema of the editor ends the raw text of a `video`, `audio` or `object` element at the first
 end tag of that element. That end tag can also be in an attribute value, or in the raw text of an
 `iframe` or a `style` element. The editor reads the markup after that end tag as markup, which the
-walk read as text. So the filter writes a paste with such an element again, and the serializer escapes `<` in text and
-attribute values.
+walk read as text. So the filter writes a paste with such an element again, and the serializer
+escapes `<` in text and attribute values.
 
 The serializer writes the text of a raw text element as it is. That text can hold such an end tag.
 Inside an `svg` or a `math` element, a browser reads that text as markup, and the walk read it as
