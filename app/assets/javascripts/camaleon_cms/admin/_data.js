@@ -105,7 +105,8 @@ function cama_get_tinymce_settings(settings){
                     var animationAttribute = /^(to|from|by|values)$/i;
                     // The parser skips an element whose first attribute is data-mce-bogus="all", with
                     // its content, so the walk does not see that content. The parser of the editor does
-                    // not skip it in each case. So a paste with this text is always written again.
+                    // not skip it in each case. So a paste with the text data-mce-bogus, in any form,
+                    // is always written again.
                     var removed = [], unwrapped = [], changed = /data-mce-bogus/i.test(e.content);
                     var scriptUrl = function (value) {
                         // As the parser of the editor reads a URL.
