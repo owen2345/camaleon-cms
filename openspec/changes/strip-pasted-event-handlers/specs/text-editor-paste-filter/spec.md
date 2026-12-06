@@ -175,6 +175,31 @@ lose its `data-mce-` attributes, and SHALL NOT become that element.
   `data-mce-object` attribute is `script`
 - **THEN** the content holds no `script` element
 
+### Requirement: A text editor reads a pasted helper element as the editor reads it
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. A helper element is an element with a `data-mce-bogus` attribute that
+has a value. At a paste, the editor SHALL remove each helper element and keep its content. It SHALL
+remove the element with its content when the value is `all`, or when the content is raw text for
+the editor.
+
+#### Scenario: A paste of a mark of the editor
+
+- **WHEN** the author pastes a `span` element with `data-mce-bogus="1"` around a `b` element with
+  an `onclick` attribute
+- **THEN** the content holds the text of the `b` element
+- **AND** the content holds no `span` element and no `on*` attribute
+
+#### Scenario: A helper element with the value all
+
+- **WHEN** the author pastes a `div` element whose second attribute is `data-mce-bogus="all"`
+- **THEN** the content holds neither the `div` element nor its text
+
+#### Scenario: A helper element with raw text
+
+- **WHEN** the author pastes a `textarea` element with `data-mce-bogus="1"`
+- **THEN** the content holds neither the `textarea` element nor its text
+
 ### Requirement: A text editor does not change a paste with nothing to remove
 
 This requirement applies to each TinyMCE text editor with the settings of

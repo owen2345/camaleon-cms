@@ -29,6 +29,8 @@ from another page.
 - A paste also loses each `base` element, and each `meta` element with a refresh.
 - A placeholder of the media plugin in the pasted markup becomes its media element again, and the
   filter then reads that element. A drag from another text editor holds such placeholders.
+- A helper element of an editor in the pasted markup, which has a `data-mce-bogus` attribute, is
+  removed as the editor removes it. A drag from another text editor can hold such elements.
 - Content that the author writes in the editor, in the source view or in another way is not
   changed.
 - A paste from the same editor also loses its `on*` attributes.

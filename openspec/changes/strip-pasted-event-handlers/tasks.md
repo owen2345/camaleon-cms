@@ -11,6 +11,8 @@
   guide names what a paste loses
 - [x] 1.5 Make the media element from a pasted media placeholder again, as `design.md` D6 says.
   Verify: the spec passes
+- [x] 1.6 Read a helper element in pasted markup as the editor reads it, as `design.md` D7 says.
+  Verify: the spec passes
 
 ## 2. Archive
 

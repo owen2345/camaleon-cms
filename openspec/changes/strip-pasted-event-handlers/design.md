@@ -51,7 +51,7 @@ text holds `<`.
   `href`, with no check of the URL. The serializer writes some other `data-mce-` attributes as
   they are, for example one that the author wrote. A copy from the editor can thus hold such an
   attribute, and a paste loses it. The filter first reads the attributes of a media placeholder
-  (D6).
+  (D6) and the marker of a helper element (D7).
 - Each `srcdoc` attribute. Its document has the origin of the page, and runs its scripts.
 - Each URL attribute with a script URL: `src`, `href`, `data`, `background`, `formaction`,
   `poster`, `xlink:href` and `action`. A script URL starts with `javascript:`, `vbscript:` or
@@ -99,6 +99,18 @@ serializer of the media plugin, but it parses the content of `data-mce-html` as 
 then filters the element as any pasted media element (D3), and removes each `data-mce-` attribute
 that is left. A placeholder that names another element, such as `script`, does not become that
 element. The walk filters it as any pasted element.
+
+### D7: A helper element is read as the editor reads it
+
+The DOM markup of an editor also holds helper elements, which have a `data-mce-bogus` attribute
+with a value. Examples are the marks of the "Show invisible characters" command and of the search,
+and the resize handles. The parser of the editor removes such an element and keeps its content. It
+removes the element with its content when the value is `all`, or when the content is raw text for
+the editor. The parser of the filter does not validate, so it keeps the element. Without its
+`data-mce-bogus` attribute (D3), the element becomes content.
+
+So the walk does to a helper element what the parser of the editor does. An unwrap of a raw text
+element writes its text as markup, so the walk removes such an element with its content.
 
 ## Risks / Trade-offs
 

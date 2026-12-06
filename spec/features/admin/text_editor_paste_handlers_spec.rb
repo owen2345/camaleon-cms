@@ -295,6 +295,22 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(handler_ran).to be_nil
   end
 
+  # The DOM markup of an editor holds helper elements with a data-mce-bogus attribute. Examples are
+  # the marks of the "Show invisible characters" command and of the search, and the resize handles.
+  # The parser of the editor removes such an element and keeps its content. It removes the element
+  # with its content when the value is "all", or when the content is raw text.
+  it 'takes the helper elements of an editor out of pasted markup, as the editor does' do
+    open_editor
+
+    content = paste('<p>pasted <span data-mce-bogus="1" class="mce-nbsp">kept</span> ' \
+                    '<span class="mce-match-marker" data-mce-bogus="1"><b onclick="x">found</b></span></p>' \
+                    '<div id="mceResizeHandlenw" data-mce-bogus="all" class="mce-resizehandle">gone</div>' \
+                    '<p>next<textarea data-mce-bogus="1">rawtext</textarea></p>')
+
+    expect(content).to include('written', 'pasted', 'kept', '<strong>found</strong>', 'next')
+    expect(content).not_to match(/mce-nbsp|mce-match-marker|mce-resizehandle|gone|rawtext|textarea|bogus/)
+  end
+
   # A page can keep scripts in a text editor, as the camaleon_editor plugin does. A placeholder of
   # the media plugin can also name a script element.
   it 'takes the scripts out of pasted markup in an editor that keeps scripts' do

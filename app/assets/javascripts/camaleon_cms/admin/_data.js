@@ -117,6 +117,9 @@ function cama_get_tinymce_settings(settings){
             //   audio, object, embed or iframe element is a placeholder of the media plugin. The
             //   filter makes the element from its placeholder again, as the serializer of that plugin
             //   does, and then reads it as any pasted media element.
+            // - That markup also holds helper elements, which have a data-mce-bogus attribute. The
+            //   filter removes such an element as the parser of the editor does. Else the element
+            //   loses the attribute and becomes content.
             // - A paste with nothing to remove and with no video, audio or object element is not changed.
             editor.on('PreInit', function () {
                 editor.on('PastePreProcess', function (e) {
@@ -135,7 +138,7 @@ function cama_get_tinymce_settings(settings){
                     // An SVG set or animate element puts the value of these attributes into another
                     // attribute, such as href.
                     var animationAttribute = /^(to|from|by|values)$/i;
-                    var removed = [], changed = false;
+                    var removed = [], unwrapped = [], changed = false;
                     var scriptUrl = function (value) {
                         // As the parser of the editor reads a URL.
                         var url = String(value).replace(/[\s\x00-\x1F]+/g, '');
@@ -149,6 +152,17 @@ function cama_get_tinymce_settings(settings){
                             if (node.attributes[k].name === 'http-equiv' && /refresh/i.test(node.attributes[k].value)) return true;
                         }
                         return false;
+                    };
+                    // A helper element of an editor has a data-mce-bogus attribute with a value.
+                    // Each copy: the value "all" in one copy is sufficient.
+                    var helper = function (node) {
+                        var marked = false;
+                        for (var k = 0; k < node.attributes.length; k++) {
+                            if (node.attributes[k].name !== 'data-mce-bogus' || !node.attributes[k].value) continue;
+                            if (node.attributes[k].value === 'all') return 'all';
+                            marked = true;
+                        }
+                        return marked;
                     };
                     // A placeholder of the media plugin holds most attributes of its media element in
                     // data-mce-p- attributes, and the content in data-mce-html. The markup of the
@@ -178,6 +192,7 @@ function cama_get_tinymce_settings(settings){
                         changed = true;
                     }
                     for (var node = root.firstChild; node; node = node.walk()) {
+                        var marked = node.type === 1 && node.attributes && helper(node);
                         if (node.name === 'script' || node.name === 'base' || metaRefresh(node) ||
                             node.type === 4 || node.type === 7 || node.type === 8) {
                             removed.push(node);
@@ -185,6 +200,14 @@ function cama_get_tinymce_settings(settings){
                                    special[node.parent.name] && node.value.indexOf('<') >= 0) {
                             // The serializer writes raw text as it is.
                             removed.push(node.parent);
+                        } else if (marked === 'all' ||
+                                   (marked && (special[node.name] || rawInEditor.indexOf(node.name) >= 0))) {
+                            // As the parser of the editor: it removes this helper element with its
+                            // content. An unwrap would write the raw text as markup.
+                            removed.push(node);
+                        } else if (marked) {
+                            // As the parser of the editor: it keeps only the content.
+                            unwrapped.push(node);
                         } else if (node.type === 1 && node.attributes) {
                             if (rawInEditor.indexOf(node.name) >= 0) changed = true;
                             for (var i = node.attributes.length - 1; i >= 0; i--) {
@@ -200,8 +223,9 @@ function cama_get_tinymce_settings(settings){
                             }
                         }
                     }
-                    if (!changed && removed.length === 0) return;
+                    if (!changed && removed.length === 0 && unwrapped.length === 0) return;
                     // Collect first: remove() unlinks a node, and a walk from an unlinked node stops.
+                    for (var u = 0; u < unwrapped.length; u++) unwrapped[u].unwrap();
                     for (var j = 0; j < removed.length; j++) removed[j].remove();
                     e.content = serializer.serialize(root);
                 });
