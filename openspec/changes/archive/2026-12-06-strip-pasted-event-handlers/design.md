@@ -4,7 +4,8 @@
 
 See `proposal.md`, "Why". The paste plugin of TinyMCE 4.9.11 fires `PastePreProcess` with the pasted
 markup as text. Its own filters and the `paste_preprocess` setting of a page listen to that event.
-At `PastePostProcess`, the plugin puts the markup into the document of the editor. Then
+The plugin gives a drop of dragged markup to the same event, unless a page sets `paste_filter_drop`
+to `false`. At `PastePostProcess`, the plugin puts the markup into the document of the editor. Then
 `insertContent` parses it with the parser of the editor.
 
 ## Decisions
