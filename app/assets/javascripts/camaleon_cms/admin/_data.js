@@ -74,53 +74,18 @@ function cama_get_tinymce_settings(settings){
                 e.content = e.content.split('<p' + paragraph_mark_text + '></p>').join('<br />').split(paragraph_mark_text).join('');
             });
 
-            // A paste brings markup from another page. A page can put any markup on the clipboard,
-            // and a browser copies the on* attributes of a selection. The settings above give all
-            // attributes to some elements, so a pasted handler stayed. It ran in the document of the
-            // editor, which has the origin of the admin page, and an admin save stored it. The author
-            // did not write this markup and does not see it. For this reason, a paste loses:
-            // - each on* attribute, and each script element (a page can keep scripts).
-            // - each comment, CDATA section and processing instruction. The editor reads such a node
-            //   to its end, and a browser can end it at the first ">" ("<!--->") and read markup after it.
-            // - each attribute whose name starts with "data-mce-". The editor writes such an attribute
-            //   back under another name: the media plugin writes data-mce-p-onerror as onerror.
-            // - each srcdoc attribute, and each script URL in a URL attribute. A paste also loses a
-            //   script URL in the to, from, by or values attribute of an SVG animation, which puts its
-            //   value into href.
-            // - each base element, and each meta element with a refresh. The page that shows the
-            //   content resolves its relative URLs, also the src of a script, against the base. A
-            //   refresh sends the visitor to another page. The editor keeps both in media content.
-            // Content that the author writes, also in the source view, does not change (the remedy
-            // rule in docs/security/permissions.md).
-            // - The listener is added at PreInit, after the plugins add theirs. The filters of the
-            //   paste plugin and the paste_preprocess setting of the page thus run first. In a WebKit
-            //   browser, the paste plugin removes style attributes from tags, which can make an on*
-            //   name from one that spelled none. At PastePostProcess, the markup is already in the
-            //   document of the editor.
-            // - The markup is parsed with a new schema and no validation. The media plugin makes the
-            //   content of video, audio and object raw text in the schema of the editor. A browser
-            //   reads that content as markup. The insert of the editor validates the markup later.
-            // - The schema of the editor ends that raw text at the first end tag of its element. That
-            //   end tag can also be in an attribute value, or in the raw text of an iframe or a style
-            //   element. The editor reads the markup after that end tag as markup. So a paste with such
-            //   an element is written again, which escapes "<" in text and attribute values. With a
-            //   PastePostProcess listener of a page, the paste plugin reads the markup back from the
-            //   DOM. An old browser then writes "<" in an attribute value as it is, and the filter does
-            //   not guard against that (intended).
-            // - The text of an iframe, a style or another raw text element is written as it is. It can
-            //   hold such an end tag, and a browser reads it as markup inside an svg or a math element.
-            //   So a paste also loses each raw text element whose text holds "<".
-            // - In media content, a paste keeps a link element, a plaintext element and a style element
-            //   whose text holds no "<" (intended). They run no script. Outside media content, the
-            //   editor removes them from a paste.
-            // - A drag from another text editor holds the DOM markup of that editor. There a video,
-            //   audio, object, embed or iframe element is a placeholder of the media plugin. The
-            //   filter makes the element from its placeholder again, as the serializer of that plugin
-            //   does, and then reads it as any pasted media element.
-            // - That markup also holds helper elements, which have a data-mce-bogus attribute. The
-            //   filter removes such an element as the parser of the editor does. Else the element
-            //   loses the attribute and becomes content.
-            // - A paste with nothing to remove and with no video, audio or object element is not changed.
+            // A paste brings markup from another page. The author did not write it and does not see it.
+            // A pasted on* attribute ran in the document of the editor, which has the origin of the
+            // admin page, and an admin save stored it. So a paste loses what can run a script. The
+            // text-editor-paste-filter spec of OpenSpec lists these items. Content that the author
+            // writes does not change (the remedy rule in docs/security/permissions.md).
+            // - The listener is added at PreInit, after the plugins add theirs. The filters of the paste
+            //   plugin and the paste_preprocess setting of the page thus run first.
+            // - The markup is parsed with a new schema and no validation. The schema of the editor reads
+            //   the content of video, audio and object as raw text, and a browser reads it as markup.
+            // - In media content, a paste keeps a link, a plaintext and a style element (intended).
+            // - With a PastePostProcess listener of a page, an old browser writes "<" in an attribute
+            //   value as it is. The filter does not guard against that (intended).
             editor.on('PreInit', function () {
                 editor.on('PastePreProcess', function (e) {
                     var schema = new tinymce.html.Schema(editor.settings);
