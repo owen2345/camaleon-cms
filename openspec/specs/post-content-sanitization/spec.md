@@ -354,3 +354,38 @@ dot and reads the part after it as an attribute of its own.
 
 - **WHEN** an administrator saves content with a `data-mce-` attribute
 - **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
+
+### Requirement: An attribute value with no quotes that TinyMCE splits is refused
+
+TinyMCE ends an attribute value with no quotes at each white space character of JavaScript. It
+also reads a quote in such a value as the start of a quoted value. The HTML parser does neither.
+The gate SHALL refuse a start tag with an attribute value with no quotes that holds a quote. It
+SHALL also refuse such a value with a white space character of JavaScript that is no HTML white
+space. The gate SHALL read the source text for this rule.
+
+#### Scenario: A no-break space in a value with no quotes is refused
+
+- **WHEN** a contributor saves a `p` element whose start tag holds `title=a`, a no-break space
+  and `onclick=x()`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: A quote in a value with no quotes is refused
+
+- **WHEN** a contributor saves `<p title=a"b>c" onclick="x()">text</p>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: Such a value in an attribute that the parser drops is refused
+
+- **WHEN** a contributor saves a `p` element whose start tag holds `title=x`, then `title=a`, a
+  no-break space and `onclick=x()`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: Another value with no quotes still saves
+
+- **WHEN** a contributor saves `<a href=/page?id=5>link</a>`
+- **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
+
+#### Scenario: A value in quotes with such a character still saves
+
+- **WHEN** a contributor saves a `p` element whose `title` value in quotes holds a no-break space
+- **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content

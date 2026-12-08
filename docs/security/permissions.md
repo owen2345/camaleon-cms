@@ -100,6 +100,10 @@ The pieces that implement the rule:
 - **A `data-*` or `aria-*` name with a dot is refused.** `UnsafeMarkup` admits no dot in such a
   name. TinyMCE splits a name such as `data-a.data-mce-href` or `data-a.onclick` at the dot, and
   reads the part after it as an attribute of its own.
+- **A value with no quotes that TinyMCE splits is refused.** TinyMCE ends an attribute value with
+  no quotes at each white space character of JavaScript, such as a no-break space. It also reads a
+  quote in such a value as the start of a quoted value. So it reads the rest as an attribute of
+  its own. `UnsafeMarkup` reads the source text, and refuses a start tag with such a value.
 - **Scan the content the renderer will emit**, not the stored encoding.
   `CustomFieldsRelationship.gate_rejection_reason` decodes every member, at each depth, of a JSON
   value of each kind before scanning, because the JSON encoder hides `<` behind unicode escapes. It

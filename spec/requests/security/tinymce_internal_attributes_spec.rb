@@ -7,6 +7,9 @@
 # data-mce-style as href, src and style. So an editor without post_content_unfiltered_html could
 # store such attributes, and a later save by an administrator in the text editor wrote them back as
 # an event handler, a script or a javascript: link on the page.
+# TinyMCE also reads an attribute value with no quotes in another way than the HTML parser: it ends
+# the value at a no-break space, and a quote in the value starts a quoted value. So it reads the
+# rest as an attribute of its own.
 RSpec.describe 'Security: TinyMCE internal attributes in stored content', type: :request do
   include_context 'with the post editor'
 
@@ -27,7 +30,10 @@ RSpec.describe 'Security: TinyMCE internal attributes in stored content', type: 
     'a name that the editor splits at a dot' =>
       '<p><a href="/safe" data-a.data-mce-href="javascript:alert(1)">link</a></p>',
     'an event handler that the editor reads after a dot' => '<p data-a.onmouseover="x()">text</p>',
-    'a name in capital letters' => '<p><a href="/safe" DATA-MCE-HREF="javascript:alert(1)">link</a></p>'
+    'a name in capital letters' => '<p><a href="/safe" DATA-MCE-HREF="javascript:alert(1)">link</a></p>',
+    'a value with no quotes that the editor splits at a no-break space' =>
+      "<p title=a#{0xA0.chr(Encoding::UTF_8)}onclick=x()>text</p>",
+    'a value with no quotes that holds a quote' => '<p title=a"b>c" onclick="x()">text</p>'
   }
 
   context 'with an editor without post_content_unfiltered_html' do

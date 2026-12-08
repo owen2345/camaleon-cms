@@ -35,3 +35,17 @@ The scan admitted a name such as `data-a.data-mce-href` by its shape. TinyMCE re
 name as `[\w:-]+`, so it splits that name at the dot and reads `data-mce-href` as an attribute of
 its own. The scan now admits no dot in a `data-*` or `aria-*` name, so each name that it admits is
 also one name for TinyMCE. This also closes `data-a.onclick`, which became an `onclick` attribute.
+
+### D5: Refuse a value with no quotes that TinyMCE splits
+
+TinyMCE reads an attribute value with no quotes in another way than the HTML parser does. It ends
+the value at each white space character of JavaScript, such as a no-break space. It also reads a
+quote in the value as the start of a quoted value, which can end after the `>` of the tag. So
+TinyMCE read `title=a`, a no-break space and `onclick=x()` as two attributes. The scan saw only a
+`title` value.
+
+The scan now refuses a start tag with such a value. It refuses only a quote and the white space
+characters of JavaScript that are no HTML white space (the decision of the user). So a value such
+as `href=/page?id=5` still saves. The check reads the source text, because the HTML parser drops
+an attribute whose name the tag already has. An end tag gets no check: TinyMCE reads an end tag
+with attributes as text.

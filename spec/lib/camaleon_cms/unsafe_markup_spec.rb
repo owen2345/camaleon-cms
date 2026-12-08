@@ -70,6 +70,46 @@ RSpec.describe CamaleonCms::UnsafeMarkup do
     end
   end
 
+  describe '.unsafe_html? with an attribute value that TinyMCE splits' do
+    no_break_space = 0xA0.chr(Encoding::UTF_8)
+
+    # Each white space character of JavaScript that is no HTML white space.
+    [0x0B, 0xA0, 0x1680, 0x180E, 0x2000, 0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF].each do |code|
+      it format('refuses U+%04X in a value with no quotes', code) do
+        expect(unsafe?("<p title=a#{code.chr(Encoding::UTF_8)}onclick=x()>t</p>")).to be true
+      end
+    end
+
+    [
+      '<p title=a"b>c" onclick="x()">t</p>',
+      %(<p title=a'b>c' onclick="x()">t</p>),
+      '<p title = a"b>t</p>',
+      "<a href=/safe title=a#{no_break_space}data-mce-href=javascript:alert(1)>l</a>",
+      "<p><img src=/x.png alt=a#{no_break_space}data-mce-object=script></p>"
+    ].each do |value|
+      it "refuses #{value}" do
+        expect(unsafe?(value)).to be true
+      end
+    end
+
+    # The HTML parser drops the second title attribute, so the parse does not hold its value.
+    it 'refuses such a value in an attribute that the parser drops' do
+      expect(unsafe?("<p title=x title=a#{no_break_space}onclick=x()>t</p>")).to be true
+      expect(unsafe?('<p title=x title=a"b>c" onclick="x()">t</p>')).to be true
+    end
+
+    [
+      '<a href=/page?id=5 title=plain>l</a>',
+      %(<p title="a#{no_break_space}b" id='it"s'>t</p>),
+      '<p title=a&nbsp;b>t</p>',
+      %(<p>a#{no_break_space}"b" = 'c'</p>)
+    ].each do |value|
+      it "accepts #{value}" do
+        expect(unsafe?(value)).to be false
+      end
+    end
+  end
+
   describe '.unsafe_html? with mis-encoded input (M9)' do
     it 'returns a verdict instead of raising on invalid UTF-8' do
       value = (+"abc\xFF<p>ok</p>").force_encoding('UTF-8')

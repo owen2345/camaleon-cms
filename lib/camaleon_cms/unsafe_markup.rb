@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'loofah'
+require 'strscan'
 require 'rails-html-sanitizer'
 
 module CamaleonCms
@@ -18,7 +19,8 @@ module CamaleonCms
   # guards cover what that comparison cannot see: markup the parser drops instead of scrubbing,
   # a tag left open at the end of the value, and a translation marker sitting inside a tag (the
   # renderer deletes markers, so one inside a tag splices markup the gate never saw). The scan also
-  # reads each translation of the value, which is the text that the page shows.
+  # reads each translation of the value, which is the text that the page shows. One more guard reads
+  # the source text for an attribute value with no quotes that TinyMCE splits into attributes.
   module UnsafeMarkup
     # Every gated value costs a parse, and both the number of values and their size are chosen by
     # the caller — bound the size so a pathological multi-megabyte value cannot drive a giant Loofah
@@ -61,6 +63,26 @@ module CamaleonCms
     # data-mce-style. So the shape above does not admit these names. A save in the editor removes only
     # some of these names, so content that an author saves there can hold one too.
     EDITOR_STATE_ATTR_NAME = /\Adata-mce-/i
+
+    # TinyMCE reads an attribute value with no quotes in another way than the HTML parser does. The
+    # HTML parser ends the value at a tab, a line feed, a form feed, a carriage return or a space.
+    # TinyMCE also ends it at each other white space character of JavaScript, such as a no-break
+    # space. TinyMCE also reads a quote in the value as the start of a quoted value, which can end
+    # after the `>` of the tag. So TinyMCE reads the rest of the value, or the text after the tag, as
+    # attributes of their own. A JavaScript engine with older Unicode data also reads U+180E as white
+    # space.
+    EDITOR_SPLIT_CHARACTER = /["'\u000B\u00A0\u1680\u180E\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]/
+
+    # The parts of a tag, as the HTML parser reads them. An attribute name can start with `=`.
+    TAG_START = %r{</?[a-zA-Z][^\t\n\f\r />]*}
+    TAG_END = />/
+    ATTRIBUTE_GAP = %r{[\t\n\f\r /]*}
+    ATTRIBUTE_NAME = %r{=?[^\t\n\f\r />=]*}
+    VALUE_START = /[\t\n\f\r ]*=[\t\n\f\r ]*/
+    QUOTED_VALUE = /"[^"]*"?|'[^']*'?/
+    UNQUOTED_VALUE = /[^\t\n\f\r >]*/
+    private_constant :TAG_START, :TAG_END, :ATTRIBUTE_GAP, :ATTRIBUTE_NAME, :VALUE_START, :QUOTED_VALUE,
+                     :UNQUOTED_VALUE
 
     # A character that ends an HTML attribute value. A URL can encode each of them (%22 for `"`, %27 for `'`).
     URL_ATTRIBUTE_END = /["'<>`]/
@@ -161,6 +183,7 @@ module CamaleonCms
         return true if disallowed_comment?(string)
         return true if marker_inside_tag?(string)
         return true if unterminated_tag?(string)
+        return true if editor_split_value?(string)
 
         shielded = string.gsub(CamaleonRecord::TRANSLATION_TAG_HIDE_REGEX, CamaleonRecord::TRANSLATION_TAG_HIDE_MAP)
         fragment = parse(shielded)
@@ -181,6 +204,36 @@ module CamaleonCms
         # One parse, not two: scrub the fragment already built, so both sides of the comparison
         # share the same parser and serializer and only a genuine removal differs.
         fragment.scrub!(scrubber_for(tags, attributes)).to_s != baseline
+      end
+
+      # True when a start tag holds an attribute value with no quotes that TinyMCE splits. The check
+      # reads the source text, as the HTML parser reads a tag. The parse does not hold each value: the
+      # parser drops an attribute whose name the tag already has. TinyMCE reads an end tag with
+      # attributes as text, so only a start tag counts.
+      def editor_split_value?(string)
+        scanner = StringScanner.new(string)
+        while scanner.skip_until(TAG_START)
+          start_tag = !scanner.matched.start_with?('</')
+          return true if split_value_in_tag?(scanner) && start_tag
+        end
+        false
+      end
+
+      # Reads the attributes of one tag, to the end of the tag. True when a value with no quotes
+      # holds a character at which TinyMCE splits it.
+      def split_value_in_tag?(scanner)
+        split = false
+        until scanner.eos?
+          scanner.skip(ATTRIBUTE_GAP)
+          break if scanner.skip(TAG_END) || scanner.eos?
+
+          scanner.skip(ATTRIBUTE_NAME)
+          next if !scanner.skip(VALUE_START) || scanner.skip(QUOTED_VALUE)
+
+          value = scanner.scan(UNQUOTED_VALUE)
+          split ||= value.match?(EDITOR_SPLIT_CHARACTER)
+        end
+        split
       end
 
       # Prefer the HTML5 parser (browser-parity) only when it is actually available: the method

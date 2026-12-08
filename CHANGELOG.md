@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- **Security fix:** The save scan now refuses each `data-mce-` attribute for a role that it does not trust. It also refuses each `data-*` or `aria-*` name with a dot. Before, an administrator who later saved such content in a text editor stored a script, an event handler or a `javascript:` link. [#1386](https://github.com/owen2345/camaleon-cms/pull/1386).
-  - [Upgrade notes](docs/upgrading-to-2.9.5.md#a-data-mce--attribute-or-a-name-with-a-dot-is-refused-at-save).
+- **Security fix:** The save scan now refuses each `data-mce-` attribute for a role that it does not trust. It also refuses each `data-*` or `aria-*` name with a dot. An attribute value with no quotes that holds a quote or a no-break space is refused too. Before, an administrator who later saved such content in a text editor stored a script, an event handler or a `javascript:` link. [#1386](https://github.com/owen2345/camaleon-cms/pull/1386).
+  - [Upgrade notes](docs/upgrading-to-2.9.5.md#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save).
 
 - **Security fix:** A paste into a text editor now loses its `on*` attributes, scripts, comments, script URLs and `srcdoc` and `data-mce-` attributes. It also loses `base` elements, `meta` refreshes, raw text elements that hold `<` and `data:` URLs in `use` elements. Before, a pasted handler ran in the editor. Authored content does not change. [#1381](https://github.com/owen2345/camaleon-cms/pull/1381).
   - [Upgrade notes](docs/upgrading-to-2.9.5.md#a-paste-loses-its-event-handlers-and-scripts).

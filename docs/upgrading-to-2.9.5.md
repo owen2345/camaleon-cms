@@ -72,7 +72,7 @@ what theme/plugin developers should know.
 | Lets a role without `media_unfiltered_upload`, or a visitor through a contact form, upload SVG, XML, XHTML, XSL or HTML files | The upload scan now reads the content of the DTD of such a file. List the stored files that the scan now refuses ([details](#the-upload-scan-reads-the-content-of-a-dtd)). The scan also refuses a file with a fatal XML error ([details](#an-upload-that-is-not-well-formed-xml-is-refused)), a file with an `xml-stylesheet` instruction and an XSLT stylesheet ([details](#an-upload-with-a-stylesheet-instruction-or-an-xslt-stylesheet-is-refused)). In a file of each type, the scan also refuses a blocked URI scheme that a named reference such as `&colon;` completes ([details](#the-upload-scan-reads-a-named-reference-in-a-uri-scheme)). It also reads an HTML file as a browser parses it ([details](#the-upload-scan-reads-an-html-file-as-a-browser-parses-it)) |
 | Has authors who save a `video`, `audio`, `iframe` or `object` element in a text editor, or a page that needs the HTML filter of the TinyMCE media plugin | The text editors no longer filter the content of such an element, so its scripts and `on*` attributes stay. A page that needs the filter gives `media_filter_html: true` to `cama_get_tinymce_settings`. A `tinymce_global_settings["settings"]` handler turns it on for the editors of Camaleon ([details](#the-text-editors-keep-the-content-of-a-media-element)) |
 | Has authors who paste markup with event handlers, such as `onclick`, into a text editor | A paste now loses its `on*` attributes, scripts, comments, `srcdoc` attributes, script URLs and `data-mce-` attributes. It also loses `base` elements, `meta` refreshes, raw text elements whose text holds `<`, and `data:` URLs of SVG `use` elements. A drop of dragged markup is a paste too. Content that an author writes does not change ([details](#a-paste-loses-its-event-handlers-and-scripts)) |
-| Has a role other than an administrator that stores content with a `data-mce-` attribute, such as `data-mce-src`, or with a `data-*` or `aria-*` name that holds a dot | The save of such a value is now refused, unless the role is trusted for the owner of the value, as for other markup outside the allowlist. Run the scan task ([details](#a-data-mce--attribute-or-a-name-with-a-dot-is-refused-at-save)) |
+| Has a role other than an administrator that stores content with a `data-mce-` attribute, such as `data-mce-src`, or with a `data-*` or `aria-*` name that holds a dot, or with an attribute value with no quotes that holds a quote or a no-break space | The save of such a value is now refused, unless the role is trusted for the owner of the value, as for other markup outside the allowlist. Run the scan task ([details](#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save)) |
 
 ---
 
@@ -1714,7 +1714,7 @@ when it removes something, or when the paste has a `video`, `audio` or `object` 
 listener then gets the markup as the TinyMCE serializer writes it, for example with quotes around
 each attribute value.
 
-### A `data-mce-` attribute or a name with a dot is refused at save
+### A `data-mce-` attribute, a name with a dot or a value that the editor splits is refused at save
 
 The save scan admits each `data-*` attribute by the form of its name. TinyMCE keeps its own state in
 `data-mce-` attributes, and a save in a text editor writes some of them back as markup. The media
@@ -1728,6 +1728,13 @@ Now the scan refuses each attribute whose name starts with `data-mce-`, in any c
 refuses a `data-*` or `aria-*` name with a dot, such as `data-a.data-mce-href` or `data-a.onclick`.
 TinyMCE splits such a name at the dot and reads the part after it as an attribute of its own.
 
+The scan also refuses a start tag with an attribute value with no quotes that holds a quote. It
+refuses such a value with a no-break space too, or with another white space character of
+JavaScript that is no HTML white space. TinyMCE ends a value with no quotes at such a character,
+and reads a quote in it as the start of a quoted value. So TinyMCE read `title=a`, a no-break
+space and `onclick=x()` as a `title` attribute and an `onclick` attribute. A value in quotes can
+hold these characters, and a value such as `href=/page?id=5` still saves.
+
 The rules apply to each value that the scan reads: post content, a summary, a custom field value
 and contact form markup. The scan reads only the values of a role that it does not trust, as before.
 An administrator, and a role with `post_content_unfiltered_html` for post content, can still store
@@ -1739,8 +1746,8 @@ element, and the `data-mce-border` names of the table plugin with `table_style_b
 scan refuses such a value for a role that it does not trust.
 
 **Action:** run `bundle exec rake camaleon_cms:security:scan_content` (read-only). It now also
-lists stored values with a `data-mce-` attribute, or with a `data-*` or `aria-*` name with a
-dot. Stored values do not change.
+lists stored values with a `data-mce-` attribute, with a `data-*` or `aria-*` name with a dot, or
+with such a value with no quotes. Stored values do not change.
 
 ---
 
