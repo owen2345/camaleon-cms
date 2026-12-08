@@ -21,7 +21,8 @@ module CamaleonCms
   # renderer deletes markers, so one inside a tag splices markup the gate never saw). The scan also
   # reads each translation of the value, which is the text that the page shows. One more guard reads
   # each tag of the source text as the HTML parser does. It refuses an attribute value with no quotes
-  # that TinyMCE splits into attributes, and a tag that the value ends inside of.
+  # that TinyMCE splits into attributes, and a tag that the value ends inside of. It also refuses a
+  # tag that TinyMCE ends at another place or reads as text.
   module UnsafeMarkup
     # Every gated value costs a parse, and both the number of values and their size are chosen by
     # the caller — bound the size so a pathological multi-megabyte value cannot drive a giant Loofah
@@ -84,6 +85,23 @@ module CamaleonCms
     UNQUOTED_VALUE = /[^\t\n\f\r >]*/
     private_constant :TAG_START, :TAG_END, :ATTRIBUTE_GAP, :ATTRIBUTE_NAME, :VALUE_START, :QUOTED_VALUE,
                      :UNQUOTED_VALUE
+
+    # The parts of a tag, as TinyMCE reads them. TinyMCE reads an end tag only as </name>. It reads
+    # the attributes of a start tag as groups: white space, text with no quote, then a value in
+    # quotes. When it cannot read the next group, it ends the tag at the next `>`, which can be
+    # inside a value in quotes. Then it reads the text before that `>` as attributes.
+    EDITOR_WHITESPACE = /[\t\n\u000B\f\r   ᠎ -     　﻿]/
+    EDITOR_END_TAG = %r{\A</[a-zA-Z][-a-zA-Z0-9_:.]*>\z}
+    EDITOR_TAG_NAME = %r{<[a-zA-Z][-a-zA-Z0-9_:.]*(?=[\t\n\f\r />])}
+    EDITOR_VALUE_START = /#{EDITOR_WHITESPACE}[^"'>]+/
+    EDITOR_QUOTED_VALUE = /"[^"]*"|'[^']*'/
+    EDITOR_EMPTY_TAG_END = %r{(?:/|#{EDITOR_WHITESPACE}+)>}
+    QUOTE = /["']/
+    # The HTML parser drops a DOCTYPE in any case, with the text to the next `>`. TinyMCE reads only
+    # <!DOCTYPE in capitals as a DOCTYPE. It reads any other one as text, and a tag inside of it as a tag.
+    EDITOR_TEXT_DOCTYPE = /<!(?!DOCTYPE)(?i:doctype)/
+    private_constant :EDITOR_WHITESPACE, :EDITOR_END_TAG, :EDITOR_TAG_NAME, :EDITOR_VALUE_START,
+                     :EDITOR_QUOTED_VALUE, :EDITOR_EMPTY_TAG_END, :QUOTE, :EDITOR_TEXT_DOCTYPE
 
     # A character that ends an HTML attribute value. A URL can encode each of them (%22 for `"`, %27 for `'`).
     URL_ATTRIBUTE_END = /["'<>`]/
@@ -216,14 +234,51 @@ module CamaleonCms
       #   drops such a tag, and TinyMCE reads it. markup_dropped? does not see each such tag. An end
       #   tag can make an element with the name of the dropped tag. A white space character of
       #   JavaScript after the name of the dropped tag hides that name too.
+      # - TinyMCE ends a tag at another `>` than the HTML parser, or reads the tag as text. Then it
+      #   reads a part of the tag, or a tag inside of it, that the parser reads as a value or drops.
       def editor_reads_another_tag?(string)
+        return true if string.match?(EDITOR_TEXT_DOCTYPE)
+
         scanner = StringScanner.new(string)
         while scanner.skip_until(TAG_START)
+          start = scanner.pos - scanner.matched_size
           start_tag = !scanner.matched.start_with?('</')
           verdict = tag_verdict(scanner)
           return true if verdict == :cut_off || (verdict == :split && start_tag)
+          return true unless editor_reads_tag?(string.byteslice(start, scanner.pos - start))
         end
         false
+      end
+
+      # True when TinyMCE reads the text of one tag, from its `<` to its `>`, as that one tag.
+      def editor_reads_tag?(tag)
+        return tag.match?(EDITOR_END_TAG) if tag.start_with?('</')
+
+        scanner = StringScanner.new(tag)
+        return false unless scanner.skip(EDITOR_TAG_NAME)
+
+        value = nil
+        while scanner.skip(EDITOR_VALUE_START)
+          value = scanner.pos
+          break unless scanner.skip(EDITOR_QUOTED_VALUE)
+        end
+        editor_tag_end?(scanner, value)
+      end
+
+      # True when TinyMCE ends the tag at the end of the text. The scanner is after the last group
+      # that TinyMCE read, and `value` is the start of the last value that it tried to read. When no
+      # `>` follows the last group, TinyMCE goes back to that value and takes the text to the next `>`.
+      def editor_tag_end?(scanner, value)
+        return scanner.eos? if scanner.skip(TAG_END)
+        return false if scanner.match?(QUOTE)
+
+        if value
+          scanner.pos = value
+          scanner.skip_until(TAG_END)
+        else
+          scanner.skip(EDITOR_EMPTY_TAG_END)
+        end
+        scanner.eos?
       end
 
       # Reads the attributes of one tag. Gives :cut_off when the text ends inside the tag, and :split

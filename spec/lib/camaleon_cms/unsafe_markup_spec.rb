@@ -131,6 +131,52 @@ RSpec.describe CamaleonCms::UnsafeMarkup do
     end
   end
 
+  # TinyMCE reads the attributes of a start tag as groups: white space, text with no quote, then a
+  # value in quotes. When it cannot read the next group, it ends the tag at the next ">".
+  describe '.unsafe_html? with a tag that TinyMCE reads in another way' do
+    no_break_space = 0xA0.chr(Encoding::UTF_8)
+
+    {
+      'a start tag that TinyMCE ends inside a value in quotes' => [
+        '<p title="x"id=" onclick=x() >">t</p>',
+        '<p title=" onclick=x() >" >t</p>',
+        '<span title=" onclick=x() >"/>t</span>',
+        '<p title="x" title=" onclick=x() >" >t</p>',
+        '<p><img src="/x.png"alt=" data-mce-object=script data-mce-p-src=https://evil.test/x.js >"></p>'
+      ],
+      'an end tag that TinyMCE reads as text' => [
+        '</p <p onclick=x()>>',
+        '</p title="<p onclick=x()>">t</p>',
+        "x</p#{no_break_space}<p#{no_break_space}onclick=x()>y</p>",
+        '<i>a<p>b</i>c</p></x <i onclick=x()>>'
+      ],
+      'a start tag that TinyMCE reads as text' => ['</p><p/title=x title="<p onclick=x()>">t</p>'],
+      'a DOCTYPE that TinyMCE reads as text' => [
+        '</p><!doctype <p onclick=x()>t',
+        '</p><!DocType x "<p onclick=x()>">t'
+      ]
+    }.each do |description, values|
+      values.each do |value|
+        it "refuses #{description}: #{value}" do
+          expect(unsafe?(value)).to be true
+        end
+      end
+    end
+
+    [
+      '<p title="x"id="y">t</p>',
+      %(<p title = "a > b" id = 'c'>t</p>),
+      %(<p\n  title="a > b"\n  id="c"\n>t</p>),
+      '<p>a<br/>b<br />c</p><hr/>',
+      '<p><img src="/x.png" alt="a > b" /></p>',
+      '<!DOCTYPE html><p>t</p>'
+    ].each do |value|
+      it "accepts #{value.inspect}" do
+        expect(unsafe?(value)).to be false
+      end
+    end
+  end
+
   describe '.unsafe_html? with mis-encoded input (M9)' do
     it 'returns a verdict instead of raising on invalid UTF-8' do
       value = (+"abc\xFF<p>ok</p>").force_encoding('UTF-8')

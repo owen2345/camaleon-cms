@@ -11,6 +11,8 @@
 # the value at a no-break space, and a quote in the value starts a quoted value. So it reads the
 # rest as an attribute of its own.
 # TinyMCE also reads a tag that the content ends inside of, which the HTML parser drops.
+# TinyMCE also ends a start tag at another ">" than the HTML parser, and it reads an end tag with
+# attributes and a DOCTYPE that is not in capitals as text. So it reads a tag that the parser drops.
 RSpec.describe 'Security: TinyMCE internal attributes in stored content', type: :request do
   include_context 'with the post editor'
 
@@ -36,7 +38,10 @@ RSpec.describe 'Security: TinyMCE internal attributes in stored content', type: 
       "<p title=a#{0xA0.chr(Encoding::UTF_8)}onclick=x()>text</p>",
     'a value with no quotes that holds a quote' => '<p title=a"b>c" onclick="x()">text</p>',
     'a tag that the content ends inside of, after an end tag of the same name' =>
-      %(</p><p title=' onclick="x()">text</p>)
+      %(</p><p title=' onclick="x()">text</p>),
+    'a start tag that the editor ends inside a value in quotes' => '<p title="x"id=" onclick=x() >">text</p>',
+    'an end tag with attributes that holds a tag' => '</p <p onclick=x()>>',
+    'a DOCTYPE not in capitals that holds a tag' => '</p><!doctype <p onclick=x()>text'
   }
 
   context 'with an editor without post_content_unfiltered_html' do

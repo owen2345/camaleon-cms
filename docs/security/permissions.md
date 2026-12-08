@@ -104,6 +104,10 @@ The pieces that implement the rule:
   no quotes at each white space character of JavaScript, such as a no-break space. It also reads a
   quote in such a value as the start of a quoted value. So it reads the rest as an attribute of
   its own. `UnsafeMarkup` reads the source text, and refuses a start tag with such a value.
+- **A tag that TinyMCE reads in another way is refused.** TinyMCE can end a start tag at a `>`
+  inside a value in quotes. It reads an end tag with attributes, and a DOCTYPE that is not in
+  capitals, as text. Then it reads a part of the tag, or a tag inside of it, that the parse does
+  not hold. `UnsafeMarkup` reads the end of each tag as TinyMCE does, and refuses such a tag.
 - **Scan the content the renderer will emit**, not the stored encoding.
   `CustomFieldsRelationship.gate_rejection_reason` decodes every member, at each depth, of a JSON
   value of each kind before scanning, because the JSON encoder hides `<` behind unicode escapes. It

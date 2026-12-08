@@ -17,9 +17,10 @@ So a role without the unfiltered-content permission could store such attributes.
 administrator opened that content in a text editor and saved it, the editor stored a script, an
 event handler or a `javascript:` link. The page then showed it.
 
-TinyMCE also reads some markup in another way than the HTML parser does (`design.md` D4 to D6).
+TinyMCE also reads some markup in another way than the HTML parser does (`design.md` D4 to D7).
 Examples are a name with a dot, an attribute value with no quotes, and a tag that the content ends
-inside of. So TinyMCE can read an attribute that the scan did not see.
+inside of. TinyMCE also ends some tags at another place, or reads them as text. So TinyMCE can read
+an attribute that the scan did not see.
 
 ## What Changes
 
@@ -29,6 +30,8 @@ inside of. So TinyMCE can read an attribute that the scan did not see.
 - The scan refuses a start tag with an attribute value with no quotes that holds a quote. It also
   refuses such a value with a white space character of JavaScript that is no HTML white space.
 - The scan refuses each tag that a value ends inside of.
+- The scan refuses a tag that TinyMCE ends at another `>` than the HTML parser, or reads as text.
+  It also refuses a DOCTYPE that is not in capitals.
 - This applies to each caller of the scan: post content, the summary, custom field values and the
   markup of the contact form plugin. A role that the scan trusts is not scanned, as before.
 
@@ -38,7 +41,7 @@ inside of. So TinyMCE can read an attribute that the scan did not see.
 
 - `post-content-sanitization`: the post allowlist admits no `data-mce-` attribute and no name with a
   dot. The gate refuses a value with no quotes that TinyMCE splits, and each tag that a value ends
-  inside of.
+  inside of. It also refuses a tag that TinyMCE ends at another place or reads as text.
 
 ## Impact
 

@@ -50,8 +50,8 @@ TinyMCE read `title=a`, a no-break space and `onclick=x()` as two attributes. Th
 The scan now refuses a start tag with such a value. It refuses only a quote and the white space
 characters of JavaScript that are no HTML white space (the decision of the user). So a value such
 as `href=/page?id=5` still saves. The check reads the source text, because the HTML parser drops
-an attribute whose name the tag already has. An end tag gets no check: TinyMCE reads an end tag
-with attributes as text.
+an attribute whose name the tag already has. An end tag gets no such check: TinyMCE reads an end
+tag with attributes as text (D7).
 
 ### D6: Refuse each tag that a value ends inside of
 
@@ -63,3 +63,31 @@ JavaScript after the name of the dropped tag hides that name from the comparison
 
 The check of D5 reads each tag to its end. So it also refuses a start tag or an end tag that the
 value ends inside of.
+
+### D7: Refuse a tag that TinyMCE ends at another place or reads as text
+
+TinyMCE reads the attributes of a start tag as groups: white space, text with no quote, then a
+value in quotes. When it cannot read the next group, it ends the tag at the next `>`. That `>` can
+be inside a value in quotes, and TinyMCE then reads the text before it as attributes. So TinyMCE
+read `<p title="x"id=" onclick=x() >">` as a tag with an `onclick` attribute. The scan saw only a
+`title` value and an `id` value.
+
+TinyMCE also reads some tags as text, and then reads a tag inside of that text:
+
+- An end tag that is not `</name>`, such as `</p <p onclick=x()>>`. The HTML parser drops the
+  attributes of an end tag.
+- A start tag with `/` and more text after its name. The HTML parser drops an attribute whose name
+  the tag already has, with its value.
+- A DOCTYPE that is not in capitals, such as `<!doctype <p onclick=x()>`. The HTML parser drops a
+  DOCTYPE in any case.
+
+The comparison of the tag names did not see such a tag when another element gave the missing name.
+An end tag such as `</p>` makes an element, and the parser copies an element such as `i`.
+
+The check of D5 now also reads the end of each tag as TinyMCE does. It refuses a tag that TinyMCE
+ends at another `>` than the HTML parser, or reads as text. It also refuses a DOCTYPE that is not
+in capitals. The rule of D5 holds: the scan refuses only what TinyMCE reads in another way. So
+`<p title="a > b" id="c">` and `<!DOCTYPE html>` still save.
+
+A tag such as `</p >` no longer saves, because TinyMCE reads it as text. A tag such as
+`<p title="a > b" >` no longer saves too, because TinyMCE ends it at the `>` in the value.

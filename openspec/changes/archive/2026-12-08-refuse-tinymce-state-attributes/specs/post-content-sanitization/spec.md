@@ -141,3 +141,46 @@ space. The gate SHALL read the source text for this rule.
 
 - **WHEN** a contributor saves a `p` element whose `title` value in quotes holds a no-break space
 - **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
+
+### Requirement: A tag that TinyMCE reads in another way is refused
+
+TinyMCE can end a start tag at a `>` inside a value in quotes. It reads an end tag with attributes
+and a DOCTYPE not in capitals as text. It also reads a start tag with `/` and more text after its
+name as text. The gate SHALL refuse a tag that TinyMCE ends at another `>` than the HTML parser or
+reads as text. The gate SHALL refuse a DOCTYPE that is not in capitals. The gate SHALL read the
+source text for this rule.
+
+#### Scenario: A value in quotes with no white space after it is refused
+
+- **WHEN** a contributor saves `<p title="x"id=" onclick=x() >">text</p>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: White space between such a value and the end of the tag is refused
+
+- **WHEN** a contributor saves `<p title=" onclick=x() >" >text</p>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: An end tag with attributes is refused
+
+- **WHEN** a contributor saves `</p <p onclick=x()>>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: A start tag with a solidus and more text after its name is refused
+
+- **WHEN** a contributor saves `</p><p/title=x title="<p onclick=x()>">text</p>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: A DOCTYPE that is not in capitals is refused
+
+- **WHEN** a contributor saves `</p><!doctype <p onclick=x()>text`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: A value in quotes that holds a `>` still saves
+
+- **WHEN** a contributor saves `<p title="a > b" id="c">text</p>`
+- **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
+
+#### Scenario: A DOCTYPE in capitals still saves
+
+- **WHEN** a contributor saves `<!DOCTYPE html><p>text</p>`
+- **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
