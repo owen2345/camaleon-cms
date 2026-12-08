@@ -121,7 +121,7 @@ that long-form content legitimately uses:
 - table elements: `table`, `thead`, `tbody`, `tfoot`, `tr`, `td`, `th`, `caption`, `col`, `colgroup`
 - `figure`, `figcaption`, `u`, `s` and `hr`
 - the attributes `id`, `style` (css-scrubbed), `target`, `rel`, `colspan` and `rowspan`
-- `data-*` and `aria-*` attributes, admitted by shape
+- `data-*` and `aria-*` attributes, admitted by shape, except a name that starts with `data-mce-`
 
 #### Scenario: Contributor's table markup is preserved
 
@@ -319,4 +319,30 @@ translation can join a `<` and the text after a marker into a tag.
 #### Scenario: Translated content with allowed markup is stored unchanged
 
 - **WHEN** a contributor saves translated content whose translations hold only allowed markup
+- **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
+
+### Requirement: A TinyMCE state attribute is refused
+
+The gate SHALL refuse each attribute whose name starts with `data-mce-`, in any case. A save in a
+TinyMCE text editor writes some of these attributes back as an element, an attribute or content.
+
+#### Scenario: A media placeholder with an event handler is refused
+
+- **WHEN** a contributor saves
+  `<img data-mce-object="video" data-mce-p-onclick="x()" data-mce-p-src="a.mp4" src="/x.png">`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: An internal address is refused
+
+- **WHEN** a contributor saves `<a href="/safe" data-mce-href="javascript:alert(1)">link</a>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: Other data attributes still save
+
+- **WHEN** a contributor saves `<p data-toggle="tooltip" data-mce="x">text</p>`
+- **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
+
+#### Scenario: A trusted role is not scanned
+
+- **WHEN** an administrator saves content with a `data-mce-` attribute
 - **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
