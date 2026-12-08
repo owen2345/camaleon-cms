@@ -51,8 +51,9 @@ module CamaleonCms
     # `data-*`/`aria-*` are admitted by shape: the set is open, they carry no behaviour of their
     # own (a data- attribute is inert without script; an aria- attribute only annotates), and
     # without them ordinary pasted Bootstrap-style markup would be refused for attributes no
-    # rejection message names.
-    OPEN_ATTR_NAME = /\A(?:data|aria)-[a-zA-Z][-a-zA-Z0-9_.]*\z/
+    # rejection message names. The name has no dot: TinyMCE reads an attribute name as [\w:-]+, so it
+    # splits data-a.onclick at the dot and reads onclick as an attribute of its own.
+    OPEN_ATTR_NAME = /\A(?:data|aria)-[a-zA-Z][-a-zA-Z0-9_]*\z/
 
     # TinyMCE keeps its own state in data-mce-* attributes, and a save in the text editor writes some
     # of them back as markup: an element from data-mce-object, its attributes from data-mce-p-*, its

@@ -26,3 +26,10 @@ no text editor opens loses nothing, because such a name has no use there.
 The match ignores case, so the rule does not depend on how a parser writes a name. The HTML5
 parser writes each attribute name in lowercase, but the scan can also run with the older parser of
 Loofah.
+
+### D4: Refuse a `data-*` or `aria-*` name with a dot
+
+The scan admitted a name such as `data-a.data-mce-href` by its shape. TinyMCE reads an attribute
+name as `[\w:-]+`, so it splits that name at the dot and reads `data-mce-href` as an attribute of
+its own. The scan now admits no dot in a `data-*` or `aria-*` name, so each name that it admits is
+also one name for TinyMCE. This also closes `data-a.onclick`, which became an `onclick` attribute.

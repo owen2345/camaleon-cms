@@ -44,7 +44,10 @@ RSpec.describe CamaleonCms::UnsafeMarkup do
       '<img data-mce-html="%3Cb%3Ex%3C%2Fb%3E" src="/x.png">',
       '<a href="/safe" data-mce-href="javascript:alert(1)">l</a>',
       '<p data-mce-bogus="1">t</p>',
-      '<p Data-Mce-Style="color: red;">t</p>'
+      '<p Data-Mce-Style="color: red;">t</p>',
+      '<a href="/safe" data-a.data-mce-href="javascript:alert(1)">l</a>',
+      '<img aria-a.data-mce-object="script" src="/x.png">',
+      '<p data-a.onmouseover="x()">t</p>'
     ].each do |value|
       it "refuses #{value}" do
         expect(unsafe?(value)).to be true

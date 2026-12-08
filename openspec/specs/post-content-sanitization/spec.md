@@ -121,7 +121,8 @@ that long-form content legitimately uses:
 - table elements: `table`, `thead`, `tbody`, `tfoot`, `tr`, `td`, `th`, `caption`, `col`, `colgroup`
 - `figure`, `figcaption`, `u`, `s` and `hr`
 - the attributes `id`, `style` (css-scrubbed), `target`, `rel`, `colspan` and `rowspan`
-- `data-*` and `aria-*` attributes, admitted by shape, except a name that starts with `data-mce-`
+- `data-*` and `aria-*` attributes, admitted by shape, except a name with a dot or a name that
+  starts with `data-mce-`
 
 #### Scenario: Contributor's table markup is preserved
 
@@ -325,6 +326,8 @@ translation can join a `<` and the text after a marker into a tag.
 
 The gate SHALL refuse each attribute whose name starts with `data-mce-`, in any case. A save in a
 TinyMCE text editor writes some of these attributes back as an element, an attribute or content.
+The gate SHALL also refuse a `data-*` or `aria-*` name with a dot. TinyMCE splits such a name at the
+dot and reads the part after it as an attribute of its own.
 
 #### Scenario: A media placeholder with an event handler is refused
 
@@ -335,6 +338,11 @@ TinyMCE text editor writes some of these attributes back as an element, an attri
 #### Scenario: An internal address is refused
 
 - **WHEN** a contributor saves `<a href="/safe" data-mce-href="javascript:alert(1)">link</a>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: A name that TinyMCE splits at a dot is refused
+
+- **WHEN** a contributor saves `<p data-a.onmouseover="x()">text</p>`
 - **THEN** the save SHALL fail with a validation error on `content`
 
 #### Scenario: Other data attributes still save

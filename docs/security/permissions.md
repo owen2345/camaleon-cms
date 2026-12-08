@@ -97,6 +97,9 @@ The pieces that implement the rule:
   `data-mce-p-*`, `data-mce-html`, `data-mce-href`, `data-mce-src`, `data-mce-style`). So a stored
   one could become a script at a later save by an administrator. The editor removes each of them at
   a save, so content that an author writes holds none.
+- **A `data-*` or `aria-*` name with a dot is refused.** `UnsafeMarkup` admits no dot in such a
+  name. TinyMCE splits a name such as `data-a.data-mce-href` or `data-a.onclick` at the dot, and
+  reads the part after it as an attribute of its own.
 - **Scan the content the renderer will emit**, not the stored encoding.
   `CustomFieldsRelationship.gate_rejection_reason` decodes every member, at each depth, of a JSON
   value of each kind before scanning, because the JSON encoder hides `<` behind unicode escapes. It

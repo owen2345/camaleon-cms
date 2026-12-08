@@ -24,6 +24,9 @@ RSpec.describe 'Security: TinyMCE internal attributes in stored content', type: 
     'a link address that replaces href' => '<p><a href="/safe" data-mce-href="javascript:alert(1)">link</a></p>',
     'an image address that replaces src' => '<p><img src="/x.png" data-mce-src="javascript:alert(1)"></p>',
     'a style that replaces style' => '<p style="color: red;" data-mce-style="position: fixed;">text</p>',
+    'a name that the editor splits at a dot' =>
+      '<p><a href="/safe" data-a.data-mce-href="javascript:alert(1)">link</a></p>',
+    'an event handler that the editor reads after a dot' => '<p data-a.onmouseover="x()">text</p>',
     'a name in capital letters' => '<p><a href="/safe" DATA-MCE-HREF="javascript:alert(1)">link</a></p>'
   }
 
