@@ -37,6 +37,25 @@ RSpec.describe CamaleonCms::UnsafeMarkup do
     end
   end
 
+  describe '.unsafe_html? with a TinyMCE state attribute' do
+    [
+      '<img data-mce-object="video" data-mce-p-onclick="x()" src="/x.png">',
+      '<img data-mce-object="script" src="/x.png">',
+      '<img data-mce-html="%3Cb%3Ex%3C%2Fb%3E" src="/x.png">',
+      '<a href="/safe" data-mce-href="javascript:alert(1)">l</a>',
+      '<p data-mce-bogus="1">t</p>',
+      '<p Data-Mce-Style="color: red;">t</p>'
+    ].each do |value|
+      it "refuses #{value}" do
+        expect(unsafe?(value)).to be true
+      end
+    end
+
+    it 'accepts a data attribute whose name only starts like one' do
+      expect(unsafe?('<p data-mce="x" data-mceobject="y" data-mce_p="z">t</p>')).to be false
+    end
+  end
+
   describe '.unsafe_html? with mis-encoded input (M9)' do
     it 'returns a verdict instead of raising on invalid UTF-8' do
       value = (+"abc\xFF<p>ok</p>").force_encoding('UTF-8')

@@ -91,6 +91,12 @@ The pieces that implement the rule:
 - **Each translation is scanned.** `UnsafeMarkup` reads the stored text and each translation of it,
   because `String#translate` removes the first marker of the locale on each line. So a translation
   can join a `<` and the text after a marker into a tag.
+- **A TinyMCE state attribute is refused.** `UnsafeMarkup` admits a `data-*` attribute by the form
+  of its name, except a name that starts with `data-mce-`, in any case. A save in a text editor
+  writes some of these attributes back as an element, an attribute or content (`data-mce-object`,
+  `data-mce-p-*`, `data-mce-html`, `data-mce-href`, `data-mce-src`, `data-mce-style`). So a stored
+  one could become a script at a later save by an administrator. The editor removes each of them at
+  a save, so content that an author writes holds none.
 - **Scan the content the renderer will emit**, not the stored encoding.
   `CustomFieldsRelationship.gate_rejection_reason` decodes every member, at each depth, of a JSON
   value of each kind before scanning, because the JSON encoder hides `<` behind unicode escapes. It

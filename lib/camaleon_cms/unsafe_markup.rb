@@ -54,6 +54,13 @@ module CamaleonCms
     # rejection message names.
     OPEN_ATTR_NAME = /\A(?:data|aria)-[a-zA-Z][-a-zA-Z0-9_.]*\z/
 
+    # TinyMCE keeps its own state in data-mce-* attributes, and a save in the text editor writes some
+    # of them back as markup: an element from data-mce-object, its attributes from data-mce-p-*, its
+    # content from data-mce-html, and href, src and style from data-mce-href, data-mce-src and
+    # data-mce-style. So the shape above does not admit these names. The editor removes each of them
+    # at a save, so content that an author writes in the editor holds none.
+    EDITOR_STATE_ATTR_NAME = /\Adata-mce-/i
+
     # A character that ends an HTML attribute value. A URL can encode each of them (%22 for `"`, %27 for `'`).
     URL_ATTRIBUTE_END = /["'<>`]/
     # The whitespace that ends an attribute value with no quotes, as the HTML parser reads it.
@@ -68,7 +75,7 @@ module CamaleonCms
       private
 
       def scrub_attribute?(name)
-        return false if name.to_s.match?(OPEN_ATTR_NAME)
+        return false if name.to_s.match?(OPEN_ATTR_NAME) && !name.to_s.match?(EDITOR_STATE_ATTR_NAME)
 
         super
       end

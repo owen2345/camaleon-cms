@@ -1,0 +1,28 @@
+# Design
+
+## Context
+
+See `proposal.md`, "Why". The remedy rule of `docs/security/permissions.md` refuses content at save
+and never changes it.
+
+## Decisions
+
+### D1: Refuse each `data-mce-` name, not only the names that TinyMCE writes back
+
+The scan refuses each attribute whose name starts with `data-mce-`. A list of the names that TinyMCE
+writes back today would not hold: a plugin filter, such as the `data-mce-kept-tag` filter of
+`camaleon_editor`, or a later TinyMCE can read another name. Content that an author writes holds
+no such name: the serializer and the media plugin of TinyMCE remove each of them at a save, the
+source view shows serialized content, and `camaleon_editor` removes its own names at serialize.
+
+### D2: Refuse in the shared detector
+
+The rule is in `UnsafeMarkup`, so each caller gets it: post content, the summary, custom field
+values and the contact form plugin. Each of these values can open in a text editor. A value that
+no text editor opens loses nothing, because such a name has no use there.
+
+### D3: Read the name in any case
+
+The match ignores case, so the rule does not depend on how a parser writes a name. The HTML5
+parser writes each attribute name in lowercase, but the scan can also run with the older parser of
+Loofah.

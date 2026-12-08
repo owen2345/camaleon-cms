@@ -1,0 +1,17 @@
+# Tasks
+
+## 1. Refuse TinyMCE state attributes
+
+- [x] 1.1 Add `spec/requests/security/tinymce_internal_attributes_spec.rb`. Verify: it fails
+  before the fix
+- [x] 1.2 Refuse each `data-mce-` attribute in `UnsafeMarkup`, as `design.md` D1 to D3 say.
+  Verify: the request spec and `spec/lib/camaleon_cms/unsafe_markup_spec.rb` pass
+- [x] 1.3 Change the `post-content-sanitization` spec. Verify: `openspec validate --all --strict`
+  passes
+- [x] 1.4 Describe the change in the 2.9.5 upgrade guide and in `docs/security/permissions.md`.
+  Verify: the guide names the action for stored values
+
+## 2. Archive
+
+- [ ] 2.1 Archive the change on the branch, with the sync of the delta spec. Verify:
+  `openspec validate --archived` passes

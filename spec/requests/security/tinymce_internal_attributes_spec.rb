@@ -1,0 +1,84 @@
+# frozen_string_literal: true
+
+# The content scan admits each data-* attribute by the form of its name. TinyMCE 4 keeps its own
+# state in data-mce-* attributes, and its save writes some of them back as real markup: the media
+# plugin makes an element from data-mce-object, its attributes from the data-mce-p-* attributes and
+# its content from data-mce-html, and the serializer writes data-mce-href, data-mce-src and
+# data-mce-style as href, src and style. So an editor without post_content_unfiltered_html could
+# store such attributes, and a later save by an administrator in the text editor wrote them back as
+# an event handler, a script or a javascript: link on the page.
+RSpec.describe 'Security: TinyMCE internal attributes in stored content', type: :request do
+  include_context 'with the post editor'
+
+  let(:refusal) { ERB::Util.html_escape(I18n.t('camaleon_cms.admin.post.message.content_rejected')) }
+
+  payloads = {
+    'a media attribute that becomes an event handler' =>
+      '<p><img data-mce-object="video" data-mce-p-onclick="x()" data-mce-p-src="a.mp4" src="/x.png" ' \
+      'width="300" height="150"></p>',
+    'a media placeholder that becomes a script element' =>
+      '<p><img data-mce-object="script" data-mce-p-src="https://evil.test/x.js" src="/x.png"></p>',
+    'media content that is escaped markup' =>
+      '<p><img data-mce-object="video" data-mce-html="%3Cimg%20src%3Dx%20onerror%3Dalert%281%29%3E" ' \
+      'src="/x.png"></p>',
+    'a link address that replaces href' => '<p><a href="/safe" data-mce-href="javascript:alert(1)">link</a></p>',
+    'an image address that replaces src' => '<p><img src="/x.png" data-mce-src="javascript:alert(1)"></p>',
+    'a style that replaces style' => '<p style="color: red;" data-mce-style="position: fixed;">text</p>',
+    'a name in capital letters' => '<p><a href="/safe" DATA-MCE-HREF="javascript:alert(1)">link</a></p>'
+  }
+
+  context 'with an editor without post_content_unfiltered_html' do
+    before { sign_in_as(editor, site: current_site) }
+
+    payloads.each do |description, content|
+      it "refuses post content with #{description}" do
+        update_published_post(post: { content: content })
+
+        expect(response.body).to include(refusal)
+        expect(stored_post.content).not_to eq(content)
+      end
+    end
+
+    it 'refuses a summary with a TinyMCE internal attribute' do
+      update_published_post(meta: { summary: payloads.values.first })
+
+      expect(response.body).to include(refusal)
+      expect(stored_post.get_meta('summary')).to be_blank
+    end
+
+    it 'refuses an editor field value with a TinyMCE internal attribute' do
+      group = CamaleonCms::CustomFieldGroup.create!(name: 'Extra', slug: 'extra', object_class: 'PostType_Post',
+                                                    objectid: post_type.id, site: current_site.model)
+      field = group.add_manual_field({ name: 'Body', slug: 'extra_body' }, { field_key: 'editor' })
+
+      patch "/admin/post_type/#{post_type.id}/posts/#{published_post.id}", params: {
+        post: { title: 'Changed title', content: 'body', status: 'published' },
+        field_options: { '0' => { 'extra_body' => { 'id' => field.id.to_s,
+                                                    'values' => { '0' => payloads.values.first } } } }
+      }
+
+      expect(flash[:error]).to include('not allowed')
+      expect(stored_post.get_field_value('extra_body')).to be_blank
+    end
+
+    it 'stores content with other data attributes unchanged' do
+      content = '<p data-toggle="tooltip" data-mce="x" data-mcetype="y" aria-label="hi">text</p>'
+
+      update_published_post(post: { content: content })
+
+      expect(stored_post.content).to eq(content)
+    end
+  end
+
+  context 'with an administrator' do
+    before { sign_in_as(admin, site: current_site) }
+
+    it 'stores post content with TinyMCE internal attributes unchanged' do
+      content = payloads.values.first
+
+      update_published_post(post: { content: content })
+
+      expect(stored_post.content).to eq(content)
+    end
+  end
+end
