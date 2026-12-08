@@ -21,8 +21,10 @@ names when `table_style_by_css` is true. `camaleon_editor` removes its own names
 ### D2: Refuse in the shared detector
 
 The rule is in `UnsafeMarkup`, so each caller gets it: post content, the summary, custom field
-values and the contact form plugin. Each of these values can open in a text editor. A value that
-no text editor opens loses nothing, because such a name has no use there.
+values and the contact form plugin. Some of these values open in a text editor, such as post
+content and the value of an `editor` custom field. A value that no text editor opens loses nothing,
+because such a name has no use there. An example is the summary, which the post form shows in a
+plain text area.
 
 ### D3: Read the name in any case
 
