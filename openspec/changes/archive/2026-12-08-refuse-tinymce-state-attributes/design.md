@@ -12,9 +12,9 @@ and never changes it.
 The scan refuses each attribute whose name starts with `data-mce-`. A list of the names that TinyMCE
 writes back today would not hold: a plugin filter, such as the `data-mce-kept-tag` filter of
 `camaleon_editor`, or a later TinyMCE can read another name. A save in TinyMCE removes only some of
-them: the serializer removes seven names, and the media plugin removes the names of a placeholder.
-So content that an author saves can hold one, such as a name typed in the source view or
-`data-mce-fragment` on a pasted media element. The table plugin also writes `data-mce-border`
+them: the serializer removes only a fixed list of names, and the media plugin removes the names of a
+placeholder. So content that an author saves can hold one, such as a name typed in the source view
+or `data-mce-fragment` on a pasted media element. The table plugin also writes `data-mce-border`
 names when `table_style_by_css` is true. `camaleon_editor` removes its own names at serialize.
 
 ### D2: Refuse in the shared detector
