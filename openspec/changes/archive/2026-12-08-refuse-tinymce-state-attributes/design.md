@@ -49,3 +49,14 @@ characters of JavaScript that are no HTML white space (the decision of the user)
 as `href=/page?id=5` still saves. The check reads the source text, because the HTML parser drops
 an attribute whose name the tag already has. An end tag gets no check: TinyMCE reads an end tag
 with attributes as text.
+
+### D6: Refuse each tag that a value ends inside of
+
+The HTML parser drops a tag that the value ends inside of, such as a tag with a quoted value that
+does not end. TinyMCE reads that tag and its attributes. The scan already compared the tag names
+in the value with the names in the parse. It missed a dropped tag in two cases. An end tag, such
+as `</p>`, makes an empty element with the name of the dropped tag. A white space character of
+JavaScript after the name of the dropped tag hides that name from the comparison.
+
+The check of D5 reads each tag to its end. So it also refuses a start tag or an end tag that the
+value ends inside of.

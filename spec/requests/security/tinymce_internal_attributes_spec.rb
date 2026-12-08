@@ -10,6 +10,7 @@
 # TinyMCE also reads an attribute value with no quotes in another way than the HTML parser: it ends
 # the value at a no-break space, and a quote in the value starts a quoted value. So it reads the
 # rest as an attribute of its own.
+# TinyMCE also reads a tag that the content ends inside of, which the HTML parser drops.
 RSpec.describe 'Security: TinyMCE internal attributes in stored content', type: :request do
   include_context 'with the post editor'
 
@@ -33,7 +34,9 @@ RSpec.describe 'Security: TinyMCE internal attributes in stored content', type: 
     'a name in capital letters' => '<p><a href="/safe" DATA-MCE-HREF="javascript:alert(1)">link</a></p>',
     'a value with no quotes that the editor splits at a no-break space' =>
       "<p title=a#{0xA0.chr(Encoding::UTF_8)}onclick=x()>text</p>",
-    'a value with no quotes that holds a quote' => '<p title=a"b>c" onclick="x()">text</p>'
+    'a value with no quotes that holds a quote' => '<p title=a"b>c" onclick="x()">text</p>',
+    'a tag that the content ends inside of, after an end tag of the same name' =>
+      %(</p><p title=' onclick="x()">text</p>)
   }
 
   context 'with an editor without post_content_unfiltered_html' do

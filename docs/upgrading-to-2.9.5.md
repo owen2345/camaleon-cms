@@ -1735,6 +1735,11 @@ and reads a quote in it as the start of a quoted value. So TinyMCE read `title=a
 space and `onclick=x()` as a `title` attribute and an `onclick` attribute. A value in quotes can
 hold these characters, and a value such as `href=/page?id=5` still saves.
 
+The scan already refused a tag that the HTML parser drops because the value ends inside of it. It
+missed such a tag after an end tag of the same name, and such a tag with a line separator after
+its name. TinyMCE reads such a tag with its attributes. The scan now refuses each tag that a value
+ends inside of.
+
 The rules apply to each value that the scan reads: post content, a summary, a custom field value
 and contact form markup. The scan reads only the values of a role that it does not trust, as before.
 An administrator, and a role with `post_content_unfiltered_html` for post content, can still store
@@ -1747,7 +1752,8 @@ scan refuses such a value for a role that it does not trust.
 
 **Action:** run `bundle exec rake camaleon_cms:security:scan_content` (read-only). It now also
 lists stored values with a `data-mce-` attribute, with a `data-*` or `aria-*` name with a dot, or
-with such a value with no quotes. Stored values do not change.
+with such a value with no quotes. It also lists each stored value that ends inside of a tag.
+Stored values do not change.
 
 ---
 

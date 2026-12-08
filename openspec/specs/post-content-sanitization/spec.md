@@ -108,6 +108,17 @@ The content gate SHALL refuse each of these kinds of markup from an untrusted us
 - **THEN** the save SHALL fail with a validation error on `content` — the payload SHALL NOT be
   stripped and stored
 
+#### Scenario: A tag that the content ends inside of, after an end tag of its name
+
+- **WHEN** a contributor saves `</p><p title=' onclick="x()">text</p>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: Such a tag with a line separator after its name
+
+- **WHEN** a contributor saves a `p` start tag with a line separator (U+2028) after its name,
+  whose quoted `title` value does not end
+- **THEN** the save SHALL fail with a validation error on `content`
+
 #### Scenario: A stray HTML comment is refused
 
 - **WHEN** a contributor saves content containing `<!-- hidden -->` (not a translation marker)

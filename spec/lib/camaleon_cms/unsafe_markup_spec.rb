@@ -110,6 +110,27 @@ RSpec.describe CamaleonCms::UnsafeMarkup do
     end
   end
 
+  # The HTML parser drops a tag that the value ends inside of, and TinyMCE reads that tag.
+  describe '.unsafe_html? with a tag that the value ends inside of' do
+    # The end tag makes an empty p element, which has the name of the tag that the parser drops.
+    it 'refuses such a tag after an end tag of the same name' do
+      expect(unsafe?(%(</p><p title=' onclick="x()">t</p>))).to be true
+      expect(unsafe?(%(</p><p title=" onclick='x()'>t</p>))).to be true
+    end
+
+    it 'refuses such a tag with a line separator after its name' do
+      expect(unsafe?(%(<p#{0x2028.chr(Encoding::UTF_8)} title=' onclick="x()">t</p>))).to be true
+    end
+
+    it 'refuses such an end tag' do
+      expect(unsafe?("</p><p>t</p title='>")).to be true
+    end
+
+    it 'accepts a tag whose quoted value holds a ">" and ends' do
+      expect(unsafe?(%(</p><p title="a > b" id='c > d'>t</p>))).to be false
+    end
+  end
+
   describe '.unsafe_html? with mis-encoded input (M9)' do
     it 'returns a verdict instead of raising on invalid UTF-8' do
       value = (+"abc\xFF<p>ok</p>").force_encoding('UTF-8')

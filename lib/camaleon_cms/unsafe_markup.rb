@@ -20,7 +20,8 @@ module CamaleonCms
   # a tag left open at the end of the value, and a translation marker sitting inside a tag (the
   # renderer deletes markers, so one inside a tag splices markup the gate never saw). The scan also
   # reads each translation of the value, which is the text that the page shows. One more guard reads
-  # the source text for an attribute value with no quotes that TinyMCE splits into attributes.
+  # each tag of the source text as the HTML parser does. It refuses an attribute value with no quotes
+  # that TinyMCE splits into attributes, and a tag that the value ends inside of.
   module UnsafeMarkup
     # Every gated value costs a parse, and both the number of values and their size are chosen by
     # the caller — bound the size so a pathological multi-megabyte value cannot drive a giant Loofah
@@ -183,7 +184,7 @@ module CamaleonCms
         return true if disallowed_comment?(string)
         return true if marker_inside_tag?(string)
         return true if unterminated_tag?(string)
-        return true if editor_split_value?(string)
+        return true if editor_reads_another_tag?(string)
 
         shielded = string.gsub(CamaleonRecord::TRANSLATION_TAG_HIDE_REGEX, CamaleonRecord::TRANSLATION_TAG_HIDE_MAP)
         fragment = parse(shielded)
@@ -206,34 +207,39 @@ module CamaleonCms
         fragment.scrub!(scrubber_for(tags, attributes)).to_s != baseline
       end
 
-      # True when a start tag holds an attribute value with no quotes that TinyMCE splits. The check
-      # reads the source text, as the HTML parser reads a tag. The parse does not hold each value: the
-      # parser drops an attribute whose name the tag already has. TinyMCE reads an end tag with
-      # attributes as text, so only a start tag counts.
-      def editor_split_value?(string)
+      # True when TinyMCE reads a tag of the text in another way than the HTML parser does. The check
+      # reads the source text, as the HTML parser reads a tag.
+      # - A start tag holds an attribute value with no quotes that TinyMCE splits. The parse does not
+      #   hold each value: the parser drops an attribute whose name the tag already has. TinyMCE reads
+      #   an end tag with attributes as text, so only a start tag counts.
+      # - The text ends inside a tag, for example in a quoted value that does not end. The parser
+      #   drops such a tag, and TinyMCE reads it. markup_dropped? does not see each such tag. An end
+      #   tag can make an element with the name of the dropped tag. A white space character of
+      #   JavaScript after the name of the dropped tag hides that name too.
+      def editor_reads_another_tag?(string)
         scanner = StringScanner.new(string)
         while scanner.skip_until(TAG_START)
           start_tag = !scanner.matched.start_with?('</')
-          return true if split_value_in_tag?(scanner) && start_tag
+          verdict = tag_verdict(scanner)
+          return true if verdict == :cut_off || (verdict == :split && start_tag)
         end
         false
       end
 
-      # Reads the attributes of one tag, to the end of the tag. True when a value with no quotes
-      # holds a character at which TinyMCE splits it.
-      def split_value_in_tag?(scanner)
-        split = false
-        until scanner.eos?
+      # Reads the attributes of one tag. Gives :cut_off when the text ends inside the tag, and :split
+      # when a value with no quotes holds a character at which TinyMCE splits it.
+      def tag_verdict(scanner)
+        verdict = :plain
+        loop do
           scanner.skip(ATTRIBUTE_GAP)
-          break if scanner.skip(TAG_END) || scanner.eos?
+          return verdict if scanner.skip(TAG_END)
+          return :cut_off if scanner.eos?
 
           scanner.skip(ATTRIBUTE_NAME)
           next if !scanner.skip(VALUE_START) || scanner.skip(QUOTED_VALUE)
 
-          value = scanner.scan(UNQUOTED_VALUE)
-          split ||= value.match?(EDITOR_SPLIT_CHARACTER)
+          verdict = :split if scanner.scan(UNQUOTED_VALUE).match?(EDITOR_SPLIT_CHARACTER)
         end
-        split
       end
 
       # Prefer the HTML5 parser (browser-parity) only when it is actually available: the method
