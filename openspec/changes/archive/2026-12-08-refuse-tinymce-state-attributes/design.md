@@ -92,6 +92,10 @@ in capitals. The rule of D5 holds: the scan refuses only what TinyMCE reads in a
 A tag such as `</p >` no longer saves, because TinyMCE reads it as text. A tag such as
 `<p title="a > b" >` no longer saves too, because TinyMCE ends it at the `>` in the value.
 
+The HTML parser and TinyMCE read a DOCTYPE in capitals to the next `>`. So the check reads no tag
+inside of such a DOCTYPE. A quote inside of the DOCTYPE starts no value for the two parsers. A
+check that reads such a quote as the start of a value does not read the tags after the DOCTYPE.
+
 ### D8: The text editors keep the first of two attributes with one name
 
 The HTML parser keeps the first of two attributes with one name and drops the second one. So the

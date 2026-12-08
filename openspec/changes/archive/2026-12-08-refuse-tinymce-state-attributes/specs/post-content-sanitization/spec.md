@@ -150,6 +150,8 @@ name as text. The gate SHALL refuse a tag that TinyMCE ends at another `>` than 
 reads as text. The gate SHALL refuse a DOCTYPE that is not in capitals. The gate SHALL read the
 source text for this rule.
 
+The gate SHALL read no tag inside of a DOCTYPE in capitals.
+
 #### Scenario: A value in quotes with no white space after it is refused
 
 - **WHEN** a contributor saves `<p title="x"id=" onclick=x() >">text</p>`
@@ -173,6 +175,12 @@ source text for this rule.
 #### Scenario: A DOCTYPE that is not in capitals is refused
 
 - **WHEN** a contributor saves `</p><!doctype <p onclick=x()>text`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: A tag after a DOCTYPE in capitals that holds a quote is refused
+
+- **GIVEN** the HTML parser and TinyMCE read a DOCTYPE in capitals to the next `>`
+- **WHEN** a contributor saves `</p><!DOCTYPE <p title='><p title="x"id=" onclick=x() >">text</p>'>`
 - **THEN** the save SHALL fail with a validation error on `content`
 
 #### Scenario: A value in quotes that holds a `>` still saves

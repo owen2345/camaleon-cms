@@ -154,6 +154,12 @@ RSpec.describe CamaleonCms::UnsafeMarkup do
       'a DOCTYPE that TinyMCE reads as text' => [
         '</p><!doctype <p onclick=x()>t',
         '</p><!DocType x "<p onclick=x()>">t'
+      ],
+      # The HTML parser and TinyMCE read a DOCTYPE to its ">". The quote inside of it starts no value.
+      'a tag after a DOCTYPE that holds a quote' => [
+        %(</p><!DOCTYPE <p title="><p title=a#{no_break_space}onclick=x()>t</p>">),
+        %(</p><!DOCTYPE <p title='><p title="x"id=" onclick=x() >">t</p>'>),
+        %(</p><!DOCTYPE <p title="><a href=/safe title=a#{no_break_space}data-mce-href=javascript:alert(1)>l</a>">)
       ]
     }.each do |description, values|
       values.each do |value|
@@ -169,7 +175,8 @@ RSpec.describe CamaleonCms::UnsafeMarkup do
       %(<p\n  title="a > b"\n  id="c"\n>t</p>),
       '<p>a<br/>b<br />c</p><hr/>',
       '<p><img src="/x.png" alt="a > b" /></p>',
-      '<!DOCTYPE html><p>t</p>'
+      '<!DOCTYPE html><p>t</p>',
+      '</p><!DOCTYPE <p title="><p title="a b">t</p>'
     ].each do |value|
       it "accepts #{value.inspect}" do
         expect(unsafe?(value)).to be false

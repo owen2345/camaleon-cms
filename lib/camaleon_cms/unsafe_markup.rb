@@ -83,8 +83,12 @@ module CamaleonCms
     VALUE_START = /[\t\n\f\r ]*=[\t\n\f\r ]*/
     QUOTED_VALUE = /"[^"]*"?|'[^']*'?/
     UNQUOTED_VALUE = /[^\t\n\f\r >]*/
+    # The HTML parser reads a DOCTYPE to the next `>`, and TinyMCE reads a DOCTYPE in capitals the same
+    # way. So a `<` inside of a DOCTYPE starts no tag.
+    DOCTYPE = /<!(?i:doctype)[^>]*>?/
+    DOCTYPE_OR_TAG_START = /#{DOCTYPE}|#{TAG_START}/
     private_constant :TAG_START, :TAG_END, :ATTRIBUTE_GAP, :ATTRIBUTE_NAME, :VALUE_START, :QUOTED_VALUE,
-                     :UNQUOTED_VALUE
+                     :UNQUOTED_VALUE, :DOCTYPE, :DOCTYPE_OR_TAG_START
 
     # The parts of a tag, as TinyMCE reads them. TinyMCE reads an end tag only as </name>. It reads
     # the attributes of a start tag as groups: white space, text with no quote, then a value in
@@ -236,11 +240,15 @@ module CamaleonCms
       #   JavaScript after the name of the dropped tag hides that name too.
       # - TinyMCE ends a tag at another `>` than the HTML parser, or reads the tag as text. Then it
       #   reads a part of the tag, or a tag inside of it, that the parser reads as a value or drops.
+      # The check reads the text of a DOCTYPE as no tag. A quote in that text starts no value, so it
+      # cannot hide the tags after the DOCTYPE from the check.
       def editor_reads_another_tag?(string)
         return true if string.match?(EDITOR_TEXT_DOCTYPE)
 
         scanner = StringScanner.new(string)
-        while scanner.skip_until(TAG_START)
+        while scanner.skip_until(DOCTYPE_OR_TAG_START)
+          next if scanner.matched.start_with?('<!')
+
           start = scanner.pos - scanner.matched_size
           start_tag = !scanner.matched.start_with?('</')
           verdict = tag_verdict(scanner)
