@@ -25,9 +25,9 @@ no text editor opens loses nothing, because such a name has no use there.
 
 ### D3: Read the name in any case
 
-The match ignores case, so the rule does not depend on how a parser writes a name. The HTML5
-parser writes each attribute name in lowercase, but the scan can also run with the older parser of
-Loofah.
+The match ignores case, so the rule does not depend on how a parser writes a name. Both parsers of
+Loofah write each attribute name in lowercase, so a scan gives the scrubber no capital letters. The
+flag keeps the rule for a name that another caller gives the scrubber.
 
 ### D4: Refuse a `data-*` or `aria-*` name with a dot
 

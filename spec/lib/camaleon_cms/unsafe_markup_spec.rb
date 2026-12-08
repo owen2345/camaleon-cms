@@ -59,6 +59,17 @@ RSpec.describe CamaleonCms::UnsafeMarkup do
     end
   end
 
+  describe 'PermissiveDataAttrScrubber' do
+    # Both parsers of Loofah write each attribute name in lowercase, so only the scrubber itself can
+    # get a name in capital letters.
+    it 'refuses a data-mce- name in capital letters' do
+      scrubber = described_class::PermissiveDataAttrScrubber.new
+      scrubber.attributes = %w[href]
+
+      expect(scrubber.send(:scrub_attribute?, 'data-MCE-href')).to be true
+    end
+  end
+
   describe '.unsafe_html? with mis-encoded input (M9)' do
     it 'returns a verdict instead of raising on invalid UTF-8' do
       value = (+"abc\xFF<p>ok</p>").force_encoding('UTF-8')
