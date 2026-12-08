@@ -3,6 +3,7 @@
 ### Requirement: A text editor keeps the first of two attributes with one name
 
 This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. It does not apply to an editor of a page that gives its own `setup` to
 `cama_get_tinymce_settings`. When an element has two or more attributes with one name, the editor
 SHALL keep the first one and SHALL remove each later one. This applies to each attribute name, and
 thus to `style`, `href` and `src`.
