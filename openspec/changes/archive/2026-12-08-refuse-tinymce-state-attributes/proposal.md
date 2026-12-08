@@ -15,7 +15,7 @@ some of them back as markup:
 
 So a role without the unfiltered-content permission could store such attributes. When an
 administrator opened that content in a text editor and saved it, the editor stored a script, an
-event handler or a `javascript:` link, and the page showed it.
+event handler or a `javascript:` link. The page then showed it.
 
 ## What Changes
 
