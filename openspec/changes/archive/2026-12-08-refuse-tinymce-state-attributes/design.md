@@ -91,3 +91,23 @@ in capitals. The rule of D5 holds: the scan refuses only what TinyMCE reads in a
 
 A tag such as `</p >` no longer saves, because TinyMCE reads it as text. A tag such as
 `<p title="a > b" >` no longer saves too, because TinyMCE ends it at the `>` in the value.
+
+### D8: The text editors keep the first of two attributes with one name
+
+The HTML parser keeps the first of two attributes with one name and drops the second one. So the
+scan reads only the first one. TinyMCE stored the second `style`, `href` or `src` at a save. So a
+save by an administrator stored a `style` value that the scan refuses, such as `position: fixed`.
+TinyMCE drops a script URL and a script in CSS itself, so it stored no script.
+
+The scan refuses no second attribute (the decision of the user): the parser reads such markup as
+the HTML standard says. The text editors of Camaleon now read it as the parser does. A node filter
+in the `setup` of `cama_get_tinymce_settings` removes each later attribute with a name that the
+element already has.
+
+Three options lost. The scan can refuse each second attribute, or only a second `style`. The scan
+can also read the value that the parser drops.
+
+Two kinds of editors get no such filter, and this limit stays. A page that gives its own `setup`
+to `cama_get_tinymce_settings` replaces the `setup` of Camaleon. A page can also start TinyMCE
+without `cama_get_tinymce_settings`. A plugin that adds to the editor with
+`tinymce_global_settings["setups"]` keeps the filter.

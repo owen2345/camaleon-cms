@@ -73,6 +73,7 @@ what theme/plugin developers should know.
 | Has authors who save a `video`, `audio`, `iframe` or `object` element in a text editor, or a page that needs the HTML filter of the TinyMCE media plugin | The text editors no longer filter the content of such an element, so its scripts and `on*` attributes stay. A page that needs the filter gives `media_filter_html: true` to `cama_get_tinymce_settings`. A `tinymce_global_settings["settings"]` handler turns it on for the editors of Camaleon ([details](#the-text-editors-keep-the-content-of-a-media-element)) |
 | Has authors who paste markup with event handlers, such as `onclick`, into a text editor | A paste now loses its `on*` attributes, scripts, comments, `srcdoc` attributes, script URLs and `data-mce-` attributes. It also loses `base` elements, `meta` refreshes, raw text elements whose text holds `<`, and `data:` URLs of SVG `use` elements. A drop of dragged markup is a paste too. Content that an author writes does not change ([details](#a-paste-loses-its-event-handlers-and-scripts)) |
 | Has a role other than an administrator that stores content with a `data-mce-` attribute, such as `data-mce-src`, or with a `data-*` or `aria-*` name that holds a dot, or with an attribute value with no quotes that holds a quote or a no-break space, or with a tag that TinyMCE reads in another way than the browser | The save of such a value is now refused, unless the role is trusted for the owner of the value, as for other markup outside the allowlist. Run the scan task ([details](#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save)) |
+| Has content with two attributes of one name on an element, such as two `style` attributes | A save in a text editor now keeps the first one, as a browser shows it. Before, it kept the second `style`, `href` or `src` ([details](#a-text-editor-keeps-the-first-of-two-attributes-with-one-name)) |
 
 ---
 
@@ -1762,6 +1763,17 @@ lists stored values with a `data-mce-` attribute, with a `data-*` or `aria-*` na
 with such a value with no quotes. It also lists each stored value that ends inside of a tag, or
 that holds a tag that TinyMCE reads in another way.
 Stored values do not change.
+
+### A text editor keeps the first of two attributes with one name
+
+An element can have two attributes with one name, such as two `style` attributes. A browser shows
+the first one, and the save scan reads only the first one. Before, a save in a text editor stored
+the second `style`, `href` or `src` value. So a save by an administrator stored a `style` value
+that the scan refuses, such as `position: fixed`.
+
+Now the text editors keep the first attribute of each name and remove each later one. This applies
+to each TinyMCE editor with the settings of `cama_get_tinymce_settings`. An editor of a page that
+gives its own `setup` to that function, or that starts TinyMCE without it, does not change.
 
 ---
 

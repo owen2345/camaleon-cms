@@ -108,6 +108,10 @@ The pieces that implement the rule:
   inside a value in quotes. It reads an end tag with attributes, and a DOCTYPE that is not in
   capitals, as text. Then it reads a part of the tag, or a tag inside of it, that the parse does
   not hold. `UnsafeMarkup` reads the end of each tag as TinyMCE does, and refuses such a tag.
+- **A text editor keeps the first of two attributes with one name.** The HTML parser drops the
+  second one, so `UnsafeMarkup` reads only the first one. TinyMCE stored the second `style`,
+  `href` or `src`. A filter of `cama_get_tinymce_settings` removes each later attribute, so a
+  save in a text editor stores the value that the scan read.
 - **Scan the content the renderer will emit**, not the stored encoding.
   `CustomFieldsRelationship.gate_rejection_reason` decodes every member, at each depth, of a JSON
   value of each kind before scanning, because the JSON encoder hides `<` behind unicode escapes. It

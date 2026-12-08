@@ -11,6 +11,8 @@
   passes
 - [x] 1.4 Describe the change in the 2.9.5 upgrade guide and in `docs/security/permissions.md`.
   Verify: the guide names the action for stored values
+- [x] 1.5 Keep the first of two attributes with one name in the text editors, as `design.md` D8
+  says. Verify: `spec/features/admin/text_editor_repeated_attribute_spec.rb` passes
 
 ## 2. Archive
 

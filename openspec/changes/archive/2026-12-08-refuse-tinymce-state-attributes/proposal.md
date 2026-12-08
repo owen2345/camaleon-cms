@@ -32,10 +32,16 @@ an attribute that the scan did not see.
 - The scan refuses each tag that a value ends inside of.
 - The scan refuses a tag that TinyMCE ends at another `>` than the HTML parser, or reads as text.
   It also refuses a DOCTYPE that is not in capitals.
+- The text editors keep the first of two attributes with one name, as the HTML parser does
+  (`design.md` D8).
 - This applies to each caller of the scan: post content, the summary, custom field values and the
   markup of the contact form plugin. A role that the scan trusts is not scanned, as before.
 
 ## Capabilities
+
+### New Capabilities
+
+- `text-editor-repeated-attributes`: a text editor keeps the first of two attributes with one name.
 
 ### Modified Capabilities
 
@@ -45,8 +51,9 @@ an attribute that the scan did not see.
 
 ## Impact
 
-- `lib/camaleon_cms/unsafe_markup.rb`.
-- Specs: `spec/requests/security/tinymce_internal_attributes_spec.rb` and
-  `spec/lib/camaleon_cms/unsafe_markup_spec.rb`.
+- `lib/camaleon_cms/unsafe_markup.rb` and `app/assets/javascripts/camaleon_cms/admin/_data.js`.
+- Specs: `spec/requests/security/tinymce_internal_attributes_spec.rb`,
+  `spec/lib/camaleon_cms/unsafe_markup_spec.rb` and
+  `spec/features/admin/text_editor_repeated_attribute_spec.rb`.
 - The 2.9.5 upgrade guide and `docs/security/permissions.md` describe the change. The scan task
   `camaleon_cms:security:scan_content` lists stored values with such an attribute.

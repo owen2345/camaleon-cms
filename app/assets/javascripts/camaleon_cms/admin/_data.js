@@ -74,6 +74,28 @@ function cama_get_tinymce_settings(settings){
                 e.content = e.content.split('<p' + paragraph_mark_text + '></p>').join('<br />').split(paragraph_mark_text).join('');
             });
 
+            // An element can have two attributes with one name. The HTML parser keeps the first one, so
+            // a page shows the first one and the save scan reads only the first one. TinyMCE reads a
+            // style, href or src value from a list by name, which holds the last one, and stores it at
+            // a save. So this filter keeps only the first attribute of each name.
+            // - A node filter runs before the attribute filter of TinyMCE that reads these values.
+            // - A node filter needs the name of each element, so it gets each name of the schema.
+            editor.on('PreInit', function () {
+                var names = [];
+                for (var name in editor.schema.elements) names.push(name);
+                editor.parser.addNodeFilter(names.join(','), function (nodes) {
+                    for (var i = 0; i < nodes.length; i++) {
+                        var attrs = nodes[i].attributes, seen = Object.create(null);
+                        if (!attrs) continue;
+                        for (var j = 0; j < attrs.length; j++) {
+                            if (seen[attrs[j].name]) { attrs.splice(j--, 1); continue; }
+                            seen[attrs[j].name] = true;
+                            attrs.map[attrs[j].name] = attrs[j].value;
+                        }
+                    }
+                });
+            });
+
             // A paste brings markup from another page. The author did not write it and does not see it.
             // A pasted on* attribute ran in the document of the editor, which has the origin of the
             // admin page, and an admin save stored it. So a paste loses what can run a script. The
