@@ -1731,8 +1731,12 @@ TinyMCE splits such a name at the dot and reads the part after it as an attribut
 The rules apply to each value that the scan reads: post content, a summary, a custom field value
 and contact form markup. The scan reads only the values of a role that it does not trust, as before.
 An administrator, and a role with `post_content_unfiltered_html` for post content, can still store
-such attributes. A text editor removes each of them at a save, so content that an author writes in
-the editor or in its source view has none.
+such attributes.
+
+A save in a text editor removes only some of these names, so content that an author saves there can
+hold one too. Examples are a name typed in the source view, `data-mce-fragment` on a pasted media
+element, and the `data-mce-border` names of the table plugin with `table_style_by_css: true`. The
+scan refuses such a value for a role that it does not trust.
 
 **Action:** run `bundle exec rake camaleon_cms:security:scan_content` (read-only). It now also
 lists stored values with a `data-mce-` attribute. Stored values do not change.

@@ -58,8 +58,8 @@ module CamaleonCms
     # TinyMCE keeps its own state in data-mce-* attributes, and a save in the text editor writes some
     # of them back as markup: an element from data-mce-object, its attributes from data-mce-p-*, its
     # content from data-mce-html, and href, src and style from data-mce-href, data-mce-src and
-    # data-mce-style. So the shape above does not admit these names. The editor removes each of them
-    # at a save, so content that an author writes in the editor holds none.
+    # data-mce-style. So the shape above does not admit these names. A save in the editor removes only
+    # some of these names, so content that an author saves there can hold one too.
     EDITOR_STATE_ATTR_NAME = /\Adata-mce-/i
 
     # A character that ends an HTML attribute value. A URL can encode each of them (%22 for `"`, %27 for `'`).

@@ -95,8 +95,8 @@ The pieces that implement the rule:
   of its name, except a name that starts with `data-mce-`, in any case. A save in a text editor
   writes some of these attributes back as an element, an attribute or content (`data-mce-object`,
   `data-mce-p-*`, `data-mce-html`, `data-mce-href`, `data-mce-src`, `data-mce-style`). So a stored
-  one could become a script at a later save by an administrator. The editor removes each of them at
-  a save, so content that an author writes holds none.
+  one could become a script at a later save by an administrator. A save in the editor removes only
+  some of these names, so content that an author saves there can hold one too.
 - **A `data-*` or `aria-*` name with a dot is refused.** `UnsafeMarkup` admits no dot in such a
   name. TinyMCE splits a name such as `data-a.data-mce-href` or `data-a.onclick` at the dot, and
   reads the part after it as an attribute of its own.
