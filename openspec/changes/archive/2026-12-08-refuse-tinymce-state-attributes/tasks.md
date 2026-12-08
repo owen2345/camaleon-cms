@@ -4,7 +4,8 @@
 
 - [x] 1.1 Add `spec/requests/security/tinymce_internal_attributes_spec.rb`. Verify: it fails
   before the fix
-- [x] 1.2 Refuse each `data-mce-` attribute in `UnsafeMarkup`, as `design.md` D1 to D3 say.
+- [x] 1.2 Refuse each `data-mce-` attribute in `UnsafeMarkup`, and the markup that TinyMCE reads in
+  another way, as `design.md` D1 to D6 say.
   Verify: the request spec and `spec/lib/camaleon_cms/unsafe_markup_spec.rb` pass
 - [x] 1.3 Change the `post-content-sanitization` spec. Verify: `openspec validate --all --strict`
   passes

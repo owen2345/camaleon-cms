@@ -1,5 +1,52 @@
 ## MODIFIED Requirements
 
+### Requirement: The content gate refuses these kinds of markup
+
+The content gate SHALL refuse each of these kinds of markup from an untrusted user:
+
+- script elements
+- `<iframe>`
+- event-handler attributes
+- script-capable URI schemes
+- css the scrubber would refuse
+- tags the parser drops or leaves open
+- translation markers inside tags
+- non-marker comments
+- values beyond the parse bound
+
+#### Scenario: Contributor saves post with SVG-based XSS
+
+- **WHEN** a contributor saves a post with content containing
+  `<svg xmlns="http://www.w3.org/2000/svg"><animate onbegin="alert(document.domain)"/></svg>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: Contributor saves post with javascript URL in link
+
+- **WHEN** a contributor saves a post with content containing `<a href="javascript:alert(1)">click</a>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: Contributor saves post with event handlers on allowed tags
+
+- **WHEN** a contributor saves post content with `<img src="x" onerror="alert(1)">`
+- **THEN** the save SHALL fail with a validation error on `content` — the payload SHALL NOT be
+  stripped and stored
+
+#### Scenario: A tag that the content ends inside of, after an end tag of its name
+
+- **WHEN** a contributor saves `</p><p title=' onclick="x()">text</p>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: Such a tag with a line separator after its name
+
+- **WHEN** a contributor saves a `p` start tag with a line separator (U+2028) after its name,
+  whose quoted `title` value does not end
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: A stray HTML comment is refused
+
+- **WHEN** a contributor saves content containing `<!-- hidden -->` (not a translation marker)
+- **THEN** the save SHALL fail with a validation error on `content`
+
 ### Requirement: The post allowlist is the sanitizer default plus structural markup
 
 The post allowlist SHALL be the sanitizer default widened with this structural, non-executable markup
@@ -8,7 +55,8 @@ that long-form content legitimately uses:
 - table elements: `table`, `thead`, `tbody`, `tfoot`, `tr`, `td`, `th`, `caption`, `col`, `colgroup`
 - `figure`, `figcaption`, `u`, `s` and `hr`
 - the attributes `id`, `style` (css-scrubbed), `target`, `rel`, `colspan` and `rowspan`
-- `data-*` and `aria-*` attributes, admitted by shape, except a name that starts with `data-mce-`
+- `data-*` and `aria-*` attributes, admitted by shape, except a name with a dot or a name that
+  starts with `data-mce-`
 
 #### Scenario: Contributor's table markup is preserved
 
@@ -30,6 +78,8 @@ that long-form content legitimately uses:
 
 The gate SHALL refuse each attribute whose name starts with `data-mce-`, in any case. A save in a
 TinyMCE text editor writes some of these attributes back as an element, an attribute or content.
+The gate SHALL also refuse a `data-*` or `aria-*` name with a dot. TinyMCE splits such a name at the
+dot and reads the part after it as an attribute of its own.
 
 #### Scenario: A media placeholder with an event handler is refused
 
@@ -42,6 +92,11 @@ TinyMCE text editor writes some of these attributes back as an element, an attri
 - **WHEN** a contributor saves `<a href="/safe" data-mce-href="javascript:alert(1)">link</a>`
 - **THEN** the save SHALL fail with a validation error on `content`
 
+#### Scenario: A name that TinyMCE splits at a dot is refused
+
+- **WHEN** a contributor saves `<p data-a.onmouseover="x()">text</p>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
 #### Scenario: Other data attributes still save
 
 - **WHEN** a contributor saves `<p data-toggle="tooltip" data-mce="x">text</p>`
@@ -50,4 +105,39 @@ TinyMCE text editor writes some of these attributes back as an element, an attri
 #### Scenario: A trusted role is not scanned
 
 - **WHEN** an administrator saves content with a `data-mce-` attribute
+- **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
+
+### Requirement: An attribute value with no quotes that TinyMCE splits is refused
+
+TinyMCE ends an attribute value with no quotes at each white space character of JavaScript. It
+also reads a quote in such a value as the start of a quoted value. The HTML parser does neither.
+The gate SHALL refuse a start tag with an attribute value with no quotes that holds a quote. It
+SHALL also refuse such a value with a white space character of JavaScript that is no HTML white
+space. The gate SHALL read the source text for this rule.
+
+#### Scenario: A no-break space in a value with no quotes is refused
+
+- **WHEN** a contributor saves a `p` element whose start tag holds `title=a`, a no-break space
+  and `onclick=x()`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: A quote in a value with no quotes is refused
+
+- **WHEN** a contributor saves `<p title=a"b>c" onclick="x()">text</p>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: Such a value in an attribute that the parser drops is refused
+
+- **WHEN** a contributor saves a `p` element whose start tag holds `title=x`, then `title=a`, a
+  no-break space and `onclick=x()`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: Another value with no quotes still saves
+
+- **WHEN** a contributor saves `<a href=/page?id=5>link</a>`
+- **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
+
+#### Scenario: A value in quotes with such a character still saves
+
+- **WHEN** a contributor saves a `p` element whose `title` value in quotes holds a no-break space
 - **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
