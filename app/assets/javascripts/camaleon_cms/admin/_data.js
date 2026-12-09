@@ -289,12 +289,19 @@ function cama_get_tinymce_settings(settings){
                     // element is parsed again, so the walk below reads all of it. The media element
                     // gets the first of two attributes with one name of its placeholder.
                     var placeholders = [];
+                    // The first data-mce-object says if the element is a placeholder, and of what.
+                    var firstObject = function (node) {
+                        for (var k = 0; node.attributes && k < node.attributes.length; k++) {
+                            if (node.attributes[k].name === 'data-mce-object') return node.attributes[k].value;
+                        }
+                    };
                     for (var found = root.firstChild; found; found = found.walk()) {
-                        if (found.type === 1 && /^(video|audio|object|embed|iframe)$/.test(found.attr('data-mce-object'))) placeholders.push(found);
+                        if (found.type === 1 && /^(video|audio|object|embed|iframe)$/.test(firstObject(found))) placeholders.push(found);
                     }
                     for (var p = 0; p < placeholders.length; p++) {
-                        var placeholder = placeholders[p], mediaName = placeholder.attr('data-mce-object');
+                        var placeholder = placeholders[p];
                         keepFirstAttributes(placeholder);
+                        var mediaName = placeholder.attr('data-mce-object');
                         var media = new tinymce.html.Node(mediaName, 1), endTag = '</' + mediaName + '>';
                         // The placeholder of an iframe is a span around a preview, which has the size.
                         var sized = /mce-preview-object/.test(placeholder.attr('class')) ? placeholder.firstChild : placeholder;
