@@ -183,8 +183,11 @@ function cama_get_tinymce_settings(settings){
                                 return pair;
                             });
                             // A later attribute can hold the "/" that marks an empty element. The changed
-                            // tag then gets that mark back.
+                            // tag then gets that mark back. A later attribute can also hold the first "/"
+                            // of a tag that is no empty element. A space after the last "/" then keeps
+                            // the changed tag open.
                             if (emptyMark(match[2]) && !emptyMark(attributes)) attributes += '/';
+                            else if (!emptyMark(match[2]) && emptyMark(attributes)) attributes += ' ';
                             tag = '<' + name + attributes + '>';
                         }
                         var endTag = name && rawText[name.toLowerCase()];

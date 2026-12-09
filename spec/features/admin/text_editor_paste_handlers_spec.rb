@@ -515,6 +515,21 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(content).not_to include('width="2')
   end
 
+  # A "/" in a later attribute can be the first "/" of the tag. Without that attribute, the "/" at
+  # the end of the tag is the first one, and the parser of TinyMCE reads an empty element. So the
+  # editor puts a space after that "/".
+  it 'keeps a tag open when it removes a later attribute with the first "/" of the tag' do
+    open_editor
+    cell = '<table class=MsoNormal><tr><td width=1 width=9/9 colspan=%<colspan>s>x</td></tr></table>'
+
+    ['2/', '2 /', '"2"/'].each do |colspan|
+      content = paste(format(cell, colspan: colspan))
+
+      expect(content).to include('width="1">x</td>')
+      expect(content).not_to include('9/9')
+    end
+  end
+
   # The Word filter of the paste plugin removes the text of an img tag after the editor read the
   # paste. The a tag then has two href attributes, and that filter writes the last one.
   it 'keeps the last attribute of a tag that the paste plugin makes after the editor read the paste (intended)' do
