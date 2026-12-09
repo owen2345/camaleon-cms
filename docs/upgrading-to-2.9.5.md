@@ -1736,17 +1736,13 @@ and reads a quote in it as the start of a quoted value. So TinyMCE read `title=a
 space and `onclick=x()` as a `title` attribute and an `onclick` attribute. A value in quotes can
 hold these characters, and a value such as `href=/page?id=5` still saves.
 
-The scan already refused a tag that the HTML parser drops because the value ends inside of it. It
-missed such a tag after an end tag of the same name, and such a tag with a line separator after
-its name. TinyMCE reads such a tag with its attributes. The scan now refuses each tag that a value
-ends inside of.
+The scan now also refuses a tag that a value ends inside of in two more cases. The cases are such
+a tag after an end tag of the same name, and such a tag with a line separator after its name.
 
-TinyMCE also ends some tags at another place than the browser, or reads them as text. Examples are
-a value in quotes with no white space after it, an end tag with attributes, and a DOCTYPE that is
-not in capitals. TinyMCE then reads a part of such a tag, or a tag inside of it, as attributes.
-So TinyMCE read `<p title="x"id=" onclick=x() >">` as a tag with an `onclick` attribute. The
-scan now refuses each tag that TinyMCE reads in another way than the HTML parser. A tag such as
-`<p title="a > b" id="c">` still saves.
+The scan now also refuses each tag that TinyMCE reads in another way than the HTML parser. Examples
+are an end tag with attributes and a DOCTYPE that is not in capitals. Another example is
+`<p title="x"id=" onclick=x() >">`, which TinyMCE read as a tag with an `onclick` attribute. A tag
+such as `<p title="a > b" id="c">` still saves.
 
 The rules apply to each value that the scan reads: post content, a summary, a custom field value
 and contact form markup. The scan reads only the values of a role that it does not trust, as before.
