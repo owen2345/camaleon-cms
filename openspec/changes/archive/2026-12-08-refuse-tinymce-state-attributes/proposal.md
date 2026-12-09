@@ -57,5 +57,6 @@ an attribute that the scan did not see.
   `spec/lib/camaleon_cms/unsafe_markup_spec.rb`,
   `spec/features/admin/text_editor_repeated_attribute_spec.rb` and one example of
   `spec/features/admin/text_editor_paste_handlers_spec.rb`.
-- The 2.9.5 upgrade guide and `docs/security/permissions.md` describe the change. The scan task
-  `camaleon_cms:security:scan_content` lists stored values with such an attribute.
+- The 2.9.5 upgrade guide, `docs/ai/ecosystem.md` and `docs/security/permissions.md` describe the
+  change. The scan task `camaleon_cms:security:scan_content` lists stored values with such an
+  attribute.

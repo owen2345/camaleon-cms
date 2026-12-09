@@ -409,6 +409,14 @@ Changes that look free from inside this repository and are not:
   listener of `camaleon_editor`. The filter of Camaleon removes each pasted `script` element, also
   in the content of a `video`, `audio` or `object` element. The listener of `camaleon_editor` then
   finds no `script` element.
+- **The first-attribute filter of the text editors and the `data-mce-` refusal of the save scan**
+  (#1386) change no surveyed consumer on its default branch. The `setup` of
+  `cama_get_tinymce_settings` now gives a `paste` listener a wrapper as the `clipboardData` of the
+  event. It also wraps `clipboard.pasteHtml` of the paste plugin and `editor.parser.parse`. No
+  surveyed repository adds a `paste` listener to a text editor, reads `clipboardData`, or calls one
+  of these two functions. The `PastePreProcess` listener of `camaleon_editor` uses a parser of its
+  own. `camaleon_editor` writes `data-mce-style` and `data-mce-html` only as state of the editor,
+  which a save does not store.
 - **The `CamaleonCms::MultipartEncodingGuard` middleware** (#1319) changes no surveyed consumer. It
   goes directly after `ActionDispatch::Executor` in the stack of each host. It answers a multipart
   request with a 400 when the param parser of Rack raises an encoding error. No surveyed consumer
