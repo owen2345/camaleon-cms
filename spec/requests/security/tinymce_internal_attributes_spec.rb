@@ -1,18 +1,19 @@
 # frozen_string_literal: true
 
 # The content scan admits each data-* attribute by the form of its name. TinyMCE 4 keeps its own
-# state in data-mce-* attributes, and its save writes some of them back as real markup: the media
-# plugin makes an element from data-mce-object, its attributes from the data-mce-p-* attributes and
-# its content from data-mce-html, and the serializer writes data-mce-href, data-mce-src and
-# data-mce-style as href, src and style. So an editor without post_content_unfiltered_html could
-# store such attributes, and a later save by an administrator in the text editor wrote them back as
-# an event handler, a script or a javascript: link on the page.
-# TinyMCE also reads an attribute value with no quotes in another way than the HTML parser: it ends
+# state in data-mce-* attributes, and its save writes some of them back as real markup. The media
+# plugin makes an element from data-mce-object, with its attributes from the data-mce-p-*
+# attributes and its content from data-mce-html. The serializer writes data-mce-href, data-mce-src
+# and data-mce-style as href, src and style. So an editor without post_content_unfiltered_html
+# could store such attributes. A later save by an administrator in the text editor wrote them back
+# as an event handler, a script or a javascript: link.
+# TinyMCE also reads an attribute value with no quotes in another way than the HTML parser. It ends
 # the value at a no-break space, and a quote in the value starts a quoted value. So it reads the
 # rest as an attribute of its own.
 # TinyMCE also reads a tag that the content ends inside of, which the HTML parser drops.
-# TinyMCE also ends a start tag at another ">" than the HTML parser, and it reads an end tag with
-# attributes and a DOCTYPE that is not in capitals as text. So it reads a tag that the parser drops.
+# TinyMCE also ends a start tag at another ">" than the HTML parser. It reads an end tag with
+# attributes, and a DOCTYPE that is not in capitals, as text. So it reads a tag that the parser
+# drops.
 # TinyMCE and the HTML parser read a DOCTYPE in capitals to its ">". The scan read a tag inside of
 # it, and a quote in that tag hid the tags after the DOCTYPE from the scan.
 RSpec.describe 'Security: TinyMCE internal attributes in stored content', type: :request do

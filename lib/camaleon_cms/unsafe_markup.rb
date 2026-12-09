@@ -55,15 +55,16 @@ module CamaleonCms
     # `data-*`/`aria-*` are admitted by shape: the set is open, they carry no behaviour of their
     # own (a data- attribute is inert without script; an aria- attribute only annotates), and
     # without them ordinary pasted Bootstrap-style markup would be refused for attributes no
-    # rejection message names. The name has no dot: TinyMCE reads an attribute name as [\w:-]+, so it
-    # splits data-a.onclick at the dot and reads onclick as an attribute of its own.
+    # rejection message names. The name has no dot. TinyMCE reads an attribute name as [\w:-]+, so
+    # it splits data-a.onclick at the dot, and reads onclick as an attribute of its own.
     OPEN_ATTR_NAME = /\A(?:data|aria)-[a-zA-Z][-a-zA-Z0-9_]*\z/
 
-    # TinyMCE keeps its own state in data-mce-* attributes, and a save in the text editor writes some
-    # of them back as markup: an element from data-mce-object, its attributes from data-mce-p-*, its
-    # content from data-mce-html, and href, src and style from data-mce-href, data-mce-src and
-    # data-mce-style. So the shape above does not admit these names. A save in the editor removes only
-    # some of these names, so content that an author saves there can hold one too.
+    # TinyMCE keeps its own state in data-mce-* attributes. A save in the text editor writes some of
+    # them back as markup. It makes an element from data-mce-object, with its attributes from
+    # data-mce-p-* and its content from data-mce-html. It writes data-mce-href, data-mce-src and
+    # data-mce-style as href, src and style. So the shape above does not admit these names. A save
+    # in the editor removes only some of these names, so content that an author saves there can hold
+    # one too.
     EDITOR_STATE_ATTR_NAME = /\Adata-mce-/i
 
     # The white space characters of JavaScript that are no HTML white space, for a character class.
