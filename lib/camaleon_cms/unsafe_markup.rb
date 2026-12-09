@@ -346,7 +346,7 @@ module CamaleonCms
       # The check reads a style value as a CSS parser does. TinyMCE writes each style value again at a
       # save in a text editor. It splits the declarations first, and then decodes a hex escape such as
       # \3b. So a save by a trusted role there can store a declaration that this check refuses, such as
-      # position: fixed. The check does not refuse such a value (intended).
+      # position: fixed. The check does not refuse a style value with such an escape (intended).
       def dangerous_or_normalized_css!(nodes)
         nodes.any? do |node|
           next false unless node.has_attribute?('style')
