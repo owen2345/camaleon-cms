@@ -480,14 +480,21 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(page.evaluate_script('window.camaPasteBefore')).to eq(markup)
   end
 
-  # The parser of TinyMCE ends a tag at a ">" in a value in quotes when white space follows the value.
-  it 'removes the white space before a later attribute with that attribute' do
+  # The parser of TinyMCE ends a tag at a ">" in a value in quotes when only one white space
+  # character is between that value and the end of the tag. A value with no quotes ends at white
+  # space. So the editor puts two spaces in the place of a later attribute.
+  it 'keeps a tag as one tag for the parser of TinyMCE when it removes a later attribute' do
     open_editor
+    pastes = ['<a class="MsoNormal" href="/a>b" href="/other">link</a>',
+              '<a class="MsoNormal" href="/a>b" href="/other" >link</a>',
+              '<a class="MsoNormal" href=/safe href="/other"title=t>link</a>']
 
-    content = paste('<a class="MsoNormal" href="/a>b" href="/other">link</a>')
+    pastes.each do |markup|
+      content = paste(markup)
 
-    expect(content).to include('link')
-    expect(content).not_to include('/other')
+      expect(content).to include('link')
+      expect(content).not_to include('/other')
+    end
   end
 
   # The Word filter of the paste plugin removes the text of an img tag after the editor read the

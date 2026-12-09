@@ -133,7 +133,7 @@ function cama_get_tinymce_settings(settings){
             //   markup.
             // - The paste command and a drop call the pasteHtml function of the paste plugin.
             var markupToken = /<(?:!--[\s\S]*?--!?>|!\[CDATA\[[\s\S]*?\]\]>|!DOCTYPE[\s\S]*?>|\?[^\s\/<>]+ ?[\s\S]*?[?\/]>|\/[A-Za-z][A-Za-z0-9\-_:.]*>|([A-Za-z][A-Za-z0-9\-_:.]*)((?:\s+[^"'>]+(?:"[^"]*"|'[^']*'|[^>]*))*|\/|\s+)>)/g;
-            var attributeOfTag = /\s*([\w:\-]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^>\s]+))?/g;
+            var attributeOfTag = /([\w:\-]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^>\s]+))?/g;
             // What the parser of TinyMCE reads in the markup, with only the first attribute of each name
             // when firstOnly is true.
             var parserEvents = function (markup, firstOnly) {
@@ -171,10 +171,11 @@ function cama_get_tinymce_settings(settings){
                         if (end > markup.length) break;
                         if (name && match[2]) {
                             var seen = Object.create(null);
-                            // The white space before a later attribute goes with it.
+                            // Two spaces take the place of a later attribute. With one space or none, the
+                            // parser can end the tag in a value in quotes, or join two values.
                             tag = '<' + name + match[2].replace(attributeOfTag, function (pair, attributeName) {
                                 var key = attributeName.toLowerCase();
-                                if (seen[key]) return '';
+                                if (seen[key]) return '  ';
                                 seen[key] = true;
                                 return pair;
                             }) + '>';
