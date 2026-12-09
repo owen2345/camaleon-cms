@@ -439,6 +439,33 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(paste('<p title="1" title="2">Para</p><br>')).to eq(paste('<p title="1">Para</p><br>'))
   end
 
+  # The parser of TinyMCE reads the content of a style element as text, and the editor does the
+  # same before the paste plugin reads the paste.
+  it 'keeps the first of two attributes in a paste that also has a tag in the text of a style element' do
+    open_editor
+    markup = '<a href="/safe" href="/other" class="MsoNormal">link</a><style><b x=1 x=2></style>'
+
+    expect(paste(markup)).to include('<a href="/safe">link</a>')
+  end
+
+  # TinyMCE drops an element whose attributes hold the text data-mce-type. Without the second title
+  # attribute, the parser of TinyMCE reads another element. So the editor does not change this paste.
+  it 'leaves a paste as it was when the parser of TinyMCE reads the changed markup in another way' do
+    open_editor
+
+    content = paste('<a href="/safe" title="a" title="data-mce-type" class="MsoNormal">link</a>')
+
+    expect(content).to include('link')
+    expect(content).not_to include('<a')
+  end
+
+  # An expression of the editor took very long for a tag that the paste leaves open.
+  it 'pastes markup with a tag that the markup leaves open' do
+    open_editor
+
+    expect(paste("<p>pasted</p><a#{' x' * 22}")).to include('pasted')
+  end
+
   # A browser uses the first of two href attributes, which is a script URL here. So the filter
   # removes the script URL, and the later address does not take its place.
   it 'removes each later attribute when the first one is a script URL' do

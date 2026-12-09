@@ -113,17 +113,23 @@ function cama_get_tinymce_settings(settings){
             });
 
             // The paste plugin gives a paste with a mark of Word to its Word filter before the paste
-            // filter below gets it. That filter writes the last of two attributes with one name. So a
-            // paste loses its later attributes before the paste plugin reads it.
+            // filter below gets it. That Word filter writes the last of two attributes with one name.
+            // So keepFirstInMarkup removes the later attributes of pasted markup before the paste
+            // plugin reads it.
             // - The paste plugin removes some markup of Word with expressions on the text of the paste.
-            //   So keepFirstInMarkup changes only the text of a tag that has such an attribute.
-            // - Its two expressions read a tag and an attribute as the parser of TinyMCE reads them. It
-            //   keeps its result only when that parser reads the same markup in it, without the later
-            //   attributes.
+            //   So keepFirstInMarkup changes only the text of a tag that has two attributes with one
+            //   name, and writes no other markup again.
+            // - keepFirstInMarkup reads the markup with the two expressions of the parser of TinyMCE.
+            //   As that parser, it adds a ">" after the markup, and reads the content of a style or
+            //   such an element as text. Without that ">", the first expression takes very long for a
+            //   tag that the markup leaves open.
+            // - keepFirstInMarkup keeps its change only when the parser of TinyMCE reads the same
+            //   markup in the changed text, without the later attributes.
             // - At a paste event, the paste plugin reads the clipboard of the event that each listener
-            //   gets. This listener runs first, and gives the plugin a clipboard with the new markup.
+            //   gets. The listener below runs first, and gives the plugin a clipboard with the new
+            //   markup.
             // - The paste command and a drop call the pasteHtml function of the paste plugin.
-            var startTagOrComment = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<([A-Za-z][A-Za-z0-9\-_:.]*)((?:\s+[^"'>]+(?:"[^"]*"|'[^']*'|[^>]*))*|\/|\s+)>/g;
+            var markupToken = /<(?:!--[\s\S]*?--!?>|!\[CDATA\[[\s\S]*?\]\]>|!DOCTYPE[\s\S]*?>|\?[^\s\/<>]+ ?[\s\S]*?[?\/]>|\/[A-Za-z][A-Za-z0-9\-_:.]*>|([A-Za-z][A-Za-z0-9\-_:.]*)((?:\s+[^"'>]+(?:"[^"]*"|'[^']*'|[^>]*))*|\/|\s+)>)/g;
             var attributeOfTag = /([\w:\-]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^>\s]+))?/g;
             // What the parser of TinyMCE reads in the markup, with only the first attribute of each name
             // when firstOnly is true.
@@ -152,16 +158,34 @@ function cama_get_tinymce_settings(settings){
             var keepFirstInMarkup = function (markup) {
                 if (!markup) return markup;
                 markup = String(markup);
-                var edited = markup.replace(startTagOrComment, function (tag, name, attributes) {
-                    if (!name || !attributes) return tag;
-                    var seen = Object.create(null);
-                    return '<' + name + attributes.replace(attributeOfTag, function (pair, attributeName) {
-                        var key = attributeName.toLowerCase();
-                        if (seen[key]) return '';
-                        seen[key] = true;
-                        return pair;
-                    }) + '>';
-                });
+                var rawText = new tinymce.html.Schema(editor.settings).getSpecialElements();
+                var source = markup + '>', edited = '', index = 0, match;
+                markupToken.lastIndex = 0;
+                while ((match = markupToken.exec(source))) {
+                    var name = match[1], tag = match[0], end = match.index + tag.length;
+                    // As the parser: a token that needs the added ">" is text.
+                    if (end > markup.length) break;
+                    if (name && match[2]) {
+                        var seen = Object.create(null);
+                        tag = '<' + name + match[2].replace(attributeOfTag, function (pair, attributeName) {
+                            var key = attributeName.toLowerCase();
+                            if (seen[key]) return '';
+                            seen[key] = true;
+                            return pair;
+                        }) + '>';
+                    }
+                    var endTag = name && rawText[name.toLowerCase()];
+                    if (endTag) {
+                        endTag.lastIndex = end;
+                        var closed = endTag.exec(markup);
+                        var contentEnd = closed ? closed.index + closed[0].length : markup.length;
+                        tag += markup.slice(end, contentEnd);
+                        end = markupToken.lastIndex = contentEnd;
+                    }
+                    edited += markup.slice(index, match.index) + tag;
+                    index = end;
+                }
+                edited += markup.slice(index);
                 if (edited === markup) return markup;
                 return parserEvents(markup, true) === parserEvents(edited, false) ? edited : markup;
             };
