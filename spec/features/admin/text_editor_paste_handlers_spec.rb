@@ -507,6 +507,18 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(content).to include('<a href="/other">link</a>')
   end
 
+  # The Word filter of the paste plugin skips the content of an element with data-mce-bogus="all".
+  # The editor reads that content. There, the processing instruction ends in the br tag for the
+  # editor, so the a tag is text.
+  it 'keeps the last attribute of a tag after an element with data-mce-bogus all (intended)' do
+    open_editor
+
+    content = paste('<p class="MsoNormal">k</p><div data-mce-bogus="all"><?x ]]></div>' \
+                    '<a href="/safe" href="/other">link</a><br/>')
+
+    expect(content).to include('<a href="/other">link</a>')
+  end
+
   # A browser uses the first of two href attributes, which is a script URL here. So the filter
   # removes the script URL, and the later address does not take its place.
   it 'removes each later attribute when the first one is a script URL' do
