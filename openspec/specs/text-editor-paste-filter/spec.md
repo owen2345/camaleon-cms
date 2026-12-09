@@ -295,7 +295,7 @@ This requirement applies to each TinyMCE text editor with the settings of
 editor SHALL keep the first one and SHALL remove each later one. A browser reads such an element
 in the same way. The editor SHALL do this before the Word filter of the paste plugin reads the
 paste. It SHALL leave a paste as it was when the parser of TinyMCE reads the changed paste in
-another way.
+another way or raises an error.
 
 #### Scenario: A paste of a link with two href attributes
 

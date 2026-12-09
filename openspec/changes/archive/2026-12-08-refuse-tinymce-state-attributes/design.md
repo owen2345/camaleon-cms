@@ -133,7 +133,8 @@ the `setup` changes only the text of a tag that has two attributes with one name
 The `setup` does not write the whole paste again there. The paste plugin removes some markup of
 Word with expressions on the text of the paste. `<![if !supportLists]>` is such markup, and a
 serializer writes it in another form. The `setup` keeps its change only when the parser of TinyMCE
-reads the same markup in it, without the later attributes.
+reads the same markup in it, without the later attributes. That parser raises an error for some
+markup, such as a tag with the name `constructor`, and the paste then stays as it was.
 
 The `setup` reads the markup as the parser of TinyMCE does. It uses the two expressions of that
 parser, and adds a `>` after the markup. It reads the content of a `style` or such an element as

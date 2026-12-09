@@ -466,6 +466,30 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(paste("<p>pasted</p><a#{' x' * 22}")).to include('pasted')
   end
 
+  # The parser of TinyMCE raises an error for a tag with the name "constructor". The paste plugin
+  # then gets the paste as it was.
+  it 'gives the paste plugin a paste as it was when the parser of TinyMCE raises an error' do
+    open_editor
+    start_editor_again(<<~JS)
+      settings.paste_preprocess = function (plugin, args) { window.camaPasteBefore = args.content; };
+    JS
+    markup = '<p title="1" title="2">pasted</p><constructor>x</constructor>'
+
+    paste(markup)
+
+    expect(page.evaluate_script('window.camaPasteBefore')).to eq(markup)
+  end
+
+  # The parser of TinyMCE ends a tag at a ">" in a value in quotes when white space follows the value.
+  it 'removes the white space before a later attribute with that attribute' do
+    open_editor
+
+    content = paste('<a class="MsoNormal" href="/a>b" href="/other">link</a>')
+
+    expect(content).to include('link')
+    expect(content).not_to include('/other')
+  end
+
   # A browser uses the first of two href attributes, which is a script URL here. So the filter
   # removes the script URL, and the later address does not take its place.
   it 'removes each later attribute when the first one is a script URL' do

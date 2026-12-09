@@ -130,7 +130,7 @@ function cama_get_tinymce_settings(settings){
             //   markup.
             // - The paste command and a drop call the pasteHtml function of the paste plugin.
             var markupToken = /<(?:!--[\s\S]*?--!?>|!\[CDATA\[[\s\S]*?\]\]>|!DOCTYPE[\s\S]*?>|\?[^\s\/<>]+ ?[\s\S]*?[?\/]>|\/[A-Za-z][A-Za-z0-9\-_:.]*>|([A-Za-z][A-Za-z0-9\-_:.]*)((?:\s+[^"'>]+(?:"[^"]*"|'[^']*'|[^>]*))*|\/|\s+)>)/g;
-            var attributeOfTag = /([\w:\-]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^>\s]+))?/g;
+            var attributeOfTag = /\s*([\w:\-]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^>\s]+))?/g;
             // What the parser of TinyMCE reads in the markup, with only the first attribute of each name
             // when firstOnly is true.
             var parserEvents = function (markup, firstOnly) {
@@ -158,36 +158,43 @@ function cama_get_tinymce_settings(settings){
             var keepFirstInMarkup = function (markup) {
                 if (!markup) return markup;
                 markup = String(markup);
-                var rawText = new tinymce.html.Schema(editor.settings).getSpecialElements();
-                var source = markup + '>', edited = '', index = 0, match;
-                markupToken.lastIndex = 0;
-                while ((match = markupToken.exec(source))) {
-                    var name = match[1], tag = match[0], end = match.index + tag.length;
-                    // As the parser: a token that needs the added ">" is text.
-                    if (end > markup.length) break;
-                    if (name && match[2]) {
-                        var seen = Object.create(null);
-                        tag = '<' + name + match[2].replace(attributeOfTag, function (pair, attributeName) {
-                            var key = attributeName.toLowerCase();
-                            if (seen[key]) return '';
-                            seen[key] = true;
-                            return pair;
-                        }) + '>';
+                try {
+                    var rawText = new tinymce.html.Schema(editor.settings).getSpecialElements();
+                    var source = markup + '>', edited = '', index = 0, match;
+                    markupToken.lastIndex = 0;
+                    while ((match = markupToken.exec(source))) {
+                        var name = match[1], tag = match[0], end = match.index + tag.length;
+                        // As the parser: a token that needs the added ">" is text.
+                        if (end > markup.length) break;
+                        if (name && match[2]) {
+                            var seen = Object.create(null);
+                            // The white space before a later attribute goes with it.
+                            tag = '<' + name + match[2].replace(attributeOfTag, function (pair, attributeName) {
+                                var key = attributeName.toLowerCase();
+                                if (seen[key]) return '';
+                                seen[key] = true;
+                                return pair;
+                            }) + '>';
+                        }
+                        var endTag = name && rawText[name.toLowerCase()];
+                        if (endTag instanceof RegExp) {
+                            endTag.lastIndex = end;
+                            var closed = endTag.exec(markup);
+                            var contentEnd = closed ? closed.index + closed[0].length : markup.length;
+                            tag += markup.slice(end, contentEnd);
+                            end = markupToken.lastIndex = contentEnd;
+                        }
+                        edited += markup.slice(index, match.index) + tag;
+                        index = end;
                     }
-                    var endTag = name && rawText[name.toLowerCase()];
-                    if (endTag) {
-                        endTag.lastIndex = end;
-                        var closed = endTag.exec(markup);
-                        var contentEnd = closed ? closed.index + closed[0].length : markup.length;
-                        tag += markup.slice(end, contentEnd);
-                        end = markupToken.lastIndex = contentEnd;
-                    }
-                    edited += markup.slice(index, match.index) + tag;
-                    index = end;
+                    edited += markup.slice(index);
+                    if (edited === markup) return markup;
+                    return parserEvents(markup, true) === parserEvents(edited, false) ? edited : markup;
+                } catch (error) {
+                    // The parser of TinyMCE raises an error for some markup, such as a tag with the name
+                    // "constructor". The paste plugin then gets the paste as it was.
+                    return markup;
                 }
-                edited += markup.slice(index);
-                if (edited === markup) return markup;
-                return parserEvents(markup, true) === parserEvents(edited, false) ? edited : markup;
             };
             editor.on('paste', function (e) {
                 var data = e.clipboardData;
