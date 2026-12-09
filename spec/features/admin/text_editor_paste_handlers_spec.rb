@@ -391,7 +391,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   end
 
   # The paste plugin parses a paste with a parser of its own, and wrote the last of two attributes
-  # with one name. A browser uses the first one, and the save scan reads only the first one.
+  # with one name. A browser uses the first one.
   it 'keeps the first of two attributes with one name in pasted markup' do
     open_editor
 
