@@ -115,23 +115,55 @@ function cama_get_tinymce_settings(settings){
             // The paste plugin gives a paste with a mark of Word to its Word filter before the paste
             // filter below gets it. That filter writes the last of two attributes with one name. So a
             // paste loses its later attributes before the paste plugin reads it.
-            // - The markup is written again only when it has such an attribute.
+            // - The paste plugin removes some markup of Word with expressions on the text of the paste.
+            //   So keepFirstInMarkup changes only the text of a tag that has such an attribute.
+            // - Its two expressions read a tag and an attribute as the parser of TinyMCE reads them. It
+            //   keeps its result only when that parser reads the same markup in it, without the later
+            //   attributes.
             // - At a paste event, the paste plugin reads the clipboard of the event that each listener
             //   gets. This listener runs first, and gives the plugin a clipboard with the new markup.
             // - The paste command and a drop call the pasteHtml function of the paste plugin.
+            var startTagOrComment = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<([A-Za-z][A-Za-z0-9\-_:.]*)((?:\s+[^"'>]+(?:"[^"]*"|'[^']*'|[^>]*))*|\/|\s+)>/g;
+            var attributeOfTag = /([\w:\-]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^>\s]+))?/g;
+            // What the parser of TinyMCE reads in the markup, with only the first attribute of each name
+            // when firstOnly is true.
+            var parserEvents = function (markup, firstOnly) {
+                var events = [];
+                new tinymce.html.SaxParser({
+                    validate: false, allow_script_urls: true, allow_conditional_comments: true,
+                    comment: function (text) { events.push('comment', text); },
+                    cdata: function (text) { events.push('cdata', text); },
+                    text: function (text) { events.push('text', text); },
+                    pi: function (name, text) { events.push('pi', name, text); },
+                    doctype: function (text) { events.push('doctype', text); },
+                    end: function (name) { events.push('end', name); },
+                    start: function (name, attrs, empty) {
+                        var seen = Object.create(null);
+                        events.push('start', name, empty ? '1' : '0');
+                        for (var i = 0; i < attrs.length; i++) {
+                            if (firstOnly && seen[attrs[i].name]) continue;
+                            seen[attrs[i].name] = true;
+                            events.push(attrs[i].name, attrs[i].value);
+                        }
+                    }
+                }, new tinymce.html.Schema(editor.settings)).parse(markup);
+                return events.join('\u0000');
+            };
             var keepFirstInMarkup = function (markup) {
                 if (!markup) return markup;
-                var schema = new tinymce.html.Schema(editor.settings);
-                var parser = new tinymce.html.DomParser({ validate: false, allow_script_urls: true }, schema);
-                var root = parser.parse(String(markup), { forced_root_block: false, isRootContent: true });
-                var removed = false;
-                for (var node = root.firstChild; node; node = node.walk()) {
-                    if (node.type !== 1 || !node.attributes) continue;
-                    var count = node.attributes.length;
-                    keepFirstAttributes(node);
-                    if (node.attributes.length !== count) removed = true;
-                }
-                return removed ? new tinymce.html.Serializer({ validate: false }, schema).serialize(root) : markup;
+                markup = String(markup);
+                var edited = markup.replace(startTagOrComment, function (tag, name, attributes) {
+                    if (!name || !attributes) return tag;
+                    var seen = Object.create(null);
+                    return '<' + name + attributes.replace(attributeOfTag, function (pair, attributeName) {
+                        var key = attributeName.toLowerCase();
+                        if (seen[key]) return '';
+                        seen[key] = true;
+                        return pair;
+                    }) + '>';
+                });
+                if (edited === markup) return markup;
+                return parserEvents(markup, true) === parserEvents(edited, false) ? edited : markup;
             };
             editor.on('paste', function (e) {
                 var data = e.clipboardData;

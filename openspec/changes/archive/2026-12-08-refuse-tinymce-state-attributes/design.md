@@ -128,7 +128,12 @@ is such a mark. That Word filter wrote the last attribute of each name, before t
 the `setup` got the paste. So the `setup` removes the later attributes before the paste plugin
 reads the paste (the decision of the user). A listener of the `paste` event gives the plugin a
 clipboard object with the new markup. A wrap covers the `pasteHtml` function of the plugin, and
-the `setup` writes the markup again only when it has such an attribute.
+the `setup` changes only the text of a tag that has such an attribute.
+
+The `setup` does not write the whole paste again there. The paste plugin removes some markup of
+Word with expressions on the text of the paste. `<![if !supportLists]>` is such markup, and a
+serializer writes it in another form. The `setup` keeps its change only when the parser of TinyMCE
+reads the same markup in it, without the later attributes.
 
 Three options lost. The scan can refuse each second attribute, or only a second `style`. The scan
 can also read the value that the parser drops.

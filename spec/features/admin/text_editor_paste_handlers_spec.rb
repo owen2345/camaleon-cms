@@ -425,6 +425,20 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(paste_command(markup)).to include('<a href="/safe">link</a>')
   end
 
+  # The paste plugin removes a list mark of Word and a final br element with expressions on the
+  # text of the paste. So the editor changes only the tag that has the two attributes.
+  it 'leaves the other markup of a paste with two attributes with one name as it was' do
+    open_editor
+    list = '<p %<title>s class=MsoListParagraph style="mso-list:l0 level1 lfo1"><![if !supportLists]>' \
+           '<span style="mso-list:Ignore">1.<span>&nbsp;&nbsp;</span></span><![endif]>Item one</p>'
+
+    content = paste(format(list, title: 'title="1" title="2"'))
+
+    expect(content).to eq(paste(format(list, title: 'title="1"')))
+    expect(content).not_to include('supportLists')
+    expect(paste('<p title="1" title="2">Para</p><br>')).to eq(paste('<p title="1">Para</p><br>'))
+  end
+
   # A browser uses the first of two href attributes, which is a script URL here. So the filter
   # removes the script URL, and the later address does not take its place.
   it 'removes each later attribute when the first one is a script URL' do
