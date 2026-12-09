@@ -1778,7 +1778,9 @@ that starts TinyMCE without it, does not change.
 
 A `paste` listener of a page or a plugin now gets a wrapper as the `clipboardData` of the event.
 The wrapper has the `types`, `items`, `files` and `getData` of the clipboard of the browser. Its
-`getData('text/html')` gives the markup without the later attributes.
+`getData('text/html')` gives the markup without the later attributes, or the markup as it was
+when the editor cannot remove them. A paste that the paste plugin reads as Word content can keep a
+later attribute in some cases.
 
 ---
 

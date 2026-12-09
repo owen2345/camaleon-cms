@@ -120,11 +120,14 @@ function cama_get_tinymce_settings(settings){
             //   So keepFirstInMarkup changes only the text of a tag that has two attributes with one
             //   name, and writes no other markup again.
             // - keepFirstInMarkup reads the markup with the two expressions of the parser of TinyMCE.
-            //   As that parser, it adds a ">" after the markup, and reads the content of a style or
-            //   such an element as text. Without that ">", the first expression takes very long for a
-            //   tag that the markup leaves open.
+            //   As that parser, it adds a ">" after the markup, and reads the content of a raw text
+            //   element, such as style, as text. Without that ">", the first expression takes very
+            //   long for a tag that the markup leaves open.
             // - keepFirstInMarkup keeps its change only when the parser of TinyMCE reads the same
             //   markup in the changed text, without the later attributes.
+            // - The paste plugin changes the text of a paste after keepFirstInMarkup read it, for example
+            //   when its Word filter removes an img tag. A tag with two attributes with one name that
+            //   the plugin makes in this way keeps the last one (intended).
             // - At a paste event, the paste plugin reads the clipboard of the event that each listener
             //   gets. The listener below runs first, and gives the plugin a clipboard with the new
             //   markup.

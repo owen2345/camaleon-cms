@@ -439,8 +439,8 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(paste('<p title="1" title="2">Para</p><br>')).to eq(paste('<p title="1">Para</p><br>'))
   end
 
-  # The parser of TinyMCE reads the content of a style element as text, and the editor does the
-  # same before the paste plugin reads the paste.
+  # The parser of TinyMCE reads the content of a style element as text. The editor reads it in the
+  # same way before the paste plugin gets the paste.
   it 'keeps the first of two attributes in a paste that also has a tag in the text of a style element' do
     open_editor
     markup = '<a href="/safe" href="/other" class="MsoNormal">link</a><style><b x=1 x=2></style>'
@@ -448,8 +448,8 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(paste(markup)).to include('<a href="/safe">link</a>')
   end
 
-  # TinyMCE drops an element whose attributes hold the text data-mce-type. Without the second title
-  # attribute, the parser of TinyMCE reads another element. So the editor does not change this paste.
+  # TinyMCE drops the href of an element whose attributes hold the text data-mce-type. Without the
+  # second title attribute, TinyMCE keeps that href. So the editor does not change this paste.
   it 'leaves a paste as it was when the parser of TinyMCE reads the changed markup in another way' do
     open_editor
 
@@ -488,6 +488,16 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
     expect(content).to include('link')
     expect(content).not_to include('/other')
+  end
+
+  # The Word filter of the paste plugin removes the text of an img tag after the editor read the
+  # paste. The a tag then has two href attributes, and that filter writes the last one.
+  it 'keeps the last attribute of a tag that the paste plugin makes after the editor read the paste (intended)' do
+    open_editor
+
+    content = paste('<a href="/safe" <img> href="/other" class="MsoNormal">link</a>')
+
+    expect(content).to include('<a href="/other">link</a>')
   end
 
   # A browser uses the first of two href attributes, which is a script URL here. So the filter
