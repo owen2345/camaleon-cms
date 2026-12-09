@@ -343,6 +343,10 @@ module CamaleonCms
       # semicolon), and write the scrubbed form back so the later serialization comparison cannot
       # re-register it. A surviving difference means the scrubber refused part of the css
       # (expression(), url(javascript:), a disallowed property) — dangerous, report it.
+      # The check reads a style value as a CSS parser does. TinyMCE writes each style value again at a
+      # save in a text editor. It splits the declarations first, and then decodes a hex escape such as
+      # \3b. So a save by a trusted role there can store a declaration that this check refuses, such as
+      # position: fixed. The check does not refuse such a value (intended).
       def dangerous_or_normalized_css!(nodes)
         nodes.any? do |node|
           next false unless node.has_attribute?('style')

@@ -184,6 +184,14 @@ RSpec.describe CamaleonCms::UnsafeMarkup do
     end
   end
 
+  # TinyMCE writes a style value again at a save in a text editor, and decodes a CSS hex escape.
+  # The scan reads the value as a CSS parser does. The design keeps this difference.
+  describe '.unsafe_html? with a style value that TinyMCE writes in another way' do
+    it 'accepts a CSS hex escape that TinyMCE decodes (intended)' do
+      expect(unsafe?('<p style="font-family: a\3b position\3a fixed">t</p>')).to be false
+    end
+  end
+
   describe '.unsafe_html? with mis-encoded input (M9)' do
     it 'returns a verdict instead of raising on invalid UTF-8' do
       value = (+"abc\xFF<p>ok</p>").force_encoding('UTF-8')

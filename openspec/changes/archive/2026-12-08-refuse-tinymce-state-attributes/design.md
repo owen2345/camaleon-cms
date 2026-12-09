@@ -115,3 +115,24 @@ Two kinds of editors get no such filter, and this limit stays. A page that gives
 to `cama_get_tinymce_settings` replaces the `setup` of Camaleon. A page can also start TinyMCE
 without `cama_get_tinymce_settings`. A plugin that adds to the editor with
 `tinymce_global_settings["setups"]` keeps the filter.
+
+### D9: The scan does not refuse a style value that TinyMCE writes in another way
+
+TinyMCE writes each `style` value again at a save in a text editor, and its reader of CSS is no
+CSS parser. It splits the declarations at each `;`, and then decodes a hex escape. So it reads
+`font-family: a\3b position\3a fixed` as two declarations, and a save stores `position: fixed`,
+which the scan refuses. TinyMCE also drops a declaration with `expression(`, `/*` or `*/`, and
+keeps the text after the next `;`.
+
+This limit stays (the decision of the user). A role that the scan does not trust cannot put such a
+declaration on a page alone. An administrator must first save the content in a text editor. The
+save stores CSS only, and no script.
+
+Two options lost. The scan can refuse a backslash with a hex digit, `expression(`, `/*` and `*/`
+in a style value. That rule is one more refusal for a rare value, and it closes only the
+differences that are known today. A filter of the text editors can keep the style text as the
+author wrote it. That filter is partial: the cell properties dialog of the table plugin still
+stores the decoded CSS.
+
+The user plans a warning at a save by a trusted role as a change of its own. The warning tells the
+author when the stored content passed the scan and the new content does not.

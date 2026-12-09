@@ -112,6 +112,11 @@ The pieces that implement the rule:
   second one, so `UnsafeMarkup` reads only the first one. TinyMCE stored the second `style`,
   `href` or `src`. A filter of `cama_get_tinymce_settings` removes each later attribute, so a
   save in a text editor stores the value that the scan read.
+- **TinyMCE writes a style value again (a known limit).** `UnsafeMarkup` reads a `style` value as
+  a CSS parser does. At a save in a text editor, TinyMCE splits the declarations and then decodes
+  a CSS hex escape such as `\3b`. So a save by a trusted role there can store a declaration that
+  the scan refuses, such as `position: fixed`. The save stores no script, and the design keeps
+  this difference.
 - **Scan the content the renderer will emit**, not the stored encoding.
   `CustomFieldsRelationship.gate_rejection_reason` decodes every member, at each depth, of a JSON
   value of each kind before scanning, because the JSON encoder hides `<` behind unicode escapes. It

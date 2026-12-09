@@ -451,3 +451,16 @@ The gate SHALL read no tag inside of a DOCTYPE in capitals.
 
 - **WHEN** a contributor saves `<!DOCTYPE html><p>text</p>`
 - **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
+
+### Requirement: The gate reads a style value as a CSS parser reads it
+
+The gate SHALL read a `style` value as a CSS parser reads it. TinyMCE writes each style value
+again at a save in a text editor, and it reads some CSS in another way. An example is a hex escape
+such as `\3b`, which TinyMCE decodes after it splits the declarations. The gate SHALL NOT refuse a
+value for that reason. So a save by a trusted role in a text editor can store a declaration that
+the gate refuses (a known limit).
+
+#### Scenario: A style value with a CSS hex escape still saves
+
+- **WHEN** a contributor saves `<p style="font-family: a\3b position\3a fixed">text</p>`
+- **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
