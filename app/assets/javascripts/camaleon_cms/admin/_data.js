@@ -178,16 +178,19 @@ function cama_get_tinymce_settings(settings){
                     };
                     // A placeholder of the media plugin holds most attributes of its media element in
                     // data-mce-p- attributes, and the content in data-mce-html. The markup of the
-                    // element is parsed again, so the walk below reads all of it.
+                    // element is parsed again, so the walk below reads all of it. The media element
+                    // gets the first of two attributes with one name of its placeholder.
                     var placeholders = [];
                     for (var found = root.firstChild; found; found = found.walk()) {
                         if (found.type === 1 && /^(video|audio|object|embed|iframe)$/.test(found.attr('data-mce-object'))) placeholders.push(found);
                     }
                     for (var p = 0; p < placeholders.length; p++) {
                         var placeholder = placeholders[p], mediaName = placeholder.attr('data-mce-object');
+                        keepFirstAttributes(placeholder);
                         var media = new tinymce.html.Node(mediaName, 1), endTag = '</' + mediaName + '>';
                         // The placeholder of an iframe is a span around a preview, which has the size.
                         var sized = /mce-preview-object/.test(placeholder.attr('class')) ? placeholder.firstChild : placeholder;
+                        if (sized) keepFirstAttributes(sized);
                         if (mediaName !== 'audio' && sized) media.attr({ width: sized.attr('width'), height: sized.attr('height') });
                         media.attr('style', placeholder.attr('style'));
                         for (var a = 0; a < placeholder.attributes.length; a++) {
@@ -222,23 +225,22 @@ function cama_get_tinymce_settings(settings){
                             unwrapped.push(node);
                         } else if (node.type === 1 && node.attributes) {
                             if (rawInEditor.indexOf(node.name) >= 0) changed = true;
+                            // A browser uses the first of two attributes with one name. The filter removes
+                            // the later ones first, so a later one cannot take the place of an unsafe one.
+                            var count = node.attributes.length;
+                            keepFirstAttributes(node);
+                            if (node.attributes.length !== count) changed = true;
                             for (var i = node.attributes.length - 1; i >= 0; i--) {
                                 var name = node.attributes[i].name, value = node.attributes[i].value;
                                 var useTarget = node.name === 'use' && /^(xlink:)?href$/i.test(name);
                                 if (/^(on|data-mce-|srcdoc$)/i.test(name) ||
                                     ((urlAttribute.test(name) || animationAttribute.test(name)) && scriptUrl(value)) ||
                                     ((useTarget || animationAttribute.test(name)) && dataUrl(value))) {
-                                    // Not node.attr(name, null): of two attributes with one name, it
-                                    // removes only the last, and a browser uses the first.
                                     node.attributes.splice(i, 1);
                                     delete node.attributes.map[name];
                                     changed = true;
                                 }
                             }
-                            // A browser uses the first of two attributes with one name.
-                            var count = node.attributes.length;
-                            keepFirstAttributes(node);
-                            if (node.attributes.length !== count) changed = true;
                         }
                     }
                     if (!changed && removed.length === 0 && unwrapped.length === 0) return;

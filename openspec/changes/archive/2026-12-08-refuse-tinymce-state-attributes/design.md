@@ -120,7 +120,8 @@ record of it as a limit, and a `BeforeSetContent` filter, which writes each inse
 The paste plugin of TinyMCE parses a paste with a parser of its own, which the node filter and the
 wrap do not see. The serializer of the paste plugin wrote the last attribute of each name. So the
 paste filter of the `setup` also removes the later attributes of pasted markup (the decision of
-the user). A record of the paste as a limit lost.
+the user). The filter removes the later attributes before it removes an unsafe one, so a later
+attribute cannot take the place of the first one. A record of the paste as a limit lost.
 
 Three options lost. The scan can refuse each second attribute, or only a second `style`. The scan
 can also read the value that the parser drops.

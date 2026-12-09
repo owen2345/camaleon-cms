@@ -400,6 +400,30 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(paste('<div class="first" class="second">text</div>')).to include('<div class="first">text</div>')
   end
 
+  # A browser uses the first of two href attributes, which is a script URL here. So the filter
+  # removes the script URL, and the later address does not take its place.
+  it 'removes each later attribute when the first one is a script URL' do
+    open_editor
+
+    content = paste('<a href="javascript:alert(1)" href="/other">link</a>')
+
+    expect(content).to include('<a>link</a>')
+    expect(content).not_to include('/other', 'javascript')
+  end
+
+  # A placeholder of the media plugin holds the attributes of its media element in data-mce-p-
+  # attributes. The filter makes the media element from the first copy of each attribute.
+  it 'keeps the first of two attributes with one name of a pasted media placeholder' do
+    open_editor
+    placeholder = '<img class="mce-object mce-object-video" data-mce-object="video" width="320" width="111" ' \
+                  'height="240" data-mce-p-src="/a.mp4" data-mce-p-src="/b.mp4">'
+
+    content = paste("<p>pasted</p>#{placeholder}")
+
+    expect(content).to include('src="/a.mp4"', 'width="320"')
+    expect(content).not_to include('/b.mp4', 'width="111"')
+  end
+
   # The filter writes a paste again when it removes something, or when the paste has a video, an
   # audio or an object element. It also writes a paste with the text data-mce-bogus again. It does
   # not change another paste. The filter of the page runs before the filter of Camaleon. A listener

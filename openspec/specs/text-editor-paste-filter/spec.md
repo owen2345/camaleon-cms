@@ -303,3 +303,14 @@ in the same way. Without this rule, the paste plugin of TinyMCE keeps the last o
 
 - **WHEN** the author pastes `<p title="first" title="second">text</p>`
 - **THEN** the content holds `<p title="first">text</p>`
+
+#### Scenario: The first of two href attributes is a script URL
+
+- **WHEN** the author pastes `<a href="javascript:alert(1)" href="/other">link</a>`
+- **THEN** the content holds the link with no `href` attribute
+
+#### Scenario: A media placeholder with two copies of an attribute
+
+- **WHEN** the author pastes a placeholder of a `video` element with two `width` attributes and two
+  `data-mce-p-src` attributes
+- **THEN** the content holds a `video` element with the first `width` and the first `src`
