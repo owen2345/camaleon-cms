@@ -1736,8 +1736,9 @@ and reads a quote in it as the start of a quoted value. So TinyMCE read `title=a
 space and `onclick=x()` as a `title` attribute and an `onclick` attribute. A value in quotes can
 hold these characters, and a value such as `href=/page?id=5` still saves.
 
-The scan now also refuses a tag that a value ends inside of in two more cases. The cases are such
-a tag after an end tag of the same name, and such a tag with a line separator after its name.
+The scan now also refuses a tag that the scanned value ends inside of in two more cases. The cases
+are such a tag after an end tag of the same name, and such a tag with a line separator after its
+name.
 
 The scan now also refuses each tag that TinyMCE reads in another way than the HTML parser. Examples
 are an end tag with attributes and a DOCTYPE that is not in capitals. Another example is
@@ -1756,8 +1757,9 @@ scan refuses such a value for a role that it does not trust.
 
 **Action:** run `bundle exec rake camaleon_cms:security:scan_content` (read-only). It now also
 lists stored values with a `data-mce-` attribute, or with a `data-*` or `aria-*` name with a dot.
-It lists stored values with such a value with no quotes too. It also lists each stored value
-that ends inside of a tag, or that holds a tag that TinyMCE reads in another way.
+It also lists stored values with an attribute value with no quotes that TinyMCE splits. It also
+lists each stored value that ends inside of a tag, or that holds a tag that TinyMCE reads in
+another way.
 Stored values do not change.
 
 ### A text editor keeps the first of two attributes with one name
