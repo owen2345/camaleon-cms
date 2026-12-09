@@ -112,6 +112,47 @@ function cama_get_tinymce_settings(settings){
                 };
             });
 
+            // The paste plugin gives a paste with a mark of Word to its Word filter before the paste
+            // filter below gets it. That filter writes the last of two attributes with one name. So a
+            // paste loses its later attributes before the paste plugin reads it.
+            // - The markup is written again only when it has such an attribute.
+            // - At a paste event, the paste plugin reads the clipboard of the event that each listener
+            //   gets. This listener runs first, and gives the plugin a clipboard with the new markup.
+            // - The paste command and a drop call the pasteHtml function of the paste plugin.
+            var keepFirstInMarkup = function (markup) {
+                if (!markup) return markup;
+                var schema = new tinymce.html.Schema(editor.settings);
+                var parser = new tinymce.html.DomParser({ validate: false, allow_script_urls: true }, schema);
+                var root = parser.parse(String(markup), { forced_root_block: false, isRootContent: true });
+                var removed = false;
+                for (var node = root.firstChild; node; node = node.walk()) {
+                    if (node.type !== 1 || !node.attributes) continue;
+                    var count = node.attributes.length;
+                    keepFirstAttributes(node);
+                    if (node.attributes.length !== count) removed = true;
+                }
+                return removed ? new tinymce.html.Serializer({ validate: false }, schema).serialize(root) : markup;
+            };
+            editor.on('paste', function (e) {
+                var data = e.clipboardData;
+                if (!editor.plugins.paste || !data || !data.getData) return;
+                e.clipboardData = {
+                    types: data.types, items: data.items, files: data.files,
+                    getData: function (type) {
+                        var value = data.getData(type);
+                        return /^text\/html$/i.test(type) ? keepFirstInMarkup(value) : value;
+                    }
+                };
+            }, true);
+            editor.on('PreInit', function () {
+                var clipboard = editor.plugins.paste && editor.plugins.paste.clipboard;
+                if (!clipboard) return;
+                var pasteHtml = clipboard.pasteHtml;
+                clipboard.pasteHtml = function (html, internal) {
+                    return pasteHtml.call(this, keepFirstInMarkup(html), internal);
+                };
+            });
+
             // A paste brings markup from another page. The author did not write it and does not see it.
             // A pasted on* attribute ran in the document of the editor, which has the origin of the
             // admin page, and an admin save stored it. So a paste loses what can run a script. The

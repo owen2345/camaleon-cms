@@ -123,6 +123,13 @@ paste filter of the `setup` also removes the later attributes of pasted markup (
 the user). The filter removes the later attributes before it removes an unsafe one, so a later
 attribute cannot take the place of the first one. A record of the paste as a limit lost.
 
+The paste plugin gives a paste with a mark of Word to its Word filter first. The class `MsoNormal`
+is such a mark. That Word filter wrote the last attribute of each name, before the paste filter of
+the `setup` got the paste. So the `setup` removes the later attributes before the paste plugin
+reads the paste (the decision of the user). A listener of the `paste` event gives the plugin a
+clipboard object with the new markup. A wrap covers the `pasteHtml` function of the plugin, and
+the `setup` writes the markup again only when it has such an attribute.
+
 Three options lost. The scan can refuse each second attribute, or only a second `style`. The scan
 can also read the value that the parser drops.
 

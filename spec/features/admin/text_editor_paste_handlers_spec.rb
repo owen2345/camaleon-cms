@@ -62,6 +62,21 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     JS
   end
 
+  # Pastes the markup at the end of the content with the paste command, as a plugin does.
+  def paste_command(markup)
+    page.evaluate_script(<<~JS, markup)
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>written</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.execCommand('mceInsertClipboardContent', false, { content: markup });
+        return editor.getContent();
+      })(arguments[0])
+    JS
+  end
+
   # Sends mouseover and click events to each element of the document of the editor.
   def hover_and_click_everything
     page.execute_script(<<~JS)
@@ -398,6 +413,16 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(paste('<a href="/safe" href="/other">link</a>')).to include('<a href="/safe">link</a>')
     expect(paste('<p title="first" title="second">text</p>')).to include('<p title="first">text</p>')
     expect(paste('<div class="first" class="second">text</div>')).to include('<div class="first">text</div>')
+  end
+
+  # The paste plugin gives a paste with a mark of Word, such as the class MsoNormal, to its Word
+  # filter first. That filter wrote the last of two attributes with one name.
+  it 'keeps the first of two attributes with one name in a paste with a mark of Word' do
+    open_editor
+    markup = '<a href="/safe" href="/other" class="MsoNormal">link</a>'
+
+    expect(paste(markup)).to include('<a href="/safe">link</a>')
+    expect(paste_command(markup)).to include('<a href="/safe">link</a>')
   end
 
   # A browser uses the first of two href attributes, which is a script URL here. So the filter

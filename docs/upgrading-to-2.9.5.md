@@ -1776,6 +1776,10 @@ the first one too. This applies to each TinyMCE editor with the settings of
 `cama_get_tinymce_settings`. An editor of a page that gives its own `setup` to that function, or
 that starts TinyMCE without it, does not change.
 
+A `paste` listener of a page or a plugin now gets a wrapper as the `clipboardData` of the event.
+The wrapper has the `types`, `items`, `files` and `getData` of the clipboard of the browser. Its
+`getData('text/html')` gives the markup without the later attributes.
+
 ---
 
 ## Recommended rollout

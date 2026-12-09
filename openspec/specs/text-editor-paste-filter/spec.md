@@ -293,7 +293,8 @@ This requirement applies to each TinyMCE text editor with the settings of
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. When a pasted element has two or more attributes with one name, the
 editor SHALL keep the first one and SHALL remove each later one. A browser reads such an element
-in the same way. Without this rule, the paste plugin of TinyMCE keeps the last one.
+in the same way. Without this rule, the paste plugin of TinyMCE keeps the last one. The editor SHALL
+do this before the Word filter of the paste plugin reads the paste.
 
 #### Scenario: A paste of a link with two href attributes
 
@@ -304,6 +305,11 @@ in the same way. Without this rule, the paste plugin of TinyMCE keeps the last o
 
 - **WHEN** the author pastes `<p title="first" title="second">text</p>`
 - **THEN** the content holds `<p title="first">text</p>`
+
+#### Scenario: A paste that the paste plugin reads as Word content
+
+- **WHEN** the author pastes `<a href="/safe" href="/other" class="MsoNormal">link</a>`
+- **THEN** the content holds `<a href="/safe">link</a>`
 
 #### Scenario: The first of two href attributes is a script URL
 
