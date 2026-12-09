@@ -73,6 +73,11 @@ the changed paste in another way or raises an error. This rule is a best effort,
 - **WHEN** the author pastes `<a class=MsoNormal href="/safe" name href="/other"="a>b">link</a>`
 - **THEN** the content holds the link with the first `href`
 
+#### Scenario: A quote in a later value with no quotes, before a tag end in a value in quotes
+
+- **WHEN** the author pastes `<a class=MsoNormal href="/safe" href=x'y'z title="a>b">link</a>`
+- **THEN** the content holds the link with the first `href`
+
 #### Scenario: A paste that the parser of TinyMCE reads in another way after the change
 
 - **GIVEN** TinyMCE drops the `href` of an element whose attributes hold the text `data-mce-type`

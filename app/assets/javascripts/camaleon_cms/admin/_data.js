@@ -167,9 +167,9 @@ function cama_get_tinymce_settings(settings){
                 try {
                     var rawText = new tinymce.html.Schema(editor.settings).getSpecialElements();
                     var source = markup + '>';
-                    // The markup without the later attributes. With keepQuotes, a later attribute leaves
-                    // its quote characters in its place.
-                    var withoutLater = function (keepQuotes) {
+                    // The markup without the later attributes. The number of the try says what a later
+                    // attribute leaves in its place.
+                    var withoutLater = function (attempt) {
                         var edited = '', index = 0, match;
                         markupToken.lastIndex = 0;
                         while ((match = markupToken.exec(source))) {
@@ -178,15 +178,17 @@ function cama_get_tinymce_settings(settings){
                             if (end > markup.length) break;
                             if (name && match[2]) {
                                 var seen = Object.create(null);
-                                // Two spaces take the place of a later attribute. With one space or none, the
-                                // parser can end the tag in a value in quotes, or join two values. When an "="
-                                // follows the later attribute, a comma takes its place. With white space only,
-                                // the parser gives that "=" to an attribute with no value before it.
+                                // In the first two tries, two spaces take the place of a later attribute. With one
+                                // space or none, the parser can end the tag in a value in quotes, or join two
+                                // values. When an "=" follows the later attribute, a comma takes its place. With
+                                // white space only, the parser gives that "=" to an attribute with no value
+                                // before it.
                                 var attributes = match[2].replace(attributeOfTag, function (pair, attributeName, offset, whole) {
                                     var key = attributeName.toLowerCase();
                                     if (!seen[key]) { seen[key] = true; return pair; }
+                                    if (attempt === 3) return pair.replace(/[^\s"'>\/]/g, ',');
                                     var filler = /^\s*=/.test(whole.slice(offset + pair.length)) ? ' , ' : '  ';
-                                    return keepQuotes ? filler + pair.replace(/[^"']/g, '') : filler;
+                                    return attempt === 2 ? filler + pair.replace(/[^"']/g, '') : filler;
                                 });
                                 // A later attribute can hold the "/" that marks an empty element. The changed
                                 // tag then gets that mark back. A later attribute can also hold the first "/"
@@ -209,14 +211,19 @@ function cama_get_tinymce_settings(settings){
                         }
                         return edited + markup.slice(index);
                     };
-                    var edited = withoutLater(false);
+                    var edited = withoutLater(1);
                     if (edited === markup) return markup;
                     var events = parserEvents(markup, true);
-                    if (events === parserEvents(edited, false)) return edited;
-                    // The parser pairs the quotes of a tag to find its end. Without the quotes of a later
-                    // attribute, a tag can end at another place. So a second try keeps those quotes.
-                    edited = withoutLater(true);
-                    return events === parserEvents(edited, false) ? edited : markup;
+                    // The parser finds the end of a tag from its white space, its quotes and its ">"
+                    // characters. Without a later attribute, a tag can thus end at another place.
+                    // - The second try leaves the quote characters of each later attribute in its place.
+                    // - The third try keeps the white space, the quotes, each ">" and each "/" of a later
+                    //   attribute. A comma takes the place of each other character.
+                    for (var attempt = 1; attempt <= 3; attempt++) {
+                        if (attempt > 1) edited = withoutLater(attempt);
+                        if (events === parserEvents(edited, false)) return edited;
+                    }
+                    return markup;
                 } catch (error) {
                     // The parser of TinyMCE raises an error for some markup, such as a tag with the name
                     // "constructor". The paste plugin then gets the paste as it was.

@@ -560,6 +560,22 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(cell).not_to include('width="9"')
   end
 
+  # The parser of TinyMCE finds the end of a tag from its white space, its quotes and its ">"
+  # characters. With only the quotes of a later attribute left, a tag can still end at another
+  # place. So the editor tries a third time, and puts a comma in the place of each other character
+  # of that attribute.
+  it 'keeps the place of the tag end when the quotes of a later attribute alone do not keep it' do
+    open_editor
+
+    link = paste(%(<a class=MsoNormal href="/safe" href=x'y'z title="a>b">link</a>))
+    after_quote = paste(%(<p class=MsoNormal title='t>y</p><a href="/safe" 'href="/other">link</a>))
+
+    expect(link).to include('href="/safe"')
+    expect(link).not_to include("x'y'z")
+    expect(after_quote).to include('<a href="/safe">link</a>')
+    expect(after_quote).not_to include('/other')
+  end
+
   # The Word filter of the paste plugin removes the text of an img tag after the editor read the
   # paste. The a tag then has two href attributes, and that filter writes the last one.
   it 'keeps the last attribute of a tag that the paste plugin makes after the editor read the paste (intended)' do
