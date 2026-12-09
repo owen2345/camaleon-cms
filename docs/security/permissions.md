@@ -111,7 +111,8 @@ The pieces that implement the rule:
 - **A text editor keeps the first of two attributes with one name.** The HTML parser drops the
   second one, so `UnsafeMarkup` reads only the first one. TinyMCE stored the second `style`,
   `href` or `src`. A filter of `cama_get_tinymce_settings` removes each later attribute, so a
-  save in a text editor stores the value that the scan read.
+  save in a text editor stores the value that the scan read. A paste that the paste plugin reads
+  as Word content can keep a later attribute (a known limit).
 - **TinyMCE writes a style value again (a known limit).** `UnsafeMarkup` reads a `style` value as
   a CSS parser does. At a save in a text editor, TinyMCE splits the declarations and then decodes
   a CSS hex escape such as `\3b`. So a save by a trusted role there can store a declaration that
