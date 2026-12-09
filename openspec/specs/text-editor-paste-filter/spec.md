@@ -4,7 +4,8 @@
 
 The TinyMCE text editors of Camaleon remove from pasted markup what can run a script. A paste brings
 markup from another page, which the author did not write and does not see. Content that the author
-writes does not change (the remedy rule of `docs/security/permissions.md`).
+writes does not change (the remedy rule of `docs/security/permissions.md`). The editors also keep
+the first of two attributes with one name in pasted markup, as a browser does.
 
 ## Requirements
 
