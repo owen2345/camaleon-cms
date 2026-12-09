@@ -64,8 +64,8 @@ RSpec.describe 'Two attributes with one name in the text editor of a post', :js 
       .to eq('<p><img src="/favicon.ico" alt="a" /></p>')
   end
 
-  # A paragraph or a div is not valid at a caret in a paragraph. TinyMCE runs no filter of its
-  # parser for such markup, and its serializer wrote the last attribute of each name.
+  # A paragraph or a div is not valid at a caret in a paragraph. TinyMCE runs no filter on the first
+  # parse of such markup, and its serializer wrote the last attribute of each name.
   it 'keeps the first of two style attributes of a paragraph that a command inserts in a paragraph' do
     expect(insert_in_paragraph('<p style="color: red;" style="position: fixed; top: 0;">t</p>'))
       .to eq(%(<p>a</p>\n<p style="color: red;">t</p>\n<p>bc</p>))

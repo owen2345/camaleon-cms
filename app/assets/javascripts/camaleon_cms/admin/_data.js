@@ -80,10 +80,11 @@ function cama_get_tinymce_settings(settings){
             // a save. So this filter keeps only the first attribute of each name.
             // - A node filter runs before the attribute filter of TinyMCE that reads these values.
             // - A node filter needs the name of each element, so it gets each name of the schema.
-            // - TinyMCE runs no filter for markup that insertContent puts at the caret when that markup
-            //   is not valid there. An example is a paragraph in a paragraph. TinyMCE marks such a
-            //   parse as invalid. So the parse function of the editor removes the later attributes of
-            //   that markup.
+            // - TinyMCE parses markup that insertContent puts at the caret two times when that markup is
+            //   not valid there. An example is a paragraph in a paragraph. TinyMCE marks the first parse
+            //   as invalid, runs no filter on it, and writes it with the last attribute of each name.
+            //   The filters of the second parse thus get one attribute. So the parse function of the
+            //   editor removes the later attributes of a parse that TinyMCE marks as invalid.
             editor.on('PreInit', function () {
                 var keepFirstAttributes = function (node) {
                     var attrs = node.attributes, seen = Object.create(null);
