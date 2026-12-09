@@ -158,8 +158,8 @@ function cama_get_tinymce_settings(settings){
                 }, new tinymce.html.Schema(editor.settings)).parse(markup);
                 return events.join('\u0000');
             };
-            // True when the parser of TinyMCE reads a tag with these attributes as an empty element:
-            // the first "/" of the attributes is their last character.
+            // True when the attributes of a tag hold the mark of an empty element. For the parser of
+            // TinyMCE, the first "/" of the attributes is then their last character.
             var emptyMark = function (attributes) { return attributes.indexOf('/') === attributes.length - 1; };
             var keepFirstInMarkup = function (markup) {
                 if (!markup) return markup;
