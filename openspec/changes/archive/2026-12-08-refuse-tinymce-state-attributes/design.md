@@ -10,7 +10,7 @@ and never changes it.
 ### D1: Refuse each `data-mce-` name, not only the names that TinyMCE writes back
 
 The scan refuses each attribute whose name starts with `data-mce-`. A list of the names that TinyMCE
-writes back today would not hold. A plugin filter, such as the `data-mce-kept-tag` filter of
+writes back today is not sufficient. A plugin filter, such as the `data-mce-kept-tag` filter of
 `camaleon_editor`, can read another name. A later TinyMCE can do that too.
 
 A save in TinyMCE removes only some of these names. The serializer removes only a fixed list of
@@ -127,14 +127,14 @@ The paste plugin gives a paste with a mark of Word to its Word filter first. The
 is such a mark. That Word filter wrote the last attribute of each name, before the paste filter of
 the `setup` got the paste. So the `setup` removes the later attributes before the paste plugin
 reads the paste (the decision of the user). A listener of the `paste` event gives the plugin a
-clipboard object with the new markup. A wrap covers the `pasteHtml` function of the plugin, and
-the `setup` changes only the text of a tag that has two attributes with one name.
+clipboard object with the new markup. A wrap covers the `pasteHtml` function of the plugin.
 
-The `setup` does not write the whole paste again there. The paste plugin removes some markup of
-Word with expressions on the text of the paste. `<![if !supportLists]>` is such markup, and a
-serializer writes it in another form. The `setup` keeps its change only when the parser of TinyMCE
-reads the same markup in it, without the later attributes. That parser raises an error for some
-markup, such as a tag with the name `constructor`, and the paste then stays as it was.
+The `setup` changes only the text of a tag that has two attributes with one name. It does not
+write the whole paste again. The paste plugin removes some markup of Word with expressions on the
+text of the paste. `<![if !supportLists]>` is such markup, and a serializer writes it in another
+form. The `setup` keeps its change only when the parser of TinyMCE reads the same markup in it,
+without the later attributes. That parser raises an error for some markup, such as a tag with the
+name `constructor`, and the paste then stays as it was.
 
 The `setup` reads the markup as the parser of TinyMCE does. It uses the two expressions of that
 parser, and adds a `>` after the markup. It reads the content of a raw text element, such as

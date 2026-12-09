@@ -1759,9 +1759,9 @@ element, and the `data-mce-border` names of the table plugin with `table_style_b
 scan refuses such a value for a role that it does not trust.
 
 **Action:** run `bundle exec rake camaleon_cms:security:scan_content` (read-only). It now also
-lists stored values with a `data-mce-` attribute, with a `data-*` or `aria-*` name with a dot, or
-with such a value with no quotes. It also lists each stored value that ends inside of a tag, or
-that holds a tag that TinyMCE reads in another way.
+lists stored values with a `data-mce-` attribute, or with a `data-*` or `aria-*` name with a dot.
+It lists stored values with such a value with no quotes too. It also lists each stored value
+that ends inside of a tag, or that holds a tag that TinyMCE reads in another way.
 Stored values do not change.
 
 ### A text editor keeps the first of two attributes with one name
