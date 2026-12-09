@@ -94,7 +94,7 @@ module CamaleonCms
     # the attributes of a start tag as groups: white space, text with no quote, then a value in
     # quotes. When it cannot read the next group, it ends the tag at the next `>`, which can be
     # inside a value in quotes. Then it reads the text before that `>` as attributes.
-    EDITOR_WHITESPACE = /[\t\n\u000B\f\r   ᠎ -     　﻿]/
+    EDITOR_WHITESPACE = /[\t\n\u000B\f\r \u00A0\u1680\u180E\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]/
     EDITOR_END_TAG = %r{\A</[a-zA-Z][-a-zA-Z0-9_:.]*>\z}
     EDITOR_TAG_NAME = %r{<[a-zA-Z][-a-zA-Z0-9_:.]*(?=[\t\n\f\r />])}
     EDITOR_VALUE_START = /#{EDITOR_WHITESPACE}[^"'>]+/
