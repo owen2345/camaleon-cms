@@ -52,6 +52,11 @@ the changed paste in another way or raises an error. This rule is a best effort,
 - **WHEN** the author pastes `<a class="MsoNormal" href="/a>b" href="/other">link</a>`
 - **THEN** the content holds the link with the first `href`
 
+#### Scenario: A later value with no quotes before the solidus of the tag end
+
+- **WHEN** the author pastes `<table class=MsoNormal><tr><td width=1 width=2/>x</tr></table>`
+- **THEN** the content holds a `td` element with `width="1"`
+
 #### Scenario: A paste that the parser of TinyMCE reads in another way after the change
 
 - **GIVEN** TinyMCE drops the `href` of an element whose attributes hold the text `data-mce-type`

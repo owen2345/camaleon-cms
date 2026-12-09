@@ -504,6 +504,17 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
   end
 
+  # The parser of TinyMCE reads width=2/ before the end of a tag as a value, and as the mark of an
+  # empty element. So the editor keeps that mark when it removes the later attribute.
+  it 'keeps the mark of an empty element when it removes a later attribute that holds the mark' do
+    open_editor
+
+    content = paste('<table class=MsoNormal><tr><td width=1 width=2/>x</tr></table>')
+
+    expect(content).to include('<td width="1">')
+    expect(content).not_to include('width="2')
+  end
+
   # The Word filter of the paste plugin removes the text of an img tag after the editor read the
   # paste. The a tag then has two href attributes, and that filter writes the last one.
   it 'keeps the last attribute of a tag that the paste plugin makes after the editor read the paste (intended)' do

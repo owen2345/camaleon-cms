@@ -158,6 +158,9 @@ function cama_get_tinymce_settings(settings){
                 }, new tinymce.html.Schema(editor.settings)).parse(markup);
                 return events.join('\u0000');
             };
+            // True when the parser of TinyMCE reads a tag with these attributes as an empty element:
+            // the first "/" of the attributes is their last character.
+            var emptyMark = function (attributes) { return attributes.indexOf('/') === attributes.length - 1; };
             var keepFirstInMarkup = function (markup) {
                 if (!markup) return markup;
                 markup = String(markup);
@@ -173,12 +176,16 @@ function cama_get_tinymce_settings(settings){
                             var seen = Object.create(null);
                             // Two spaces take the place of a later attribute. With one space or none, the
                             // parser can end the tag in a value in quotes, or join two values.
-                            tag = '<' + name + match[2].replace(attributeOfTag, function (pair, attributeName) {
+                            var attributes = match[2].replace(attributeOfTag, function (pair, attributeName) {
                                 var key = attributeName.toLowerCase();
                                 if (seen[key]) return '  ';
                                 seen[key] = true;
                                 return pair;
-                            }) + '>';
+                            });
+                            // A later attribute can hold the "/" that marks an empty element. The changed
+                            // tag then gets that mark back.
+                            if (emptyMark(match[2]) && !emptyMark(attributes)) attributes += '/';
+                            tag = '<' + name + attributes + '>';
                         }
                         var endTag = name && rawText[name.toLowerCase()];
                         if (endTag instanceof RegExp) {
