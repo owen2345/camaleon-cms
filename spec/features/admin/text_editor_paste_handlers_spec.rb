@@ -108,6 +108,13 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     page.evaluate_script('window.camaPasteRan')
   end
 
+  # A tag that makes the editor leave a paste as it was before the paste plugin reads it. TinyMCE
+  # drops the href of a tag whose attributes hold the text data-mce-type. Without the second title,
+  # TinyMCE keeps that href, so the editor does not remove the later attributes of the paste.
+  def tag_that_keeps_the_paste
+    '<a href="/safe" title="a" title="data-mce-type">kept</a>'
+  end
+
   it 'takes the on* attributes out of pasted markup, and runs no pasted handler' do
     open_editor
 
@@ -543,17 +550,40 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(content).not_to include('/b.mp4', 'width="111"')
   end
 
-  # The editor leaves this paste as it was before the paste plugin reads it, because of the a tag.
-  # So the filter gets each copy of an attribute. The first data-mce-object gives the media element.
+  # The editor leaves each of these pastes as it was before the paste plugin reads it. So the
+  # filter gets each copy of an attribute. The first data-mce-object says if the element is a
+  # placeholder, and of what.
   it 'makes the media element of a pasted placeholder from its first data-mce-object attribute' do
     open_editor
-    placeholder = '<img class="mce-object mce-object-video" data-mce-object="video" data-mce-p-src="/a.mp4" ' \
-                  'data-mce-object="audio" width="320" height="240">'
+    placeholder = '<p>pasted</p><img class="mce-object mce-object-video" data-mce-object="%<first>s" ' \
+                  'data-mce-p-src="/a.mp4" data-mce-object="%<last>s" width="320" height="240">'
 
-    content = paste("<p>pasted</p>#{placeholder}<a href=\"/safe\" title=\"a\" title=\"data-mce-type\">link</a>")
+    audio_last = paste(format(placeholder, first: 'video', last: 'audio') + tag_that_keeps_the_paste)
+    other_last = paste(format(placeholder, first: 'video', last: 'other') + tag_that_keeps_the_paste)
+    other_first = paste(format(placeholder, first: 'other', last: 'video') + tag_that_keeps_the_paste)
 
-    expect(content).to include('<video', 'src="/a.mp4"')
-    expect(content).not_to include('<audio')
+    expect(audio_last).to include('<video', 'src="/a.mp4"')
+    expect(audio_last).not_to include('<audio')
+    expect(other_last).to include('<video', 'src="/a.mp4"')
+    expect(other_first).not_to include('<video', '/a.mp4')
+  end
+
+  # The editor leaves each of these pastes as it was before the paste plugin reads it. So the
+  # filter itself removes the later attributes: before it removes a script URL, and from the
+  # preview of an iframe, which has the size.
+  it 'removes the later attributes in the filter when the paste still has them' do
+    open_editor
+    preview = '<p>pasted</p><span class="mce-preview-object mce-object-iframe" data-mce-object="iframe" ' \
+              'data-mce-p-src="about:blank"><iframe src="about:blank" width="100" width="999" height="50" ' \
+              'height="777"></iframe><span class="mce-shim"></span></span>'
+
+    link = paste("<a href=\"javascript:alert(1)\" href=\"/other\">link</a>#{tag_that_keeps_the_paste}")
+    iframe = paste(preview + tag_that_keeps_the_paste)
+
+    expect(link).to include('<a>link</a>')
+    expect(link).not_to include('/other', 'javascript')
+    expect(iframe).to include('<iframe', 'width="100"', 'height="50"')
+    expect(iframe).not_to include('999', '777')
   end
 
   # The filter writes a paste again when it removes something, or when the paste has a video, an
