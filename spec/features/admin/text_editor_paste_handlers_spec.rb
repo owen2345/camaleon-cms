@@ -390,6 +390,16 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(content).not_to match(/\son[a-z]/i)
   end
 
+  # The paste plugin parses a paste with a parser of its own, and wrote the last of two attributes
+  # with one name. A browser uses the first one, and the save scan reads only the first one.
+  it 'keeps the first of two attributes with one name in pasted markup' do
+    open_editor
+
+    expect(paste('<a href="/safe" href="/other">link</a>')).to include('<a href="/safe">link</a>')
+    expect(paste('<p title="first" title="second">text</p>')).to include('<p title="first">text</p>')
+    expect(paste('<div class="first" class="second">text</div>')).to include('<div class="first">text</div>')
+  end
+
   # The filter writes a paste again when it removes something, or when the paste has a video, an
   # audio or an object element. It also writes a paste with the text data-mce-bogus again. It does
   # not change another paste. The filter of the page runs before the filter of Camaleon. A listener

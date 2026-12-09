@@ -117,6 +117,11 @@ The `setup` thus also wraps the `parse` function of the editor parser (the decis
 The wrap removes the later attributes after such a first parse. Two options lost for this case: a
 record of it as a limit, and a `BeforeSetContent` filter, which writes each inserted markup again.
 
+The paste plugin of TinyMCE parses a paste with a parser of its own, which the node filter and the
+wrap do not see. The serializer of the paste plugin wrote the last attribute of each name. So the
+paste filter of the `setup` also removes the later attributes of pasted markup (the decision of
+the user). A record of the paste as a limit lost.
+
 Three options lost. The scan can refuse each second attribute, or only a second `style`. The scan
 can also read the value that the parser drops.
 

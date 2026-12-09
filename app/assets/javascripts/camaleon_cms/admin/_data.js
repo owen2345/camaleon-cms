@@ -85,16 +85,18 @@ function cama_get_tinymce_settings(settings){
             //   as invalid, runs no filter on it, and writes it with the last attribute of each name.
             //   The filters of the second parse thus get one attribute. So the parse function of the
             //   editor removes the later attributes of a parse that TinyMCE marks as invalid.
+            // - The paste plugin parses a paste with a parser of its own, and writes the last attribute
+            //   of each name. So the paste filter below removes the later attributes too.
+            var keepFirstAttributes = function (node) {
+                var attrs = node.attributes, seen = Object.create(null);
+                if (!attrs) return;
+                for (var j = 0; j < attrs.length; j++) {
+                    if (seen[attrs[j].name]) { attrs.splice(j--, 1); continue; }
+                    seen[attrs[j].name] = true;
+                    attrs.map[attrs[j].name] = attrs[j].value;
+                }
+            };
             editor.on('PreInit', function () {
-                var keepFirstAttributes = function (node) {
-                    var attrs = node.attributes, seen = Object.create(null);
-                    if (!attrs) return;
-                    for (var j = 0; j < attrs.length; j++) {
-                        if (seen[attrs[j].name]) { attrs.splice(j--, 1); continue; }
-                        seen[attrs[j].name] = true;
-                        attrs.map[attrs[j].name] = attrs[j].value;
-                    }
-                };
                 var names = [];
                 for (var name in editor.schema.elements) names.push(name);
                 editor.parser.addNodeFilter(names.join(','), function (nodes) {
@@ -233,6 +235,10 @@ function cama_get_tinymce_settings(settings){
                                     changed = true;
                                 }
                             }
+                            // A browser uses the first of two attributes with one name.
+                            var count = node.attributes.length;
+                            keepFirstAttributes(node);
+                            if (node.attributes.length !== count) changed = true;
                         }
                     }
                     if (!changed && removed.length === 0 && unwrapped.length === 0) return;

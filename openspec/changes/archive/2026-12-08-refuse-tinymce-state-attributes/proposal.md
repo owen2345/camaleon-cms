@@ -48,12 +48,14 @@ an attribute that the scan did not see.
 - `post-content-sanitization`: the post allowlist admits no `data-mce-` attribute and no name with a
   dot. The gate refuses a value with no quotes that TinyMCE splits, and each tag that a value ends
   inside of. It also refuses a tag that TinyMCE ends at another place or reads as text.
+- `text-editor-paste-filter`: a paste keeps the first of two attributes with one name.
 
 ## Impact
 
 - `lib/camaleon_cms/unsafe_markup.rb` and `app/assets/javascripts/camaleon_cms/admin/_data.js`.
 - Specs: `spec/requests/security/tinymce_internal_attributes_spec.rb`,
-  `spec/lib/camaleon_cms/unsafe_markup_spec.rb` and
-  `spec/features/admin/text_editor_repeated_attribute_spec.rb`.
+  `spec/lib/camaleon_cms/unsafe_markup_spec.rb`,
+  `spec/features/admin/text_editor_repeated_attribute_spec.rb` and one example of
+  `spec/features/admin/text_editor_paste_handlers_spec.rb`.
 - The 2.9.5 upgrade guide and `docs/security/permissions.md` describe the change. The scan task
   `camaleon_cms:security:scan_content` lists stored values with such an attribute.

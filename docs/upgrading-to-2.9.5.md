@@ -1771,9 +1771,10 @@ the first one, and the save scan reads only the first one. Before, a save in a t
 the second `style`, `href` or `src` value. So a save by an administrator stored a `style` value
 that the scan refuses, such as `position: fixed`.
 
-Now the text editors keep the first attribute of each name and remove each later one. This applies
-to each TinyMCE editor with the settings of `cama_get_tinymce_settings`. An editor of a page that
-gives its own `setup` to that function, or that starts TinyMCE without it, does not change.
+Now the text editors keep the first attribute of each name and remove each later one. A paste keeps
+the first one too. This applies to each TinyMCE editor with the settings of
+`cama_get_tinymce_settings`. An editor of a page that gives its own `setup` to that function, or
+that starts TinyMCE without it, does not change.
 
 ---
 
