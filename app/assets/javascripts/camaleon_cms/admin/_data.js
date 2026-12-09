@@ -81,8 +81,9 @@ function cama_get_tinymce_settings(settings){
             // - A node filter runs before the attribute filter of TinyMCE that reads these values.
             // - A node filter needs the name of each element, so it gets each name of the schema.
             // - TinyMCE runs no filter for markup that insertContent puts at the caret when that markup
-            //   is not valid there, such as a paragraph in a paragraph. It marks the parse as invalid.
-            //   So the parse function of the editor removes the later attributes of such markup.
+            //   is not valid there. An example is a paragraph in a paragraph. TinyMCE marks such a
+            //   parse as invalid. So the parse function of the editor removes the later attributes of
+            //   that markup.
             editor.on('PreInit', function () {
                 var keepFirstAttributes = function (node) {
                     var attrs = node.attributes, seen = Object.create(null);
