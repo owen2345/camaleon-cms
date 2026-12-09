@@ -480,8 +480,8 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(page.evaluate_script('window.camaPasteBefore')).to eq(markup)
   end
 
-  # The parser of TinyMCE ends a tag at a ">" in a value in quotes when only one white space
-  # character is between that value and the end of the tag. A value with no quotes ends at white
+  # One white space character can be between a value in quotes and the end of the tag. The parser
+  # of TinyMCE then ends the tag at a ">" in that value. A value with no quotes ends at white
   # space. So the editor puts two spaces in the place of a later attribute.
   it 'keeps a tag as one tag for the parser of TinyMCE when it removes a later attribute' do
     open_editor
@@ -508,8 +508,8 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   end
 
   # The Word filter of the paste plugin skips the content of an element with data-mce-bogus="all".
-  # The editor reads that content. There, the processing instruction ends in the br tag for the
-  # editor, so the a tag is text.
+  # The editor reads that content. For the editor, the processing instruction there ends in the br
+  # tag, so the a tag is a part of that instruction.
   it 'keeps the last attribute of a tag after an element with data-mce-bogus all (intended)' do
     open_editor
 
