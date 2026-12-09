@@ -66,6 +66,10 @@ module CamaleonCms
     # some of these names, so content that an author saves there can hold one too.
     EDITOR_STATE_ATTR_NAME = /\Adata-mce-/i
 
+    # The white space characters of JavaScript that are no HTML white space, for a character class.
+    EDITOR_ONLY_WHITESPACE = '\u000B\u00A0\u1680\u180E\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF'
+    private_constant :EDITOR_ONLY_WHITESPACE
+
     # TinyMCE reads an attribute value with no quotes in another way than the HTML parser does. The
     # HTML parser ends the value at a tab, a line feed, a form feed, a carriage return or a space.
     # TinyMCE also ends it at each other white space character of JavaScript, such as a no-break
@@ -73,7 +77,7 @@ module CamaleonCms
     # after the `>` of the tag. So TinyMCE reads the rest of the value, or the text after the tag, as
     # attributes of their own. A JavaScript engine with older Unicode data also reads U+180E as white
     # space.
-    EDITOR_SPLIT_CHARACTER = /["'\u000B\u00A0\u1680\u180E\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]/
+    EDITOR_SPLIT_CHARACTER = /["'#{EDITOR_ONLY_WHITESPACE}]/
 
     # The parts of a tag, as the HTML parser reads them. An attribute name can start with `=`.
     TAG_START = %r{</?[a-zA-Z][^\t\n\f\r />]*}
@@ -94,7 +98,7 @@ module CamaleonCms
     # the attributes of a start tag as groups: white space, text with no quote, then a value in
     # quotes. When it cannot read the next group, it ends the tag at the next `>`, which can be
     # inside a value in quotes. Then it reads the text before that `>` as attributes.
-    EDITOR_WHITESPACE = /[\t\n\u000B\f\r \u00A0\u1680\u180E\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]/
+    EDITOR_WHITESPACE = /[\t\n\f\r #{EDITOR_ONLY_WHITESPACE}]/
     EDITOR_END_TAG = %r{\A</[a-zA-Z][-a-zA-Z0-9_:.]*>\z}
     EDITOR_TAG_NAME = %r{<[a-zA-Z][-a-zA-Z0-9_:.]*(?=[\t\n\f\r />])}
     EDITOR_VALUE_START = /#{EDITOR_WHITESPACE}[^"'>]+/
