@@ -108,6 +108,13 @@ the HTML standard says. The text editors of Camaleon now read it as the parser d
 in the `setup` of `cama_get_tinymce_settings` removes each later attribute with a name that the
 element already has.
 
+TinyMCE runs no node filter for markup that `insertContent` puts at the caret when that markup is
+not valid there. An example is a paragraph at a caret in a paragraph. Its serializer then wrote the
+last attribute of each name. So the `setup` also wraps the `parse` function of the editor parser
+(the decision of the user). The wrap removes the later attributes of such markup. Two options lost
+for this case: a record of it as a limit, and a `BeforeSetContent` filter, which writes each
+inserted markup again.
+
 Three options lost. The scan can refuse each second attribute, or only a second `style`. The scan
 can also read the value that the parser drops.
 

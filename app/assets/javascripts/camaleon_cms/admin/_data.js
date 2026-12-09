@@ -80,20 +80,32 @@ function cama_get_tinymce_settings(settings){
             // a save. So this filter keeps only the first attribute of each name.
             // - A node filter runs before the attribute filter of TinyMCE that reads these values.
             // - A node filter needs the name of each element, so it gets each name of the schema.
+            // - TinyMCE runs no filter for markup that insertContent puts at the caret when that markup
+            //   is not valid there, such as a paragraph in a paragraph. It marks the parse as invalid.
+            //   So the parse function of the editor removes the later attributes of such markup.
             editor.on('PreInit', function () {
+                var keepFirstAttributes = function (node) {
+                    var attrs = node.attributes, seen = Object.create(null);
+                    if (!attrs) return;
+                    for (var j = 0; j < attrs.length; j++) {
+                        if (seen[attrs[j].name]) { attrs.splice(j--, 1); continue; }
+                        seen[attrs[j].name] = true;
+                        attrs.map[attrs[j].name] = attrs[j].value;
+                    }
+                };
                 var names = [];
                 for (var name in editor.schema.elements) names.push(name);
                 editor.parser.addNodeFilter(names.join(','), function (nodes) {
-                    for (var i = 0; i < nodes.length; i++) {
-                        var attrs = nodes[i].attributes, seen = Object.create(null);
-                        if (!attrs) continue;
-                        for (var j = 0; j < attrs.length; j++) {
-                            if (seen[attrs[j].name]) { attrs.splice(j--, 1); continue; }
-                            seen[attrs[j].name] = true;
-                            attrs.map[attrs[j].name] = attrs[j].value;
-                        }
-                    }
+                    for (var i = 0; i < nodes.length; i++) keepFirstAttributes(nodes[i]);
                 });
+                var parse = editor.parser.parse;
+                editor.parser.parse = function (html, args) {
+                    var root = parse.apply(this, arguments);
+                    if (args && args.invalid) {
+                        for (var node = root; node; node = node.walk()) keepFirstAttributes(node);
+                    }
+                    return root;
+                };
             });
 
             // A paste brings markup from another page. The author did not write it and does not see it.

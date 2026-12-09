@@ -32,6 +32,19 @@ RSpec.describe 'Two attributes with one name in the text editor of a post', :js 
     JS
   end
 
+  # Puts the caret after the "a" of a paragraph, and inserts the markup there as a command does.
+  def insert_in_paragraph(html)
+    page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>abc</p>');
+        editor.selection.setCursorLocation(editor.getBody().firstChild.firstChild, 1);
+        editor.insertContent(#{html.to_json});
+        return editor.getContent();
+      })()
+    JS
+  end
+
   before { open_editor }
 
   it 'keeps the first of two style attributes' do
@@ -49,6 +62,18 @@ RSpec.describe 'Two attributes with one name in the text editor of a post', :js 
     expect(round_trip('<p><a href="/safe" href="/other">l</a></p>')).to eq('<p><a href="/safe">l</a></p>')
     expect(round_trip('<p><img src="/favicon.ico" src="/other.ico" alt="a" /></p>'))
       .to eq('<p><img src="/favicon.ico" alt="a" /></p>')
+  end
+
+  # A paragraph or a div is not valid at a caret in a paragraph. TinyMCE runs no filter of its
+  # parser for such markup, and its serializer wrote the last attribute of each name.
+  it 'keeps the first of two style attributes of a paragraph that a command inserts in a paragraph' do
+    expect(insert_in_paragraph('<p style="color: red;" style="position: fixed; top: 0;">t</p>'))
+      .to eq(%(<p>a</p>\n<p style="color: red;">t</p>\n<p>bc</p>))
+  end
+
+  it 'keeps the first of two href attributes in a div that a command inserts in a paragraph' do
+    expect(insert_in_paragraph('<div><a href="/safe" href="/other">l</a></div>'))
+      .to eq(%(<p>a</p>\n<div><a href="/safe">l</a></div>\n<p>bc</p>))
   end
 
   it 'returns an element with no such attributes as written' do

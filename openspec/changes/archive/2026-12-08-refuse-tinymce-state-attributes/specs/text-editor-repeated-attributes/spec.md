@@ -7,6 +7,7 @@ This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. When an element has two or more attributes with one name, the editor
 SHALL keep the first one and SHALL remove each later one. This applies to each attribute name, and
 thus to `style`, `href` and `src`.
+It also applies to markup that a command inserts at the caret.
 
 #### Scenario: Two style attributes
 
@@ -24,6 +25,12 @@ thus to `style`, `href` and `src`.
 - **THEN** the editor returns `<p><a href="/safe">l</a></p>`
 - **AND WHEN** the content is `<p><img src="/x.png" src="/y.png" alt="a" /></p>`
 - **THEN** the editor returns `<p><img src="/x.png" alt="a" /></p>`
+
+#### Scenario: A paragraph that a command inserts at a caret in a paragraph
+
+- **GIVEN** the content is `<p>abc</p>`, and the caret is after the `a`
+- **WHEN** a command inserts `<p style="color: red;" style="position: fixed; top: 0;">t</p>` there
+- **THEN** the editor returns the paragraphs `<p>a</p>`, `<p style="color: red;">t</p>` and `<p>bc</p>`
 
 #### Scenario: An element with no such attributes
 
