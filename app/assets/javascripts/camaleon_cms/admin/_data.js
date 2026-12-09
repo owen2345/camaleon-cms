@@ -166,46 +166,57 @@ function cama_get_tinymce_settings(settings){
                 markup = String(markup);
                 try {
                     var rawText = new tinymce.html.Schema(editor.settings).getSpecialElements();
-                    var source = markup + '>', edited = '', index = 0, match;
-                    markupToken.lastIndex = 0;
-                    while ((match = markupToken.exec(source))) {
-                        var name = match[1], tag = match[0], end = match.index + tag.length;
-                        // As the parser: a token that needs the added ">" is text.
-                        if (end > markup.length) break;
-                        if (name && match[2]) {
-                            var seen = Object.create(null);
-                            // Two spaces take the place of a later attribute. With one space or none, the
-                            // parser can end the tag in a value in quotes, or join two values. When an "="
-                            // follows the later attribute, a comma takes its place. With white space only,
-                            // the parser gives that "=" to an attribute with no value before it.
-                            var attributes = match[2].replace(attributeOfTag, function (pair, attributeName, offset, whole) {
-                                var key = attributeName.toLowerCase();
-                                if (seen[key]) return /^\s*=/.test(whole.slice(offset + pair.length)) ? ' , ' : '  ';
-                                seen[key] = true;
-                                return pair;
-                            });
-                            // A later attribute can hold the "/" that marks an empty element. The changed
-                            // tag then gets that mark back. A later attribute can also hold the first "/"
-                            // of a tag that is no empty element. A space after the last "/" then keeps
-                            // the changed tag open.
-                            if (emptyMark(match[2]) && !emptyMark(attributes)) attributes += '/';
-                            else if (!emptyMark(match[2]) && emptyMark(attributes)) attributes += ' ';
-                            tag = '<' + name + attributes + '>';
+                    var source = markup + '>';
+                    // The markup without the later attributes. With keepQuotes, a later attribute leaves
+                    // its quote characters in its place.
+                    var withoutLater = function (keepQuotes) {
+                        var edited = '', index = 0, match;
+                        markupToken.lastIndex = 0;
+                        while ((match = markupToken.exec(source))) {
+                            var name = match[1], tag = match[0], end = match.index + tag.length;
+                            // As the parser: a token that needs the added ">" is text.
+                            if (end > markup.length) break;
+                            if (name && match[2]) {
+                                var seen = Object.create(null);
+                                // Two spaces take the place of a later attribute. With one space or none, the
+                                // parser can end the tag in a value in quotes, or join two values. When an "="
+                                // follows the later attribute, a comma takes its place. With white space only,
+                                // the parser gives that "=" to an attribute with no value before it.
+                                var attributes = match[2].replace(attributeOfTag, function (pair, attributeName, offset, whole) {
+                                    var key = attributeName.toLowerCase();
+                                    if (!seen[key]) { seen[key] = true; return pair; }
+                                    var filler = /^\s*=/.test(whole.slice(offset + pair.length)) ? ' , ' : '  ';
+                                    return keepQuotes ? filler + pair.replace(/[^"']/g, '') : filler;
+                                });
+                                // A later attribute can hold the "/" that marks an empty element. The changed
+                                // tag then gets that mark back. A later attribute can also hold the first "/"
+                                // of a tag that is no empty element. A space after the last "/" then keeps
+                                // the changed tag open.
+                                if (emptyMark(match[2]) && !emptyMark(attributes)) attributes += '/';
+                                else if (!emptyMark(match[2]) && emptyMark(attributes)) attributes += ' ';
+                                tag = '<' + name + attributes + '>';
+                            }
+                            var endTag = name && rawText[name.toLowerCase()];
+                            if (endTag instanceof RegExp) {
+                                endTag.lastIndex = end;
+                                var closed = endTag.exec(markup);
+                                var contentEnd = closed ? closed.index + closed[0].length : markup.length;
+                                tag += markup.slice(end, contentEnd);
+                                end = markupToken.lastIndex = contentEnd;
+                            }
+                            edited += markup.slice(index, match.index) + tag;
+                            index = end;
                         }
-                        var endTag = name && rawText[name.toLowerCase()];
-                        if (endTag instanceof RegExp) {
-                            endTag.lastIndex = end;
-                            var closed = endTag.exec(markup);
-                            var contentEnd = closed ? closed.index + closed[0].length : markup.length;
-                            tag += markup.slice(end, contentEnd);
-                            end = markupToken.lastIndex = contentEnd;
-                        }
-                        edited += markup.slice(index, match.index) + tag;
-                        index = end;
-                    }
-                    edited += markup.slice(index);
+                        return edited + markup.slice(index);
+                    };
+                    var edited = withoutLater(false);
                     if (edited === markup) return markup;
-                    return parserEvents(markup, true) === parserEvents(edited, false) ? edited : markup;
+                    var events = parserEvents(markup, true);
+                    if (events === parserEvents(edited, false)) return edited;
+                    // The parser pairs the quotes of a tag to find its end. Without the quotes of a later
+                    // attribute, a tag can end at another place. So a second try keeps those quotes.
+                    edited = withoutLater(true);
+                    return events === parserEvents(edited, false) ? edited : markup;
                 } catch (error) {
                     // The parser of TinyMCE raises an error for some markup, such as a tag with the name
                     // "constructor". The paste plugin then gets the paste as it was.
