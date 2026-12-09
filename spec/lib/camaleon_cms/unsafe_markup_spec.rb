@@ -187,7 +187,11 @@ RSpec.describe CamaleonCms::UnsafeMarkup do
   # TinyMCE writes a style value again at a save in a text editor, and decodes a CSS hex escape.
   # The scan reads the value as a CSS parser does. The design keeps this difference.
   describe '.unsafe_html? with a style value that TinyMCE writes in another way' do
+    # Loofah keeps a CSS escape as written from 2.25.3. An earlier Loofah decodes the escape, and the
+    # scan then refuses the value.
     it 'accepts a CSS hex escape that TinyMCE decodes (intended)' do
+      skip 'This Loofah decodes a CSS escape' if Gem::Version.new(Loofah::VERSION) < Gem::Version.new('2.25.3')
+
       expect(unsafe?('<p style="font-family: a\3b position\3a fixed">t</p>')).to be false
     end
   end

@@ -124,6 +124,10 @@ CSS parser. It splits the declarations at each `;`, and then decodes a hex escap
 which the scan refuses. TinyMCE also drops a declaration with `expression(`, `/*` or `*/`, and
 keeps the text after the next `;`.
 
+The scan admits `font-family: a\3b position\3a fixed` only with Loofah 2.25.3 or later, which keeps
+a CSS escape as written. An earlier Loofah decodes the escape, and the scan then refuses that
+value.
+
 This limit stays (the decision of the user). A role that the scan does not trust cannot put such a
 declaration on a page alone. An administrator must first save the content in a text editor. The
 save stores CSS only, and no script.

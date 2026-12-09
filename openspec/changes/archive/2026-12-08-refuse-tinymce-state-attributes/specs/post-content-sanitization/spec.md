@@ -203,5 +203,6 @@ the gate refuses (a known limit).
 
 #### Scenario: A style value with a CSS hex escape still saves
 
+- **GIVEN** Loofah 2.25.3 or later, which keeps a CSS escape as written
 - **WHEN** a contributor saves `<p style="font-family: a\3b position\3a fixed">text</p>`
 - **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
