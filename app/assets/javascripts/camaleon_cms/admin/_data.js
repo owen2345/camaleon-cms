@@ -175,10 +175,12 @@ function cama_get_tinymce_settings(settings){
                         if (name && match[2]) {
                             var seen = Object.create(null);
                             // Two spaces take the place of a later attribute. With one space or none, the
-                            // parser can end the tag in a value in quotes, or join two values.
-                            var attributes = match[2].replace(attributeOfTag, function (pair, attributeName) {
+                            // parser can end the tag in a value in quotes, or join two values. When an "="
+                            // follows the later attribute, a comma takes its place. With white space only,
+                            // the parser gives that "=" to an attribute with no value before it.
+                            var attributes = match[2].replace(attributeOfTag, function (pair, attributeName, offset, whole) {
                                 var key = attributeName.toLowerCase();
-                                if (seen[key]) return '  ';
+                                if (seen[key]) return /^\s*=/.test(whole.slice(offset + pair.length)) ? ' , ' : '  ';
                                 seen[key] = true;
                                 return pair;
                             });

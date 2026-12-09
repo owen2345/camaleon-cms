@@ -530,6 +530,21 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
   end
 
+  # An attribute with no value can stand before a later attribute that an "=" follows. With only
+  # white space in the place of the later one, the parser of TinyMCE gives the "=" and its value to
+  # the attribute before. So the editor puts a comma in that place.
+  it 'keeps an attribute with no value as it was when it removes a later attribute before an "="' do
+    open_editor
+
+    link = paste('<a class=MsoNormal href="/safe" name href="/other"="x">link</a>')
+    cell = paste('<table class=MsoNormal><tr><td width=1 rowspan width="9" ="3">x</td></tr></table>')
+
+    expect(link).to include('href="/safe"')
+    expect(link).not_to include('/other')
+    expect(cell).to include('width="1">x</td>')
+    expect(cell).not_to include('width="9"')
+  end
+
   # The Word filter of the paste plugin removes the text of an img tag after the editor read the
   # paste. The a tag then has two href attributes, and that filter writes the last one.
   it 'keeps the last attribute of a tag that the paste plugin makes after the editor read the paste (intended)' do

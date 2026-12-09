@@ -351,6 +351,11 @@ the changed paste in another way or raises an error. This rule is a best effort,
   `<table class=MsoNormal><tr><td width=1 width=9/9 colspan=2/>x</td></tr></table>`
 - **THEN** the content holds `<td colspan="2/" width="1">x</td>`
 
+#### Scenario: An equals sign after a later attribute, and an attribute with no value before it
+
+- **WHEN** the author pastes `<a class=MsoNormal href="/safe" name href="/other"="x">link</a>`
+- **THEN** the content holds the link with the first `href`
+
 #### Scenario: A paste that the parser of TinyMCE reads in another way after the change
 
 - **GIVEN** TinyMCE drops the `href` of an element whose attributes hold the text `data-mce-type`
