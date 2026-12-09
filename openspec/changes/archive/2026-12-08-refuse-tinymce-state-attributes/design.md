@@ -142,14 +142,15 @@ parser, and adds a `>` after the markup. It reads the content of a raw text elem
 that the markup leaves open. Without the rule for raw text, one text that looks like a tag makes
 the comparison with the parser fail. Each later attribute of the paste then stays.
 
-The hook is a best effort, and two limits stay (the decision of the user). The paste plugin
-changes the text of a paste with its own expressions after the hook. Its Word filter removes `img`
-and `style` tags, and its trim step cuts the text at a `<body` text. A tag can thus get two
-attributes with one name only after the hook, and the Word filter then writes the last one.
+This removal before the paste plugin is a best effort, and two limits stay (the decision of the
+user). The paste plugin changes the text of a paste with its own expressions after the `setup`
+read it. Its Word filter removes some tags, such as `img`, `style` and `meta`, and each comment.
+Its trim step cuts the text at a `<body` text. A tag can thus get two attributes with one name
+only after that read, and the Word filter then writes the last one.
 
-The hook also reads the content of an element with `data-mce-bogus="all"`, which the Word filter
-skips. A crafted text there can hide a later tag from the hook. A removal of the hook, with the
-Word paste as a recorded limit, lost.
+The `setup` also reads the content of an element with `data-mce-bogus="all"`, which the Word
+filter skips. A crafted text there can hide a later tag from the `setup`. One option lost: no
+removal before the paste plugin, with each Word paste as a recorded limit.
 
 Three options lost. The scan can refuse each second attribute, or only a second `style`. The scan
 can also read the value that the parser drops.
