@@ -350,7 +350,7 @@ function cama_get_tinymce_settings(settings){
             // True when TinyMCE reads the text as the browser read it. TinyMCE writes each line end to
             // the document of the editor as a character, and that document reads it as a line feed.
             // So both readings get that form first. A carriage return that "&#13;" gives is thus no
-            // difference, and a save stores it as a line feed (a limit of TinyMCE).
+            // difference. A save stores a line feed or a space in its place (a limit of TinyMCE).
             var lineFeeds = function (text) { return text.replace(lineEnd, '\n'); };
             var sameReading = function (read, text) {
                 return lineFeeds(read) === lineFeeds(tinymce.html.Entities.decode(text));
