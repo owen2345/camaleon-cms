@@ -135,8 +135,9 @@ for each name took a time that grows with the square of the number of names. The
 a DOCTYPE in capitals with many tag names, and such a content froze the editor.
 
 An old TinyMCE 4, such as 4.7.4, cannot give these lists: its parser has no `getNodeFilters`
-function. The gemspec admits such a release. The filter then stays last in the list of each name,
-and the editor starts.
+function. The gemspec admits such a release. The editor then starts, and the filter keeps the
+place that `addNodeFilter` gave it. So the filter runs after each node filter that TinyMCE added
+before it, such as the one for a `strike` element.
 
 The paste plugin of TinyMCE parses a paste with a parser of its own, which the node filter and the
 wrap do not see. The serializer of the paste plugin wrote the last attribute of each name. So the

@@ -124,7 +124,8 @@ function cama_get_tinymce_settings(settings){
                 // Puts the filter first in the list of each name that got it after the last call.
                 // - One read of the lists serves all these names. A read for each name took very long
                 //   for markup with many tag names.
-                // - An old TinyMCE 4, such as 4.7.4, cannot give the lists. The filter then stays last.
+                // - An old TinyMCE 4, such as 4.7.4, cannot give the lists. The filter then runs after
+                //   the node filters that TinyMCE added before it.
                 var putFiltersFirst = function () {
                     var names = added;
                     added = null;
