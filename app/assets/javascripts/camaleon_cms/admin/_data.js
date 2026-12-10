@@ -109,10 +109,8 @@ function cama_get_tinymce_settings(settings){
                     for (var i = 0; i < nodes.length; i++) keepFirstAttributes(nodes[i]);
                 };
                 // Gives the filter to a name one time, and puts it first in the list of that name.
-                // - TinyMCE raises an error when a name that each object has, such as "constructor",
-                //   gets a filter.
-                // - TinyMCE finds a node filter by the name of the node. A rule of the schema can give
-                //   an element another name, so that name gets the filter too.
+                // TinyMCE raises an error when a name that each object has, such as "constructor",
+                // gets a filter.
                 var filterName = function (name) {
                     if (filtered[name] || name in Object.prototype) return;
                     filtered[name] = true;
@@ -120,14 +118,20 @@ function cama_get_tinymce_settings(settings){
                     tinymce.each(parser.getNodeFilters(), function (list) {
                         if (list.name === name) list.callbacks.unshift(list.callbacks.pop());
                     });
+                };
+                // TinyMCE finds a node filter by the name of the node. A rule of the schema can give an
+                // element another name, and code can add such a rule at any time. So each tag gives the
+                // filter to its name, and to the name that its rule gives at that time.
+                var filterTag = function (name) {
                     var rule = editor.schema.getElementRule(name);
+                    filterName(name);
                     if (rule && rule.outputName) filterName(rule.outputName);
                 };
-                for (var name in editor.schema.elements) filterName(name);
+                for (var name in editor.schema.elements) filterTag(name);
                 parser.parse = function (html, args) {
                     var tag;
                     tagStart.lastIndex = 0;
-                    while ((tag = tagStart.exec(html))) filterName(tag[1].toLowerCase());
+                    while ((tag = tagStart.exec(html))) filterTag(tag[1].toLowerCase());
                     var root = parse.apply(this, arguments);
                     if (args && args.invalid) {
                         for (var node = root; node; node = node.walk()) keepFirstAttributes(node);

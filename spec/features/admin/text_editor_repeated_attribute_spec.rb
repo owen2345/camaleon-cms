@@ -123,8 +123,9 @@ RSpec.describe 'Two attributes with one name in the text editor of a post', :js 
   end
 
   # A rule of the schema can give an element another name in the content. TinyMCE finds a node
-  # filter by that name.
+  # filter by that name. Code can add such a rule after the editor read the tag name in a content.
   it 'keeps the first of two style attributes of an element that a schema rule gives another name' do
+    round_trip('<p><x-el>t</x-el></p>')
     page.execute_script("tinymce.get('post_content').schema.addValidElements('y-el/x-el[*]');")
 
     expect(round_trip('<p><x-el style="color: red;" style="position: fixed;">t</x-el></p>'))
