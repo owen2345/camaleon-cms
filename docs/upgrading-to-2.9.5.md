@@ -1841,8 +1841,6 @@ An editor of a page that gives its own `setup` to `cama_get_tinymce_settings`, o
 TinyMCE without that function, does not change. A plugin that makes a parser with
 `editor.settings` gets each URL value in an editor of Camaleon.
 
----
-
 ### A text editor reads a character reference as a browser reads it
 
 TinyMCE read some character references in another way than a browser. It read a name with no `;`,
@@ -1870,6 +1868,8 @@ These limits stay:
 
 A plugin that calls `editor.parser.parse` of such an editor, or adds a node filter to it, gets the
 value that a browser reads.
+
+---
 
 ## Recommended rollout
 
