@@ -113,8 +113,8 @@ that a browser reads. The editor SHALL NOT change other markup. This also applie
 
 - **GIVEN** TinyMCE writes the carriage return of `&#13;` as a character, and the document of the
   editor reads that character as a line feed
-- **WHEN** the content is `<p title="a&#13;b">t</p>`
-- **THEN** the editor returns the paragraph with a line feed in the place of the reference
+- **WHEN** the content is `<p title="a&#13;b">t</p>` and `<pre>c&#13;d</pre>`
+- **THEN** the editor returns both elements with a line feed in the place of each reference
 
 ### Requirement: A text editor leaves content as written when its change gives TinyMCE other tags
 
