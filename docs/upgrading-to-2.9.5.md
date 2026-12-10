@@ -1798,8 +1798,9 @@ that starts TinyMCE without it, does not change.
 With the paste plugin, a `paste` listener that `editor.on` adds now gets a wrapper as the
 `clipboardData` of the event. A listener that `editor.on` adds with its prepend argument runs
 before the listener of Camaleon, and gets the clipboard of the browser. A listener that a page
-adds to the document of the editor itself, for example with `addEventListener`, gets the clipboard
-of the browser too.
+adds with `addEventListener`, to the document of the editor or to its body, gets the clipboard of
+the browser too. A listener that `editor.dom.bind` or `tinymce.DOM.bind` adds to the body of the
+editor gets the wrapper when it runs after the listener of Camaleon.
 
 The wrapper has the `types`, `items`, `files` and `getData` of the clipboard of the browser. Its
 `getData('text/html')` gives the markup without the later attributes, or the markup as it was
