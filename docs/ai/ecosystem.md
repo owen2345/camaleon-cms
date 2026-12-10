@@ -421,7 +421,9 @@ Changes that look free from inside this repository and are not:
 
   The filter of Camaleon is the first node filter of each element name. A node filter that a
   plugin adds with `editor.parser.addNodeFilter` runs after it. No surveyed repository adds such a
-  filter on its default branch.
+  filter on its default branch. The parser of an old TinyMCE 4, such as 4.7.4, cannot give its
+  lists of node filters. The filter of Camaleon then runs after the node filters that TinyMCE
+  added before it.
 - **The `CamaleonCms::MultipartEncodingGuard` middleware** (#1319) changes no surveyed consumer. It
   goes directly after `ActionDispatch::Executor` in the stack of each host. It answers a multipart
   request with a 400 when the param parser of Rack raises an encoding error. No surveyed consumer
