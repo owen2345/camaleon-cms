@@ -62,6 +62,21 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     JS
   end
 
+  # Pastes the markup at the end of the content with the paste command, as a plugin does.
+  def paste_command(markup)
+    page.evaluate_script(<<~JS, markup)
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>written</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.execCommand('mceInsertClipboardContent', false, { content: markup });
+        return editor.getContent();
+      })(arguments[0])
+    JS
+  end
+
   # Sends mouseover and click events to each element of the document of the editor.
   def hover_and_click_everything
     page.execute_script(<<~JS)
@@ -91,6 +106,13 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
   def handler_ran
     page.evaluate_script('window.camaPasteRan')
+  end
+
+  # A tag that makes the editor leave a paste as it was before the paste plugin reads it. TinyMCE
+  # drops the href of a tag whose attributes hold the text data-mce-type. Without the second title,
+  # TinyMCE keeps that href, so the editor does not remove the later attributes of the paste.
+  def tag_that_keeps_the_paste
+    '<a href="/safe" title="a" title="data-mce-type">kept</a>'
   end
 
   it 'takes the on* attributes out of pasted markup, and runs no pasted handler' do
@@ -388,6 +410,262 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
     expect(content).to include('pasted', 'page')
     expect(content).not_to match(/\son[a-z]/i)
+  end
+
+  # The paste plugin parses a paste with a parser of its own, and wrote the last of two attributes
+  # with one name. A browser uses the first one.
+  it 'keeps the first of two attributes with one name in pasted markup' do
+    open_editor
+
+    expect(paste('<a href="/safe" href="/other">link</a>')).to include('<a href="/safe">link</a>')
+    expect(paste('<p title="first" title="second">text</p>')).to include('<p title="first">text</p>')
+    expect(paste('<div class="first" class="second">text</div>')).to include('<div class="first">text</div>')
+  end
+
+  # The paste plugin gives a paste with a mark of Word, such as the class MsoNormal, to its Word
+  # filter first. That filter wrote the last of two attributes with one name.
+  it 'keeps the first of two attributes with one name in a paste with a mark of Word' do
+    open_editor
+    markup = '<a href="/safe" href="/other" class="MsoNormal">link</a>'
+
+    expect(paste(markup)).to include('<a href="/safe">link</a>')
+    expect(paste_command(markup)).to include('<a href="/safe">link</a>')
+  end
+
+  # The paste plugin removes a list mark of Word and a final br element with expressions on the
+  # text of the paste. So the editor changes only the tag that has the two attributes.
+  it 'leaves the other markup of a paste with two attributes with one name as it was' do
+    open_editor
+    list = '<p %<title>s class=MsoListParagraph style="mso-list:l0 level1 lfo1"><![if !supportLists]>' \
+           '<span style="mso-list:Ignore">1.<span>&nbsp;&nbsp;</span></span><![endif]>Item one</p>'
+
+    content = paste(format(list, title: 'title="1" title="2"'))
+
+    expect(content).to eq(paste(format(list, title: 'title="1"')))
+    expect(content).not_to include('supportLists')
+    expect(paste('<p title="1" title="2">Para</p><br>')).to eq(paste('<p title="1">Para</p><br>'))
+  end
+
+  # The parser of TinyMCE reads the content of a style element as text. The editor reads it in the
+  # same way before the paste plugin gets the paste.
+  it 'keeps the first of two attributes in a paste that also has a tag in the text of a style element' do
+    open_editor
+    markup = '<a href="/safe" href="/other" class="MsoNormal">link</a><style><b x=1 x=2></style>'
+
+    expect(paste(markup)).to include('<a href="/safe">link</a>')
+  end
+
+  # TinyMCE drops the href of an element whose attributes hold the text data-mce-type. Without the
+  # second title attribute, TinyMCE keeps that href. So the editor does not change this paste.
+  it 'leaves a paste as it was when the parser of TinyMCE reads the changed markup in another way' do
+    open_editor
+
+    content = paste('<a href="/safe" title="a" title="data-mce-type" class="MsoNormal">link</a>')
+
+    expect(content).to include('link')
+    expect(content).not_to include('<a')
+  end
+
+  # An expression of the editor took very long for a tag that the paste leaves open.
+  it 'pastes markup with a tag that the markup leaves open' do
+    open_editor
+
+    expect(paste("<p>pasted</p><a#{' x' * 22}")).to include('pasted')
+  end
+
+  # The parser of TinyMCE raises an error for a tag with the name "constructor". The paste plugin
+  # then gets the paste as it was.
+  it 'gives the paste plugin a paste as it was when the parser of TinyMCE raises an error' do
+    open_editor
+    start_editor_again(<<~JS)
+      settings.paste_preprocess = function (plugin, args) { window.camaPasteBefore = args.content; };
+    JS
+    markup = '<p title="1" title="2">pasted</p><constructor>x</constructor>'
+
+    paste(markup)
+
+    expect(page.evaluate_script('window.camaPasteBefore')).to eq(markup)
+  end
+
+  # One white space character can be between a value in quotes and the end of the tag. The parser
+  # of TinyMCE then ends the tag at a ">" in that value. A value with no quotes ends at white
+  # space. So the editor puts two spaces in the place of a later attribute.
+  it 'keeps a tag as one tag for the parser of TinyMCE when it removes a later attribute' do
+    open_editor
+    pastes = ['<a class="MsoNormal" href="/a>b" href="/other">link</a>',
+              '<a class="MsoNormal" href="/a>b" href="/other" >link</a>',
+              '<a class="MsoNormal" href=/safe href="/other"title=t>link</a>']
+
+    pastes.each do |markup|
+      content = paste(markup)
+
+      expect(content).to include('link')
+      expect(content).not_to include('/other')
+    end
+  end
+
+  # The parser of TinyMCE reads width=2/ before the end of a tag as a value, and as the mark of an
+  # empty element. So the editor keeps that mark when it removes the later attribute.
+  it 'keeps the mark of an empty element when it removes a later attribute that holds the mark' do
+    open_editor
+
+    content = paste('<table class=MsoNormal><tr><td width=1 width=2/>x</tr></table>')
+
+    expect(content).to include('<td width="1">')
+    expect(content).not_to include('width="2')
+  end
+
+  # A "/" in a later attribute can be the first "/" of the tag. Without that attribute, the "/" at
+  # the end of the tag is the first one, and the parser of TinyMCE reads an empty element. So the
+  # editor puts a space after that "/".
+  it 'keeps a tag open when it removes a later attribute with the first "/" of the tag' do
+    open_editor
+    cell = '<table class=MsoNormal><tr><td width=1 width=9/9 colspan=%<colspan>s>x</td></tr></table>'
+
+    ['2/', '2 /', '"2"/'].each do |colspan|
+      content = paste(format(cell, colspan: colspan))
+
+      expect(content).to include('width="1">x</td>')
+      expect(content).not_to include('9/9')
+    end
+  end
+
+  # An attribute with no value can stand before a later attribute that an "=" follows. With only
+  # white space in the place of the later one, the parser of TinyMCE gives the "=" and its value to
+  # the attribute before. So the editor puts a comma in that place.
+  it 'keeps an attribute with no value as it was when it removes a later attribute before an "="' do
+    open_editor
+
+    link = paste('<a class=MsoNormal href="/safe" name href="/other"="x">link</a>')
+    cell = paste('<table class=MsoNormal><tr><td width=1 rowspan width="9" ="3">x</td></tr></table>')
+
+    expect(link).to include('href="/safe"')
+    expect(link).not_to include('/other')
+    expect(cell).to include('width="1">x</td>')
+    expect(cell).not_to include('width="9"')
+  end
+
+  # The parser of TinyMCE pairs the quotes of a tag to find its end. Without the quotes of a later
+  # attribute, the next quotes can pair in another way, and the tag then ends at another place. So
+  # the editor tries again and leaves the quotes of the later attribute in its place.
+  it 'leaves the quotes of a later attribute when the tag ends at another place without them' do
+    open_editor
+
+    link = paste('<a class=MsoNormal href="/safe" name href="/other"="a>b">link</a>')
+    cell = paste('<table class=MsoNormal><tr><td width=1 width="9""a>b">x</td></tr></table>')
+
+    expect(link).to include('href="/safe"')
+    expect(link).not_to include('/other')
+    expect(cell).to include('<td width="1">')
+    expect(cell).not_to include('width="9"')
+  end
+
+  # The parser of TinyMCE finds the end of a tag from its white space, its quotes and its ">"
+  # characters. With only the quotes of a later attribute left, a tag can still end at another
+  # place. So the editor tries a third time, and puts a comma in the place of each other character
+  # of that attribute.
+  it 'keeps the place of the tag end when the quotes of a later attribute alone do not keep it' do
+    open_editor
+
+    link = paste(%(<a class=MsoNormal href="/safe" href=x'y'z title="a>b">link</a>))
+    after_quote = paste(%(<p class=MsoNormal title='t>y</p><a href="/safe" 'href="/other">link</a>))
+
+    expect(link).to include('href="/safe"')
+    expect(link).not_to include("x'y'z")
+    expect(after_quote).to include('<a href="/safe">link</a>')
+    expect(after_quote).not_to include('/other')
+  end
+
+  # The Word filter of the paste plugin removes the text of an img tag after the editor read the
+  # paste. The a tag then has two href attributes, and that filter writes the last one.
+  it 'keeps the last attribute of a tag that the paste plugin makes after the editor read the paste (intended)' do
+    open_editor
+
+    content = paste('<a href="/safe" <img> href="/other" class="MsoNormal">link</a>')
+
+    expect(content).to include('<a href="/other">link</a>')
+  end
+
+  # The Word filter of the paste plugin skips the content of an element with data-mce-bogus="all".
+  # The editor reads that content. For the editor, the processing instruction there ends in the br
+  # tag, so the a tag is a part of that instruction.
+  it 'keeps the last attribute of a tag after an element with data-mce-bogus all (intended)' do
+    open_editor
+
+    content = paste('<p class="MsoNormal">k</p><div data-mce-bogus="all"><?x ]]></div>' \
+                    '<a href="/safe" href="/other">link</a><br/>')
+
+    expect(content).to include('<a href="/other">link</a>')
+  end
+
+  # A browser uses the first of two href attributes, which is a script URL here. So the filter
+  # removes the script URL, and the later address does not take its place.
+  it 'removes each later attribute when the first one is a script URL' do
+    open_editor
+
+    content = paste('<a href="javascript:alert(1)" href="/other">link</a>')
+
+    expect(content).to include('<a>link</a>')
+    expect(content).not_to include('/other', 'javascript')
+  end
+
+  # The paste plugin parses a paste with a parser of its own, which has the URL filter of TinyMCE.
+  # The setup of Camaleon turns that filter off only for the parser and the serializer of the editor.
+  it 'removes a data: URL that is no image from pasted markup' do
+    open_editor
+    markup = '<p><a href="data:text/html,x">link</a></p>'
+
+    expect(paste(markup)).to include('<a>link</a>')
+    expect(paste_command(markup)).to include('<a>link</a>')
+  end
+
+  # A placeholder of the media plugin holds the attributes of its media element in data-mce-p-
+  # attributes. The filter makes the media element from the first copy of each attribute.
+  it 'keeps the first of two attributes with one name of a pasted media placeholder' do
+    open_editor
+    placeholder = '<img class="mce-object mce-object-video" data-mce-object="video" width="320" width="111" ' \
+                  'height="240" data-mce-p-src="/a.mp4" data-mce-p-src="/b.mp4">'
+
+    content = paste("<p>pasted</p>#{placeholder}")
+
+    expect(content).to include('src="/a.mp4"', 'width="320"')
+    expect(content).not_to include('/b.mp4', 'width="111"')
+  end
+
+  # The editor leaves each of these pastes as it was before the paste plugin reads it. So the
+  # filter gets each copy of an attribute. The first data-mce-object says if the element is a
+  # placeholder, and of what.
+  it 'makes the media element of a pasted placeholder from its first data-mce-object attribute' do
+    open_editor
+    placeholder = '<p>pasted</p><img class="mce-object mce-object-video" data-mce-object="%<first>s" ' \
+                  'data-mce-p-src="/a.mp4" data-mce-object="%<last>s" width="320" height="240">'
+
+    audio_last = paste(format(placeholder, first: 'video', last: 'audio') + tag_that_keeps_the_paste)
+    other_last = paste(format(placeholder, first: 'video', last: 'other') + tag_that_keeps_the_paste)
+    other_first = paste(format(placeholder, first: 'other', last: 'video') + tag_that_keeps_the_paste)
+
+    expect(audio_last).to include('<video', 'src="/a.mp4"')
+    expect(audio_last).not_to include('<audio')
+    expect(other_last).to include('<video', 'src="/a.mp4"')
+    expect(other_first).not_to include('<video', '/a.mp4')
+  end
+
+  # The editor leaves each of these pastes as it was before the paste plugin reads it. So the
+  # filter itself removes the later attributes: before it removes a script URL, and from the
+  # preview of an iframe, which has the size.
+  it 'removes the later attributes in the filter when the paste still has them' do
+    open_editor
+    preview = '<p>pasted</p><span class="mce-preview-object mce-object-iframe" data-mce-object="iframe" ' \
+              'data-mce-p-src="about:blank"><iframe src="about:blank" width="100" width="999" height="50" ' \
+              'height="777"></iframe><span class="mce-shim"></span></span>'
+
+    link = paste("<a href=\"javascript:alert(1)\" href=\"/other\">link</a>#{tag_that_keeps_the_paste}")
+    iframe = paste(preview + tag_that_keeps_the_paste)
+
+    expect(link).to include('<a>link</a>')
+    expect(link).not_to include('/other', 'javascript')
+    expect(iframe).to include('<iframe', 'width="100"', 'height="50"')
+    expect(iframe).not_to include('999', '777')
   end
 
   # The filter writes a paste again when it removes something, or when the paste has a video, an

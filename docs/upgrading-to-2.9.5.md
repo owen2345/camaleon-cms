@@ -72,6 +72,10 @@ what theme/plugin developers should know.
 | Lets a role without `media_unfiltered_upload`, or a visitor through a contact form, upload SVG, XML, XHTML, XSL or HTML files | The upload scan now reads the content of the DTD of such a file. List the stored files that the scan now refuses ([details](#the-upload-scan-reads-the-content-of-a-dtd)). The scan also refuses a file with a fatal XML error ([details](#an-upload-that-is-not-well-formed-xml-is-refused)), a file with an `xml-stylesheet` instruction and an XSLT stylesheet ([details](#an-upload-with-a-stylesheet-instruction-or-an-xslt-stylesheet-is-refused)). In a file of each type, the scan also refuses a blocked URI scheme that a named reference such as `&colon;` completes ([details](#the-upload-scan-reads-a-named-reference-in-a-uri-scheme)). It also reads an HTML file as a browser parses it ([details](#the-upload-scan-reads-an-html-file-as-a-browser-parses-it)) |
 | Has authors who save a `video`, `audio`, `iframe` or `object` element in a text editor, or a page that needs the HTML filter of the TinyMCE media plugin | The text editors no longer filter the content of such an element, so its scripts and `on*` attributes stay. A page that needs the filter gives `media_filter_html: true` to `cama_get_tinymce_settings`. A `tinymce_global_settings["settings"]` handler turns it on for the editors of Camaleon ([details](#the-text-editors-keep-the-content-of-a-media-element)) |
 | Has authors who paste markup with event handlers, such as `onclick`, into a text editor | A paste now loses its `on*` attributes, scripts, comments, `srcdoc` attributes, script URLs and `data-mce-` attributes. It also loses `base` elements, `meta` refreshes, raw text elements whose text holds `<`, and `data:` URLs of SVG `use` elements. A drop of dragged markup is a paste too. Content that an author writes does not change ([details](#a-paste-loses-its-event-handlers-and-scripts)) |
+| Has a role other than an administrator that stores content with a `data-mce-` attribute, such as `data-mce-src`, or with a `data-*` or `aria-*` name that holds a dot, or with an attribute value with no quotes that holds a quote or a no-break space, or with a tag that TinyMCE reads in another way than the browser, or with a character reference such as `&#106q;` or `&ltp;`, or the character U+FEFF, in an attribute value | The save of such a value is now refused, unless the role is trusted for the owner of the value, as for other markup outside the allowlist. Run the scan task ([details](#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save)) |
+| Has content with two attributes of one name on an element, such as two `style` attributes | A save in a text editor now keeps the first one, as a browser shows it. Before, it kept the second `style`, `href` or `src` ([details](#a-text-editor-keeps-the-first-of-two-attributes-with-one-name)) |
+| Has content with a character reference that needs no `;` for a browser, such as `&amp` or `&copy` before a space | A save in a text editor now keeps the value that the page shows, and stores `&amp` as `&amp;`. Before, it stored `&amp;amp`, and the page then showed `&amp` ([details](#a-text-editor-reads-a-character-reference-as-a-browser-reads-it)) |
+| Has a trusted role that saves a script URL in a text editor, or content with an `href` or `src` that holds the text `javascript:` | A save in a text editor no longer removes such a value, so a trusted role can store a script URL there. The save scan still refuses it for each other role ([details](#the-text-editors-remove-no-url-value)) |
 
 ---
 
@@ -1712,6 +1716,158 @@ a page adds after the start of the editor runs after the filter. The filter writ
 when it removes something, or when the paste has a `video`, `audio` or `object` element. Such a
 listener then gets the markup as the TinyMCE serializer writes it, for example with quotes around
 each attribute value.
+
+### A `data-mce-` attribute, a name with a dot or a value that the editor splits is refused at save
+
+The save scan admits each `data-*` attribute by the form of its name. TinyMCE keeps its own state in
+`data-mce-` attributes, and a save in a text editor writes some of them back as markup. The media
+plugin makes an element from `data-mce-object`, its attributes from the `data-mce-p-` attributes,
+and its content from `data-mce-html`. The serializer writes `data-mce-href`, `data-mce-src` and
+`data-mce-style` as `href`, `src` and `style`. Before, a role without the unfiltered-content
+permission could thus store such attributes. A later save of that content by an administrator in a
+text editor then stored a script, an event handler or a `javascript:` link.
+
+Now the scan refuses each attribute whose name starts with `data-mce-`, in any case. It also
+refuses a `data-*` or `aria-*` name with a dot, such as `data-a.data-mce-href` or `data-a.onclick`.
+TinyMCE splits such a name at the dot and reads the part after it as an attribute of its own.
+
+The scan also refuses a start tag with an attribute value with no quotes that holds a quote. It
+refuses such a value with a no-break space too, or with another white space character of
+JavaScript that is no HTML white space. TinyMCE ends a value with no quotes at such a character,
+and reads a quote in it as the start of a quoted value. So TinyMCE read `title=a`, a no-break
+space and `onclick=x()` as a `title` attribute and an `onclick` attribute. A value in quotes can
+hold these characters, and a value such as `href=/page?id=5` still saves.
+
+The scan now also refuses a tag that the scanned value ends inside of in two more cases. The cases
+are such a tag after an end tag of the same name, and such a tag with a line separator after its
+name.
+
+The scan now also refuses each tag that TinyMCE reads in another way than the HTML parser. Examples
+are an end tag with attributes and a DOCTYPE that is not in capitals. Another example is
+`<p title="x"id=" onclick=x() >">`, which TinyMCE read as a tag with an `onclick` attribute. A tag
+such as `<p title="a > b" id="c">` still saves.
+
+The scan now also refuses an attribute value with a numeric character reference that TinyMCE reads
+in another way than the HTML parser. TinyMCE reads all ASCII letters and digits after `&#` as one
+reference, and takes the number at their start. So TinyMCE read `&#106q;avascript:` as
+`javascript:`, and a browser reads `jq;avascript:`. The scan also refuses a reference to a number
+that is no character: 0, a surrogate or a number above U+10FFFF. A reference such as `&#106;` or
+`&#x6a;` still saves, and the text of an element can hold each reference.
+
+The scan now also refuses an attribute value that holds the character U+FEFF, also as a reference
+such as `&#65279;`. TinyMCE removes each U+FEFF at a save in a text editor. So TinyMCE stored
+`java&#65279;script:` as `javascript:`. The text of an element can still hold U+FEFF.
+
+The scan now also refuses an attribute value with a named character reference that TinyMCE reads
+in another way than the HTML parser. The HTML standard has names that need no `;`, such as `lt`,
+`amp` and `copy`. A browser keeps `&ltp;` in an attribute value as written, and TinyMCE read it as
+`<p;`. So the scan refuses `&`, such a name, more letters or digits, and `;`. A reference such as
+`&lt;` or `&notin;` still saves, and so does a query string such as `?a=1&copy=2`. The text of an
+element can hold each reference.
+
+The rules apply to each value that the scan reads: post content, a summary, a custom field value
+and contact form markup. The scan reads only the values of a role that it does not trust, as before.
+An administrator, and a role with `post_content_unfiltered_html` for post content, can still store
+such attributes.
+
+A save in a text editor removes only some of these names, so content that an author saves there can
+hold one too. Examples are a name typed in the source view, `data-mce-fragment` on a pasted media
+element, and the `data-mce-border` names of the table plugin with `table_style_by_css: true`. The
+scan refuses such a value for a role that it does not trust.
+
+**Action:** run `bundle exec rake camaleon_cms:security:scan_content` (read-only). It now also
+lists stored values with a `data-mce-` attribute, or with a `data-*` or `aria-*` name with a dot.
+It also lists stored values with an attribute value with no quotes that TinyMCE splits. It also
+lists each stored value that ends inside of a tag, or that holds a tag that TinyMCE reads in
+another way. It also lists each stored value with such a numeric or named character reference,
+or with U+FEFF, in an attribute value.
+Stored values do not change.
+
+### A text editor keeps the first of two attributes with one name
+
+An element can have two attributes with one name, such as two `style` attributes. A browser shows
+the first one, and the save scan reads only the first one. Before, a save in a text editor stored
+the second `style`, `href` or `src` value. So a save by an administrator stored a `style` value
+that the scan refuses, such as `position: fixed`.
+
+Now the text editors keep the first attribute of each name and remove each later one. A paste keeps
+the first one too. This applies to each TinyMCE editor with the settings of
+`cama_get_tinymce_settings`. An editor of a page that gives its own `setup` to that function, or
+that starts TinyMCE without it, does not change.
+
+With the paste plugin, a `paste` listener that `editor.on` adds now gets a wrapper as the
+`clipboardData` of the event. A listener that `editor.on` adds with its prepend argument runs
+before the listener of Camaleon, and gets the clipboard of the browser. A listener that a page
+adds with `addEventListener`, to the document of the editor or to its body, gets the clipboard of
+the browser too. A listener that `editor.dom.bind` or `tinymce.DOM.bind` adds to the body of the
+editor gets the wrapper when it runs after the listener of Camaleon.
+
+The wrapper has the `types`, `items`, `files` and `getData` of the clipboard of the browser. Its
+`getData('text/html')` gives the markup without the later attributes, or the markup as it was
+when the editor cannot remove them. A paste that the paste plugin reads as Word content can keep a
+later attribute in some cases.
+
+### The text editors remove no URL value
+
+By default, TinyMCE removes an `href` or `src` value that it reads as a script URL. Such a value
+holds the text `javascript:`, `vbscript:` or `mhtml:` at any place, or is a `data:` URL that is no
+image. So a save in a text editor removed the address of a link such as
+`/page?next=javascript%3Avoid(0)`. When the element had a second `href`, that one took its place,
+and the save scan did not read it.
+
+Now `cama_get_tinymce_settings` sets the TinyMCE setting `allow_script_urls` to true in its `setup`.
+The text editors thus remove no URL value, and they keep the first of two attributes with one
+name. The save scan still refuses a script URL of a role that it does not trust. A paste still
+loses such a value, because the paste plugin of TinyMCE removes it.
+
+For a trusted role, such as an administrator, two things change:
+
+- A script URL that the role writes in a text editor stays in the stored content. An example is
+  `href="javascript:..."`. Before, the editor removed it at the save.
+- An `iframe` with a `javascript:` `src` runs its script in the editor, as it does on the page. The
+  editor shows a live preview of an `iframe`.
+
+A page that wants the old behavior gives `allow_script_urls: false` to `cama_get_tinymce_settings`.
+TinyMCE then removes such a value again, and a later attribute of that name can take its place. To
+turn the URL filter on for the editors of Camaleon, a theme or a plugin adds a handler:
+
+```js
+tinymce_global_settings["settings"].push(function (settings, def) {
+  def.allow_script_urls = false;
+});
+```
+
+An editor of a page that gives its own `setup` to `cama_get_tinymce_settings`, or that starts
+TinyMCE without that function, does not change. A plugin that makes a parser with
+`editor.settings` gets each URL value in an editor of Camaleon.
+
+### A text editor reads a character reference as a browser reads it
+
+TinyMCE read some character references in another way than a browser. It read a name with no `;`,
+such as `&amp` before a space, as text. So a save in a text editor stored `title="Tom &amp Jerry"`
+as `title="Tom &amp;amp Jerry"`, and the page then showed `&amp`. TinyMCE also read all letters
+and digits after `&#` as one number, so `it&#8217s` lost its `s`.
+
+Now the text editors read each character reference as a browser reads it. A save keeps the value
+and the text that the page shows. For example, the editor stores `Tom &amp Jerry` as
+`Tom &amp; Jerry`, and `?a=1&reg#top` as `?a=1&reg;#top`. Content with no such reference does not
+change.
+
+These limits stay:
+
+- An editor of a page that gives its own `setup` to `cama_get_tinymce_settings`, or that starts
+  TinyMCE without that function, reads a reference as TinyMCE does.
+- A paste keeps the reading of TinyMCE. A browser writes each reference of a text that it copies
+  with its `;`, so a paste from a browser holds no such reference.
+- The content of a `video`, `audio` or `object` element stays as written.
+- TinyMCE still removes each U+FEFF at a save.
+- A save stores the carriage return of a reference such as `&#13;` as a line feed, in an attribute
+  value and in a `pre` element.
+- The editor leaves the whole content as written when its change makes TinyMCE read other tags or
+  attribute names.
+
+A plugin that calls `editor.parser.parse` of such an editor, or adds a node filter to it, gets the
+value that a browser reads.
 
 ---
 

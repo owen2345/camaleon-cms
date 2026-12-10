@@ -409,6 +409,37 @@ Changes that look free from inside this repository and are not:
   listener of `camaleon_editor`. The filter of Camaleon removes each pasted `script` element, also
   in the content of a `video`, `audio` or `object` element. The listener of `camaleon_editor` then
   finds no `script` element.
+- **The first-attribute filter of the text editors and the `data-mce-` refusal of the save scan**
+  (#1386) change no surveyed consumer on its default branch. The `setup` of
+  `cama_get_tinymce_settings` now wraps `clipboard.pasteHtml` of the paste plugin and
+  `editor.parser.parse`. With the paste plugin, each `paste` listener that `editor.on` adds, and
+  that runs after the one of the `setup`, gets a wrapper as `clipboardData`. A `paste` listener
+  that `editor.dom.bind` adds to the body of the editor gets the wrapper too, when it runs after
+  the listener of the `setup`. No surveyed repository adds a `paste` listener to a text editor,
+  reads `clipboardData`, or calls `clipboard.pasteHtml`.
+
+  `camaleon_editor` calls `editor.parser.parse` only for its page break, and that markup has no
+  two attributes with one name. `camaleon_editor` writes `data-mce-style` and `data-mce-html` only
+  as state of the editor, which a save does not store.
+
+  TinyMCE reads some character references in another way than a browser, such as `&amp` with no
+  `;`. The parse function writes such a reference again in a form that both read in the same way.
+  A caller of `editor.parser.parse`, and a node filter, then get the value that a browser reads.
+  The page break of `camaleon_editor` holds no character reference.
+
+  The filter of Camaleon is the first node filter of each element name. A node filter that a
+  plugin adds with `editor.parser.addNodeFilter` runs after it. No surveyed repository adds such a
+  filter on its default branch. The parser of an old TinyMCE 4, such as 4.7.4, cannot give its
+  lists of node filters. The filter of Camaleon then runs after the node filters that TinyMCE
+  added before it. A filter that a plugin adds at `PreInit` for an element name that the schema
+  does not hold then runs before the filter of Camaleon.
+
+  The `setup` also sets `allow_script_urls` to true, unless the settings of the page hold that
+  name. The parser and the serializer of the editor then keep each URL value. The paste filter of
+  `camaleon_editor` makes a parser with `editor.settings` for a paste that spells a script. That
+  parser now keeps a script URL of such a paste. The paste filter of Camaleon and the paste
+  plugin still remove it. No surveyed repository sets or reads `allow_script_urls` on its default
+  branch.
 - **The `CamaleonCms::MultipartEncodingGuard` middleware** (#1319) changes no surveyed consumer. It
   goes directly after `ActionDispatch::Executor` in the stack of each host. It answers a multipart
   request with a 400 when the param parser of Rack raises an encoding error. No surveyed consumer

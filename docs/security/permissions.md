@@ -91,6 +91,60 @@ The pieces that implement the rule:
 - **Each translation is scanned.** `UnsafeMarkup` reads the stored text and each translation of it,
   because `String#translate` removes the first marker of the locale on each line. So a translation
   can join a `<` and the text after a marker into a tag.
+- **A TinyMCE state attribute is refused.** `UnsafeMarkup` admits a `data-*` attribute by the form
+  of its name, except a name that starts with `data-mce-`, in any case. A save in a text editor
+  writes some of these attributes back as an element, an attribute or content (`data-mce-object`,
+  `data-mce-p-*`, `data-mce-html`, `data-mce-href`, `data-mce-src`, `data-mce-style`). So a stored
+  one could become a script at a later save by an administrator. A save in the editor removes only
+  some of these names, so content that an author saves there can hold one too.
+- **A `data-*` or `aria-*` name with a dot is refused.** `UnsafeMarkup` admits no dot in such a
+  name. TinyMCE splits a name such as `data-a.data-mce-href` or `data-a.onclick` at the dot, and
+  reads the part after it as an attribute of its own.
+- **A value with no quotes that TinyMCE splits is refused.** TinyMCE ends an attribute value with
+  no quotes at each white space character of JavaScript, such as a no-break space. It also reads a
+  quote in such a value as the start of a quoted value. So it reads the rest as an attribute of
+  its own. `UnsafeMarkup` reads the source text, and refuses a start tag with such a value.
+- **A tag that TinyMCE reads in another way is refused.** TinyMCE can end a start tag at a `>`
+  inside a value in quotes. It reads an end tag with attributes, and a DOCTYPE that is not in
+  capitals, as text. Then it reads a part of the tag, or a tag inside of it, that the parse does
+  not hold. `UnsafeMarkup` reads the end of each tag as TinyMCE does, and refuses such a tag.
+- **A numeric character reference that TinyMCE reads in another way is refused.** TinyMCE reads
+  all ASCII letters and digits after `&#` as one reference, and takes the number at their start.
+  So it reads `&#106q;avascript:` as `javascript:`, and the HTML parser reads `jq;avascript:`.
+  TinyMCE also makes other characters from a number that is no character, such as a number above
+  U+10FFFF. `UnsafeMarkup` reads the source text, and refuses an attribute value with such a
+  reference.
+- **A named character reference that TinyMCE reads in another way is refused.** The HTML standard
+  has names that need no `;`, such as `lt`. The HTML parser keeps `&ltp;` in an attribute value as
+  written, and TinyMCE reads it as `<p;`. So TinyMCE stored `title="&ltp; onmouseover=x()&gt;"` as
+  a value with a tag-open. `UnsafeMarkup` reads the source text, and refuses an attribute value
+  with such a name before more letters or digits and `;`.
+- **U+FEFF in an attribute value is refused.** TinyMCE removes each U+FEFF from the markup at a
+  save in a text editor. So it stored `java&#65279;script:` as `javascript:`, and a value with
+  U+FEFF after a `<` as a value with a tag-open. `UnsafeMarkup` refuses an attribute value that
+  holds U+FEFF, as a character or as a reference.
+- **A text editor keeps the first of two attributes with one name.** The HTML parser drops the
+  second one, so `UnsafeMarkup` reads only the first one. TinyMCE stored the second `style`,
+  `href` or `src`. A filter of `cama_get_tinymce_settings` removes each later attribute, so a
+  save in a text editor stores the value that the scan read. A paste that the paste plugin reads
+  as Word content can keep a later attribute (a known limit).
+- **A text editor removes no URL value.** By default, TinyMCE removes a URL value that
+  it reads as a script URL, before the first-attribute filter gets the attributes. A later `href`
+  or `src` then took its place. So the `setup` of `cama_get_tinymce_settings` sets
+  `allow_script_urls` to true. The first-attribute filter is thus the only guard against a later
+  script URL in a text editor, which `UnsafeMarkup` does not read. An editor of a page with its
+  own `setup` has no such filter, and keeps the URL filter of TinyMCE.
+- **A text editor reads a character reference as a browser reads it.** TinyMCE reads a name with
+  no `;`, and a number with letters after it, in another way than the HTML parser. The parse
+  function of the text editors of Camaleon writes such a reference again before TinyMCE reads it.
+  So a save there stores the value that `UnsafeMarkup` read. The carriage return of a reference
+  such as `&#13;` is an exception: a save stores a line feed (a known limit). An editor of a page
+  with its own `setup` reads as TinyMCE does, so the refusals of such references stay.
+- **TinyMCE writes a style value again (a known limit).** `UnsafeMarkup` reads a `style` value as
+  a CSS parser does. At a save in a text editor, TinyMCE splits the declarations and then decodes
+  a CSS hex escape such as `\3b`. So a save by a trusted role there can store a declaration that
+  the scan refuses, such as `position: fixed`. The save stores no script, and the design keeps
+  this difference.
 - **Scan the content the renderer will emit**, not the stored encoding.
   `CustomFieldsRelationship.gate_rejection_reason` decodes every member, at each depth, of a JSON
   value of each kind before scanning, because the JSON encoder hides `<` behind unicode escapes. It

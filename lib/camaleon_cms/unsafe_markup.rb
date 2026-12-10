@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'loofah'
+require 'strscan'
 require 'rails-html-sanitizer'
 
 module CamaleonCms
@@ -18,7 +19,12 @@ module CamaleonCms
   # guards cover what that comparison cannot see: markup the parser drops instead of scrubbing,
   # a tag left open at the end of the value, and a translation marker sitting inside a tag (the
   # renderer deletes markers, so one inside a tag splices markup the gate never saw). The scan also
-  # reads each translation of the value, which is the text that the page shows.
+  # reads each translation of the value, which is the text that the page shows. One more guard reads
+  # each tag of the source text as the HTML parser does. It refuses an attribute value with no quotes
+  # that TinyMCE splits into attributes, and a tag that the value ends inside of. It also refuses a
+  # tag that TinyMCE ends at another place or reads as text, and an attribute value with a
+  # character reference that TinyMCE reads in another way. The last guard refuses U+FEFF in an
+  # attribute value, which TinyMCE removes at a save.
   module UnsafeMarkup
     # Every gated value costs a parse, and both the number of values and their size are chosen by
     # the caller — bound the size so a pathological multi-megabyte value cannot drive a giant Loofah
@@ -51,8 +57,107 @@ module CamaleonCms
     # `data-*`/`aria-*` are admitted by shape: the set is open, they carry no behaviour of their
     # own (a data- attribute is inert without script; an aria- attribute only annotates), and
     # without them ordinary pasted Bootstrap-style markup would be refused for attributes no
-    # rejection message names.
-    OPEN_ATTR_NAME = /\A(?:data|aria)-[a-zA-Z][-a-zA-Z0-9_.]*\z/
+    # rejection message names. The name has no dot. TinyMCE reads an attribute name as [\w:-]+, so
+    # it splits data-a.onclick at the dot, and reads onclick as an attribute of its own.
+    OPEN_ATTR_NAME = /\A(?:data|aria)-[a-zA-Z][-a-zA-Z0-9_]*\z/
+
+    # TinyMCE keeps its own state in data-mce-* attributes. A save in the text editor writes some of
+    # them back as markup. It makes an element from data-mce-object, with its attributes from
+    # data-mce-p-* and its content from data-mce-html. It writes data-mce-href, data-mce-src and
+    # data-mce-style as href, src and style. So the shape above does not admit these names. A save
+    # in the editor removes only some of these names, so content that an author saves there can hold
+    # one too.
+    EDITOR_STATE_ATTR_NAME = /\Adata-mce-/i
+
+    # The white space characters of JavaScript that are no HTML white space, for a character class.
+    EDITOR_ONLY_WHITESPACE = '\u000B\u00A0\u1680\u180E\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF'
+    private_constant :EDITOR_ONLY_WHITESPACE
+
+    # TinyMCE reads an attribute value with no quotes in another way than the HTML parser does. The
+    # HTML parser ends the value at a tab, a line feed, a form feed, a carriage return or a space.
+    # TinyMCE also ends it at each other white space character of JavaScript, such as a no-break
+    # space. TinyMCE also reads a quote in the value as the start of a quoted value, which can end
+    # after the `>` of the tag. So TinyMCE reads the rest of the value, or the text after the tag, as
+    # attributes of their own. A JavaScript engine with older Unicode data also reads U+180E as white
+    # space.
+    EDITOR_SPLIT_CHARACTER = /["'#{EDITOR_ONLY_WHITESPACE}]/
+
+    # TinyMCE reads all ASCII letters and digits after `&#` as one numeric character reference, and
+    # takes the number at their start. The HTML parser ends the reference after the number. So TinyMCE
+    # reads `&#106q;` as `j`, and the HTML parser reads `jq;`. The expression finds a reference whose
+    # letters and digits are not only a decimal number, or `x` and a hexadecimal number.
+    EDITOR_LOOSE_REFERENCE = /&#(?!(?:[0-9]+|[xX][0-9a-fA-F]+)(?![a-zA-Z0-9]))[a-zA-Z0-9]/
+    # A numeric character reference with its number: a decimal number, or `x` and a hexadecimal number.
+    NUMERIC_REFERENCE = /&#(?:([0-9]+)|[xX]([0-9a-fA-F]+))/
+    # The number of digits of the largest character number, U+10FFFF, as a decimal number.
+    CHARACTER_NUMBER_DIGITS = 7
+    private_constant :EDITOR_LOOSE_REFERENCE, :NUMERIC_REFERENCE, :CHARACTER_NUMBER_DIGITS
+
+    # The names of the HTML standard that need no `;`. The HTML parser reads `&lt` as `<`. In the text
+    # of an element, it reads such a name also before a letter or a digit. In an attribute value, it
+    # then keeps the text as written. TinyMCE reads `&`, letters and digits, and `;` in an attribute
+    # value as the text of an element. So TinyMCE reads `&ltp;` there as `<p;`.
+    REFERENCE_NAMES_WITH_NO_SEMICOLON = %w[
+      AElig AMP Aacute Acirc Agrave Aring Atilde Auml COPY Ccedil ETH Eacute Ecirc Egrave Euml GT
+      Iacute Icirc Igrave Iuml LT Ntilde Oacute Ocirc Ograve Oslash Otilde Ouml QUOT REG THORN
+      Uacute Ucirc Ugrave Uuml Yacute aacute acirc acute aelig agrave amp aring atilde auml brvbar
+      ccedil cedil cent copy curren deg divide eacute ecirc egrave eth euml frac12 frac14 frac34 gt
+      iacute icirc iexcl igrave iquest iuml laquo lt macr micro middot nbsp not ntilde oacute ocirc
+      ograve ordf ordm oslash otilde ouml para plusmn pound quot raquo reg sect shy sup1 sup2 sup3
+      szlig thorn times uacute ucirc ugrave uml uuml yacute yen yuml
+    ].freeze
+    # The named character references of the standard that start with such a name and are longer. The
+    # HTML parser and TinyMCE read each of them in the same way.
+    LONGER_REFERENCE_NAMES = %w[
+      centerdot copysr divideontimes gtcc gtcir gtdot gtlPar gtquest gtrapprox gtrarr gtrdot
+      gtreqless gtreqqless gtrless gtrsim ltcc ltcir ltdot lthree ltimes ltlarr ltquest ltrPar ltri
+      ltrie ltrif notin notinE notindot notinva notinvb notinvc notni notniva notnivb notnivc
+      parallel timesb timesbar timesd
+    ].freeze
+    # Finds `&`, a name that needs no `;`, more letters or digits, and `;`. It skips the longer
+    # references of the standard.
+    EDITOR_NAMED_REFERENCE = /
+      &(?!(?:#{LONGER_REFERENCE_NAMES.join('|')});)
+      (?:#{REFERENCE_NAMES_WITH_NO_SEMICOLON.join('|')})[a-zA-Z0-9]++;
+    /x
+    private_constant :REFERENCE_NAMES_WITH_NO_SEMICOLON, :LONGER_REFERENCE_NAMES, :EDITOR_NAMED_REFERENCE
+
+    # U+FEFF. TinyMCE puts this character in the content as a mark of its own, and removes each one
+    # from the markup at a save in a text editor.
+    EDITOR_REMOVED_CHARACTER = 0xFEFF.chr(Encoding::UTF_8).freeze
+    private_constant :EDITOR_REMOVED_CHARACTER
+
+    # The parts of a tag, as the HTML parser reads them. An attribute name can start with `=`.
+    TAG_START = %r{</?[a-zA-Z][^\t\n\f\r />]*}
+    TAG_END = />/
+    ATTRIBUTE_GAP = %r{[\t\n\f\r /]*}
+    ATTRIBUTE_NAME = %r{=?[^\t\n\f\r />=]*}
+    VALUE_START = /[\t\n\f\r ]*=[\t\n\f\r ]*/
+    QUOTED_VALUE = /"[^"]*"?|'[^']*'?/
+    UNQUOTED_VALUE = /[^\t\n\f\r >]*/
+    # The HTML parser reads a DOCTYPE to the next `>`, and TinyMCE reads a DOCTYPE in capitals the same
+    # way. So a `<` inside of a DOCTYPE starts no tag.
+    DOCTYPE = /<!(?i:doctype)[^>]*>?/
+    DOCTYPE_OR_TAG_START = /#{DOCTYPE}|#{TAG_START}/
+    private_constant :TAG_START, :TAG_END, :ATTRIBUTE_GAP, :ATTRIBUTE_NAME, :VALUE_START, :QUOTED_VALUE,
+                     :UNQUOTED_VALUE, :DOCTYPE, :DOCTYPE_OR_TAG_START
+
+    # The parts of a tag, as TinyMCE reads them. TinyMCE reads an end tag only as </name>. It reads
+    # the attributes of a start tag as groups: white space, text with no quote, then a value in
+    # quotes. When it cannot read the next group, it ends the tag at the next `>`, which can be
+    # inside a value in quotes. Then it reads the text before that `>` as attributes.
+    EDITOR_WHITESPACE = /[\t\n\f\r #{EDITOR_ONLY_WHITESPACE}]/
+    EDITOR_END_TAG = %r{\A</[a-zA-Z][-a-zA-Z0-9_:.]*>\z}
+    EDITOR_TAG_NAME = %r{<[a-zA-Z][-a-zA-Z0-9_:.]*(?=[\t\n\f\r />])}
+    EDITOR_VALUE_START = /#{EDITOR_WHITESPACE}[^"'>]+/
+    EDITOR_QUOTED_VALUE = /"[^"]*"|'[^']*'/
+    EDITOR_EMPTY_TAG_END = %r{(?:/|#{EDITOR_WHITESPACE}+)>}
+    QUOTE = /["']/
+    # The HTML parser drops a DOCTYPE in any case, with the text to the next `>`. TinyMCE reads only
+    # <!DOCTYPE in capitals as a DOCTYPE. It reads any other one as text, and a tag inside of it as a tag.
+    EDITOR_TEXT_DOCTYPE = /<!(?!DOCTYPE)(?i:doctype)/
+    private_constant :EDITOR_WHITESPACE, :EDITOR_END_TAG, :EDITOR_TAG_NAME, :EDITOR_VALUE_START,
+                     :EDITOR_QUOTED_VALUE, :EDITOR_EMPTY_TAG_END, :QUOTE, :EDITOR_TEXT_DOCTYPE
 
     # A character that ends an HTML attribute value. A URL can encode each of them (%22 for `"`, %27 for `'`).
     URL_ATTRIBUTE_END = /["'<>`]/
@@ -68,7 +173,7 @@ module CamaleonCms
       private
 
       def scrub_attribute?(name)
-        return false if name.to_s.match?(OPEN_ATTR_NAME)
+        return false if name.to_s.match?(OPEN_ATTR_NAME) && !name.to_s.match?(EDITOR_STATE_ATTR_NAME)
 
         super
       end
@@ -153,6 +258,7 @@ module CamaleonCms
         return true if disallowed_comment?(string)
         return true if marker_inside_tag?(string)
         return true if unterminated_tag?(string)
+        return true if editor_reads_another_tag?(string)
 
         shielded = string.gsub(CamaleonRecord::TRANSLATION_TAG_HIDE_REGEX, CamaleonRecord::TRANSLATION_TAG_HIDE_MAP)
         fragment = parse(shielded)
@@ -166,6 +272,7 @@ module CamaleonCms
         # identical css on both sides and only element/attribute removals register.
         return true if dangerous_or_normalized_css!(nodes)
         return true if attribute_holds_markup?(nodes)
+        return true if attribute_holds_removed_character?(nodes)
 
         baseline = fragment.to_s
         return true if markup_dropped?(shielded, nodes)
@@ -173,6 +280,118 @@ module CamaleonCms
         # One parse, not two: scrub the fragment already built, so both sides of the comparison
         # share the same parser and serializer and only a genuine removal differs.
         fragment.scrub!(scrubber_for(tags, attributes)).to_s != baseline
+      end
+
+      # True when TinyMCE reads a tag of the text in another way than the HTML parser does. The check
+      # reads the source text, as the HTML parser reads a tag.
+      # - A start tag holds an attribute value with no quotes that TinyMCE splits. The parse does not
+      #   hold each value: the parser drops an attribute whose name the tag already has. TinyMCE reads
+      #   an end tag with attributes as text, so only a start tag counts.
+      # - A start tag holds an attribute value with a character reference that TinyMCE reads in
+      #   another way. The stored value is then another value than the one that the parse holds.
+      # - The text ends inside a tag, for example in a quoted value that does not end. The parser
+      #   drops such a tag, and TinyMCE reads it. markup_dropped? does not see each such tag. An end
+      #   tag can make an element with the name of the dropped tag. A white space character of
+      #   JavaScript after the name of the dropped tag hides that name too.
+      # - TinyMCE ends a tag at another `>` than the HTML parser, or reads the tag as text. Then it
+      #   reads a part of the tag, or a tag inside of it, that the parser reads as a value or drops.
+      # The check reads the text of a DOCTYPE as no tag. A quote in that text starts no value, so it
+      # cannot hide the tags after the DOCTYPE from the check.
+      def editor_reads_another_tag?(string)
+        return true if string.match?(EDITOR_TEXT_DOCTYPE)
+
+        scanner = StringScanner.new(string)
+        while scanner.skip_until(DOCTYPE_OR_TAG_START)
+          next if scanner.matched.start_with?('<!')
+
+          start = scanner.pos - scanner.matched_size
+          start_tag = !scanner.matched.start_with?('</')
+          verdict = tag_verdict(scanner)
+          return true if verdict == :cut_off || (verdict == :another_value && start_tag)
+          return true unless editor_reads_tag?(string.byteslice(start, scanner.pos - start))
+        end
+        false
+      end
+
+      # True when TinyMCE reads the text of one tag, from its `<` to its `>`, as that one tag.
+      def editor_reads_tag?(tag)
+        return tag.match?(EDITOR_END_TAG) if tag.start_with?('</')
+
+        scanner = StringScanner.new(tag)
+        return false unless scanner.skip(EDITOR_TAG_NAME)
+
+        value = nil
+        while scanner.skip(EDITOR_VALUE_START)
+          value = scanner.pos
+          break unless scanner.skip(EDITOR_QUOTED_VALUE)
+        end
+        editor_tag_end?(scanner, value)
+      end
+
+      # True when TinyMCE ends the tag at the end of the text. The scanner is after the last group
+      # that TinyMCE read, and `value` is the start of the last value that it tried to read. When no
+      # `>` follows the last group, TinyMCE goes back to that value and takes the text to the next `>`.
+      def editor_tag_end?(scanner, value)
+        return scanner.eos? if scanner.skip(TAG_END)
+        return false if scanner.match?(QUOTE)
+
+        if value
+          scanner.pos = value
+          scanner.skip_until(TAG_END)
+        else
+          scanner.skip(EDITOR_EMPTY_TAG_END)
+        end
+        scanner.eos?
+      end
+
+      # Reads the attributes of one tag. Gives :cut_off when the text ends inside the tag, and
+      # :another_value when TinyMCE reads a value in another way than the HTML parser.
+      def tag_verdict(scanner)
+        verdict = :plain
+        loop do
+          scanner.skip(ATTRIBUTE_GAP)
+          return verdict if scanner.skip(TAG_END)
+          return :cut_off if scanner.eos?
+
+          scanner.skip(ATTRIBUTE_NAME)
+          next unless scanner.skip(VALUE_START)
+
+          verdict = :another_value if editor_reads_another_value?(scanner)
+        end
+      end
+
+      # Reads one attribute value. True when a value with no quotes holds a character at which TinyMCE
+      # splits it, or when the value holds a character reference that TinyMCE reads in another
+      # way.
+      def editor_reads_another_value?(scanner)
+        quoted = scanner.scan(QUOTED_VALUE)
+        return editor_reads_another_reference?(quoted) if quoted
+
+        value = scanner.scan(UNQUOTED_VALUE)
+        value.match?(EDITOR_SPLIT_CHARACTER) || editor_reads_another_reference?(value)
+      end
+
+      # True when the text holds a character reference that TinyMCE reads in another way than the HTML
+      # parser.
+      # - The letters and digits after `&#` are not only a number.
+      # - The number is no character: 0, a surrogate, or a number above U+10FFFF. The HTML parser
+      #   reads U+FFFD there. TinyMCE reads U+0000, a lone surrogate, or two characters that the
+      #   number does not name.
+      # - A name that needs no `;` has more letters or digits and `;` after it, as in `&ltp;`. The HTML
+      #   parser keeps that text as written, and TinyMCE reads `<p;`.
+      def editor_reads_another_reference?(text)
+        text.match?(EDITOR_LOOSE_REFERENCE) || text.match?(EDITOR_NAMED_REFERENCE) ||
+          text.scan(NUMERIC_REFERENCE).any? { |decimal, hexadecimal| !character_number?(decimal, hexadecimal) }
+      end
+
+      # True when the number of a reference is the number of a character. A number with more digits
+      # than U+10FFFF has is none, so the method makes no Integer from a very long number.
+      def character_number?(decimal, hexadecimal)
+        digits = (decimal || hexadecimal).sub(/\A0+/, '')
+        return false if digits.length > CHARACTER_NUMBER_DIGITS
+
+        number = decimal ? digits.to_i : digits.to_i(16)
+        number.between?(1, 0xD7FF) || number.between?(0xE000, 0x10FFFF)
       end
 
       # Prefer the HTML5 parser (browser-parity) only when it is actually available: the method
@@ -213,6 +432,10 @@ module CamaleonCms
       # semicolon), and write the scrubbed form back so the later serialization comparison cannot
       # re-register it. A surviving difference means the scrubber refused part of the css
       # (expression(), url(javascript:), a disallowed property) — dangerous, report it.
+      # The check reads a style value as a CSS parser does. TinyMCE writes each style value again at a
+      # save in a text editor. It splits the declarations first, and then decodes a hex escape such as
+      # \3b. So a save by a trusted role there can store a declaration that this check refuses, such as
+      # position: fixed. The check has no rule for such an escape (intended).
       def dangerous_or_normalized_css!(nodes)
         nodes.any? do |node|
           next false unless node.has_attribute?('style')
@@ -276,6 +499,16 @@ module CamaleonCms
       def attribute_holds_markup?(nodes)
         nodes.any? do |node|
           node.attribute_nodes.any? { |attr| attr.value.to_s.match?(TAG_OPEN) }
+        end
+      end
+
+      # True when an attribute value holds U+FEFF, as a character or as a character reference. TinyMCE
+      # removes that character at a save in a text editor, so the editor stores another value than
+      # the one that this scan read. The other value can hold a script URL or a tag-open. The text
+      # of an element can hold U+FEFF: TinyMCE writes each `<` of a text as a reference.
+      def attribute_holds_removed_character?(nodes)
+        nodes.any? do |node|
+          node.attribute_nodes.any? { |attr| attr.value.to_s.include?(EDITOR_REMOVED_CHARACTER) }
         end
       end
 

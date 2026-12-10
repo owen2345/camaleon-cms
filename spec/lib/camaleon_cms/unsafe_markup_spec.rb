@@ -37,6 +37,349 @@ RSpec.describe CamaleonCms::UnsafeMarkup do
     end
   end
 
+  describe '.unsafe_html? with a TinyMCE state attribute' do
+    [
+      '<img data-mce-object="video" data-mce-p-onclick="x()" src="/x.png">',
+      '<img data-mce-object="script" src="/x.png">',
+      '<img data-mce-html="%3Cb%3Ex%3C%2Fb%3E" src="/x.png">',
+      '<a href="/safe" data-mce-href="javascript:alert(1)">l</a>',
+      '<p data-mce-bogus="1">t</p>',
+      '<p Data-Mce-Style="color: red;">t</p>',
+      '<a href="/safe" data-a.data-mce-href="javascript:alert(1)">l</a>',
+      '<img aria-a.data-mce-object="script" src="/x.png">',
+      '<p data-a.onmouseover="x()">t</p>'
+    ].each do |value|
+      it "refuses #{value}" do
+        expect(unsafe?(value)).to be true
+      end
+    end
+
+    it 'accepts a data attribute whose name only starts like one' do
+      expect(unsafe?('<p data-mce="x" data-mceobject="y" data-mce_p="z">t</p>')).to be false
+    end
+  end
+
+  describe 'PermissiveDataAttrScrubber' do
+    # Both parsers of Loofah write each attribute name in lowercase, so only the scrubber itself can
+    # get a name in capital letters.
+    it 'refuses a data-mce- name in capital letters' do
+      scrubber = described_class::PermissiveDataAttrScrubber.new
+      scrubber.attributes = %w[href]
+
+      expect(scrubber.send(:scrub_attribute?, 'data-MCE-href')).to be true
+    end
+  end
+
+  describe '.unsafe_html? with an attribute value that TinyMCE splits' do
+    no_break_space = 0xA0.chr(Encoding::UTF_8)
+
+    # Each white space character of JavaScript that is no HTML white space.
+    [0x0B, 0xA0, 0x1680, 0x180E, 0x2000, 0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF].each do |code|
+      it format('refuses U+%04X in a value with no quotes', code) do
+        expect(unsafe?("<p title=a#{code.chr(Encoding::UTF_8)}onclick=x()>t</p>")).to be true
+      end
+    end
+
+    [
+      '<p title=a"b>c" onclick="x()">t</p>',
+      %(<p title=a'b>c' onclick="x()">t</p>),
+      '<p title = a"b>t</p>',
+      "<a href=/safe title=a#{no_break_space}data-mce-href=javascript:alert(1)>l</a>",
+      "<p><img src=/x.png alt=a#{no_break_space}data-mce-object=script></p>"
+    ].each do |value|
+      it "refuses #{value}" do
+        expect(unsafe?(value)).to be true
+      end
+    end
+
+    # The HTML parser drops the second title attribute, so the parse does not hold its value.
+    it 'refuses such a value in an attribute that the parser drops' do
+      expect(unsafe?("<p title=x title=a#{no_break_space}onclick=x()>t</p>")).to be true
+      expect(unsafe?('<p title=x title=a"b>c" onclick="x()">t</p>')).to be true
+    end
+
+    [
+      '<a href=/page?id=5 title=plain>l</a>',
+      %(<p title="a#{no_break_space}b" id='it"s'>t</p>),
+      '<p title=a&nbsp;b>t</p>',
+      %(<p>a#{no_break_space}"b" = 'c'</p>)
+    ].each do |value|
+      it "accepts #{value}" do
+        expect(unsafe?(value)).to be false
+      end
+    end
+  end
+
+  # The HTML parser drops a tag that the value ends inside of, and TinyMCE reads that tag.
+  describe '.unsafe_html? with a tag that the value ends inside of' do
+    # The end tag makes an empty p element, which has the name of the tag that the parser drops.
+    it 'refuses such a tag after an end tag of the same name' do
+      expect(unsafe?(%(</p><p title=' onclick="x()">t</p>))).to be true
+      expect(unsafe?(%(</p><p title=" onclick='x()'>t</p>))).to be true
+    end
+
+    it 'refuses such a tag with a line separator after its name' do
+      expect(unsafe?(%(<p#{0x2028.chr(Encoding::UTF_8)} title=' onclick="x()">t</p>))).to be true
+    end
+
+    it 'refuses such an end tag' do
+      expect(unsafe?("</p><p>t</p title='>")).to be true
+    end
+
+    it 'accepts a tag whose quoted value holds a ">" and ends' do
+      expect(unsafe?(%(</p><p title="a > b" id='c > d'>t</p>))).to be false
+    end
+  end
+
+  # TinyMCE reads the attributes of a start tag as groups: white space, text with no quote, then a
+  # value in quotes. When it cannot read the next group, it ends the tag at the next ">".
+  describe '.unsafe_html? with a tag that TinyMCE reads in another way' do
+    no_break_space = 0xA0.chr(Encoding::UTF_8)
+
+    {
+      'a start tag that TinyMCE ends inside a value in quotes' => [
+        '<p title="x"id=" onclick=x() >">t</p>',
+        '<p title=" onclick=x() >" >t</p>',
+        '<span title=" onclick=x() >"/>t</span>',
+        '<p title="x" title=" onclick=x() >" >t</p>',
+        '<p><img src="/x.png"alt=" data-mce-object=script data-mce-p-src=https://evil.test/x.js >"></p>'
+      ],
+      'an end tag that TinyMCE reads as text' => [
+        '</p <p onclick=x()>>',
+        '</p title="<p onclick=x()>">t</p>',
+        "x</p#{no_break_space}<p#{no_break_space}onclick=x()>y</p>",
+        '<i>a<p>b</i>c</p></x <i onclick=x()>>'
+      ],
+      'a start tag that TinyMCE reads as text' => ['</p><p/title=x title="<p onclick=x()>">t</p>'],
+      'a DOCTYPE that TinyMCE reads as text' => [
+        '</p><!doctype <p onclick=x()>t',
+        '</p><!DocType x "<p onclick=x()>">t'
+      ],
+      # The HTML parser and TinyMCE read a DOCTYPE to its ">". The quote inside of it starts no value.
+      'a tag after a DOCTYPE that holds a quote' => [
+        %(</p><!DOCTYPE <p title="><p title=a#{no_break_space}onclick=x()>t</p>">),
+        %(</p><!DOCTYPE <p title='><p title="x"id=" onclick=x() >">t</p>'>),
+        %(</p><!DOCTYPE <p title="><a href=/safe title=a#{no_break_space}data-mce-href=javascript:alert(1)>l</a>">)
+      ]
+    }.each do |description, values|
+      values.each do |value|
+        it "refuses #{description}: #{value}" do
+          expect(unsafe?(value)).to be true
+        end
+      end
+    end
+
+    [
+      '<p title="x"id="y">t</p>',
+      %(<p title = "a > b" id = 'c'>t</p>),
+      %(<p\n  title="a > b"\n  id="c"\n>t</p>),
+      '<p>a<br/>b<br />c</p><hr/>',
+      '<p><img src="/x.png" alt="a > b" /></p>',
+      '<!DOCTYPE html><p>t</p>',
+      '</p><!DOCTYPE <p title="><p title="a b">t</p>'
+    ].each do |value|
+      it "accepts #{value.inspect}" do
+        expect(unsafe?(value)).to be false
+      end
+    end
+  end
+
+  # TinyMCE reads all ASCII letters and digits after "&#" as one numeric character reference, and
+  # takes the number at their start. The HTML parser ends the reference after the number. So TinyMCE
+  # reads "&#106q;" as "j", and the HTML parser reads "jq;".
+  describe '.unsafe_html? with a numeric character reference that TinyMCE reads in another way' do
+    [
+      '<p><a href="&#106q;avascript:alert(1)">l</a></p>',
+      '<p><a href="&#x6aq;avascript:alert(1)">l</a></p>',
+      '<p><a href="java&#9q;script:alert(1)">l</a></p>',
+      '<p><img src="&#106q;avascript:alert(1)" alt="a"></p>',
+      '<p><a href="&#109q;s-msdt:x">l</a></p>',
+      "<p><a href='&#106q;avascript:alert(1)'>l</a></p>",
+      '<p><a href=&#106q;avascript:alert(1)>l</a></p>',
+      '<p title="a&#q;b">t</p>',
+      '<p title="a&#xq;b">t</p>',
+      '<p title="it&#8217s">t</p>'
+    ].each do |value|
+      it "refuses #{value}" do
+        expect(unsafe?(value)).to be true
+      end
+    end
+
+    # The HTML parser drops the second href attribute, so the parse does not hold its value.
+    it 'refuses such a reference in an attribute that the parser drops' do
+      expect(unsafe?('<p><a href="/safe" href="&#106q;avascript:alert(1)">l</a></p>')).to be true
+    end
+
+    # The HTML parser reads U+FFFD for such a number. TinyMCE reads U+0000, a lone surrogate, or two
+    # characters that the number does not name. It reads "&#10659840;" as "j" and a lone surrogate.
+    context 'with a number that is no character: 0, a surrogate, or a number above U+10FFFF' do
+      [
+        '<p title="a&#0;b">t</p>',
+        '<p title="a&#x0000;b">t</p>',
+        '<p title="a&#xD800;b">t</p>',
+        '<p title="a&#57343;b">t</p>',
+        '<p title="a&#1114112;b">t</p>',
+        '<p title="a&#x110000;b">t</p>',
+        '<p title="&lt;&#10659840; onmouseover=alert(1)&gt;">t</p>'
+      ].each do |value|
+        it "refuses #{value}" do
+          expect(unsafe?(value)).to be true
+        end
+      end
+
+      it 'refuses a number of 400 digits' do
+        expect(unsafe?(%(<p title="a&##{'9' * 400};b">t</p>))).to be true
+      end
+    end
+
+    # The last value holds such references in the text of an element. A text editor writes each
+    # "<" of a text as a reference, so that text can hold no tag.
+    [
+      '<p><a href="/page?a=1&#38;b=2" title="&#106;&#x6a;&#X6A;">l</a></p>',
+      '<p title="&#106;&#x6a; a&#106 b">t</p>',
+      '<p title="a&#106 b&#106">t</p>',
+      '<p title="Tom &amp; Jerry &#; &# 1">t</p>',
+      '<p title="&#0106;&#55295;&#57344;&#128512;&#1114111;&#x10FFFF;">t</p>',
+      '<p>it&#8217s a&#106q;b &#0; &#1114112;</p>'
+    ].each do |value|
+      it "accepts #{value}" do
+        expect(unsafe?(value)).to be false
+      end
+    end
+  end
+
+  # The HTML standard has names that need no ";", such as "lt". In an attribute value, the HTML
+  # parser keeps "&ltp;" as written. TinyMCE reads it as the text of an element, which is "<p;".
+  describe '.unsafe_html? with a named character reference that TinyMCE reads in another way' do
+    [
+      '<p title="&ltp; onmouseover=alert(1)&gt;">t</p>',
+      '<p title="&LTp; onmouseover=alert(1)&gt;">t</p>',
+      '<p><a data-toggle="tooltip" data-html="true" title="&ltimg; src=x onerror=alert(1)&gt;">l</a></p>',
+      '<p data-content="&ltb; onmouseover=alert(1)&gt;">t</p>',
+      "<p title='&ltp; onmouseover=alert(1)&gt;'>t</p>",
+      '<p title=&ltp;onmouseover=alert(1)&gt;>t</p>',
+      '<p><a href="http://a.test/&quott;">l</a></p>',
+      '<p title="&notit; a">t</p>',
+      '<p title="&lt1; a">t</p>',
+      '<p title="&ltccx; a">t</p>'
+    ].each do |value|
+      it "refuses #{value}" do
+        expect(unsafe?(value)).to be true
+      end
+    end
+
+    # The HTML parser drops the second title attribute, so the parse does not hold its value.
+    it 'refuses such a reference in an attribute that the parser drops' do
+      expect(unsafe?('<p title="a" title="&ltp; b">t</p>')).to be true
+    end
+
+    # The second value holds references that start with such a name and are longer. The fourth value
+    # holds such names with no ";" after their letters and digits. The last value holds such
+    # references in the text of an element.
+    [
+      '<p title="&lt; &amp; &quot; &gt; &nbsp; caf&eacute;">t</p>',
+      '<p title="&notin; &ltimes; &parallel; &centerdot;">t</p>',
+      '<p title="&foo; &x1;">t</p>',
+      '<p><a href="/p?a=1&copy=2&reg;=3&notit=4" title="a &lt b &ltp c">l</a></p>',
+      '<p>&ltp; onmouseover=alert(1)&gt; &notit;</p>'
+    ].each do |value|
+      it "accepts #{value}" do
+        expect(unsafe?(value)).to be false
+      end
+    end
+
+    # The scan holds the names in two lists. These examples check each name against the HTML parser.
+    context 'with each name of the two lists' do
+      let(:short_names) { described_class.const_get(:REFERENCE_NAMES_WITH_NO_SEMICOLON) }
+      let(:longer_names) { described_class.const_get(:LONGER_REFERENCE_NAMES) }
+
+      before { skip 'This Nokogiri has no HTML5 parser' unless defined?(Nokogiri::HTML5) }
+
+      # The value that the HTML parser reads in an attribute, and the text that it reads in an element.
+      def reads(reference)
+        node = Nokogiri::HTML5.fragment(%(<i title="#{reference}">#{reference}</i>)).at('i')
+        [node['title'], node.text]
+      end
+
+      it 'holds the 106 names that the HTML standard reads with no ";"' do
+        expect(short_names.uniq.size).to eq(106)
+      end
+
+      it 'holds only names that the HTML parser reads in another way in an attribute value' do
+        same = short_names.select do |name|
+          in_attribute, in_text = reads("&#{name}q9;")
+          in_attribute == in_text
+        end
+
+        expect(same).to be_empty
+      end
+
+      it 'refuses each name before a letter, a digit and ";"' do
+        admitted = short_names.reject { |name| unsafe?(%(<p title="&#{name}q9;">t</p>)) }
+
+        expect(admitted).to be_empty
+      end
+
+      it 'holds only longer references that the HTML parser reads in an attribute value' do
+        as_written = longer_names.select { |name| reads("&#{name};").first == "&#{name};" }
+
+        expect(as_written).to be_empty
+      end
+
+      it 'accepts each longer reference' do
+        refused = longer_names.select { |name| unsafe?(%(<p title="&#{name};">t</p>)) }
+
+        expect(refused).to be_empty
+      end
+    end
+  end
+
+  # TinyMCE removes each U+FEFF from the markup at a save in a text editor. So the stored value of
+  # an attribute is another value than the one that the scan read.
+  describe '.unsafe_html? with U+FEFF in an attribute value' do
+    feff = 0xFEFF.chr(Encoding::UTF_8)
+
+    [
+      %(<p><a data-toggle="tooltip" data-html="true" title="<#{feff}img src=x onerror=alert(1)>">l</a></p>),
+      '<p><a title="&lt;&#65279;img src=x onerror=alert(1)&gt;">l</a></p>',
+      '<p><a href="java&#xFEFF;script:alert(1)">l</a></p>',
+      %(<p><a href="ms-#{feff}msdt:x">l</a></p>),
+      "<p><img src='java&#65279;script:alert(1)' alt='a'></p>",
+      '<p title=a&#65279;b>t</p>',
+      %(<p title="a#{feff}b">t</p>)
+    ].each do |value|
+      it "refuses #{value.dump}" do
+        expect(unsafe?(value)).to be true
+      end
+    end
+
+    it 'refuses U+FEFF in a tag name or an attribute name, as other markup outside the allowlist' do
+      expect(unsafe?("<p#{feff}>t</p>")).to be true
+      expect(unsafe?(%(<p ti#{feff}tle="a">t</p>))).to be true
+    end
+
+    # A text editor writes each "<" of a text as a reference, so that text can hold no tag.
+    it 'accepts U+FEFF in the text of an element' do
+      expect(unsafe?("<p>a#{feff}b &lt;#{feff}script&gt; &#65279;</p>")).to be false
+    end
+
+    it 'accepts a reference to another character in an attribute value' do
+      expect(unsafe?('<p title="a&#65278;b&#8203;c">t</p>')).to be false
+    end
+  end
+
+  # TinyMCE writes a style value again at a save in a text editor, and decodes a CSS hex escape.
+  # The scan reads the value as a CSS parser does. The design keeps this difference.
+  describe '.unsafe_html? with a style value that TinyMCE writes in another way' do
+    # Loofah keeps a CSS escape as written from 2.25.3. An earlier Loofah decodes the escape, and the
+    # scan then refuses the value.
+    it 'accepts a CSS hex escape that TinyMCE decodes (intended)' do
+      skip 'This Loofah decodes a CSS escape' if Gem::Version.new(Loofah::VERSION) < Gem::Version.new('2.25.3')
+
+      expect(unsafe?('<p style="font-family: a\3b position\3a fixed">t</p>')).to be false
+    end
+  end
+
   describe '.unsafe_html? with mis-encoded input (M9)' do
     it 'returns a verdict instead of raising on invalid UTF-8' do
       value = (+"abc\xFF<p>ok</p>").force_encoding('UTF-8')
