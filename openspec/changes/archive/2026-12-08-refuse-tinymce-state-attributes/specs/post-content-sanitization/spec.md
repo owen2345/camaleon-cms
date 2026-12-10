@@ -238,6 +238,45 @@ is no character. The gate SHALL read the source text for this rule.
 - **WHEN** a contributor saves `<p>it&#8217s</p>`
 - **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
 
+### Requirement: A named character reference that TinyMCE reads in another way is refused
+
+The HTML standard has names that need no `;`, such as `lt`. In an attribute value, the HTML parser
+keeps `&ltp;` as written, and TinyMCE reads `<p;`. The gate SHALL refuse an attribute value with
+`&`, such a name, more letters or digits, and `;`. The gate SHALL NOT refuse a named reference of
+the standard for this reason, such as `&notin;`. The gate SHALL read the source text for this
+rule.
+
+#### Scenario: A reference that TinyMCE reads as a tag-open is refused
+
+- **GIVEN** the gate refuses the value `&lt;p; onmouseover=alert(1)&gt;` in a `title` attribute
+- **WHEN** a contributor saves `<p title="&ltp; onmouseover=alert(1)&gt;">text</p>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: A reference that TinyMCE reads as another character is refused
+
+- **WHEN** a contributor saves `<p title="&notit; a">text</p>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: Such a named reference in an attribute that the parser drops is refused
+
+- **WHEN** a contributor saves `<p title="a" title="&ltp; b">text</p>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: A longer reference of the standard still saves
+
+- **WHEN** a contributor saves `<p title="&notin; &ltimes;">text</p>`
+- **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
+
+#### Scenario: A name with no `;` after its letters and digits still saves
+
+- **WHEN** a contributor saves `<a href="/p?a=1&copy=2" title="a &lt b">link</a>`
+- **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
+
+#### Scenario: Such a named reference in the text of an element still saves
+
+- **WHEN** a contributor saves `<p>&ltp; text</p>`
+- **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
+
 ### Requirement: An attribute value with U+FEFF is refused
 
 TinyMCE removes each U+FEFF character from the markup at a save in a text editor. So the editor

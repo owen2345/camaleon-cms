@@ -17,8 +17,8 @@ So a role without the unfiltered-content permission could store such attributes.
 administrator opened that content in a text editor and saved it, the editor stored a script, an
 event handler or a `javascript:` link. The page then showed it.
 
-TinyMCE also reads some markup in another way than the HTML parser does (`design.md` D4 to D7, D11
-and D12).
+TinyMCE also reads some markup in another way than the HTML parser does (`design.md` D4 to D7 and
+D11 to D13).
 Examples are a name with a dot, an attribute value with no quotes, and a tag that the content ends
 inside of. TinyMCE also ends some tags at another place, or reads them as text. So TinyMCE can read
 an attribute or a value that the scan did not see.
@@ -37,6 +37,8 @@ an attribute or a value that the scan did not see.
   another way (`design.md` D11).
 - The scan refuses an attribute value that holds U+FEFF, which TinyMCE removes at a save
   (`design.md` D12).
+- The scan refuses an attribute value with a named character reference that TinyMCE reads in
+  another way (`design.md` D13).
 - The text editors keep the first of two attributes with one name, as the HTML parser does
   (`design.md` D8).
 - The text editors remove no URL value. Their `setup` turns off the URL filter of TinyMCE
@@ -56,8 +58,8 @@ an attribute or a value that the scan did not see.
 - `post-content-sanitization`: the post allowlist admits no `data-mce-` attribute and no name with a
   dot. The gate refuses a value with no quotes that TinyMCE splits, and each tag that a value ends
   inside of. It also refuses a tag that TinyMCE ends at another place or reads as text. It also
-  refuses a numeric character reference that TinyMCE reads in another way, and U+FEFF in an
-  attribute value.
+  refuses a numeric or a named character reference that TinyMCE reads in another way, and U+FEFF
+  in an attribute value.
 - `text-editor-paste-filter`: a paste keeps the first of two attributes with one name.
 
 ## Impact

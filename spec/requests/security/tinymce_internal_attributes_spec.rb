@@ -20,6 +20,8 @@
 # and takes the number at their start. So it reads "&#106q;avascript:" as "javascript:".
 # TinyMCE also removes each U+FEFF from the markup at a save. So it stores "java", U+FEFF and
 # "script:" as "javascript:".
+# TinyMCE also reads "&ltimg;" in an attribute value as the text of an element, which starts with
+# "<img". The HTML parser keeps "&ltimg;" in an attribute value as written.
 RSpec.describe 'Security: TinyMCE internal attributes in stored content', type: :request do
   include_context 'with the post editor'
 
@@ -58,7 +60,9 @@ RSpec.describe 'Security: TinyMCE internal attributes in stored content', type: 
     'a U+FEFF character that the editor removes from a script scheme' =>
       '<p><a href="java&#65279;script:alert(1)">link</a></p>',
     'a U+FEFF character that the editor removes after a "<" in an attribute value' =>
-      '<p><a title="&lt;&#65279;img src=x onerror=alert(1)&gt;">link</a></p>'
+      '<p><a title="&lt;&#65279;img src=x onerror=alert(1)&gt;">link</a></p>',
+    'a named character reference that the editor reads as a "<" in an attribute value' =>
+      '<p><a title="&ltimg; src=x onerror=alert(1)&gt;">link</a></p>'
   }
 
   context 'with an editor without post_content_unfiltered_html' do

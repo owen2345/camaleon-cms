@@ -114,6 +114,11 @@ The pieces that implement the rule:
   TinyMCE also makes other characters from a number that is no character, such as a number above
   U+10FFFF. `UnsafeMarkup` reads the source text, and refuses an attribute value with such a
   reference.
+- **A named character reference that TinyMCE reads in another way is refused.** The HTML standard
+  has names that need no `;`, such as `lt`. The HTML parser keeps `&ltp;` in an attribute value as
+  written, and TinyMCE reads it as `<p;`. So TinyMCE stored `title="&ltp; onmouseover=x()&gt;"` as
+  a value with a tag-open. `UnsafeMarkup` reads the source text, and refuses an attribute value
+  with such a name before more letters or digits and `;`.
 - **U+FEFF in an attribute value is refused.** TinyMCE removes each U+FEFF from the markup at a
   save in a text editor. So it stored `java&#65279;script:` as `javascript:`, and a value with
   U+FEFF after a `<` as a value with a tag-open. `UnsafeMarkup` refuses an attribute value that

@@ -248,6 +248,92 @@ RSpec.describe CamaleonCms::UnsafeMarkup do
     end
   end
 
+  # The HTML standard has names that need no ";", such as "lt". In an attribute value, the HTML
+  # parser keeps "&ltp;" as written. TinyMCE reads it as the text of an element, which is "<p;".
+  describe '.unsafe_html? with a named character reference that TinyMCE reads in another way' do
+    [
+      '<p title="&ltp; onmouseover=alert(1)&gt;">t</p>',
+      '<p title="&LTp; onmouseover=alert(1)&gt;">t</p>',
+      '<p><a data-toggle="tooltip" data-html="true" title="&ltimg; src=x onerror=alert(1)&gt;">l</a></p>',
+      '<p data-content="&ltb; onmouseover=alert(1)&gt;">t</p>',
+      "<p title='&ltp; onmouseover=alert(1)&gt;'>t</p>",
+      '<p title=&ltp;onmouseover=alert(1)&gt;>t</p>',
+      '<p><a href="http://a.test/&quott;">l</a></p>',
+      '<p title="&notit; a">t</p>',
+      '<p title="&lt1; a">t</p>',
+      '<p title="&ltccx; a">t</p>'
+    ].each do |value|
+      it "refuses #{value}" do
+        expect(unsafe?(value)).to be true
+      end
+    end
+
+    # The HTML parser drops the second title attribute, so the parse does not hold its value.
+    it 'refuses such a reference in an attribute that the parser drops' do
+      expect(unsafe?('<p title="a" title="&ltp; b">t</p>')).to be true
+    end
+
+    # The second value holds references that start with such a name and are longer. The fourth value
+    # holds such names with no ";" after their letters and digits. The last value holds such
+    # references in the text of an element.
+    [
+      '<p title="&lt; &amp; &quot; &gt; &nbsp; caf&eacute;">t</p>',
+      '<p title="&notin; &ltimes; &parallel; &centerdot;">t</p>',
+      '<p title="&foo; &x1;">t</p>',
+      '<p><a href="/p?a=1&copy=2&reg;=3&notit=4" title="a &lt b &ltp c">l</a></p>',
+      '<p>&ltp; onmouseover=alert(1)&gt; &notit;</p>'
+    ].each do |value|
+      it "accepts #{value}" do
+        expect(unsafe?(value)).to be false
+      end
+    end
+
+    # The scan holds the names in two lists. These examples check each name against the HTML parser.
+    context 'with each name of the two lists' do
+      let(:short_names) { described_class.const_get(:REFERENCE_NAMES_WITH_NO_SEMICOLON) }
+      let(:longer_names) { described_class.const_get(:LONGER_REFERENCE_NAMES) }
+
+      before { skip 'This Nokogiri has no HTML5 parser' unless defined?(Nokogiri::HTML5) }
+
+      # The value that the HTML parser reads in an attribute, and the text that it reads in an element.
+      def reads(reference)
+        node = Nokogiri::HTML5.fragment(%(<i title="#{reference}">#{reference}</i>)).at('i')
+        [node['title'], node.text]
+      end
+
+      it 'holds the 106 names that the HTML standard reads with no ";"' do
+        expect(short_names.uniq.size).to eq(106)
+      end
+
+      it 'holds only names that the HTML parser reads in another way in an attribute value' do
+        same = short_names.select do |name|
+          in_attribute, in_text = reads("&#{name}q9;")
+          in_attribute == in_text
+        end
+
+        expect(same).to be_empty
+      end
+
+      it 'refuses each name before a letter, a digit and ";"' do
+        admitted = short_names.reject { |name| unsafe?(%(<p title="&#{name}q9;">t</p>)) }
+
+        expect(admitted).to be_empty
+      end
+
+      it 'holds only longer references that the HTML parser reads in an attribute value' do
+        as_written = longer_names.select { |name| reads("&#{name};").first == "&#{name};" }
+
+        expect(as_written).to be_empty
+      end
+
+      it 'accepts each longer reference' do
+        refused = longer_names.select { |name| unsafe?(%(<p title="&#{name};">t</p>)) }
+
+        expect(refused).to be_empty
+      end
+    end
+  end
+
   # TinyMCE removes each U+FEFF from the markup at a save in a text editor. So the stored value of
   # an attribute is another value than the one that the scan read.
   describe '.unsafe_html? with U+FEFF in an attribute value' do

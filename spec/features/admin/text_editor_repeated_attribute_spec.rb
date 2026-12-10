@@ -226,6 +226,13 @@ RSpec.describe 'Two attributes with one name in the text editor of a post', :js 
       .to eq('<p><a href="javascript:void(0)">l</a></p>')
   end
 
+  # The HTML standard has names that need no ";", such as "lt". The HTML parser keeps "&ltp;" in
+  # an attribute value as written. TinyMCE reads it as the text of an element. The save scan
+  # refuses such a reference in an attribute value of a role that it does not trust.
+  it 'reads "&ltp;" in an attribute value as "<p;" (a limit of TinyMCE)' do
+    expect(round_trip('<p title="&ltp; a">t</p>')).to eq('<p title="&lt;p; a">t</p>')
+  end
+
   # The settings of the page win. TinyMCE then removes a value that it reads as a script URL, and
   # a later attribute takes its place.
   it 'removes such a value when the page gives allow_script_urls: false (intended)' do

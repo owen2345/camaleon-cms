@@ -312,6 +312,41 @@ text is refused. That rule admits a plain value with U+FEFF, and it needs a seco
 can refuse U+FEFF at each place, which also refuses a text with a byte order mark. The third
 option is a record of the limit.
 
-The rules of D11 and D12 close the differences that are known today. A search gave random
+### D13: Refuse a named character reference that TinyMCE reads in another way
+
+TinyMCE reads a named character reference with the expression `&([a-z0-9]+);`, in any case. When
+its own lists do not hold the text, the browser reads it for TinyMCE as the text of an element.
+The HTML parser reads a reference in an attribute value in another way than in such a text.
+
+The HTML standard has 106 names that need no `;`, such as `lt`, `amp` and `not`. In the text of an
+element, the HTML parser reads such a name also before a letter or a digit. In an attribute value,
+it then keeps the text as written. So TinyMCE reads `&ltp;` in an attribute value as `<p;`, and
+the HTML parser reads `&ltp;`.
+
+So the scan admitted `title="&ltp; onmouseover=alert(1)&gt;"`, which holds no `<` for the HTML
+parser. A save by an administrator in a text editor then stored that value with the tag-open
+`<p`, which the scan refuses (D12). The editor also stored `href="http://a.test/&quott;"` with a
+quote, which the scan refuses in a URL value. The gap was there before this change.
+
+The check of D5 now also refuses a start tag with a value that holds `&`, such a name, more
+letters or digits, and `;`. The standard has 40 references that start with such a name and are
+longer, such as `&notin;` and `&ltimes;`. The HTML parser and TinyMCE read each of them in the
+same way, so they still save. The code holds both lists of names, and an example checks each name
+against the HTML parser.
+
+The rule reads only attribute values, as D11. In the text of an element, TinyMCE reads such a
+reference as the HTML parser does. A name with no `;` after its letters and digits also saves, as
+in `&lt b` or `?a=1&copy=2`. The HTML parser reads `&lt` before a space as `<`, and TinyMCE keeps
+the text. The editor then stores `&amp;lt`, so the page shows `&lt` in the place of `<`. That
+change makes no tag and no script, so the scan does not refuse such a value.
+
+Four options lost. The scan can ask the HTML parser for both reads of each reference. That rule
+costs a parse, and the fallback parser of an old Loofah reads such a reference in the same way in
+both places. The scan can refuse each text of the form `&name;` that is no reference of the
+standard, which also refuses `&foo;`. The scan can refuse only the names `lt` and `LT`, and the
+editor then still stores another value for each other name. The fourth option is a record of the
+limit.
+
+The rules of D11 to D13 close the differences that are known today. A search gave random
 attribute values that the scan admits to the editor. The scan refused no value that the editor
 then returned. The planned warning of D9 will also cover a difference that nobody found yet.

@@ -19,6 +19,8 @@
   D11 says. Verify: the new examples of `spec/lib/camaleon_cms/unsafe_markup_spec.rb` pass
 - [x] 1.8 Refuse U+FEFF in an attribute value, as `design.md` D12 says. Verify: the new examples
   of `spec/lib/camaleon_cms/unsafe_markup_spec.rb` pass
+- [x] 1.9 Refuse a named character reference that TinyMCE reads in another way, as `design.md`
+  D13 says. Verify: the new examples of `spec/lib/camaleon_cms/unsafe_markup_spec.rb` pass
 
 ## 2. Archive
 

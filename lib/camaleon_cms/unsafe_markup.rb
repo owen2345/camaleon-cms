@@ -22,7 +22,7 @@ module CamaleonCms
   # reads each translation of the value, which is the text that the page shows. One more guard reads
   # each tag of the source text as the HTML parser does. It refuses an attribute value with no quotes
   # that TinyMCE splits into attributes, and a tag that the value ends inside of. It also refuses a
-  # tag that TinyMCE ends at another place or reads as text, and an attribute value with a numeric
+  # tag that TinyMCE ends at another place or reads as text, and an attribute value with a
   # character reference that TinyMCE reads in another way. The last guard refuses U+FEFF in an
   # attribute value, which TinyMCE removes at a save.
   module UnsafeMarkup
@@ -92,6 +92,35 @@ module CamaleonCms
     # The number of digits of the largest character number, U+10FFFF, as a decimal number.
     CHARACTER_NUMBER_DIGITS = 7
     private_constant :EDITOR_LOOSE_REFERENCE, :NUMERIC_REFERENCE, :CHARACTER_NUMBER_DIGITS
+
+    # The names of the HTML standard that need no `;`. The HTML parser reads `&lt` as `<`. In the text
+    # of an element, it reads such a name also before a letter or a digit. In an attribute value, it
+    # then keeps the text as written. TinyMCE reads `&`, letters and digits, and `;` in an attribute
+    # value as the text of an element. So TinyMCE reads `&ltp;` there as `<p;`.
+    REFERENCE_NAMES_WITH_NO_SEMICOLON = %w[
+      AElig AMP Aacute Acirc Agrave Aring Atilde Auml COPY Ccedil ETH Eacute Ecirc Egrave Euml GT
+      Iacute Icirc Igrave Iuml LT Ntilde Oacute Ocirc Ograve Oslash Otilde Ouml QUOT REG THORN
+      Uacute Ucirc Ugrave Uuml Yacute aacute acirc acute aelig agrave amp aring atilde auml brvbar
+      ccedil cedil cent copy curren deg divide eacute ecirc egrave eth euml frac12 frac14 frac34 gt
+      iacute icirc iexcl igrave iquest iuml laquo lt macr micro middot nbsp not ntilde oacute ocirc
+      ograve ordf ordm oslash otilde ouml para plusmn pound quot raquo reg sect shy sup1 sup2 sup3
+      szlig thorn times uacute ucirc ugrave uml uuml yacute yen yuml
+    ].freeze
+    # The named character references of the standard that start with such a name and are longer. The
+    # HTML parser and TinyMCE read each of them in the same way.
+    LONGER_REFERENCE_NAMES = %w[
+      centerdot copysr divideontimes gtcc gtcir gtdot gtlPar gtquest gtrapprox gtrarr gtrdot
+      gtreqless gtreqqless gtrless gtrsim ltcc ltcir ltdot lthree ltimes ltlarr ltquest ltrPar ltri
+      ltrie ltrif notin notinE notindot notinva notinvb notinvc notni notniva notnivb notnivc
+      parallel timesb timesbar timesd
+    ].freeze
+    # Finds `&`, a name that needs no `;`, more letters or digits, and `;`. It skips the longer
+    # references of the standard.
+    EDITOR_NAMED_REFERENCE = /
+      &(?!(?:#{LONGER_REFERENCE_NAMES.join('|')});)
+      (?:#{REFERENCE_NAMES_WITH_NO_SEMICOLON.join('|')})[a-zA-Z0-9]++;
+    /x
+    private_constant :REFERENCE_NAMES_WITH_NO_SEMICOLON, :LONGER_REFERENCE_NAMES, :EDITOR_NAMED_REFERENCE
 
     # U+FEFF. TinyMCE puts this character in the content as a mark of its own, and removes each one
     # from the markup at a save in a text editor.
@@ -258,8 +287,8 @@ module CamaleonCms
       # - A start tag holds an attribute value with no quotes that TinyMCE splits. The parse does not
       #   hold each value: the parser drops an attribute whose name the tag already has. TinyMCE reads
       #   an end tag with attributes as text, so only a start tag counts.
-      # - A start tag holds an attribute value with a numeric character reference that TinyMCE reads
-      #   in another way. The stored value is then another value than the one that the parse holds.
+      # - A start tag holds an attribute value with a character reference that TinyMCE reads in
+      #   another way. The stored value is then another value than the one that the parse holds.
       # - The text ends inside a tag, for example in a quoted value that does not end. The parser
       #   drops such a tag, and TinyMCE reads it. markup_dropped? does not see each such tag. An end
       #   tag can make an element with the name of the dropped tag. A white space character of
@@ -332,8 +361,8 @@ module CamaleonCms
       end
 
       # Reads one attribute value. True when a value with no quotes holds a character at which TinyMCE
-      # splits it, or when the value holds a numeric character reference that TinyMCE reads in
-      # another way.
+      # splits it, or when the value holds a character reference that TinyMCE reads in another
+      # way.
       def editor_reads_another_value?(scanner)
         quoted = scanner.scan(QUOTED_VALUE)
         return editor_reads_another_reference?(quoted) if quoted
@@ -342,14 +371,16 @@ module CamaleonCms
         value.match?(EDITOR_SPLIT_CHARACTER) || editor_reads_another_reference?(value)
       end
 
-      # True when the text holds a numeric character reference that TinyMCE reads in another way than
-      # the HTML parser.
+      # True when the text holds a character reference that TinyMCE reads in another way than the HTML
+      # parser.
       # - The letters and digits after `&#` are not only a number.
       # - The number is no character: 0, a surrogate, or a number above U+10FFFF. The HTML parser
       #   reads U+FFFD there. TinyMCE reads U+0000, a lone surrogate, or two characters that the
       #   number does not name.
+      # - A name that needs no `;` has more letters or digits and `;` after it, as in `&ltp;`. The HTML
+      #   parser keeps that text as written, and TinyMCE reads `<p;`.
       def editor_reads_another_reference?(text)
-        text.match?(EDITOR_LOOSE_REFERENCE) ||
+        text.match?(EDITOR_LOOSE_REFERENCE) || text.match?(EDITOR_NAMED_REFERENCE) ||
           text.scan(NUMERIC_REFERENCE).any? { |decimal, hexadecimal| !character_number?(decimal, hexadecimal) }
       end
 
