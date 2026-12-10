@@ -123,11 +123,12 @@ the last attribute of such an element. The wrap of `parse` thus also gives the f
 name of the markup before the parse (the decision of the user). One option lost: a record of such
 an editor as a limit.
 
-Another node filter can read these values and write them again. Examples are the placeholder
-filter of the media plugin, and the filter of TinyMCE that makes a `span` from a `strike` element.
-After such a filter, the first-attribute filter removed the attribute with the new value. So the
-`setup` puts its filter first in the list of each name. TinyMCE finds a node filter by the name of
-the node, so the output name of a schema rule gets the filter too.
+Another node filter can read an attribute of an element and write a new value to it. Examples are
+the placeholder filter of the media plugin, and the filter of TinyMCE that makes a `span` from a
+`strike` element. Such a filter reads and writes the last attribute of a name. After it, the
+first-attribute filter removed the attribute with the new value. So the `setup` puts its filter
+first in the list of each name. TinyMCE finds a node filter by the name of the node, so the output
+name of a schema rule gets the filter too.
 
 The paste plugin of TinyMCE parses a paste with a parser of its own, which the node filter and the
 wrap do not see. The serializer of the paste plugin wrote the last attribute of each name. So the
