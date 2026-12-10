@@ -88,7 +88,7 @@ It also applies to markup that `insertContent` puts at the caret.
 - **WHEN** the content is `<p style="color: red;" title="a"><a href="/safe" title="b">l</a></p>`
 - **THEN** the editor returns that content as written
 
-### Requirement: A text editor keeps each URL value as written
+### Requirement: A text editor removes no URL value
 
 This requirement applies to each TinyMCE text editor with the `setup` of
 `cama_get_tinymce_settings`. By default, TinyMCE removes a URL value with the text of a script

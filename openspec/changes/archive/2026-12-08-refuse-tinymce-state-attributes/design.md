@@ -207,7 +207,7 @@ stores the decoded CSS.
 The user plans a warning at a save by a trusted role as a change of its own. The warning tells the
 author when the stored content passed the scan and the new content does not.
 
-### D10: The text editors keep each URL value as written
+### D10: The text editors remove no URL value
 
 By default, TinyMCE removes an `href` or `src` value that it reads as a script URL. Such a value
 holds the text `javascript:`, `vbscript:` or `mhtml:` at any place, also after a percent decode.

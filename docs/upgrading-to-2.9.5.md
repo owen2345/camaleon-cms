@@ -75,7 +75,7 @@ what theme/plugin developers should know.
 | Has a role other than an administrator that stores content with a `data-mce-` attribute, such as `data-mce-src`, or with a `data-*` or `aria-*` name that holds a dot, or with an attribute value with no quotes that holds a quote or a no-break space, or with a tag that TinyMCE reads in another way than the browser, or with a character reference such as `&#106q;` or `&ltp;`, or the character U+FEFF, in an attribute value | The save of such a value is now refused, unless the role is trusted for the owner of the value, as for other markup outside the allowlist. Run the scan task ([details](#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save)) |
 | Has content with two attributes of one name on an element, such as two `style` attributes | A save in a text editor now keeps the first one, as a browser shows it. Before, it kept the second `style`, `href` or `src` ([details](#a-text-editor-keeps-the-first-of-two-attributes-with-one-name)) |
 | Has content with a character reference that needs no `;` for a browser, such as `&amp` or `&copy` before a space | A save in a text editor now keeps the value that the page shows, and stores `&amp` as `&amp;`. Before, it stored `&amp;amp`, and the page then showed `&amp` ([details](#a-text-editor-reads-a-character-reference-as-a-browser-reads-it)) |
-| Has a trusted role that saves a script URL in a text editor, or content with an `href` or `src` that holds the text `javascript:` | A save in a text editor no longer removes such a value, so a trusted role can store a script URL there. The save scan still refuses it for each other role ([details](#the-text-editors-keep-each-url-value-as-written)) |
+| Has a trusted role that saves a script URL in a text editor, or content with an `href` or `src` that holds the text `javascript:` | A save in a text editor no longer removes such a value, so a trusted role can store a script URL there. The save scan still refuses it for each other role ([details](#the-text-editors-remove-no-url-value)) |
 
 ---
 
@@ -1803,7 +1803,7 @@ before the listener of Camaleon, and gets the clipboard of the browser. The wrap
 when the editor cannot remove them. A paste that the paste plugin reads as Word content can keep a
 later attribute in some cases.
 
-### The text editors keep each URL value as written
+### The text editors remove no URL value
 
 By default, TinyMCE removes an `href` or `src` value that it reads as a script URL. Such a value
 holds the text `javascript:`, `vbscript:` or `mhtml:` at any place, or is a `data:` URL that is no

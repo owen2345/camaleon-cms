@@ -128,7 +128,7 @@ The pieces that implement the rule:
   `href` or `src`. A filter of `cama_get_tinymce_settings` removes each later attribute, so a
   save in a text editor stores the value that the scan read. A paste that the paste plugin reads
   as Word content can keep a later attribute (a known limit).
-- **A text editor keeps each URL value as written.** By default, TinyMCE removes a URL value that
+- **A text editor removes no URL value.** By default, TinyMCE removes a URL value that
   it reads as a script URL, before the first-attribute filter gets the attributes. A later `href`
   or `src` then took its place. So the `setup` of `cama_get_tinymce_settings` sets
   `allow_script_urls` to true. The first-attribute filter is thus the only guard against a later
