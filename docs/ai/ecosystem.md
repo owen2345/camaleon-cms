@@ -413,11 +413,14 @@ Changes that look free from inside this repository and are not:
   (#1386) change no surveyed consumer on its default branch. The `setup` of
   `cama_get_tinymce_settings` now wraps `clipboard.pasteHtml` of the paste plugin and
   `editor.parser.parse`. With the paste plugin, each `paste` listener that `editor.on` adds, and
-  that runs after the one of the `setup`, gets a wrapper as `clipboardData`. No surveyed
-  repository adds a `paste` listener to a text editor, reads `clipboardData`, or calls
-  `clipboard.pasteHtml`. `camaleon_editor` calls `editor.parser.parse` only for its page break,
-  and that markup has no two attributes with one name. `camaleon_editor` writes `data-mce-style`
-  and `data-mce-html` only as state of the editor, which a save does not store.
+  that runs after the one of the `setup`, gets a wrapper as `clipboardData`. A `paste` listener
+  that `editor.dom.bind` adds to the body of the editor gets the wrapper too, when it runs after
+  the listener of the `setup`. No surveyed repository adds a `paste` listener to a text editor,
+  reads `clipboardData`, or calls `clipboard.pasteHtml`.
+
+  `camaleon_editor` calls `editor.parser.parse` only for its page break, and that markup has no
+  two attributes with one name. `camaleon_editor` writes `data-mce-style` and `data-mce-html` only
+  as state of the editor, which a save does not store.
 
   TinyMCE reads some character references in another way than a browser, such as `&amp` with no
   `;`. The parse function writes such a reference again in a form that both read in the same way.
