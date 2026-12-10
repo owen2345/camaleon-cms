@@ -102,3 +102,16 @@ that a browser reads. The editor SHALL NOT change other markup. This also applie
 - **GIVEN** the paste plugin reads a paste with a parser of its own
 - **WHEN** the paste command pastes `<p title="Tom &amp Jerry">t</p>`
 - **THEN** the content holds the paragraph with the `title` value `Tom &amp;amp Jerry`
+
+### Requirement: A text editor leaves content as written when its change gives TinyMCE other tags
+
+This requirement is an exception to the requirement above, for the same editors. After the change
+of a character reference, the parser of TinyMCE can read other tags or attribute names than
+before. The editor SHALL then leave the whole content as written.
+
+#### Scenario: A change that gives TinyMCE other attribute names
+
+- **GIVEN** TinyMCE reads `&#45type` as `-`, and removes the `href` of a tag that holds the text
+  `data-mce-type`
+- **WHEN** the content is `<p title="Tom &amp Jerry"><a href="/x" title="data-mce&#45type">l</a></p>`
+- **THEN** the editor returns `<p title="Tom &amp;amp Jerry"><a href="/x" title="data-mce-">l</a></p>`

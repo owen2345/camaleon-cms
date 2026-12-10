@@ -145,6 +145,14 @@ RSpec.describe 'Character references in the text editor of a post', :js do
       .to eq(%(<p>a</p>\n<p title="Tom &amp; Jerry">t</p>\n<p>bc</p>))
   end
 
+  # TinyMCE removes the href of a tag that holds the text "data-mce-type". A browser reads that
+  # text in the second title, so the changed content gave TinyMCE a tag with no href. The whole
+  # content then stays as written, and TinyMCE reads "&#45type" as "-".
+  it 'leaves the content as written when its change gives TinyMCE other attribute names' do
+    expect(round_trip('<p title="Tom &amp Jerry"><a href="/x" title="data-mce&#45type">l</a></p>'))
+      .to eq('<p title="Tom &amp;amp Jerry"><a href="/x" title="data-mce-">l</a></p>')
+  end
+
   # TinyMCE and a browser read each of these references in the same way.
   it 'returns content with other references as written' do
     content = '<p title="caf&eacute; &amp; &lt;b&gt; &quot;q&quot;">a &amp; b&nbsp;&copy; &lt;i&gt; &rsquo;</p>'
