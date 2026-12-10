@@ -113,6 +113,24 @@ RSpec.describe 'Two attributes with one name in the text editor of a post', :js 
     expect(content).not_to include('99px')
   end
 
+  # TinyMCE makes a span from a strike or a font element in a node filter of its own, and writes
+  # the style of that span. The filter of Camaleon runs before that filter.
+  it 'keeps the strike-through and the color of an element with two style attributes' do
+    expect(round_trip('<p><strike style="color: red;" style="color: blue;">t</strike></p>'))
+      .to eq('<p><span style="color: red; text-decoration: line-through;">t</span></p>')
+    expect(round_trip('<p><font color="red" style="font-weight: bold;" style="font-style: italic;">t</font></p>'))
+      .to eq('<p><span style="font-weight: bold; color: red;">t</span></p>')
+  end
+
+  # A rule of the schema can give an element another name in the content. TinyMCE finds a node
+  # filter by that name.
+  it 'keeps the first of two style attributes of an element that a schema rule gives another name' do
+    page.execute_script("tinymce.get('post_content').schema.addValidElements('y-el/x-el[*]');")
+
+    expect(round_trip('<p><x-el style="color: red;" style="position: fixed;">t</x-el></p>'))
+      .to eq('<p><y-el style="color: red;">t</y-el></p>')
+  end
+
   # TinyMCE raises an error when the name "constructor" gets a filter. The text "<constructor" in
   # an attribute value is no tag, so the name gets no filter and the content loads.
   it 'loads content with the text of a tag name that TinyMCE gives no filter' do

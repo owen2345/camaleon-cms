@@ -120,10 +120,14 @@ record of it as a limit, and a `BeforeSetContent` filter, which writes each inse
 A schema can admit an element by a pattern, such as `valid_elements: '*[*]'`, and then does not
 hold the name of that element. The node filter got only the names of the schema, so TinyMCE stored
 the last attribute of such an element. The wrap of `parse` thus also gives the filter to each tag
-name of the markup before the parse (the decision of the user). The `setup` also wraps the
-`addNodeFilter` function of the editor parser, which first gives the filter to each name that it
-gets. A plugin filter that reads these values, such as the placeholder filter of the media plugin,
-thus runs after the filter. One option lost: a record of such an editor as a limit.
+name of the markup before the parse (the decision of the user). One option lost: a record of such
+an editor as a limit.
+
+Another node filter can read these values and write them again. Examples are the placeholder
+filter of the media plugin, and the filter of TinyMCE that makes a `span` from a `strike` element.
+After such a filter, the first-attribute filter removed the attribute with the new value. So the
+`setup` puts its filter first in the list of each name. TinyMCE finds a node filter by the name of
+the node, so the output name of a schema rule gets the filter too.
 
 The paste plugin of TinyMCE parses a paste with a parser of its own, which the node filter and the
 wrap do not see. The serializer of the paste plugin wrote the last attribute of each name. So the

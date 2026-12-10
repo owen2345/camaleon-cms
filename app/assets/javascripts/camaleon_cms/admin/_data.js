@@ -83,9 +83,9 @@ function cama_get_tinymce_settings(settings){
             //   schema can admit an element by a pattern, such as "*[*]", and then does not hold its
             //   name. So the parse function of the editor gives the filter to each tag name of the
             //   markup before the parse.
-            // - A plugin can add a node filter that reads these values, as the media plugin does. So
-            //   the addNodeFilter function of the editor parser first gives this filter to each name
-            //   that it gets.
+            // - Another node filter can read these values and write them again. The media plugin has such
+            //   a filter, and TinyMCE has one for a strike element. So this filter is the first node
+            //   filter of each name.
             // - TinyMCE parses markup that insertContent puts at the caret two times when that markup is
             //   not valid there. An example is a paragraph in a paragraph. TinyMCE marks the first parse
             //   as invalid, runs no filter on it, and writes it with the last attribute of each name.
@@ -103,23 +103,27 @@ function cama_get_tinymce_settings(settings){
                 }
             };
             editor.on('PreInit', function () {
-                var parser = editor.parser, addNodeFilter = parser.addNodeFilter, parse = parser.parse;
+                var parser = editor.parser, parse = parser.parse;
                 var filtered = Object.create(null), tagStart = /<([A-Za-z][A-Za-z0-9\-_:.]*)/g;
                 var keepFirstOfEach = function (nodes) {
                     for (var i = 0; i < nodes.length; i++) keepFirstAttributes(nodes[i]);
                 };
-                // Gives the filter to a name one time. TinyMCE raises an error when a name that each
-                // object has, such as "constructor", gets a filter.
+                // Gives the filter to a name one time, and puts it first in the list of that name.
+                // - TinyMCE raises an error when a name that each object has, such as "constructor",
+                //   gets a filter.
+                // - TinyMCE finds a node filter by the name of the node. A rule of the schema can give
+                //   an element another name, so that name gets the filter too.
                 var filterName = function (name) {
                     if (filtered[name] || name in Object.prototype) return;
                     filtered[name] = true;
-                    addNodeFilter.call(parser, name, keepFirstOfEach);
+                    parser.addNodeFilter(name, keepFirstOfEach);
+                    tinymce.each(parser.getNodeFilters(), function (list) {
+                        if (list.name === name) list.callbacks.unshift(list.callbacks.pop());
+                    });
+                    var rule = editor.schema.getElementRule(name);
+                    if (rule && rule.outputName) filterName(rule.outputName);
                 };
                 for (var name in editor.schema.elements) filterName(name);
-                parser.addNodeFilter = function (names) {
-                    tinymce.each(tinymce.explode(names), function (name) { filterName(name); });
-                    return addNodeFilter.apply(this, arguments);
-                };
                 parser.parse = function (html, args) {
                     var tag;
                     tagStart.lastIndex = 0;

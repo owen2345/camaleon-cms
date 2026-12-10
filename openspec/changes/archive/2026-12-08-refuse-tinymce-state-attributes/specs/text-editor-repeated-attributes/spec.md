@@ -47,6 +47,21 @@ It also applies to markup that `insertContent` puts at the caret.
   `width: 99px;`
 - **THEN** the editor returns the `video` element with the style `width: 10px;`
 
+#### Scenario: A strike element with two style attributes
+
+- **GIVEN** TinyMCE makes a `span` from a `strike` element in a node filter of its own, and writes
+  the style of that `span`
+- **WHEN** the content is `<p><strike style="color: red;" style="color: blue;">t</strike></p>`
+- **THEN** the editor returns
+  `<p><span style="color: red; text-decoration: line-through;">t</span></p>`
+
+#### Scenario: An element that a rule of the schema gives another name
+
+- **GIVEN** code adds the schema rule `y-el/x-el[*]` to the editor, which gives an `x-el` element
+  the name `y-el`
+- **WHEN** the content is `<p><x-el style="color: red;" style="position: fixed;">t</x-el></p>`
+- **THEN** the editor returns `<p><y-el style="color: red;">t</y-el></p>`
+
 #### Scenario: An element with no such attributes
 
 - **WHEN** the content is `<p style="color: red;" title="a"><a href="/safe" title="b">l</a></p>`
