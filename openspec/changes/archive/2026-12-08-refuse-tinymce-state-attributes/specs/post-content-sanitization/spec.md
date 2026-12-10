@@ -193,6 +193,51 @@ The gate SHALL read no tag inside of a DOCTYPE in capitals.
 - **WHEN** a contributor saves `<!DOCTYPE html><p>text</p>`
 - **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
 
+### Requirement: A numeric character reference that TinyMCE reads in another way is refused
+
+TinyMCE reads all ASCII letters and digits after `&#` as one numeric character reference, and
+takes the number at their start. So it reads `&#106q;` as `j`, and the HTML parser reads `jq;`.
+TinyMCE also reads a number that is no character in another way. The gate SHALL refuse an
+attribute value with a reference whose letters and digits are not only a number, or whose number
+is no character. The gate SHALL read the source text for this rule.
+
+#### Scenario: A reference that TinyMCE reads as the start of a script URL is refused
+
+- **WHEN** a contributor saves `<a href="&#106q;avascript:alert(1)">link</a>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: A reference with no number is refused
+
+- **WHEN** a contributor saves `<p title="a&#q;b">text</p>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: A reference to a number above U+10FFFF is refused
+
+- **GIVEN** TinyMCE reads `&#10659840;` as `j` and a lone surrogate, and the HTML parser reads
+  U+FFFD
+- **WHEN** a contributor saves `<p title="&lt;&#10659840; onmouseover=alert(1)&gt;">text</p>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: A reference to the number 0 or to a surrogate is refused
+
+- **WHEN** a contributor saves `<p title="a&#0;b">text</p>` or `<p title="a&#xD800;b">text</p>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: Such a reference in an attribute that the parser drops is refused
+
+- **WHEN** a contributor saves `<a href="/safe" href="&#106q;avascript:alert(1)">link</a>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: A reference that is only the number of a character still saves
+
+- **WHEN** a contributor saves `<p title="&#106;&#x6a; a&#106 b">text</p>`
+- **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
+
+#### Scenario: Such a reference in the text of an element still saves
+
+- **WHEN** a contributor saves `<p>it&#8217s</p>`
+- **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
+
 ### Requirement: The gate reads a style value as a CSS parser reads it
 
 The gate SHALL read a `style` value as a CSS parser reads it. TinyMCE writes each style value

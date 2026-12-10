@@ -187,12 +187,35 @@ RSpec.describe 'Two attributes with one name in the text editor of a post', :js 
       .to eq(%(<p>a</p>\n<p><a href="/safe?u=javascript%3Avoid(0)">l</a></p>\n<p>bc</p>))
   end
 
-  # The editor changes no URL value. The save scan refuses a script URL of a role that it does not
+  # The editor removes no URL value. The save scan refuses a script URL of a role that it does not
   # trust, and a trusted role can store one.
   it 'returns a link with a script URL as written' do
     content = '<p><a href="javascript:void(0)">l</a></p>'
 
     expect(round_trip(content)).to eq(content)
+  end
+
+  # TinyMCE reads all ASCII letters and digits after "&#" as one numeric character reference, and
+  # takes the number at their start. The HTML parser reads "&#106q;" as "jq;". The save scan
+  # refuses such a reference in an attribute value of a role that it does not trust.
+  it 'reads "&#106q;" in a URL value as the character "j" alone (a limit of TinyMCE)' do
+    expect(round_trip('<p><a href="&#106q;avascript:void(0)">l</a></p>'))
+      .to eq('<p><a href="javascript:void(0)">l</a></p>')
+  end
+
+  # TinyMCE makes two characters from a number above U+10FFFF, and the author of the reference
+  # chooses the first one. The HTML parser reads U+FFFD. The second character is a lone surrogate,
+  # so the example reads only the start of the content.
+  it 'reads a reference to a number above U+10FFFF as another character (a limit of TinyMCE)' do
+    start = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p title="a&#10659840;b">t</p>');
+        return editor.getContent().slice(0, 12);
+      })()
+    JS
+
+    expect(start).to eq('<p title="aj')
   end
 
   # The settings of the page win. TinyMCE then removes a value that it reads as a script URL, and

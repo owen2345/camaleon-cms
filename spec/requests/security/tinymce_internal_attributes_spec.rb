@@ -16,6 +16,8 @@
 # drops.
 # TinyMCE and the HTML parser read a DOCTYPE in capitals to its ">". The scan read a tag inside of
 # it, and a quote in that tag hid the tags after the DOCTYPE from the scan.
+# TinyMCE also reads all ASCII letters and digits after "&#" as one numeric character reference,
+# and takes the number at their start. So it reads "&#106q;avascript:" as "javascript:".
 RSpec.describe 'Security: TinyMCE internal attributes in stored content', type: :request do
   include_context 'with the post editor'
 
@@ -46,7 +48,11 @@ RSpec.describe 'Security: TinyMCE internal attributes in stored content', type: 
     'an end tag with attributes that holds a tag' => '</p <p onclick=x()>>',
     'a DOCTYPE not in capitals that holds a tag' => '</p><!doctype <p onclick=x()>text',
     'a value that the editor splits, after a DOCTYPE that holds a quote' =>
-      %(</p><!DOCTYPE <p title="><p title=a#{0xA0.chr(Encoding::UTF_8)}onclick=x()>text</p>">)
+      %(</p><!DOCTYPE <p title="><p title=a#{0xA0.chr(Encoding::UTF_8)}onclick=x()>text</p>">),
+    'a numeric character reference that the editor reads as the start of a script URL' =>
+      '<p><a href="&#106q;avascript:alert(1)">link</a></p>',
+    'a numeric character reference that the editor reads as the start of a refused scheme' =>
+      '<p><a href="&#109q;s-msdt:x">link</a></p>'
   }
 
   context 'with an editor without post_content_unfiltered_html' do

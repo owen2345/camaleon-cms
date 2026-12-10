@@ -184,6 +184,70 @@ RSpec.describe CamaleonCms::UnsafeMarkup do
     end
   end
 
+  # TinyMCE reads all ASCII letters and digits after "&#" as one numeric character reference, and
+  # takes the number at their start. The HTML parser ends the reference after the number. So TinyMCE
+  # reads "&#106q;" as "j", and the HTML parser reads "jq;".
+  describe '.unsafe_html? with a numeric character reference that TinyMCE reads in another way' do
+    [
+      '<p><a href="&#106q;avascript:alert(1)">l</a></p>',
+      '<p><a href="&#x6aq;avascript:alert(1)">l</a></p>',
+      '<p><a href="java&#9q;script:alert(1)">l</a></p>',
+      '<p><img src="&#106q;avascript:alert(1)" alt="a"></p>',
+      '<p><a href="&#109q;s-msdt:x">l</a></p>',
+      "<p><a href='&#106q;avascript:alert(1)'>l</a></p>",
+      '<p><a href=&#106q;avascript:alert(1)>l</a></p>',
+      '<p title="a&#q;b">t</p>',
+      '<p title="a&#xq;b">t</p>',
+      '<p title="it&#8217s">t</p>'
+    ].each do |value|
+      it "refuses #{value}" do
+        expect(unsafe?(value)).to be true
+      end
+    end
+
+    # The HTML parser drops the second href attribute, so the parse does not hold its value.
+    it 'refuses such a reference in an attribute that the parser drops' do
+      expect(unsafe?('<p><a href="/safe" href="&#106q;avascript:alert(1)">l</a></p>')).to be true
+    end
+
+    # The HTML parser reads U+FFFD for such a number. TinyMCE reads U+0000, a lone surrogate, or two
+    # characters that the number does not name. It reads "&#10659840;" as "j" and a lone surrogate.
+    context 'with a number that is no character: 0, a surrogate, or a number above U+10FFFF' do
+      [
+        '<p title="a&#0;b">t</p>',
+        '<p title="a&#x0000;b">t</p>',
+        '<p title="a&#xD800;b">t</p>',
+        '<p title="a&#57343;b">t</p>',
+        '<p title="a&#1114112;b">t</p>',
+        '<p title="a&#x110000;b">t</p>',
+        '<p title="&lt;&#10659840; onmouseover=alert(1)&gt;">t</p>'
+      ].each do |value|
+        it "refuses #{value}" do
+          expect(unsafe?(value)).to be true
+        end
+      end
+
+      it 'refuses a number of 400 digits' do
+        expect(unsafe?(%(<p title="a&##{'9' * 400};b">t</p>))).to be true
+      end
+    end
+
+    # The last value holds such references in the text of an element. A text editor writes each
+    # "<" of a text as a reference, so that text can hold no tag.
+    [
+      '<p><a href="/page?a=1&#38;b=2" title="&#106;&#x6a;&#X6A;">l</a></p>',
+      '<p title="&#106;&#x6a; a&#106 b">t</p>',
+      '<p title="a&#106 b&#106">t</p>',
+      '<p title="Tom &amp; Jerry &#; &# 1">t</p>',
+      '<p title="&#0106;&#55295;&#57344;&#128512;&#1114111;&#x10FFFF;">t</p>',
+      '<p>it&#8217s a&#106q;b &#0; &#1114112;</p>'
+    ].each do |value|
+      it "accepts #{value}" do
+        expect(unsafe?(value)).to be false
+      end
+    end
+  end
+
   # TinyMCE writes a style value again at a save in a text editor, and decodes a CSS hex escape.
   # The scan reads the value as a CSS parser does. The design keeps this difference.
   describe '.unsafe_html? with a style value that TinyMCE writes in another way' do

@@ -94,7 +94,7 @@ This requirement applies to each TinyMCE text editor with the `setup` of
 `cama_get_tinymce_settings`. By default, TinyMCE removes a URL value with the text of a script
 scheme, such as `javascript:`, and a `data:` URL that is no image. A later attribute of that name
 then takes its place. The `setup` SHALL set `allow_script_urls` to true, unless the settings of the
-page hold that name. The editor SHALL then keep each URL value as written.
+page hold that name. The editor SHALL then remove no URL value.
 
 #### Scenario: A first href with the text of a script scheme
 
@@ -120,6 +120,13 @@ page hold that name. The editor SHALL then keep each URL value as written.
 - **GIVEN** the save scan refuses a script URL of a role that it does not trust
 - **WHEN** the content is `<p><a href="javascript:void(0)">l</a></p>`
 - **THEN** the editor returns that content as written
+
+#### Scenario: A numeric character reference that TinyMCE reads in another way (a known limit)
+
+- **GIVEN** TinyMCE reads `&#106q;` as `j`, and the save scan refuses such a reference in an
+  attribute value
+- **WHEN** the content is `<p><a href="&#106q;avascript:void(0)">l</a></p>`
+- **THEN** the editor returns `<p><a href="javascript:void(0)">l</a></p>`
 
 #### Scenario: A page that gives `allow_script_urls: false` (a known limit)
 

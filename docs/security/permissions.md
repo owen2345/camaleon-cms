@@ -108,6 +108,12 @@ The pieces that implement the rule:
   inside a value in quotes. It reads an end tag with attributes, and a DOCTYPE that is not in
   capitals, as text. Then it reads a part of the tag, or a tag inside of it, that the parse does
   not hold. `UnsafeMarkup` reads the end of each tag as TinyMCE does, and refuses such a tag.
+- **A numeric character reference that TinyMCE reads in another way is refused.** TinyMCE reads
+  all ASCII letters and digits after `&#` as one reference, and takes the number at their start.
+  So it reads `&#106q;avascript:` as `javascript:`, and the HTML parser reads `jq;avascript:`.
+  TinyMCE also makes other characters from a number that is no character, such as a number above
+  U+10FFFF. `UnsafeMarkup` reads the source text, and refuses an attribute value with such a
+  reference.
 - **A text editor keeps the first of two attributes with one name.** The HTML parser drops the
   second one, so `UnsafeMarkup` reads only the first one. TinyMCE stored the second `style`,
   `href` or `src`. A filter of `cama_get_tinymce_settings` removes each later attribute, so a

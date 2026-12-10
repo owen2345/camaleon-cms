@@ -221,7 +221,7 @@ scan did not read, such as `ms-msdt:x`. The scan refuses that value as a first `
 removed a script URL in the later value too, so the save stored no script.
 
 The `setup` of `cama_get_tinymce_settings` now sets `allow_script_urls` to true (the decision of
-the user). The parser and the serializer of the editor then keep each URL value as written. So the
+the user). The parser and the serializer of the editor then remove no URL value. So the
 first-attribute filter gets each attribute, and the editor keeps the first one. The editor also
 keeps a single value with that text, which TinyMCE removed before. This follows the remedy rule:
 the scan refuses a script URL of a role that it does not trust. The editor does not change the
@@ -250,3 +250,38 @@ scheme. That rule keeps a guard for a later script URL, and it copies the URL ru
 Camaleon. The `setup` can remove the later attributes in the text of the markup before the parse,
 and TinyMCE then still removes the first value. The scan can refuse a URL value that TinyMCE
 removes. The fourth option is a record of the limit.
+
+### D11: Refuse a numeric character reference that TinyMCE reads in another way
+
+TinyMCE reads a numeric character reference with the expression `&#([a-z0-9]+);?`, in any case. It
+takes the number at the start of these letters and digits. The HTML parser ends the reference
+after the number. So TinyMCE reads `&#106q;` as `j`, and the HTML parser reads `jq;`. With no
+number, as in `&#q;`, TinyMCE reads U+0000, and the HTML parser reads the text as written.
+
+TinyMCE also reads a number that is no character in another way. The HTML parser reads U+FFFD for
+0, for a surrogate and for a number above U+10FFFF. TinyMCE reads U+0000 for 0, and a lone
+surrogate for a surrogate. From a number above U+10FFFF it makes two characters, and the author of
+the reference chooses the first one. It reads `&#10659840;` as `j` and a lone surrogate.
+
+So the scan admitted `<a href="&#106q;avascript:alert(1)">`, which holds no script URL for the HTML
+parser. A save by an administrator in a text editor then stored `href="javascript:alert(1)"`.
+Before D10, the URL filter of TinyMCE removed that value. That filter knows only script schemes.
+So the gap was there before D10 for another scheme that the scan refuses: the editor stored
+`&#109q;s-msdt:x` as `ms-msdt:x`. The scan also admitted
+`title="&lt;&#10659840; onmouseover=alert(1)&gt;"`, and the editor stored a `title` with the
+tag-open `<j`.
+
+The check of D5 reads each attribute value of the source text. It now also refuses a start tag
+with a value that holds such a reference. Either the letters and digits after `&#` are not only a
+decimal number, or `x` and a hexadecimal number, or the number is no character. A reference such
+as `&#106;`, or `&#106` before a space, still saves.
+
+The rule reads only attribute values. TinyMCE reads a reference in the text of an element in the
+same way, so `it&#8217s` loses its `s` there. TinyMCE writes each `<` of that text as a reference
+again, so the text cannot become a tag. So the scan does not refuse such a text.
+
+Three options lost. The `setup` can change `tinymce.html.Entities.decode`, so that TinyMCE reads a
+reference as the HTML parser does. That change is in a function of the bundled library, and it
+guards only an editor that loads the `setup`. The `setup` can also remove a URL value that TinyMCE
+reads as a script URL, which is the narrow rule of D10. That rule, and an editor without
+`allow_script_urls`, do not close the gap for another scheme or for a tag-open.

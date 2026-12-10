@@ -22,7 +22,8 @@ module CamaleonCms
   # reads each translation of the value, which is the text that the page shows. One more guard reads
   # each tag of the source text as the HTML parser does. It refuses an attribute value with no quotes
   # that TinyMCE splits into attributes, and a tag that the value ends inside of. It also refuses a
-  # tag that TinyMCE ends at another place or reads as text.
+  # tag that TinyMCE ends at another place or reads as text, and an attribute value with a numeric
+  # character reference that TinyMCE reads in another way.
   module UnsafeMarkup
     # Every gated value costs a parse, and both the number of values and their size are chosen by
     # the caller — bound the size so a pathological multi-megabyte value cannot drive a giant Loofah
@@ -79,6 +80,17 @@ module CamaleonCms
     # attributes of their own. A JavaScript engine with older Unicode data also reads U+180E as white
     # space.
     EDITOR_SPLIT_CHARACTER = /["'#{EDITOR_ONLY_WHITESPACE}]/
+
+    # TinyMCE reads all ASCII letters and digits after `&#` as one numeric character reference, and
+    # takes the number at their start. The HTML parser ends the reference after the number. So TinyMCE
+    # reads `&#106q;` as `j`, and the HTML parser reads `jq;`. The expression finds a reference whose
+    # letters and digits are not only a decimal number, or `x` and a hexadecimal number.
+    EDITOR_LOOSE_REFERENCE = /&#(?!(?:[0-9]+|[xX][0-9a-fA-F]+)(?![a-zA-Z0-9]))[a-zA-Z0-9]/
+    # A numeric character reference with its number: a decimal number, or `x` and a hexadecimal number.
+    NUMERIC_REFERENCE = /&#(?:([0-9]+)|[xX]([0-9a-fA-F]+))/
+    # The number of digits of the largest character number, U+10FFFF, as a decimal number.
+    CHARACTER_NUMBER_DIGITS = 7
+    private_constant :EDITOR_LOOSE_REFERENCE, :NUMERIC_REFERENCE, :CHARACTER_NUMBER_DIGITS
 
     # The parts of a tag, as the HTML parser reads them. An attribute name can start with `=`.
     TAG_START = %r{</?[a-zA-Z][^\t\n\f\r />]*}
@@ -239,6 +251,8 @@ module CamaleonCms
       # - A start tag holds an attribute value with no quotes that TinyMCE splits. The parse does not
       #   hold each value: the parser drops an attribute whose name the tag already has. TinyMCE reads
       #   an end tag with attributes as text, so only a start tag counts.
+      # - A start tag holds an attribute value with a numeric character reference that TinyMCE reads
+      #   in another way. The stored value is then another value than the one that the parse holds.
       # - The text ends inside a tag, for example in a quoted value that does not end. The parser
       #   drops such a tag, and TinyMCE reads it. markup_dropped? does not see each such tag. An end
       #   tag can make an element with the name of the dropped tag. A white space character of
@@ -257,7 +271,7 @@ module CamaleonCms
           start = scanner.pos - scanner.matched_size
           start_tag = !scanner.matched.start_with?('</')
           verdict = tag_verdict(scanner)
-          return true if verdict == :cut_off || (verdict == :split && start_tag)
+          return true if verdict == :cut_off || (verdict == :another_value && start_tag)
           return true unless editor_reads_tag?(string.byteslice(start, scanner.pos - start))
         end
         false
@@ -294,8 +308,8 @@ module CamaleonCms
         scanner.eos?
       end
 
-      # Reads the attributes of one tag. Gives :cut_off when the text ends inside the tag, and :split
-      # when a value with no quotes holds a character at which TinyMCE splits it.
+      # Reads the attributes of one tag. Gives :cut_off when the text ends inside the tag, and
+      # :another_value when TinyMCE reads a value in another way than the HTML parser.
       def tag_verdict(scanner)
         verdict = :plain
         loop do
@@ -304,10 +318,42 @@ module CamaleonCms
           return :cut_off if scanner.eos?
 
           scanner.skip(ATTRIBUTE_NAME)
-          next if !scanner.skip(VALUE_START) || scanner.skip(QUOTED_VALUE)
+          next unless scanner.skip(VALUE_START)
 
-          verdict = :split if scanner.scan(UNQUOTED_VALUE).match?(EDITOR_SPLIT_CHARACTER)
+          verdict = :another_value if editor_reads_another_value?(scanner)
         end
+      end
+
+      # Reads one attribute value. True when a value with no quotes holds a character at which TinyMCE
+      # splits it, or when the value holds a numeric character reference that TinyMCE reads in
+      # another way.
+      def editor_reads_another_value?(scanner)
+        quoted = scanner.scan(QUOTED_VALUE)
+        return editor_reads_another_reference?(quoted) if quoted
+
+        value = scanner.scan(UNQUOTED_VALUE)
+        value.match?(EDITOR_SPLIT_CHARACTER) || editor_reads_another_reference?(value)
+      end
+
+      # True when the text holds a numeric character reference that TinyMCE reads in another way than
+      # the HTML parser.
+      # - The letters and digits after `&#` are not only a number.
+      # - The number is no character: 0, a surrogate, or a number above U+10FFFF. The HTML parser
+      #   reads U+FFFD there. TinyMCE reads U+0000, a lone surrogate, or two characters that the
+      #   number does not name.
+      def editor_reads_another_reference?(text)
+        text.match?(EDITOR_LOOSE_REFERENCE) ||
+          text.scan(NUMERIC_REFERENCE).any? { |decimal, hexadecimal| !character_number?(decimal, hexadecimal) }
+      end
+
+      # True when the number of a reference is the number of a character. A number with more digits
+      # than U+10FFFF has is none, so the method makes no Integer from a very long number.
+      def character_number?(decimal, hexadecimal)
+        digits = (decimal || hexadecimal).sub(/\A0+/, '')
+        return false if digits.length > CHARACTER_NUMBER_DIGITS
+
+        number = decimal ? digits.to_i : digits.to_i(16)
+        number.between?(1, 0xD7FF) || number.between?(0xE000, 0x10FFFF)
       end
 
       # Prefer the HTML5 parser (browser-parity) only when it is actually available: the method
