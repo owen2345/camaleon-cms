@@ -142,6 +142,24 @@ RSpec.describe 'Character references in the text editor of a post', :js do
       .to eq(%(<p><svg><text>a#{0xFFFD.chr(Encoding::UTF_8)}b &amp; c</text></svg></p>))
   end
 
+  # A browser and TinyMCE read "&#13;" as a carriage return. TinyMCE writes that character to the
+  # document of the editor, which reads it as a line feed. The editor does not write such content
+  # again, so it runs no parser of its own for it.
+  it 'stores a line feed for "&#13;", and does not write the content again (a limit of TinyMCE)' do
+    content, parsers = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), parser = tinymce.html.SaxParser, parsers = 0;
+        tinymce.html.SaxParser = function (callbacks, schema) { parsers++; return parser(callbacks, schema); };
+        editor.setContent('<p title="a&#13;b">t</p>');
+        tinymce.html.SaxParser = parser;
+        return [editor.getContent(), parsers];
+      })()
+    JS
+
+    expect(content).to eq(%(<p title="a\nb">t</p>))
+    expect(parsers).to eq(0)
+  end
+
   # The parser of TinyMCE reads an end tag or a comment that the content ends inside of as that
   # tag or comment. The content from there on stays as written.
   it 'keeps a tag or a comment that the content ends inside of' do

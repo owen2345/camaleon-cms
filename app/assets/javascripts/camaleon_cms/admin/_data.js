@@ -347,10 +347,13 @@ function cama_get_tinymce_settings(settings){
                     .replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/\//g, '&#47;')
                     .split(noBreakSpace).join('&nbsp;');
             };
-            // What TinyMCE reads in the text. A browser writes each line end as a line feed, so the
-            // result has that form.
-            var editorRead = function (text) {
-                return tinymce.html.Entities.decode(text).replace(lineEnd, '\n');
+            // True when TinyMCE reads the text as the browser read it. TinyMCE writes each line end to
+            // the document of the editor as a character, and that document reads it as a line feed.
+            // So both readings get that form first. A carriage return that "&#13;" gives is thus no
+            // difference, and a save stores it as a line feed (a limit of TinyMCE).
+            var lineFeeds = function (text) { return text.replace(lineEnd, '\n'); };
+            var sameReading = function (read, text) {
+                return lineFeeds(read) === lineFeeds(tinymce.html.Entities.decode(text));
             };
             // The names and the tags that the parser of TinyMCE reads, without the values and the text.
             var parserShape = function (markup) {
@@ -388,7 +391,7 @@ function cama_get_tinymce_settings(settings){
                                 element.attributes.length === 1 && element.attributes[0].name === 'a') {
                                 read = element.getAttribute('a');
                             }
-                            values[source] = read === null || read === editorRead(quoted ? source.slice(1, -1) : source) ?
+                            values[source] = read === null || sameReading(read, quoted ? source.slice(1, -1) : source) ?
                                 source : '"' + writtenAgain(read) + '"';
                         }
                         return attributeName + equals + values[source];
@@ -406,7 +409,7 @@ function cama_get_tinymce_settings(settings){
                         if (!otherReference.test(part)) return part;
                         textReader.innerHTML = part.replace(/</g, '&lt;');
                         var read = textReader.textContent;
-                        return read === editorRead(part) ? part : writtenAgain(read);
+                        return sameReading(read, part) ? part : writtenAgain(read);
                     };
                     var sameText = function (text) {
                         if (!otherReference.test(text)) return text;

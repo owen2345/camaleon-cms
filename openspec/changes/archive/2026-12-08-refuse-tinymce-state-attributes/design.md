@@ -375,11 +375,16 @@ The editor thus reads `&#106q;avascript:` and `&ltp;` as a browser does, so it m
 URL and no tag from them. The rules of D11 and D13 stay. An editor of a page with its own `setup`
 has no such parse function, and the scan guards the stored content for each editor.
 
-Three limits stay. The paste plugin reads a paste with a parser of its own, so a paste keeps the
+Four limits stay. The paste plugin reads a paste with a parser of its own, so a paste keeps the
 reading of TinyMCE. A browser writes each reference of a text that it copies with its `;`, so a
 paste from a browser holds no such reference. TinyMCE reads no reference in the content of a
 raw text element, which in the editor is also a `video`, `audio` or `object` element. The
 function does not change that content. TinyMCE still removes each U+FEFF at a save (D12).
+
+The fourth limit is the carriage return of a reference such as `&#13;`. TinyMCE writes it as a
+character, and the document of the editor reads that character as a line feed. So a save stores a
+line feed in an attribute value and in a `pre` element. The function does not count this
+difference between the two readings, so it does not write such content again.
 
 Two options lost. The `setup` can change `tinymce.html.Entities.decode` (D11). That function does
 not know if its text is an attribute value or the text of an element. A browser reads a reference

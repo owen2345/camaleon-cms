@@ -1859,6 +1859,8 @@ These limits stay:
   with its `;`, so a paste from a browser holds no such reference.
 - The content of a `video`, `audio` or `object` element stays as written.
 - TinyMCE still removes each U+FEFF at a save.
+- A save stores the carriage return of a reference such as `&#13;` as a line feed, in an attribute
+  value and in a `pre` element.
 - The editor leaves the whole content as written when its change makes TinyMCE read other tags or
   attribute names.
 

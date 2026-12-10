@@ -101,6 +101,13 @@ that a browser reads. The editor SHALL NOT change other markup. This also applie
 - **WHEN** the paste command pastes `<p title="Tom &amp Jerry">t</p>`
 - **THEN** the content holds the paragraph with the `title` value `Tom &amp;amp Jerry`
 
+#### Scenario: A reference to a carriage return (a known limit)
+
+- **GIVEN** TinyMCE writes the carriage return of `&#13;` as a character, and the document of the
+  editor reads that character as a line feed
+- **WHEN** the content is `<p title="a&#13;b">t</p>`
+- **THEN** the editor returns the paragraph with a line feed in the place of the reference
+
 ### Requirement: A text editor leaves content as written when its change gives TinyMCE other tags
 
 This requirement is an exception to the requirement above, for the same editors. After the change
