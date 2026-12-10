@@ -21,6 +21,8 @@
   of `spec/lib/camaleon_cms/unsafe_markup_spec.rb` pass
 - [x] 1.9 Refuse a named character reference that TinyMCE reads in another way, as `design.md`
   D13 says. Verify: the new examples of `spec/lib/camaleon_cms/unsafe_markup_spec.rb` pass
+- [x] 1.10 Read each character reference in the text editors as a browser reads it, as
+  `design.md` D14 says. Verify: `spec/features/admin/text_editor_character_reference_spec.rb` passes
 
 ## 2. Archive
 

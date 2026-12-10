@@ -43,6 +43,7 @@ an attribute or a value that the scan did not see.
   (`design.md` D8).
 - The text editors remove no URL value. Their `setup` turns off the URL filter of TinyMCE
   (`design.md` D10).
+- The text editors read each character reference as a browser reads it (`design.md` D14).
 - This applies to each caller of the scan: post content, the summary, custom field values and the
   markup of the contact form plugin. A role that the scan trusts is not scanned, as before.
 
@@ -52,6 +53,8 @@ an attribute or a value that the scan did not see.
 
 - `text-editor-repeated-attributes`: a text editor keeps the first of two attributes with one name.
   It also removes no URL value.
+- `text-editor-character-references`: a text editor reads a character reference as a browser reads
+  it.
 
 ### Modified Capabilities
 
@@ -67,7 +70,8 @@ an attribute or a value that the scan did not see.
 - `lib/camaleon_cms/unsafe_markup.rb` and `app/assets/javascripts/camaleon_cms/admin/_data.js`.
 - Specs: `spec/requests/security/tinymce_internal_attributes_spec.rb`,
   `spec/lib/camaleon_cms/unsafe_markup_spec.rb`,
-  `spec/features/admin/text_editor_repeated_attribute_spec.rb` and new examples in
+  `spec/features/admin/text_editor_repeated_attribute_spec.rb`,
+  `spec/features/admin/text_editor_character_reference_spec.rb` and new examples in
   `spec/features/admin/text_editor_paste_handlers_spec.rb`.
 - The 2.9.5 upgrade guide, `docs/ai/ecosystem.md` and `docs/security/permissions.md` describe the
   change. The scan task `camaleon_cms:security:scan_content` lists stored values with such an

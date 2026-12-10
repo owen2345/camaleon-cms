@@ -134,6 +134,11 @@ The pieces that implement the rule:
   `allow_script_urls` to true. The first-attribute filter is thus the only guard against a later
   script URL in a text editor, which `UnsafeMarkup` does not read. An editor of a page with its
   own `setup` has no such filter, and keeps the URL filter of TinyMCE.
+- **A text editor reads a character reference as a browser reads it.** TinyMCE reads a name with
+  no `;`, and a number with letters after it, in another way than the HTML parser. The parse
+  function of the text editors of Camaleon writes such a reference again before TinyMCE reads it.
+  So a save there stores the value that `UnsafeMarkup` read. An editor of a page with its own
+  `setup` reads as TinyMCE does, so the refusals of such references stay.
 - **TinyMCE writes a style value again (a known limit).** `UnsafeMarkup` reads a `style` value as
   a CSS parser does. At a save in a text editor, TinyMCE splits the declarations and then decodes
   a CSS hex escape such as `\3b`. So a save by a trusted role there can store a declaration that

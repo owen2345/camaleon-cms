@@ -146,10 +146,12 @@ function cama_get_tinymce_settings(settings){
                 putFiltersFirst();
                 parser.parse = function (html, args) {
                     var tag;
+                    // sameReferences is below. TinyMCE then reads each character reference as a browser.
+                    html = sameReferences(html);
                     tagStart.lastIndex = 0;
                     while ((tag = tagStart.exec(html))) filterTag(tag[1].toLowerCase());
                     putFiltersFirst();
-                    var root = parse.apply(this, arguments);
+                    var root = parse.call(this, html, args);
                     if (args && args.invalid) {
                         for (var node = root; node; node = node.walk()) keepFirstAttributes(node);
                     }
@@ -168,9 +170,10 @@ function cama_get_tinymce_settings(settings){
             // - An iframe with a javascript: src then runs its script in the editor, as on a page
             //   (intended).
             // - The paste plugin parses a paste with a parser of its own, which keeps the URL filter.
-            // - TinyMCE reads some numeric character references in another way than the HTML parser,
-            //   such as "&#106q;", which it reads as "j". It also removes each U+FEFF at a save. The
-            //   save scan refuses both in an attribute value of a role that it does not trust.
+            // - TinyMCE reads some character references in another way than the HTML parser, such as
+            //   "&#106q;", which it reads as "j". sameReferences below writes such a reference again.
+            //   TinyMCE also removes each U+FEFF at a save. The save scan refuses both in an
+            //   attribute value of a role that it does not trust.
             if (!('allow_script_urls' in editor.settings)) editor.settings.allow_script_urls = true;
 
             // The paste plugin gives a paste with a mark of Word to its Word filter before the paste
@@ -310,6 +313,133 @@ function cama_get_tinymce_settings(settings){
                     return pasteHtml.call(this, keepFirstInMarkup(html), internal);
                 };
             });
+
+            // TinyMCE reads some character references in another way than a browser.
+            // - It reads a name with no ";", such as "&amp" before a space, as text.
+            // - It reads all letters and digits after "&#" as one number, so "&#8217s" loses its "s".
+            // - It reads "&ltp;" in an attribute value as "<p;".
+            // So a save stored another value than the one that the page showed. The parse function of
+            // the editor thus gives its markup to sameReferences first. sameReferences writes such a
+            // reference again in a form that TinyMCE and a browser read in the same way.
+            // - An inert document reads each attribute value and each text between two tags, as a
+            //   browser reads it. That document runs no script and loads no file.
+            // - sameReferences changes only an attribute value or a text that TinyMCE reads in another
+            //   way. It writes no other markup again.
+            // - It keeps its change only when the parser of TinyMCE reads the same tags and the same
+            //   attribute names in the changed markup.
+            // - TinyMCE reads no reference in the content of a raw text element, which is also a video
+            //   element in the editor. sameReferences does not change that content.
+            // - An editor of a page with its own setup reads a reference as TinyMCE does. So the save
+            //   scan still refuses the references that make a script URL or a tag in that way.
+            var inertDocument = document.implementation.createHTMLDocument('');
+            var valueReader = inertDocument.createElement('div'), textReader = inertDocument.createElement('textarea');
+            var referenceToken = new RegExp(markupToken.source, 'g');
+            // As the parser of TinyMCE reads the attributes of a tag. A name can have no value.
+            var valueOfTag = /([\w:\-]+)(?:(\s*=\s*)("[^"]*"|'[^']*'|[^>\s]+))?/g;
+            // Finds a "&" that starts none of these five references. TinyMCE and a browser read each
+            // of the five in the same way, so a text with no other "&" needs no check.
+            var otherReference = /&(?!(?:amp|lt|gt|quot|nbsp);)/;
+            var lineEnd = /\r\n?/g, nul = String.fromCharCode(0), noBreakSpace = String.fromCharCode(160);
+            // The value in a form that TinyMCE and a browser read in the same way. The form has no
+            // quote and no "/", so it changes no other part of a tag.
+            var writtenAgain = function (value) {
+                return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/\//g, '&#47;')
+                    .split(noBreakSpace).join('&nbsp;');
+            };
+            // What TinyMCE reads in the text. A browser writes each line end as a line feed, and
+            // U+0000 as U+FFFD, so the result has them in that form.
+            var editorRead = function (text) {
+                return tinymce.html.Entities.decode(text).replace(lineEnd, '\n').split(nul).join(String.fromCharCode(0xFFFD));
+            };
+            // The names and the tags that the parser of TinyMCE reads, without the values and the text.
+            var parserShape = function (markup) {
+                var shape = [];
+                new tinymce.html.SaxParser({
+                    validate: false, allow_script_urls: true, allow_conditional_comments: true,
+                    comment: function (text) { shape.push('comment', text); },
+                    cdata: function (text) { shape.push('cdata', text); },
+                    text: function (text, raw) { shape.push(raw ? 'raw' + text : 'text'); },
+                    pi: function (name, text) { shape.push('pi', name, text); },
+                    doctype: function (text) { shape.push('doctype', text); },
+                    end: function (name) { shape.push('end', name); },
+                    start: function (name, attrs, empty) {
+                        shape.push('start', name, empty ? '1' : '0');
+                        for (var i = 0; i < attrs.length; i++) shape.push(attrs[i].name);
+                    }
+                }, editor.schema).parse(markup);
+                return shape.join(nul);
+            };
+            var sameReferences = function (markup) {
+                if (typeof markup !== 'string' || markup.indexOf('&') < 0) return markup;
+                try {
+                    var rawText = editor.schema.getSpecialElements();
+                    var values = Object.create(null), texts = Object.create(null);
+                    // An attribute value that TinyMCE reads in another way gets double quotes and the
+                    // value that a browser reads.
+                    var sameValue = function (pair, attributeName, equals, source) {
+                        if (!source || !otherReference.test(source)) return pair;
+                        if (!(source in values)) {
+                            var quote = source.charAt(0);
+                            var quoted = source.length > 1 && (quote === '"' || quote === "'") && source.slice(-1) === quote;
+                            valueReader.innerHTML = '<i a=' + source + '>';
+                            var element = valueReader.firstChild, read = null;
+                            if (element && valueReader.childNodes.length === 1 && element.nodeName === 'I' &&
+                                element.attributes.length === 1 && element.attributes[0].name === 'a') {
+                                read = element.getAttribute('a');
+                            }
+                            values[source] = read === null || read === editorRead(quoted ? source.slice(1, -1) : source) ?
+                                source : '"' + writtenAgain(read) + '"';
+                        }
+                        return attributeName + equals + values[source];
+                    };
+                    // A text that TinyMCE reads in another way becomes the text that a browser reads.
+                    // TinyMCE reads each "<" of such a text as a character, so the textarea gets it as
+                    // a reference and reads no tag.
+                    var sameText = function (text) {
+                        if (!otherReference.test(text)) return text;
+                        if (!(text in texts)) {
+                            textReader.innerHTML = text.replace(/</g, '&lt;');
+                            var read = textReader.textContent;
+                            texts[text] = read === editorRead(text) ? text : writtenAgain(read);
+                        }
+                        return texts[text];
+                    };
+                    var source = markup + '>', edited = '', index = 0, match;
+                    referenceToken.lastIndex = 0;
+                    while ((match = referenceToken.exec(source))) {
+                        var name = match[1], tag = match[0], end = match.index + tag.length;
+                        // As the parser: a token that needs the added ">" is text.
+                        if (end > markup.length) break;
+                        if (name && match[2] && match[2].indexOf('&') >= 0) {
+                            var attributes = match[2].replace(valueOfTag, sameValue);
+                            // A value with no quotes can hold the "/" that marks an empty element for
+                            // TinyMCE. The changed tag then gets that mark back. A changed value can
+                            // also lose the first "/" of a tag that is no empty element. A space after
+                            // the last "/" then keeps the changed tag open.
+                            if (emptyMark(match[2]) && !emptyMark(attributes)) attributes += '/';
+                            else if (!emptyMark(match[2]) && emptyMark(attributes)) attributes += ' ';
+                            tag = '<' + name + attributes + '>';
+                        }
+                        edited += sameText(markup.slice(index, match.index)) + tag;
+                        var endTag = name && rawText[name.toLowerCase()];
+                        if (endTag instanceof RegExp) {
+                            endTag.lastIndex = end;
+                            var closed = endTag.exec(markup);
+                            var contentEnd = closed ? closed.index + closed[0].length : markup.length;
+                            edited += markup.slice(end, contentEnd);
+                            end = referenceToken.lastIndex = contentEnd;
+                        }
+                        index = end;
+                    }
+                    edited += sameText(markup.slice(index));
+                    return edited !== markup && parserShape(edited) === parserShape(markup) ? edited : markup;
+                } catch (error) {
+                    // The parser of TinyMCE raises an error for some markup, such as a tag with the name
+                    // "constructor". TinyMCE then gets the markup as it was.
+                    return markup;
+                }
+            };
 
             // A paste brings markup from another page. The author did not write it and does not see it.
             // A pasted on* attribute ran in the document of the editor, which has the origin of the

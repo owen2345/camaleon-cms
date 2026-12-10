@@ -337,8 +337,8 @@ against the HTML parser.
 The rule reads only attribute values, as D11. In the text of an element, TinyMCE reads such a
 reference as the HTML parser does. A name with no `;` after its letters and digits also saves, as
 in `&lt b` or `?a=1&copy=2`. The HTML parser reads `&lt` before a space as `<`, and TinyMCE keeps
-the text. The editor then stores `&amp;lt`, so the page shows `&lt` in the place of `<`. That
-change makes no tag and no script, so the scan does not refuse such a value.
+the text. TinyMCE alone then stores `&amp;lt`, so the page shows `&lt` in the place of `<`. That
+change makes no tag and no script, so the scan does not refuse such a value (D14).
 
 Four options lost. The scan can ask the HTML parser for both reads of each reference. That rule
 costs a parse, and the fallback parser of an old Loofah reads such a reference in the same way in
@@ -350,3 +350,37 @@ limit.
 The rules of D11 to D13 close the differences that are known today. A search gave random
 attribute values that the scan admits to the editor. The scan refused no value that the editor
 then returned. The planned warning of D9 will also cover a difference that nobody found yet.
+
+### D14: The text editors read a character reference as a browser reads it
+
+D11 and D13 refuse the references that make a script URL or a tag. TinyMCE reads more references
+in another way. It reads a name with no `;`, such as `&amp` before a space, as text, and the HTML
+parser reads the character. So a save stored `title="Tom &amp Jerry"` as
+`title="Tom &amp;amp Jerry"`, and the page then showed `&amp`. TinyMCE also reads `it&#8217s`
+without the `s`. These changes make no script, but the editor stored another value than the one
+that the page showed.
+
+A scan rule for such a reference is the wrong remedy (the decision of the user). It refuses
+harmless markup of a role that the scan does not trust. It also changes nothing for a trusted
+role, whose content the editor still stored in another way.
+
+So the parse function of the editor writes such a reference again before TinyMCE reads the markup
+(`sameReferences` in the `setup`). An inert document reads each attribute value, and each text
+between two tags, as a browser reads it. When TinyMCE reads another value, the function writes
+the value again with references that both read in the same way, such as `&amp;` and `&lt;`. The
+function changes no other markup. It keeps its change only when the parser of TinyMCE reads the
+same tags and attribute names in the changed markup.
+
+The editor thus reads `&#106q;avascript:` and `&ltp;` as a browser does, so it makes no script
+URL and no tag from them. The rules of D11 and D13 stay. An editor of a page with its own `setup`
+has no such parse function, and the scan guards the stored content for each editor.
+
+Three limits stay. The paste plugin reads a paste with a parser of its own, so a paste keeps the
+reading of TinyMCE. A browser writes each reference of a copied text with its `;`, so only a
+paste that a script makes holds such a reference. TinyMCE reads no reference in the content of a
+raw text element, which in the editor is also a `video`, `audio` or `object` element. The
+function does not change that content. TinyMCE still removes each U+FEFF at a save (D12).
+
+Two options lost. The `setup` can change `tinymce.html.Entities.decode` (D11). That function does
+not know if its text is an attribute value or the text of an element. A browser reads a reference
+in these two places in different ways. The second option is the scan rule above.

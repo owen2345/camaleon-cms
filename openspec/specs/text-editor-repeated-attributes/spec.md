@@ -121,13 +121,6 @@ page hold that name. The editor SHALL then remove no URL value.
 - **WHEN** the content is `<p><a href="javascript:void(0)">l</a></p>`
 - **THEN** the editor returns that content as written
 
-#### Scenario: A numeric character reference that TinyMCE reads in another way (a known limit)
-
-- **GIVEN** TinyMCE reads `&#106q;` as `j`, and the save scan refuses such a reference in an
-  attribute value
-- **WHEN** the content is `<p><a href="&#106q;avascript:void(0)">l</a></p>`
-- **THEN** the editor returns `<p><a href="javascript:void(0)">l</a></p>`
-
 #### Scenario: U+FEFF in a URL value (a known limit)
 
 - **GIVEN** TinyMCE removes each U+FEFF from the markup at a save, and the save scan refuses U+FEFF

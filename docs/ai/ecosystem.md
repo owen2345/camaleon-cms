@@ -419,6 +419,11 @@ Changes that look free from inside this repository and are not:
   name. `camaleon_editor` writes `data-mce-style` and `data-mce-html` only as state of the editor,
   which a save does not store.
 
+  TinyMCE reads some character references in another way than a browser, such as `&amp` with no
+  `;`. The parse function writes such a reference again in a form that both read in the same way.
+  A caller of `editor.parser.parse`, and a node filter, then get the value that a browser reads.
+  The page break of `camaleon_editor` holds no character reference.
+
   The filter of Camaleon is the first node filter of each element name. A node filter that a
   plugin adds with `editor.parser.addNodeFilter` runs after it. No surveyed repository adds such a
   filter on its default branch. The parser of an old TinyMCE 4, such as 4.7.4, cannot give its
