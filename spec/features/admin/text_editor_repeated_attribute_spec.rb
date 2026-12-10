@@ -132,6 +132,37 @@ RSpec.describe 'Two attributes with one name in the text editor of a post', :js 
       .to eq('<p><y-el style="color: red;">t</y-el></p>')
   end
 
+  # The editor read the lists of all node filters one time for each new tag name. A content with
+  # many tag names then took very long. The save scan admits such names in a DOCTYPE in capitals.
+  it 'reads the lists of the node filters one time for a content with many new tag names' do
+    content = "<p>t</p><!DOCTYPE #{(1..50).map { |number| "<a-#{number}" }.join(' ')}>"
+
+    reads = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), read = editor.parser.getNodeFilters, reads = 0;
+        editor.parser.getNodeFilters = function () { reads++; return read.apply(this, arguments); };
+        editor.setContent(#{content.to_json});
+        return reads;
+      })()
+    JS
+
+    expect(reads).to eq(1)
+  end
+
+  # The parser of an old TinyMCE 4, such as 4.7.4, has no getNodeFilters function. The setup of the
+  # page removes that function before the setup of Camaleon reads it.
+  it 'starts the editor, and keeps the first style attribute, when the parser cannot give its node filters' do
+    start_editor_again(<<~JS)
+      var setup = settings.setup;
+      settings.setup = function (editor) {
+        editor.on('PreInit', function () { editor.parser.getNodeFilters = undefined; });
+        setup(editor);
+      };
+    JS
+
+    expect(round_trip('<p style="color: red;" style="position: fixed;">t</p>')).to eq('<p style="color: red;">t</p>')
+  end
+
   # TinyMCE raises an error when the name "constructor" gets a filter. The text "<constructor" in
   # an attribute value is no tag, so the name gets no filter and the content loads.
   it 'loads content with the text of a tag name that TinyMCE gives no filter' do

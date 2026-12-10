@@ -104,19 +104,29 @@ function cama_get_tinymce_settings(settings){
             };
             editor.on('PreInit', function () {
                 var parser = editor.parser, parse = parser.parse;
-                var filtered = Object.create(null), tagStart = /<([A-Za-z][A-Za-z0-9\-_:.]*)/g;
+                var filtered = Object.create(null), added = null, tagStart = /<([A-Za-z][A-Za-z0-9\-_:.]*)/g;
                 var keepFirstOfEach = function (nodes) {
                     for (var i = 0; i < nodes.length; i++) keepFirstAttributes(nodes[i]);
                 };
-                // Gives the filter to a name one time, and puts it first in the list of that name.
-                // TinyMCE raises an error when a name that each object has, such as "constructor",
-                // gets a filter.
+                // Gives the filter to a name one time. TinyMCE raises an error when a name that each
+                // object has, such as "constructor", gets a filter.
                 var filterName = function (name) {
                     if (filtered[name] || name in Object.prototype) return;
                     filtered[name] = true;
                     parser.addNodeFilter(name, keepFirstOfEach);
+                    added = added || Object.create(null);
+                    added[name] = true;
+                };
+                // Puts the filter first in the list of each name that got it after the last call.
+                // - One read of the lists serves all these names. A read for each name took very long
+                //   for markup with many tag names.
+                // - An old TinyMCE 4, such as 4.7.4, cannot give the lists. The filter then stays last.
+                var putFiltersFirst = function () {
+                    var names = added;
+                    added = null;
+                    if (!names || !parser.getNodeFilters) return;
                     tinymce.each(parser.getNodeFilters(), function (list) {
-                        if (list.name === name) list.callbacks.unshift(list.callbacks.pop());
+                        if (names[list.name]) list.callbacks.unshift(list.callbacks.pop());
                     });
                 };
                 // TinyMCE finds a node filter by the name of the node. A rule of the schema can give an
@@ -128,10 +138,12 @@ function cama_get_tinymce_settings(settings){
                     if (rule && rule.outputName) filterName(rule.outputName);
                 };
                 for (var name in editor.schema.elements) filterTag(name);
+                putFiltersFirst();
                 parser.parse = function (html, args) {
                     var tag;
                     tagStart.lastIndex = 0;
                     while ((tag = tagStart.exec(html))) filterTag(tag[1].toLowerCase());
+                    putFiltersFirst();
                     var root = parse.apply(this, arguments);
                     if (args && args.invalid) {
                         for (var node = root; node; node = node.walk()) keepFirstAttributes(node);

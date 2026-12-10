@@ -70,6 +70,19 @@ It also applies to markup that `insertContent` puts at the caret.
 - **WHEN** the content is `<p><x-el style="color: red;" style="position: fixed;">t</x-el></p>`
 - **THEN** the editor returns `<p><y-el style="color: red;">t</y-el></p>`
 
+#### Scenario: A content with many tag names
+
+- **GIVEN** the content holds a DOCTYPE in capitals with the text of 50 tag names that the editor
+  did not read before
+- **WHEN** the editor reads the content
+- **THEN** the editor reads the lists of its node filters one time, and not one time for each name
+
+#### Scenario: A TinyMCE that cannot give the lists of its node filters
+
+- **GIVEN** the parser of TinyMCE has no `getNodeFilters` function, as in TinyMCE 4.7.4
+- **WHEN** the content is `<p style="color: red;" style="position: fixed;">t</p>`
+- **THEN** the editor starts, and returns `<p style="color: red;">t</p>`
+
 #### Scenario: An element with no such attributes
 
 - **WHEN** the content is `<p style="color: red;" title="a"><a href="/safe" title="b">l</a></p>`
