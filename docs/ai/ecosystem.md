@@ -411,13 +411,16 @@ Changes that look free from inside this repository and are not:
   finds no `script` element.
 - **The first-attribute filter of the text editors and the `data-mce-` refusal of the save scan**
   (#1386) change no surveyed consumer on its default branch. The `setup` of
-  `cama_get_tinymce_settings` now wraps `clipboard.pasteHtml` of the paste plugin and
-  `editor.parser.parse`. With the paste plugin, each `paste` listener that runs after the one of
-  the `setup` gets a wrapper as `clipboardData`. No surveyed repository adds a `paste` listener to
-  a text editor, reads `clipboardData`, or calls `clipboard.pasteHtml`. `camaleon_editor` calls
-  `editor.parser.parse` only for its page break, and that markup has no two attributes with one
-  name. `camaleon_editor` writes `data-mce-style` and `data-mce-html` only as state of the editor,
-  which a save does not store.
+  `cama_get_tinymce_settings` now wraps `clipboard.pasteHtml` of the paste plugin,
+  `editor.parser.parse` and `editor.parser.addNodeFilter`. With the paste plugin, each `paste`
+  listener that runs after the one of the `setup` gets a wrapper as `clipboardData`. No surveyed
+  repository adds a `paste` listener to a text editor, reads `clipboardData`, or calls
+  `clipboard.pasteHtml`. `camaleon_editor` calls `editor.parser.parse` only for its page break,
+  and that markup has no two attributes with one name. `camaleon_editor` writes `data-mce-style`
+  and `data-mce-html` only as state of the editor, which a save does not store.
+
+  A node filter that a plugin adds with `editor.parser.addNodeFilter` runs after the filter of
+  Camaleon for the same name. No surveyed repository adds such a filter on its default branch.
 - **The `CamaleonCms::MultipartEncodingGuard` middleware** (#1319) changes no surveyed consumer. It
   goes directly after `ActionDispatch::Executor` in the stack of each host. It answers a multipart
   request with a 400 when the param parser of Rack raises an encoding error. No surveyed consumer

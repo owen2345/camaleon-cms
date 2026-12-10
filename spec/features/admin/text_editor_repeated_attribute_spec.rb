@@ -11,15 +11,30 @@ RSpec.describe 'Two attributes with one name in the text editor of a post', :js 
     Timeout.timeout(seconds) { sleep(0.1) until yield }
   end
 
-  def open_editor
-    admin_sign_in
-    visit "#{cama_root_relative_path}/admin/post_type/#{post_type_id}/posts/new"
+  def wait_for_content_editor
     wait_until { page.evaluate_script(<<~JS) }
       (function () {
         var editor = window.tinymce && tinymce.get('post_content');
         return !!(editor && editor.initialized);
       })()
     JS
+  end
+
+  def open_editor
+    admin_sign_in
+    visit "#{cama_root_relative_path}/admin/post_type/#{post_type_id}/posts/new"
+    wait_for_content_editor
+  end
+
+  # Creates the content editor again with the settings that a page gives.
+  def start_editor_again(settings_js)
+    page.execute_script(<<~JS)
+      tinymce.get('post_content').remove();
+      var settings = cama_get_tinymce_settings({ selector: '#post_content' });
+      #{settings_js}
+      tinymce.init(settings);
+    JS
+    wait_for_content_editor
   end
 
   def round_trip(html)
@@ -74,6 +89,34 @@ RSpec.describe 'Two attributes with one name in the text editor of a post', :js 
   it 'keeps the first of two href attributes in a div that a command inserts in a paragraph' do
     expect(insert_in_paragraph('<div><a href="/safe" href="/other">l</a></div>'))
       .to eq(%(<p>a</p>\n<div><a href="/safe">l</a></div>\n<p>bc</p>))
+  end
+
+  # A schema can admit an element by a pattern, such as "*[*]". The schema then does not hold the
+  # name of that element. The filter gets the name from the markup of each parse.
+  it 'keeps the first of two attributes of an element that the schema admits by a pattern' do
+    start_editor_again("settings.valid_elements = '*[*]';")
+
+    expect(round_trip('<h2 style="color: red;" style="position: fixed; top: 0;">t</h2>'))
+      .to eq('<h2 style="color: red;">t</h2>')
+    expect(round_trip('<my-el style="color: red;" style="position: fixed;">t</my-el>'))
+      .to include('<my-el style="color: red;">t</my-el>')
+  end
+
+  # The media plugin makes a placeholder from a video element in a node filter of its own. The
+  # filter of Camaleon runs first, also for a name that the schema does not hold.
+  it 'keeps the first of two style attributes of a video element that the schema admits by a pattern' do
+    start_editor_again("settings.valid_elements = '*[*]';")
+
+    content = round_trip('<video style="width: 10px;" style="width: 99px;" src="/a.mp4" controls="controls"></video>')
+
+    expect(content).to include('<video', 'width: 10px')
+    expect(content).not_to include('99px')
+  end
+
+  # TinyMCE raises an error when the name "constructor" gets a filter. The text "<constructor" in
+  # an attribute value is no tag, so the name gets no filter and the content loads.
+  it 'loads content with the text of a tag name that TinyMCE gives no filter' do
+    expect(round_trip('<p title="a <constructor b">t</p>')).to include('constructor b">t</p>')
   end
 
   it 'returns an element with no such attributes as written' do

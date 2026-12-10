@@ -32,6 +32,21 @@ It also applies to markup that `insertContent` puts at the caret.
 - **WHEN** `insertContent` puts `<p style="color: red;" style="position: fixed; top: 0;">t</p>` there
 - **THEN** the editor returns the paragraphs `<p>a</p>`, `<p style="color: red;">t</p>` and `<p>bc</p>`
 
+#### Scenario: An element that the schema admits by a pattern
+
+- **GIVEN** the settings of the editor hold `valid_elements: '*[*]'`, so the schema does not hold
+  the name `h2`
+- **WHEN** the content is `<h2 style="color: red;" style="position: fixed; top: 0;">t</h2>`
+- **THEN** the editor returns `<h2 style="color: red;">t</h2>`
+
+#### Scenario: A video element that the schema admits by a pattern
+
+- **GIVEN** the same settings, and the media plugin, which reads the `style` of a `video` element
+  in a node filter of its own
+- **WHEN** the content is a `video` element with the `style` attributes `width: 10px;` and
+  `width: 99px;`
+- **THEN** the editor returns the `video` element with the style `width: 10px;`
+
 #### Scenario: An element with no such attributes
 
 - **WHEN** the content is `<p style="color: red;" title="a"><a href="/safe" title="b">l</a></p>`
