@@ -49,6 +49,12 @@ that a browser reads. The editor SHALL NOT change other markup. This also applie
 - **WHEN** the content is `<p title="a&#0;b">a&#0;b</p>`
 - **THEN** the editor returns that paragraph with U+FFFD in the place of each reference
 
+#### Scenario: The character U+0000 in a text
+
+- **GIVEN** a text holds `&am`, the character U+0000 and `p; x &amp y`
+- **WHEN** the content is a paragraph with that text
+- **THEN** the editor returns `<p>&amp;amp; x &amp; y</p>`
+
 #### Scenario: A named reference that TinyMCE reads as a `<`
 
 - **GIVEN** a browser keeps `&ltp;` in an attribute value as written, and TinyMCE reads `<p;`

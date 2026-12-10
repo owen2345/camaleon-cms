@@ -396,17 +396,24 @@ function cama_get_tinymce_settings(settings){
                     // A text that TinyMCE reads in another way becomes the text that a browser reads.
                     // - TinyMCE reads each "<" of such a text as a character, so the textarea gets it
                     //   as a reference and reads no tag.
-                    // - A browser drops the character U+0000 in the text of an element. A textarea
-                    //   reads U+FFFD there, so it gets the text without that character.
                     // - A browser reads "&#0;" as U+FFFD. TinyMCE reads U+0000, which the document of
-                    //   the editor drops in a text. So such a text gets U+FFFD.
+                    //   the editor drops in the text of a paragraph. So such a text gets U+FFFD.
+                    // - A text can also hold the character U+0000 itself. What a browser reads there
+                    //   depends on the element, and a textarea reads U+FFFD. So that character stays
+                    //   as written, and the textarea reads each part between two of them alone. No
+                    //   reference has that character in it.
+                    var samePart = function (part) {
+                        if (!otherReference.test(part)) return part;
+                        textReader.innerHTML = part.replace(/</g, '&lt;');
+                        var read = textReader.textContent;
+                        return read === editorRead(part) ? part : writtenAgain(read);
+                    };
                     var sameText = function (text) {
                         if (!otherReference.test(text)) return text;
                         if (!(text in texts)) {
-                            var plain = text.split(nul).join('');
-                            textReader.innerHTML = plain.replace(/</g, '&lt;');
-                            var read = textReader.textContent;
-                            texts[text] = read === editorRead(plain) ? text : writtenAgain(read);
+                            var parts = text.split(nul);
+                            for (var i = 0; i < parts.length; i++) parts[i] = samePart(parts[i]);
+                            texts[text] = parts.join(nul);
                         }
                         return texts[text];
                     };

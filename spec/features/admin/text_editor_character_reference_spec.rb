@@ -120,12 +120,26 @@ RSpec.describe 'Character references in the text editor of a post', :js do
   end
 
   # A browser reads U+FFFD for the number 0. TinyMCE reads U+0000, which the document of the
-  # editor drops in a text.
+  # editor drops in the text of a paragraph.
   it 'reads a reference to the number 0 as U+FFFD' do
     replacement = 0xFFFD.chr(Encoding::UTF_8)
 
     expect(round_trip('<p title="R&amp;D &#0; x">a&#0;b</p>'))
       .to eq(%(<p title="R&amp;D #{replacement} x">a#{replacement}b</p>))
+  end
+
+  # A text can hold the character U+0000 itself. The parts before and after it are no reference
+  # together. The document of the editor drops that character in the text of a paragraph.
+  it 'makes no reference from the two parts of a text around U+0000' do
+    expect(round_trip("<p>&am#{0.chr}p; x &amp y</p>")).to eq('<p>&amp;amp; x &amp; y</p>')
+  end
+
+  # A browser reads U+0000 in the text of an SVG text element as U+FFFD.
+  it 'keeps U+0000 in a text that it writes again' do
+    start_editor_again("settings.valid_elements = '*[*]';")
+
+    expect(round_trip("<svg><text>a#{0.chr}b &amp c</text></svg>"))
+      .to eq(%(<p><svg><text>a#{0xFFFD.chr(Encoding::UTF_8)}b &amp; c</text></svg></p>))
   end
 
   # The parser of TinyMCE reads an end tag or a comment that the content ends inside of as that
