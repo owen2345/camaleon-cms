@@ -347,10 +347,10 @@ function cama_get_tinymce_settings(settings){
                     .replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/\//g, '&#47;')
                     .split(noBreakSpace).join('&nbsp;');
             };
-            // What TinyMCE reads in the text. A browser writes each line end as a line feed, and
-            // U+0000 as U+FFFD, so the result has them in that form.
+            // What TinyMCE reads in the text. A browser writes each line end as a line feed, so the
+            // result has that form.
             var editorRead = function (text) {
-                return tinymce.html.Entities.decode(text).replace(lineEnd, '\n').split(nul).join(String.fromCharCode(0xFFFD));
+                return tinymce.html.Entities.decode(text).replace(lineEnd, '\n');
             };
             // The names and the tags that the parser of TinyMCE reads, without the values and the text.
             var parserShape = function (markup) {
@@ -394,23 +394,30 @@ function cama_get_tinymce_settings(settings){
                         return attributeName + equals + values[source];
                     };
                     // A text that TinyMCE reads in another way becomes the text that a browser reads.
-                    // TinyMCE reads each "<" of such a text as a character, so the textarea gets it as
-                    // a reference and reads no tag.
+                    // - TinyMCE reads each "<" of such a text as a character, so the textarea gets it
+                    //   as a reference and reads no tag.
+                    // - A browser drops the character U+0000 in the text of an element. A textarea
+                    //   reads U+FFFD there, so it gets the text without that character.
+                    // - A browser reads "&#0;" as U+FFFD. TinyMCE reads U+0000, which the document of
+                    //   the editor drops in a text. So such a text gets U+FFFD.
                     var sameText = function (text) {
                         if (!otherReference.test(text)) return text;
                         if (!(text in texts)) {
-                            textReader.innerHTML = text.replace(/</g, '&lt;');
+                            var plain = text.split(nul).join('');
+                            textReader.innerHTML = plain.replace(/</g, '&lt;');
                             var read = textReader.textContent;
-                            texts[text] = read === editorRead(text) ? text : writtenAgain(read);
+                            texts[text] = read === editorRead(plain) ? text : writtenAgain(read);
                         }
                         return texts[text];
                     };
-                    var source = markup + '>', edited = '', index = 0, match;
+                    var source = markup + '>', edited = '', index = 0, rest = markup.length, match;
                     referenceToken.lastIndex = 0;
                     while ((match = referenceToken.exec(source))) {
                         var name = match[1], tag = match[0], end = match.index + tag.length;
-                        // As the parser: a token that needs the added ">" is text.
-                        if (end > markup.length) break;
+                        // A token that needs the added ">" is the last one. The parser reads such a
+                        // start tag as text, and each other such token as that token. The markup
+                        // from that token on stays as written.
+                        if (end > markup.length) { rest = match.index; break; }
                         if (name && match[2] && match[2].indexOf('&') >= 0) {
                             var attributes = match[2].replace(valueOfTag, sameValue);
                             // A value with no quotes can hold the "/" that marks an empty element for
@@ -432,7 +439,7 @@ function cama_get_tinymce_settings(settings){
                         }
                         index = end;
                     }
-                    edited += sameText(markup.slice(index));
+                    edited += sameText(markup.slice(index, rest)) + markup.slice(rest);
                     return edited !== markup && parserShape(edited) === parserShape(markup) ? edited : markup;
                 } catch (error) {
                     // The parser of TinyMCE raises an error for some markup, such as a tag with the name

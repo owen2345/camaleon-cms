@@ -51,6 +51,12 @@ that a browser reads. The editor SHALL NOT change other markup. This also applie
 - **WHEN** the content is `<p><a href="&#106q;avascript:void(0)">l</a></p>`
 - **THEN** the editor returns `<p><a href="jq;avascript:void(0)">l</a></p>`
 
+#### Scenario: A reference to the number 0
+
+- **GIVEN** a browser reads `&#0;` as U+FFFD, and TinyMCE reads U+0000
+- **WHEN** the content is `<p title="a&#0;b">a&#0;b</p>`
+- **THEN** the editor returns that paragraph with U+FFFD in the place of each reference
+
 #### Scenario: A named reference that TinyMCE reads as a `<`
 
 - **GIVEN** a browser keeps `&ltp;` in an attribute value as written, and TinyMCE reads `<p;`
@@ -72,6 +78,12 @@ that a browser reads. The editor SHALL NOT change other markup. This also applie
 - **GIVEN** the content is `<p>abc</p>`, and the caret is after the `a`
 - **WHEN** `insertContent` puts `<p title="Tom &amp Jerry">t</p>` there
 - **THEN** the editor returns the paragraph with the `title` value `Tom &amp; Jerry`
+
+#### Scenario: Content that ends inside an end tag
+
+- **GIVEN** the parser of TinyMCE reads `</p` at the end of the content as an end tag
+- **WHEN** the content is `<p>x &amp y</p`
+- **THEN** the editor returns `<p>x &amp; y</p>`
 
 #### Scenario: The content of a video element
 

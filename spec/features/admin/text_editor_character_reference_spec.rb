@@ -119,6 +119,23 @@ RSpec.describe 'Character references in the text editor of a post', :js do
     expect(round_trip('<p title="a&#10659840;b">t</p>')).to eq(%(<p title="a#{0xFFFD.chr(Encoding::UTF_8)}b">t</p>))
   end
 
+  # A browser reads U+FFFD for the number 0. TinyMCE reads U+0000, which the document of the
+  # editor drops in a text.
+  it 'reads a reference to the number 0 as U+FFFD' do
+    replacement = 0xFFFD.chr(Encoding::UTF_8)
+
+    expect(round_trip('<p title="R&amp;D &#0; x">a&#0;b</p>'))
+      .to eq(%(<p title="R&amp;D #{replacement} x">a#{replacement}b</p>))
+  end
+
+  # The parser of TinyMCE reads an end tag or a comment that the content ends inside of as that
+  # tag or comment. The content from there on stays as written.
+  it 'keeps a tag or a comment that the content ends inside of' do
+    expect(round_trip('<p>x &amp y</p')).to eq('<p>x &amp; y</p>')
+    expect(round_trip('<p title="Tom &amp Jerry">t</p>x &amp y<!-- c --'))
+      .to eq(%(<p title="Tom &amp; Jerry">t</p>\n<p>x &amp; y</p>\n<!-- c -->))
+  end
+
   it 'keeps such a value in single quotes and with no quotes' do
     expect(round_trip("<p title='a &amp b' lang=x&amp>t</p>")).to eq('<p title="a &amp; b" lang="x&amp;">t</p>')
   end
