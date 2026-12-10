@@ -94,13 +94,17 @@ function cama_get_tinymce_settings(settings){
             // - The paste plugin parses a paste with a parser of its own, and writes the last attribute
             //   of each name. So the paste filter below removes the later attributes too.
             var keepFirstAttributes = function (node) {
-                var attrs = node.attributes, seen = Object.create(null);
+                var attrs = node.attributes, seen = Object.create(null), kept = 0;
                 if (!attrs) return;
+                // One pass moves the kept attributes to the front of the list. A splice for each later
+                // attribute took very long for a tag with many copies of one attribute.
                 for (var j = 0; j < attrs.length; j++) {
-                    if (seen[attrs[j].name]) { attrs.splice(j--, 1); continue; }
+                    if (seen[attrs[j].name]) continue;
                     seen[attrs[j].name] = true;
                     attrs.map[attrs[j].name] = attrs[j].value;
+                    attrs[kept++] = attrs[j];
                 }
+                attrs.length = kept;
             };
             editor.on('PreInit', function () {
                 var parser = editor.parser, parse = parser.parse;
