@@ -1795,10 +1795,13 @@ the first one too. This applies to each TinyMCE editor with the settings of
 `cama_get_tinymce_settings`. An editor of a page that gives its own `setup` to that function, or
 that starts TinyMCE without it, does not change.
 
-With the paste plugin, a `paste` listener of a page or a plugin now gets a wrapper as the
+With the paste plugin, a `paste` listener that `editor.on` adds now gets a wrapper as the
 `clipboardData` of the event. A listener that `editor.on` adds with its prepend argument runs
-before the listener of Camaleon, and gets the clipboard of the browser. The wrapper has the
-`types`, `items`, `files` and `getData` of the clipboard of the browser. Its
+before the listener of Camaleon, and gets the clipboard of the browser. A listener that a page
+adds to the document of the editor itself, for example with `addEventListener`, gets the clipboard
+of the browser too.
+
+The wrapper has the `types`, `items`, `files` and `getData` of the clipboard of the browser. Its
 `getData('text/html')` gives the markup without the later attributes, or the markup as it was
 when the editor cannot remove them. A paste that the paste plugin reads as Word content can keep a
 later attribute in some cases.
