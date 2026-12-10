@@ -425,6 +425,13 @@ Changes that look free from inside this repository and are not:
   lists of node filters. The filter of Camaleon then runs after the node filters that TinyMCE
   added before it. A filter that a plugin adds at `PreInit` for an element name that the schema
   does not hold then runs before the filter of Camaleon.
+
+The `setup` also sets `allow_script_urls` to true, unless the settings of the page hold that
+name. The parser and the serializer of the editor then keep each URL value. The paste filter of
+`camaleon_editor` makes a parser with `editor.settings` for a paste that spells a script. That
+parser now keeps a script URL of such a paste. The paste filter of Camaleon and the paste
+plugin still remove it. No surveyed repository sets or reads `allow_script_urls` on its default
+branch.
 - **The `CamaleonCms::MultipartEncodingGuard` middleware** (#1319) changes no surveyed consumer. It
   goes directly after `ActionDispatch::Executor` in the stack of each host. It answers a multipart
   request with a 400 when the param parser of Rack raises an encoding error. No surveyed consumer

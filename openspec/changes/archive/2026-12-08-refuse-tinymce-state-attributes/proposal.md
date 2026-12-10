@@ -34,6 +34,8 @@ an attribute that the scan did not see.
   It also refuses a DOCTYPE that is not in capitals.
 - The text editors keep the first of two attributes with one name, as the HTML parser does
   (`design.md` D8).
+- The text editors keep each URL value as written. Their `setup` turns off the URL filter of
+  TinyMCE (`design.md` D10).
 - This applies to each caller of the scan: post content, the summary, custom field values and the
   markup of the contact form plugin. A role that the scan trusts is not scanned, as before.
 
@@ -42,6 +44,7 @@ an attribute that the scan did not see.
 ### New Capabilities
 
 - `text-editor-repeated-attributes`: a text editor keeps the first of two attributes with one name.
+  It also keeps each URL value as written.
 
 ### Modified Capabilities
 

@@ -13,6 +13,8 @@
   Verify: the guide names the action for stored values
 - [x] 1.5 Keep the first of two attributes with one name in the text editors, as `design.md` D8
   says. Verify: `spec/features/admin/text_editor_repeated_attribute_spec.rb` passes
+- [x] 1.6 Keep each URL value in the text editors, as `design.md` D10 says. Verify: the new
+  examples of `spec/features/admin/text_editor_repeated_attribute_spec.rb` pass
 
 ## 2. Archive
 

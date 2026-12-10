@@ -206,3 +206,47 @@ stores the decoded CSS.
 
 The user plans a warning at a save by a trusted role as a change of its own. The warning tells the
 author when the stored content passed the scan and the new content does not.
+
+### D10: The text editors keep each URL value as written
+
+By default, TinyMCE removes an `href` or `src` value that it reads as a script URL. Such a value
+holds the text `javascript:`, `vbscript:` or `mhtml:` at any place, also after a percent decode.
+TinyMCE also removes a `data:` URL that is no image. Its parser removes the value before the
+first-attribute filter of D8 gets the attributes. So a later attribute of that name took the place
+of the first one.
+
+The scan admits such a first value when the text is not the scheme, as in
+`/page?next=javascript%3Avoid(0)`. So a save by an administrator stored a later `href` that the
+scan did not read, such as `ms-msdt:x`. The scan refuses that value as a first `href`. TinyMCE
+removed a script URL in the later value too, so the save stored no script.
+
+The `setup` of `cama_get_tinymce_settings` now sets `allow_script_urls` to true (the decision of
+the user). The parser and the serializer of the editor then keep each URL value as written. So the
+first-attribute filter gets each attribute, and the editor keeps the first one. The editor also
+keeps a single value with that text, which TinyMCE removed before. This follows the remedy rule:
+the scan refuses a script URL of a role that it does not trust. The editor does not change the
+content of a trusted role.
+
+The setting has three results:
+
+- A trusted role can store a script URL through a text editor. Before, TinyMCE removed it.
+- An `iframe` with a `javascript:` `src` runs its script in the document of the editor. The media
+  plugin shows a live preview of an `iframe`. The editor already ran the `on*` handlers of loaded
+  content, and only a trusted role can store such an `iframe`.
+- The first-attribute filter is now the only guard against a later script URL in a text editor.
+  The scan admits `<a href="/safe" href="javascript:alert(1)">`, because the HTML parser drops the
+  second `href`. Before, TinyMCE removed that second value, also in an editor without the filter.
+
+So the `setup` sets the value, and the default settings do not hold it. An editor of a page that
+gives its own `setup` has no first-attribute filter, and it keeps the URL filter of TinyMCE. The
+settings of a page win. A page that gives `allow_script_urls: false` gets the URL filter of
+TinyMCE. A later attribute can then take the place of a removed one (a known limit).
+
+A paste does not change. The paste plugin parses each paste with a parser of its own, which has
+the URL filter of TinyMCE.
+
+Four options lost. A narrow rule in the `setup` can remove only a value whose scheme is a script
+scheme. That rule keeps a guard for a later script URL, and it copies the URL rule of TinyMCE into
+Camaleon. The `setup` can remove the later attributes in the text of the markup before the parse,
+and TinyMCE then still removes the first value. The scan can refuse a URL value that TinyMCE
+removes. The fourth option is a record of the limit.

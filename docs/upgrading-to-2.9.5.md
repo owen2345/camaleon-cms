@@ -74,6 +74,7 @@ what theme/plugin developers should know.
 | Has authors who paste markup with event handlers, such as `onclick`, into a text editor | A paste now loses its `on*` attributes, scripts, comments, `srcdoc` attributes, script URLs and `data-mce-` attributes. It also loses `base` elements, `meta` refreshes, raw text elements whose text holds `<`, and `data:` URLs of SVG `use` elements. A drop of dragged markup is a paste too. Content that an author writes does not change ([details](#a-paste-loses-its-event-handlers-and-scripts)) |
 | Has a role other than an administrator that stores content with a `data-mce-` attribute, such as `data-mce-src`, or with a `data-*` or `aria-*` name that holds a dot, or with an attribute value with no quotes that holds a quote or a no-break space, or with a tag that TinyMCE reads in another way than the browser | The save of such a value is now refused, unless the role is trusted for the owner of the value, as for other markup outside the allowlist. Run the scan task ([details](#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save)) |
 | Has content with two attributes of one name on an element, such as two `style` attributes | A save in a text editor now keeps the first one, as a browser shows it. Before, it kept the second `style`, `href` or `src` ([details](#a-text-editor-keeps-the-first-of-two-attributes-with-one-name)) |
+| Has a trusted role that saves a script URL in a text editor, or content with an `href` or `src` that holds the text `javascript:` | A save in a text editor no longer removes such a value, so a trusted role can store a script URL there. The save scan still refuses it for each other role ([details](#the-text-editors-keep-each-url-value-as-written)) |
 
 ---
 
@@ -1781,6 +1782,40 @@ before the listener of Camaleon, and gets the clipboard of the browser. The wrap
 `getData('text/html')` gives the markup without the later attributes, or the markup as it was
 when the editor cannot remove them. A paste that the paste plugin reads as Word content can keep a
 later attribute in some cases.
+
+### The text editors keep each URL value as written
+
+By default, TinyMCE removes an `href` or `src` value that it reads as a script URL. Such a value
+holds the text `javascript:`, `vbscript:` or `mhtml:` at any place, or is a `data:` URL that is no
+image. So a save in a text editor removed the address of a link such as
+`/page?next=javascript%3Avoid(0)`. When the element had a second `href`, that one took its place,
+and the save scan did not read it.
+
+Now `cama_get_tinymce_settings` sets the TinyMCE setting `allow_script_urls` to true in its `setup`.
+The text editors thus keep each URL value as written, and the first of two attributes with one
+name. The save scan still refuses a script URL of a role that it does not trust. A paste still
+loses such a value, because the paste plugin of TinyMCE removes it.
+
+For a trusted role, such as an administrator, two things change:
+
+- A script URL that the role writes in a text editor stays in the stored content. An example is
+  `href="javascript:..."`. Before, the editor removed it at the save.
+- An `iframe` with a `javascript:` `src` runs its script in the editor, as it does on the page. The
+  editor shows a live preview of an `iframe`.
+
+A page that wants the old behavior gives `allow_script_urls: false` to `cama_get_tinymce_settings`.
+TinyMCE then removes such a value again, and a later attribute of that name can take its place. To
+turn the URL filter on for the editors of Camaleon, a theme or a plugin adds a handler:
+
+```js
+tinymce_global_settings["settings"].push(function (settings, def) {
+  def.allow_script_urls = false;
+});
+```
+
+An editor of a page that gives its own `setup` to `cama_get_tinymce_settings`, or that starts
+TinyMCE without that function, does not change. A plugin that makes a parser with
+`editor.settings` gets each URL value in an editor of Camaleon.
 
 ---
 

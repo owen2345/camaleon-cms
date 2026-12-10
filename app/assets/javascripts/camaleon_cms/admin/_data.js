@@ -157,6 +157,19 @@ function cama_get_tinymce_settings(settings){
                 };
             });
 
+            // By default, TinyMCE removes an href or src value that it reads as a script URL. It removes
+            // the value before a node filter gets the attributes, so a later attribute of that name took
+            // the place of the first one. So the editor keeps each URL value as written. The save scan
+            // refuses a script URL of a role that it does not trust.
+            // - The settings of the page win: allow_script_urls: false gives the URL filter of TinyMCE.
+            // - This setup sets the value, and the default settings do not hold it. An editor of a page
+            //   with its own setup has no first-attribute filter. The URL filter of TinyMCE is then its
+            //   guard against a later script URL, which the save scan does not read.
+            // - An iframe with a javascript: src then runs its script in the editor, as on a page
+            //   (intended).
+            // - The paste plugin parses a paste with a parser of its own, which keeps the URL filter.
+            if (!('allow_script_urls' in editor.settings)) editor.settings.allow_script_urls = true;
+
             // The paste plugin gives a paste with a mark of Word to its Word filter before the paste
             // filter below gets it. That Word filter writes the last of two attributes with one name.
             // So keepFirstInMarkup removes the later attributes of pasted markup before the paste

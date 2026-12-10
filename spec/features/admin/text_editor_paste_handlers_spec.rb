@@ -609,6 +609,16 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(content).not_to include('/other', 'javascript')
   end
 
+  # The paste plugin parses a paste with a parser of its own, which has the URL filter of TinyMCE.
+  # The setup of Camaleon turns that filter off only for the parser and the serializer of the editor.
+  it 'removes a data: URL that is no image from pasted markup' do
+    open_editor
+    markup = '<p><a href="data:text/html,x">link</a></p>'
+
+    expect(paste(markup)).to include('<a>link</a>')
+    expect(paste_command(markup)).to include('<a>link</a>')
+  end
+
   # A placeholder of the media plugin holds the attributes of its media element in data-mce-p-
   # attributes. The filter makes the media element from the first copy of each attribute.
   it 'keeps the first of two attributes with one name of a pasted media placeholder' do

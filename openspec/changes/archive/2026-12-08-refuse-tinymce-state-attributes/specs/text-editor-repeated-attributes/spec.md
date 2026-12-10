@@ -79,3 +79,56 @@ It also applies to markup that `insertContent` puts at the caret.
 
 - **WHEN** the content is `<p style="color: red;" title="a"><a href="/safe" title="b">l</a></p>`
 - **THEN** the editor returns that content as written
+
+### Requirement: A text editor keeps each URL value as written
+
+This requirement applies to each TinyMCE text editor with the `setup` of
+`cama_get_tinymce_settings`. By default, TinyMCE removes a URL value with the text of a script
+scheme, such as `javascript:`, and a `data:` URL that is no image. A later attribute of that name
+then takes its place. The `setup` SHALL set `allow_script_urls` to true, unless the settings of the
+page hold that name. The editor SHALL then keep each URL value as written.
+
+#### Scenario: A first href with the text of a script scheme
+
+- **GIVEN** TinyMCE finds the text `javascript:` at any place of a URL value, also after a percent
+  decode
+- **WHEN** the content is `<p><a href="/safe?u=javascript%3Avoid(0)" href="/other">l</a></p>`
+- **THEN** the editor returns `<p><a href="/safe?u=javascript%3Avoid(0)">l</a></p>`
+
+#### Scenario: A first data: URL that is no image
+
+- **WHEN** the content is `<p><a href="data:text/plain,hi" href="/other">l</a></p>`
+- **THEN** the editor returns `<p><a href="data:text/plain,hi">l</a></p>`
+
+#### Scenario: Such a link that `insertContent` puts at a caret in a paragraph
+
+- **GIVEN** the content is `<p>abc</p>`, and the caret is after the `a`
+- **WHEN** `insertContent` puts `<p><a href="/safe?u=javascript%3Avoid(0)" href="/other">l</a></p>`
+  there
+- **THEN** the editor returns the link with the first `href`
+
+#### Scenario: A link with a script URL
+
+- **GIVEN** the save scan refuses a script URL of a role that it does not trust
+- **WHEN** the content is `<p><a href="javascript:void(0)">l</a></p>`
+- **THEN** the editor returns that content as written
+
+#### Scenario: A page that gives `allow_script_urls: false` (a known limit)
+
+- **GIVEN** the settings of the page hold `allow_script_urls: false`
+- **WHEN** the content is `<p><a href="/safe?u=javascript%3Avoid(0)" href="/other">l</a></p>`
+- **THEN** TinyMCE removes the first `href`, and the editor returns `<p><a href="/other">l</a></p>`
+
+#### Scenario: An editor of a page that gives its own `setup`
+
+- **GIVEN** the page gives its own `setup` to `cama_get_tinymce_settings`, so the editor has no
+  first-attribute filter and keeps the URL filter of TinyMCE
+- **WHEN** the content is `<p><a href="/safe" href="javascript:void(0)">l</a></p>`
+- **THEN** the editor returns `<p><a href="/safe">l</a></p>`
+
+#### Scenario: A paste of a link with a data: URL that is no image
+
+- **GIVEN** the paste plugin parses a paste with a parser of its own, which has the URL filter of
+  TinyMCE
+- **WHEN** the author pastes `<p><a href="data:text/html,x">link</a></p>`
+- **THEN** the content holds the link with no `href`

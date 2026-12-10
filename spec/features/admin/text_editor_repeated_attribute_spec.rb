@@ -169,6 +169,50 @@ RSpec.describe 'Two attributes with one name in the text editor of a post', :js 
     expect(round_trip('<p title="a <constructor b">t</p>')).to include('constructor b">t</p>')
   end
 
+  # By default, TinyMCE removes an href or src value with the text "javascript:" at any place, and
+  # a data: URL that is no image. It removes the value before the filter of Camaleon gets the
+  # attributes, so the later attribute took the place of the first one. The save scan admits each
+  # of these first values.
+  it 'keeps the first href and the first src when TinyMCE removes such a value by default' do
+    expect(round_trip('<p><a href="/safe?u=javascript%3Avoid(0)" href="/other">l</a></p>'))
+      .to eq('<p><a href="/safe?u=javascript%3Avoid(0)">l</a></p>')
+    expect(round_trip('<p><a href="data:text/plain,hi" href="/other">l</a></p>'))
+      .to eq('<p><a href="data:text/plain,hi">l</a></p>')
+    expect(round_trip('<p><img src="/favicon.ico?javascript:" src="/favicon.ico" alt="a" /></p>'))
+      .to eq('<p><img src="/favicon.ico?javascript:" alt="a" /></p>')
+  end
+
+  it 'keeps such a first href in a paragraph that a command inserts in a paragraph' do
+    expect(insert_in_paragraph('<p><a href="/safe?u=javascript%3Avoid(0)" href="/other">l</a></p>'))
+      .to eq(%(<p>a</p>\n<p><a href="/safe?u=javascript%3Avoid(0)">l</a></p>\n<p>bc</p>))
+  end
+
+  # The editor changes no URL value. The save scan refuses a script URL of a role that it does not
+  # trust, and a trusted role can store one.
+  it 'returns a link with a script URL as written' do
+    content = '<p><a href="javascript:void(0)">l</a></p>'
+
+    expect(round_trip(content)).to eq(content)
+  end
+
+  # The settings of the page win. TinyMCE then removes a value that it reads as a script URL, and
+  # a later attribute takes its place.
+  it 'removes such a value when the page gives allow_script_urls: false (intended)' do
+    start_editor_again('settings.allow_script_urls = false;')
+
+    expect(round_trip('<p><a href="javascript:void(0)">l</a></p>')).to eq('<p><a>l</a></p>')
+    expect(round_trip('<p><a href="/safe?u=javascript%3Avoid(0)" href="/other">l</a></p>'))
+      .to eq('<p><a href="/other">l</a></p>')
+  end
+
+  # An editor of a page that gives its own setup has no filter of Camaleon. The URL filter of
+  # TinyMCE is its guard against a later script URL, which the save scan does not read.
+  it 'keeps the URL filter of TinyMCE in an editor of a page that gives its own setup' do
+    start_editor_again('settings.setup = function () {};')
+
+    expect(round_trip('<p><a href="/safe" href="javascript:void(0)">l</a></p>')).to eq('<p><a href="/safe">l</a></p>')
+  end
+
   it 'returns an element with no such attributes as written' do
     content = '<p style="color: red;" title="a"><a href="/safe" title="b">l</a></p>'
 
