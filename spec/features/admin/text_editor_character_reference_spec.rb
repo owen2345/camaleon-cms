@@ -183,7 +183,7 @@ RSpec.describe 'Character references in the text editor of a post', :js do
   end
 
   # The paste plugin reads a paste with a parser of its own. A browser writes each reference of a
-  # copied text with its ";", so only a paste that a script makes holds such a reference.
+  # text that it copies with its ";", so a paste from a browser holds no such reference.
   it 'reads a reference of a pasted markup as TinyMCE does (a known limit)' do
     expect(paste_command('<p title="Tom &amp Jerry">t</p>'))
       .to eq(%(<p>written</p>\n<p title="Tom &amp;amp Jerry">t</p>))

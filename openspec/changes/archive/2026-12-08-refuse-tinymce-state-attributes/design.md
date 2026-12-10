@@ -376,8 +376,8 @@ URL and no tag from them. The rules of D11 and D13 stay. An editor of a page wit
 has no such parse function, and the scan guards the stored content for each editor.
 
 Three limits stay. The paste plugin reads a paste with a parser of its own, so a paste keeps the
-reading of TinyMCE. A browser writes each reference of a copied text with its `;`, so only a
-paste that a script makes holds such a reference. TinyMCE reads no reference in the content of a
+reading of TinyMCE. A browser writes each reference of a text that it copies with its `;`, so a
+paste from a browser holds no such reference. TinyMCE reads no reference in the content of a
 raw text element, which in the editor is also a `video`, `audio` or `object` element. The
 function does not change that content. TinyMCE still removes each U+FEFF at a save (D12).
 

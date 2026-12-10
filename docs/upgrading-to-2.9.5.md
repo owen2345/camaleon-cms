@@ -1855,8 +1855,8 @@ These limits stay:
 
 - An editor of a page that gives its own `setup` to `cama_get_tinymce_settings`, or that starts
   TinyMCE without that function, reads a reference as TinyMCE does.
-- A paste keeps the reading of TinyMCE. A browser writes each reference of a copied text with its
-  `;`, so only a paste that a script makes holds such a reference.
+- A paste keeps the reading of TinyMCE. A browser writes each reference of a text that it copies
+  with its `;`, so a paste from a browser holds no such reference.
 - The content of a `video`, `audio` or `object` element stays as written.
 - TinyMCE still removes each U+FEFF at a save.
 - The editor leaves the whole content as written when its change makes TinyMCE read other tags or
