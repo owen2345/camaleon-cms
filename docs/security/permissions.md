@@ -114,6 +114,10 @@ The pieces that implement the rule:
   TinyMCE also makes other characters from a number that is no character, such as a number above
   U+10FFFF. `UnsafeMarkup` reads the source text, and refuses an attribute value with such a
   reference.
+- **U+FEFF in an attribute value is refused.** TinyMCE removes each U+FEFF from the markup at a
+  save in a text editor. So it stored `java&#65279;script:` as `javascript:`, and a value with
+  U+FEFF after a `<` as a value with a tag-open. `UnsafeMarkup` refuses an attribute value that
+  holds U+FEFF, as a character or as a reference.
 - **A text editor keeps the first of two attributes with one name.** The HTML parser drops the
   second one, so `UnsafeMarkup` reads only the first one. TinyMCE stored the second `style`,
   `href` or `src`. A filter of `cama_get_tinymce_settings` removes each later attribute, so a

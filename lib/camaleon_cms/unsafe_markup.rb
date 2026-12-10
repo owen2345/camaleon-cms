@@ -23,7 +23,8 @@ module CamaleonCms
   # each tag of the source text as the HTML parser does. It refuses an attribute value with no quotes
   # that TinyMCE splits into attributes, and a tag that the value ends inside of. It also refuses a
   # tag that TinyMCE ends at another place or reads as text, and an attribute value with a numeric
-  # character reference that TinyMCE reads in another way.
+  # character reference that TinyMCE reads in another way. The last guard refuses U+FEFF in an
+  # attribute value, which TinyMCE removes at a save.
   module UnsafeMarkup
     # Every gated value costs a parse, and both the number of values and their size are chosen by
     # the caller — bound the size so a pathological multi-megabyte value cannot drive a giant Loofah
@@ -91,6 +92,11 @@ module CamaleonCms
     # The number of digits of the largest character number, U+10FFFF, as a decimal number.
     CHARACTER_NUMBER_DIGITS = 7
     private_constant :EDITOR_LOOSE_REFERENCE, :NUMERIC_REFERENCE, :CHARACTER_NUMBER_DIGITS
+
+    # U+FEFF. TinyMCE puts this character in the content as a mark of its own, and removes each one
+    # from the markup at a save in a text editor.
+    EDITOR_REMOVED_CHARACTER = 0xFEFF.chr(Encoding::UTF_8).freeze
+    private_constant :EDITOR_REMOVED_CHARACTER
 
     # The parts of a tag, as the HTML parser reads them. An attribute name can start with `=`.
     TAG_START = %r{</?[a-zA-Z][^\t\n\f\r />]*}
@@ -237,6 +243,7 @@ module CamaleonCms
         # identical css on both sides and only element/attribute removals register.
         return true if dangerous_or_normalized_css!(nodes)
         return true if attribute_holds_markup?(nodes)
+        return true if attribute_holds_removed_character?(nodes)
 
         baseline = fragment.to_s
         return true if markup_dropped?(shielded, nodes)
@@ -461,6 +468,16 @@ module CamaleonCms
       def attribute_holds_markup?(nodes)
         nodes.any? do |node|
           node.attribute_nodes.any? { |attr| attr.value.to_s.match?(TAG_OPEN) }
+        end
+      end
+
+      # True when an attribute value holds U+FEFF, as a character or as a character reference. TinyMCE
+      # removes that character at a save in a text editor, so the editor stores another value than
+      # the one that this scan read. The other value can hold a script URL or a tag-open. The text
+      # of an element can hold U+FEFF: TinyMCE writes each `<` of a text as a reference.
+      def attribute_holds_removed_character?(nodes)
+        nodes.any? do |node|
+          node.attribute_nodes.any? { |attr| attr.value.to_s.include?(EDITOR_REMOVED_CHARACTER) }
         end
       end
 

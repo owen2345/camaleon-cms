@@ -218,6 +218,14 @@ RSpec.describe 'Two attributes with one name in the text editor of a post', :js 
     expect(start).to eq('<p title="aj')
   end
 
+  # TinyMCE removes each U+FEFF from the markup at a save. The save scan refuses U+FEFF in an
+  # attribute value of a role that it does not trust.
+  it 'removes U+FEFF from an attribute value (a limit of TinyMCE)' do
+    expect(round_trip('<p title="a&#65279;b">t</p>')).to eq('<p title="ab">t</p>')
+    expect(round_trip('<p><a href="java&#65279;script:void(0)">l</a></p>'))
+      .to eq('<p><a href="javascript:void(0)">l</a></p>')
+  end
+
   # The settings of the page win. TinyMCE then removes a value that it reads as a script URL, and
   # a later attribute takes its place.
   it 'removes such a value when the page gives allow_script_urls: false (intended)' do

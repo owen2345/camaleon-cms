@@ -285,3 +285,33 @@ reference as the HTML parser does. That change is in a function of the bundled l
 guards only an editor that loads the `setup`. The `setup` can also remove a URL value that TinyMCE
 reads as a script URL, which is the narrow rule of D10. That rule, and an editor without
 `allow_script_urls`, do not close the gap for another scheme or for a tag-open.
+
+### D12: Refuse U+FEFF in an attribute value
+
+TinyMCE puts U+FEFF in the content as a mark of its own, for example in the bookmark of the caret.
+At a save in a text editor it removes each U+FEFF from the markup, also in an attribute value. So
+the editor stores another value than the one that the scan read.
+
+The scan admitted `<a href="java&#65279;script:alert(1)">`, and a save by an administrator stored
+`href="javascript:alert(1)"`. Before D10, the URL filter of TinyMCE removed that value. The gap was
+there before D10 for a value that is no script URL. The scan admitted
+`title="&lt;&#65279;img src=x onerror=alert(1)&gt;"`, and the editor stored that value without the
+U+FEFF. The scan refuses the stored value, because a script of a theme can show such a value as
+markup. The editor also stored `ms-&#65279;msdt:x` as `ms-msdt:x`.
+
+The scan now refuses an attribute value that holds U+FEFF, as a character or as a reference. It
+reads the parsed value, so each form of the reference counts. The parse holds the first of two
+attributes with one name, which is the one that the editor stores (D8).
+
+The rule reads no text of an element. TinyMCE removes U+FEFF there too, and it writes each `<` of
+that text as a reference. So `&lt;`, U+FEFF and `script&gt;` in a text stay text. The allowlist
+refuses U+FEFF in a tag name or an attribute name.
+
+Three options lost. The scan can read the value also without U+FEFF, and refuse only when that
+text is refused. That rule admits a plain value with U+FEFF, and it needs a second parse. The scan
+can refuse U+FEFF at each place, which also refuses a text with a byte order mark. The third
+option is a record of the limit.
+
+The rules of D11 and D12 close the differences that are known today. A search gave random
+attribute values that the scan admits to the editor. The scan refused no value that the editor
+then returned. The planned warning of D9 will also cover a difference that nobody found yet.

@@ -497,6 +497,35 @@ is no character. The gate SHALL read the source text for this rule.
 - **WHEN** a contributor saves `<p>it&#8217s</p>`
 - **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
 
+### Requirement: An attribute value with U+FEFF is refused
+
+TinyMCE removes each U+FEFF character from the markup at a save in a text editor. So the editor
+stores another attribute value than the one that the gate read. The gate SHALL refuse an attribute
+value that holds U+FEFF, as a character or as a character reference. The gate SHALL NOT refuse
+U+FEFF in the text of an element for this reason.
+
+#### Scenario: U+FEFF in a script scheme is refused
+
+- **WHEN** a contributor saves `<a href="java&#65279;script:alert(1)">link</a>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: U+FEFF after a `<` in a value is refused
+
+- **GIVEN** the gate refuses the value `&lt;img src=x onerror=alert(1)&gt;` in a `title` attribute
+- **WHEN** a contributor saves `<a title="&lt;&#65279;img src=x onerror=alert(1)&gt;">link</a>`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: U+FEFF in a plain value is refused
+
+- **WHEN** a contributor saves a `p` element whose `title` value holds `a`, U+FEFF and `b`
+- **THEN** the save SHALL fail with a validation error on `content`
+
+#### Scenario: U+FEFF in the text of an element still saves
+
+- **GIVEN** TinyMCE writes each `<` of a text as a reference
+- **WHEN** a contributor saves a `p` element whose text holds `&lt;`, U+FEFF and `script&gt;`
+- **THEN** the save SHALL succeed and the persisted content SHALL equal the authored content
+
 ### Requirement: The gate reads a style value as a CSS parser reads it
 
 The gate SHALL read a `style` value as a CSS parser reads it. TinyMCE writes each style value

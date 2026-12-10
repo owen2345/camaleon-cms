@@ -18,6 +18,8 @@
 # it, and a quote in that tag hid the tags after the DOCTYPE from the scan.
 # TinyMCE also reads all ASCII letters and digits after "&#" as one numeric character reference,
 # and takes the number at their start. So it reads "&#106q;avascript:" as "javascript:".
+# TinyMCE also removes each U+FEFF from the markup at a save. So it stores "java", U+FEFF and
+# "script:" as "javascript:".
 RSpec.describe 'Security: TinyMCE internal attributes in stored content', type: :request do
   include_context 'with the post editor'
 
@@ -52,7 +54,11 @@ RSpec.describe 'Security: TinyMCE internal attributes in stored content', type: 
     'a numeric character reference that the editor reads as the start of a script URL' =>
       '<p><a href="&#106q;avascript:alert(1)">link</a></p>',
     'a numeric character reference that the editor reads as the start of a refused scheme' =>
-      '<p><a href="&#109q;s-msdt:x">link</a></p>'
+      '<p><a href="&#109q;s-msdt:x">link</a></p>',
+    'a U+FEFF character that the editor removes from a script scheme' =>
+      '<p><a href="java&#65279;script:alert(1)">link</a></p>',
+    'a U+FEFF character that the editor removes after a "<" in an attribute value' =>
+      '<p><a title="&lt;&#65279;img src=x onerror=alert(1)&gt;">link</a></p>'
   }
 
   context 'with an editor without post_content_unfiltered_html' do

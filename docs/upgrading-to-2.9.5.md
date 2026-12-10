@@ -72,7 +72,7 @@ what theme/plugin developers should know.
 | Lets a role without `media_unfiltered_upload`, or a visitor through a contact form, upload SVG, XML, XHTML, XSL or HTML files | The upload scan now reads the content of the DTD of such a file. List the stored files that the scan now refuses ([details](#the-upload-scan-reads-the-content-of-a-dtd)). The scan also refuses a file with a fatal XML error ([details](#an-upload-that-is-not-well-formed-xml-is-refused)), a file with an `xml-stylesheet` instruction and an XSLT stylesheet ([details](#an-upload-with-a-stylesheet-instruction-or-an-xslt-stylesheet-is-refused)). In a file of each type, the scan also refuses a blocked URI scheme that a named reference such as `&colon;` completes ([details](#the-upload-scan-reads-a-named-reference-in-a-uri-scheme)). It also reads an HTML file as a browser parses it ([details](#the-upload-scan-reads-an-html-file-as-a-browser-parses-it)) |
 | Has authors who save a `video`, `audio`, `iframe` or `object` element in a text editor, or a page that needs the HTML filter of the TinyMCE media plugin | The text editors no longer filter the content of such an element, so its scripts and `on*` attributes stay. A page that needs the filter gives `media_filter_html: true` to `cama_get_tinymce_settings`. A `tinymce_global_settings["settings"]` handler turns it on for the editors of Camaleon ([details](#the-text-editors-keep-the-content-of-a-media-element)) |
 | Has authors who paste markup with event handlers, such as `onclick`, into a text editor | A paste now loses its `on*` attributes, scripts, comments, `srcdoc` attributes, script URLs and `data-mce-` attributes. It also loses `base` elements, `meta` refreshes, raw text elements whose text holds `<`, and `data:` URLs of SVG `use` elements. A drop of dragged markup is a paste too. Content that an author writes does not change ([details](#a-paste-loses-its-event-handlers-and-scripts)) |
-| Has a role other than an administrator that stores content with a `data-mce-` attribute, such as `data-mce-src`, or with a `data-*` or `aria-*` name that holds a dot, or with an attribute value with no quotes that holds a quote or a no-break space, or with a tag that TinyMCE reads in another way than the browser, or with a numeric character reference such as `&#106q;` in an attribute value | The save of such a value is now refused, unless the role is trusted for the owner of the value, as for other markup outside the allowlist. Run the scan task ([details](#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save)) |
+| Has a role other than an administrator that stores content with a `data-mce-` attribute, such as `data-mce-src`, or with a `data-*` or `aria-*` name that holds a dot, or with an attribute value with no quotes that holds a quote or a no-break space, or with a tag that TinyMCE reads in another way than the browser, or with a numeric character reference such as `&#106q;` or the character U+FEFF in an attribute value | The save of such a value is now refused, unless the role is trusted for the owner of the value, as for other markup outside the allowlist. Run the scan task ([details](#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save)) |
 | Has content with two attributes of one name on an element, such as two `style` attributes | A save in a text editor now keeps the first one, as a browser shows it. Before, it kept the second `style`, `href` or `src` ([details](#a-text-editor-keeps-the-first-of-two-attributes-with-one-name)) |
 | Has a trusted role that saves a script URL in a text editor, or content with an `href` or `src` that holds the text `javascript:` | A save in a text editor no longer removes such a value, so a trusted role can store a script URL there. The save scan still refuses it for each other role ([details](#the-text-editors-keep-each-url-value-as-written)) |
 
@@ -1753,6 +1753,10 @@ reference, and takes the number at their start. So TinyMCE read `&#106q;avascrip
 that is no character: 0, a surrogate or a number above U+10FFFF. A reference such as `&#106;` or
 `&#x6a;` still saves, and the text of an element can hold each reference.
 
+The scan now also refuses an attribute value that holds the character U+FEFF, also as a reference
+such as `&#65279;`. TinyMCE removes each U+FEFF at a save in a text editor. So TinyMCE stored
+`java&#65279;script:` as `javascript:`. The text of an element can still hold U+FEFF.
+
 The rules apply to each value that the scan reads: post content, a summary, a custom field value
 and contact form markup. The scan reads only the values of a role that it does not trust, as before.
 An administrator, and a role with `post_content_unfiltered_html` for post content, can still store
@@ -1767,8 +1771,8 @@ scan refuses such a value for a role that it does not trust.
 lists stored values with a `data-mce-` attribute, or with a `data-*` or `aria-*` name with a dot.
 It also lists stored values with an attribute value with no quotes that TinyMCE splits. It also
 lists each stored value that ends inside of a tag, or that holds a tag that TinyMCE reads in
-another way. It also lists each stored value with such a numeric character reference in an
-attribute value.
+another way. It also lists each stored value with such a numeric character reference, or with
+U+FEFF, in an attribute value.
 Stored values do not change.
 
 ### A text editor keeps the first of two attributes with one name

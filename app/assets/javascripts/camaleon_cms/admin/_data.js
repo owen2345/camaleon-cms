@@ -169,8 +169,8 @@ function cama_get_tinymce_settings(settings){
             //   (intended).
             // - The paste plugin parses a paste with a parser of its own, which keeps the URL filter.
             // - TinyMCE reads some numeric character references in another way than the HTML parser,
-            //   such as "&#106q;", which it reads as "j". The save scan refuses such a reference in an
-            //   attribute value of a role that it does not trust.
+            //   such as "&#106q;", which it reads as "j". It also removes each U+FEFF at a save. The
+            //   save scan refuses both in an attribute value of a role that it does not trust.
             if (!('allow_script_urls' in editor.settings)) editor.settings.allow_script_urls = true;
 
             // The paste plugin gives a paste with a mark of Word to its Word filter before the paste

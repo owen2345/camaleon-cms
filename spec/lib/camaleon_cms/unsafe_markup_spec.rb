@@ -248,6 +248,40 @@ RSpec.describe CamaleonCms::UnsafeMarkup do
     end
   end
 
+  # TinyMCE removes each U+FEFF from the markup at a save in a text editor. So the stored value of
+  # an attribute is another value than the one that the scan read.
+  describe '.unsafe_html? with U+FEFF in an attribute value' do
+    feff = 0xFEFF.chr(Encoding::UTF_8)
+
+    [
+      %(<p><a data-toggle="tooltip" data-html="true" title="<#{feff}img src=x onerror=alert(1)>">l</a></p>),
+      '<p><a title="&lt;&#65279;img src=x onerror=alert(1)&gt;">l</a></p>',
+      '<p><a href="java&#xFEFF;script:alert(1)">l</a></p>',
+      %(<p><a href="ms-#{feff}msdt:x">l</a></p>),
+      "<p><img src='java&#65279;script:alert(1)' alt='a'></p>",
+      '<p title=a&#65279;b>t</p>',
+      %(<p title="a#{feff}b">t</p>)
+    ].each do |value|
+      it "refuses #{value.dump}" do
+        expect(unsafe?(value)).to be true
+      end
+    end
+
+    it 'refuses U+FEFF in a tag name or an attribute name, as other markup outside the allowlist' do
+      expect(unsafe?("<p#{feff}>t</p>")).to be true
+      expect(unsafe?(%(<p ti#{feff}tle="a">t</p>))).to be true
+    end
+
+    # A text editor writes each "<" of a text as a reference, so that text can hold no tag.
+    it 'accepts U+FEFF in the text of an element' do
+      expect(unsafe?("<p>a#{feff}b &lt;#{feff}script&gt; &#65279;</p>")).to be false
+    end
+
+    it 'accepts a reference to another character in an attribute value' do
+      expect(unsafe?('<p title="a&#65278;b&#8203;c">t</p>')).to be false
+    end
+  end
+
   # TinyMCE writes a style value again at a save in a text editor, and decodes a CSS hex escape.
   # The scan reads the value as a CSS parser does. The design keeps this difference.
   describe '.unsafe_html? with a style value that TinyMCE writes in another way' do

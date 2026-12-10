@@ -17,6 +17,8 @@
   examples of `spec/features/admin/text_editor_repeated_attribute_spec.rb` pass
 - [x] 1.7 Refuse a numeric character reference that TinyMCE reads in another way, as `design.md`
   D11 says. Verify: the new examples of `spec/lib/camaleon_cms/unsafe_markup_spec.rb` pass
+- [x] 1.8 Refuse U+FEFF in an attribute value, as `design.md` D12 says. Verify: the new examples
+  of `spec/lib/camaleon_cms/unsafe_markup_spec.rb` pass
 
 ## 2. Archive
 
