@@ -501,8 +501,9 @@ is no character. The gate SHALL read the source text for this rule.
 
 TinyMCE removes each U+FEFF character from the markup at a save in a text editor. So the editor
 stores another attribute value than the one that the gate read. The gate SHALL refuse an attribute
-value that holds U+FEFF, as a character or as a character reference. The gate SHALL NOT refuse
-U+FEFF in the text of an element for this reason.
+value that holds U+FEFF, as a character or as a character reference. The gate SHALL read the
+parsed value for this rule. The parse holds the first of two attributes with one name. The gate
+SHALL NOT refuse U+FEFF in the text of an element for this reason.
 
 #### Scenario: U+FEFF in a script scheme is refused
 
