@@ -99,6 +99,24 @@ RSpec.describe 'hooks/prose-clarity-check.rb' do
     expect(JSON.parse(File.read(state_path)).keys).to eq(['new'])
   end
 
+  it 'writes the time of a session again after one day with no change, so the state of a session that runs stays' do
+    state_path = File.join(dir, '.git', 'claude-prose-clarity.json')
+    set_time = lambda do |time|
+      state = JSON.parse(File.read(state_path))
+      File.write(state_path, JSON.generate(state.transform_values { |entry| entry.merge(':time' => time) }))
+    end
+    write_files(dir, 'docs/new.md' => "Text.\n")
+    hook
+    hook
+    hour_ago = Time.now.to_i - 3600
+    set_time.call(hour_ago)
+    expect(hook.out).to eq('')
+    expect(JSON.parse(File.read(state_path))['']).to include(':time' => hour_ago)
+    set_time.call(Time.now.to_i - (2 * 86_400))
+    expect(hook.out).to eq('')
+    expect(JSON.parse(File.read(state_path))[''][':time']).to be_within(60).of(Time.now.to_i)
+  end
+
   it 'reads the Markdown that the branch committed after the default branch of origin' do
     git(dir, 'update-ref', 'refs/remotes/origin/master', git(dir, 'rev-parse', 'HEAD'))
     commit(dir, { 'docs/new.md' => "Text.\n" }, 'docs')

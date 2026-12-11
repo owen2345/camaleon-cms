@@ -20,11 +20,14 @@ require 'open3'
 module ProseClarityCheck
   STATE_FILE = 'claude-prose-clarity.json'
   # Two keys of the state of a session, next to its branches. KEPT_OPEN is true when the last run kept the turn
-  # open. TIME is the time of the last change in seconds. No branch name has a colon.
+  # open. TIME is the time of the last write in seconds. No branch name has a colon.
   KEPT_OPEN = ':kept_open'
   TIME = ':time'
-  # The script removes the state of a session after 14 days.
+  # The script removes the state of a session 14 days after its last write.
   MAX_AGE = 14 * 24 * 60 * 60
+  # A run with no change writes the state again when the last write is one day old. So the state of a session
+  # that runs stays.
+  REFRESH_AGE = 24 * 60 * 60
   # The largest number of file names in the reason.
   NAMED_FILES = 10
   REASON = <<~TEXT.tr("\n", ' ').strip
@@ -94,8 +97,8 @@ module ProseClarityCheck
     rest > 0 ? "#{names} and #{rest} more" : names
   end
 
-  # The state of each session that wrote its state in the last MAX_AGE seconds. A run that changes nothing
-  # writes nothing. The script removes a state in an earlier form.
+  # The state of each session that wrote its state in the last MAX_AGE seconds. The script removes a state in an
+  # earlier form.
   def recent(state, now)
     state.select do |_, entry|
       entry.is_a?(Hash) && entry[TIME].is_a?(Integer) && now - entry[TIME] <= MAX_AGE
@@ -143,8 +146,14 @@ module ProseClarityCheck
     ask = !mark.nil? && own[branch] != mark && !kept_open
     entry = own.merge(branch => mark, KEPT_OPEN => ask || nil).compact
     sessions = recent(state, now).merge(session => entry.empty? ? nil : entry.merge(TIME => now)).compact
-    write_state(path, sessions) unless entry == own && sessions.keys == state.keys
+    unchanged = entry == own && sessions.keys == state.keys && (entry.empty? || fresh?(state[session], now))
+    write_state(path, sessions) unless unchanged
     ask
+  end
+
+  # True when the session wrote its state less than REFRESH_AGE seconds before now.
+  def fresh?(entry, now)
+    entry.is_a?(Hash) && entry[TIME].is_a?(Integer) && now - entry[TIME] < REFRESH_AGE
   end
 
   # Writes a new file and renames it to the state file, so a reader never reads a state file that holds only a
