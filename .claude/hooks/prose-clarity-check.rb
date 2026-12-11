@@ -13,6 +13,8 @@
 #
 # After an error the script prints nothing and exits with 0, so it never keeps a turn open by mistake. It uses
 # only the syntax of Ruby 2.6, the system Ruby of macOS, because a hook does not always get the Ruby of the project.
+# No check enforces that syntax (intended): RuboCop uses the `TargetRubyVersion` of `.rubocop.yml`, and the spec
+# runs the script with the Ruby of the project. After a change, run `/usr/bin/ruby -c` on the script on macOS.
 
 require 'digest'
 require 'json'
