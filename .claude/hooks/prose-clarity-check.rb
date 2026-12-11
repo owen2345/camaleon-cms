@@ -19,8 +19,8 @@ require 'open3'
 
 module ProseClarityCheck
   STATE_FILE = 'claude-prose-clarity.json'
-  # The keys of the state of a session, next to its branches: true when the last run kept the turn open, and
-  # the time of the last change in seconds. No branch name has a colon.
+  # Two keys of the state of a session, next to its branches. KEPT_OPEN is true when the last run kept the turn
+  # open. TIME is the time of the last change in seconds. No branch name has a colon.
   KEPT_OPEN = ':kept_open'
   TIME = ':time'
   # The script removes the state of a session after 14 days.
@@ -109,8 +109,8 @@ module ProseClarityCheck
     files = changed_files(root)
     mark = files.empty? ? nil : fingerprint(root, files)
     state = read_state(path)
-    # Each session has its own state, so a session that sees the change of another session first does not
-    # take the check away from the session that made the change.
+    # Each session has its own state. So the check stays with the session that changed the Markdown, also when
+    # another session sees the change first.
     session = input['session_id'].to_s
     own = state[session].is_a?(Hash) ? state[session].reject { |key, _| key == TIME } : {}
     # stop_hook_active is true in a turn that a Stop hook kept open. The script does not ask twice, but it asks
