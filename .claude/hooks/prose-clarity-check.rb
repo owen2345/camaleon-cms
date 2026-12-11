@@ -72,7 +72,7 @@ module ProseClarityCheck
     (changed.split("\0") + untracked.split("\0")).uniq.sort
   end
 
-  # One digest of the names and the content of the files.
+  # One checksum of the names and the content of the files.
   def fingerprint(root, files)
     entries = files.map do |file|
       path = File.join(root, file)
