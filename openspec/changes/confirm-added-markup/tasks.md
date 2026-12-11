@@ -87,11 +87,12 @@ This group is one fix. It goes in a commit of its own, before the other groups
 
 ## 6. Checks and archive
 
-- [ ] 6.1 Run the checks of `AGENTS.md`, "Verify before pushing", and
+- [x] 6.1 Run the checks of `AGENTS.md`, "Verify before pushing", and
   `openspec validate --all --strict`. Verify: each check passes
-- [ ] 6.2 After the PR exists, add two changelog entries, as `docs/ai/workflows.md` Phase 4 says.
+- [x] 6.2 After the PR exists, add two changelog entries, as `docs/ai/workflows.md` Phase 4 says.
   One is a **Security fix** entry for the draft save, and one is for the confirm step. Verify: each
   entry has a maximum of 500 characters, and it links the PR and its upgrade note
 - [ ] 6.3 Archive the change on the branch, and let the archive skill sync the delta specs. Then
   name the main spec, `openspec/specs/refused-markup-confirmation/spec.md`, in the confirm step
-  section of `docs/security/permissions.md`. Verify: `openspec validate --archived` passes
+  section of `docs/security/permissions.md`. The user chose to archive after the review rounds of
+  the PR (2026-12-11). Verify: `openspec validate --archived` passes
