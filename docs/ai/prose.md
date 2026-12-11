@@ -76,11 +76,20 @@ A hook is a script that Claude Code runs by itself at a fixed moment. One hook a
 - Keep the articles and the word "that".
 - Use one term for each thing. Use the term the same way everywhere.
 
+## British English
+
+Write British English, and not American English. This rule covers the spelling, the words, the grammar and the punctuation. Where ASD-STE100 gives an American form, use the British form.
+
+- Spelling: "behaviour", "colour", "centre", "licence" (the noun), "labelled" and "authorise".
+- Words: "full stop" and "brackets", not "period" and "parentheses".
+- Punctuation: put a full stop or a comma after the closing quotation mark, unless it is a part of the quoted text.
+- A technical name, such as a method, a CSS property or a file name, keeps its spelling. Write `color`, `initialize` and `post-content-sanitization` as the code writes them.
+
 ## Concise prose
 
 - A code comment says what the code does and why, in a few lines. Do not list each edge case, each Rails version or each result there: the specs hold the cases, and `design.md` holds the reasons.
 - Tell each fact in one place. Other places give one line or a link.
-- Write the history of a decision (who chose it, when, and the options that lost) only in `design.md`. A comment marks a behavior that the maintainer chose to keep with "(intended)".
+- Write the history of a decision (who chose it, when, and the options that lost) only in `design.md`. A comment marks a behaviour that the maintainer chose to keep with "(intended)".
 - An upgrade note says what changes for the reader and what the reader must do. It does not explain how the code works.
 - Remove rationale that the code or the PR description already gives.
 - Do not remove a word or a fact that the reader needs to understand the text.
