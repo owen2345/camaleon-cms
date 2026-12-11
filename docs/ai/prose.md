@@ -1,6 +1,6 @@
 # Prose Standard
 
-All prose follows ASD-STE100 Simplified Technical English. A person must understand the prose easily, and the prose must be short. Clear prose comes first, but long prose is hard to read too.
+All prose follows the writing rules of ASD-STE100 Simplified Technical English. It does not follow the dictionary of that standard. A person must understand the prose easily, and the prose must be short. Clear prose comes first, but long prose is hard to read too.
 
 ## Clear prose comes first
 
@@ -78,6 +78,7 @@ A hook is a script that Claude Code runs by itself at a fixed moment. One hook a
 - Do not use semicolons, contractions or idioms.
 - Keep the articles and the word "that".
 - Use one term for each thing. Use the term the same way everywhere.
+- Use plain words. ASD-STE100 has a dictionary of approved words, and this repository does not follow it. So "save" and "allow" are correct here, though that dictionary gives "keep" and "let".
 - A noun can have more than one word, for example "draft save action". Use a maximum of three words in such a noun. Write "the save action for a draft", not "the post draft save action".
 
 ## British English
