@@ -58,7 +58,7 @@ jobs:
       # the RubyGems version: a floating version lets a RubyGems release fail a gem release nobody
       # touched. setup-ruby treats this as a floor — if the runner's own default ever exceeds it,
       # that default is used instead — so raise it deliberately, and re-check --strict when you do.
-      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7
         with:
           ruby-version: .tool-versions
           rubygems: 4.0.23
@@ -284,7 +284,7 @@ jobs:
         with:
           persist-credentials: false # only here so .tool-versions pins the Ruby used to push
 
-      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7
         with:
           ruby-version: .tool-versions
           rubygems: 4.0.23
