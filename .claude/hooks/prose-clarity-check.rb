@@ -94,7 +94,8 @@ module ProseClarityCheck
     rest > 0 ? "#{names} and #{rest} more" : names
   end
 
-  # The state of each session that ran in the last MAX_AGE seconds. The script removes a state in an earlier form.
+  # The state of each session that wrote its state in the last MAX_AGE seconds. A run that changes nothing
+  # writes nothing. The script removes a state in an earlier form.
   def recent(state, now)
     state.select do |_, entry|
       entry.is_a?(Hash) && entry[TIME].is_a?(Integer) && now - entry[TIME] <= MAX_AGE
