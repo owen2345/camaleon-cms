@@ -7,6 +7,13 @@ module CamaleonCms
       include CamaleonCms::Admin::CategoryHelper
       include CamaleonCms::Admin::CustomFieldsHelper
 
+      # The signed reference that a form gives to the markup check for its record
+      # (CamaleonCms::MarkupCheck.reference). nil when the save scan does not trust the current user
+      # for the record: the form of such a user sends no check.
+      def cama_markup_check_reference(record)
+        CamaleonCms::MarkupCheck.reference(record)
+      end
+
       # render pagination for current items
       # items is a will pagination object
       # sample: <%= cama_do_pagination(@posts) %>

@@ -206,6 +206,33 @@ ar:
         create_new: 'create a new menu'
         select: 'Select Menu'
         select_edit: 'Select the menu you want to edit:'
+      markup_check:
+        confirm_title: "أكّد ترميز هذا الحفظ"
+        confirm_intro: "يحتوي هذا الحفظ على ترميز يرفضه Camaleon من دور له صلاحيات أقل، مثل إطار مضمّن أو سكربت. احفظ فقط إذا كنت تريد هذا الترميز."
+        new_parts: "جديد في هذا الحفظ"
+        stored_parts: "محفوظ من قبل"
+        more_parts: "أجزاء مرفوضة أخرى: %{count}"
+        save_anyway: "احفظ على أي حال"
+        back_to_editor: "العودة إلى المحرّر"
+        warning_title: "لم يُنفَّذ فحص الترميز"
+        warning_message: "لم يتمكّن Camaleon من فحص ترميز هذا الحفظ، لذلك لم يُحفظ شيء."
+        try_again: "حاول مرة أخرى"
+        invalid_reference: "لا يمكن لهذا النموذج استخدام فحص الترميز. أعد تحميل الصفحة."
+        record_not_found: "سجل هذا النموذج لم يعد موجودًا."
+        parts:
+          element: "العنصر <%{element}>"
+          attribute: "الخاصية \"%{name}\" لعنصر <%{element}>"
+          css_property: "خاصية CSS \"%{name}\""
+          attribute_markup: "ترميز في الخاصية \"%{name}\" لعنصر <%{element}>"
+          dropped_tag: "وسم <%{element}> يتجاهله محلّل HTML"
+          comment: "تعليق"
+          marker_in_tag: "علامة ترجمة داخل وسم"
+          cut_off_tag: "وسم لا ينتهي في القيمة"
+          editor_tag: "وسم أو قيمة يقرؤها محرّر النصوص بطريقة مختلفة عن المتصفح"
+          removed_character: "الحرف U+FEFF في قيمة خاصية"
+          unparsable: "ترميز لا يستطيع محلّل HTML قراءته"
+          too_large: "قيمة تتجاوز حد الحجم في الفحص"
+          other: "ترميز آخر يرفضه الفحص"
       message:
         are_you_sure_you_want_log_out_int: 'Are you sure you want to log out?'
         are_you_sure_to_import: "Are you sure you want to import?"

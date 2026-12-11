@@ -7,6 +7,8 @@ PluginRoutes.route_set.draw do
         get 'dashboard'
         get 'ajax'
         get 'search'
+        # The markup check of a form with a text editor. It stores nothing.
+        post 'markup_check'
         get 'login' => 'sessions#login'
         post 'login' => 'sessions#login_post'
         # Security (audit M6): logout changes state, so it acts only over POST. The GET renders a

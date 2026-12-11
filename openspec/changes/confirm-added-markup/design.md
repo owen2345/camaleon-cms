@@ -105,6 +105,11 @@ option (2026-12-11), because it has two problems:
 
 With an action of its own, no save action changes, and a plugin form needs no code.
 
+The request to the check action holds the reference of D4 and the new values. The content of a
+post goes in the parameter `content`. The values of a custom field go in the parameter
+`fields[slug][]`. A custom field can have the slug `content`, so the content and the custom fields
+do not share one list of names.
+
 ### D4: The form tells the check action which record it edits
 
 The check action must read the stored values, so it must know the record. A helper,
@@ -113,8 +118,8 @@ record, the id of the user and the id of the site. Rails signs the reference, so
 change it. The helper gives no reference to a role that is not trusted for the record (D9).
 
 The post form and the custom-fields partial put two data attributes on each text editor textarea.
-One attribute holds the reference. The other holds a name for the value: `content`, or the slug of
-the custom field. The script reads only a textarea with these attributes.
+One attribute holds the reference. The other says which value the textarea holds: the content of a
+post, or a custom field with its slug. The script reads only a textarea with these attributes.
 
 The check action verifies the signature of the reference. It also compares the user and the site of
 the reference with the request. So the action needs no authorisation rule of its own, and it never
@@ -123,6 +128,13 @@ keep a form open for hours.
 
 - A new record has no id, so it has no stored value.
 - The form of a draft buffer gets the reference of the post of that buffer.
+
+One class, `CamaleonCms::MarkupCheck`, signs the reference, reads it and compares the values. The
+helper and the check action only call that class.
+
+The check action answers a reference that is not valid with the status 403. It answers with the
+status 404 when the record of the reference does not exist any more. Each of these two answers
+holds an error text and no names.
 
 The design does not use this other option. There, the form sends the class name and the id as
 plain parameters, and the check action authorises the record. The controllers of the nine kinds of
@@ -146,7 +158,8 @@ Two other rules were options, and the user did not choose them:
   dialog box opens for a post that already holds an iframe, also when a save adds an event handler.
 
 A custom field can hold more than one value, and no id links an old value to a new value. So the
-check compares all new values of a field with all stored values of that field.
+check compares all new values of a field with all stored values of that field. The check reads the
+stored values only when a new value holds a refused part.
 
 ### D6: A refused part has a kind and names
 
@@ -176,7 +189,12 @@ such a refused part by its kind:
 
 The scan refuses a script URL as a whole attribute. So the confirm dialog box shows
 `href="javascript:alert(1)"` as the `href` attribute of an `a` element. The answer holds a maximum
-of 20 refused parts for one field, and then the number of the others.
+of 20 refused parts for one value, the new parts first, and then the number of the others.
+
+The check reads a custom field value as the save scan reads it: the value, and each member of a
+value that is JSON. `CustomFieldsRelationship.markup_refused_parts` gives these parts. A value over
+the size limit of the scan gives a part of the kind "too large", also when it holds no markup. The
+save scan refuses each such value.
 
 ### D7: One list of checks gives the true-or-false answer and the names
 
@@ -282,6 +300,14 @@ gets the names one more time. The server then refuses its save.
 The check action answers with JSON. For each value with a refused part, the answer holds the name of
 the value and the text of each refused part. The texts come in two groups: new, and already stored.
 The script takes the label of the field from the form.
+
+The answer is an object with one list, `refused`. Each item of the list is one value, with these
+members:
+
+- `kind`: `content` for the content of a post, or `field` for a custom field.
+- `slug`: the slug of the custom field, in an item of the kind `field`.
+- `new` and `stored`: the texts of the refused parts of the two groups.
+- `more`: a text with the number of the parts over the limit of D6, or `null`.
 
 The script must also show the warning dialog box when the server gives no answer. So the textarea
 carries the fixed texts in one more data attribute. These are the texts of the confirm dialog box

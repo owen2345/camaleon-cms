@@ -247,6 +247,33 @@ en:
         create_new: 'create a new menu'
         select: 'Select Menu'
         select_edit: 'Select the menu you want to edit:'
+      markup_check:
+        confirm_title: "Confirm the markup of this save"
+        confirm_intro: "This save holds markup that Camaleon refuses from a role with fewer permissions, for example an embedded frame or a script. Save it only if you want this markup."
+        new_parts: "New in this save"
+        stored_parts: "Already stored"
+        more_parts: "More refused parts: %{count}"
+        save_anyway: "Save anyway"
+        back_to_editor: "Back to the editor"
+        warning_title: "The markup check did not run"
+        warning_message: "Camaleon could not check the markup of this save, so nothing is saved."
+        try_again: "Try again"
+        invalid_reference: "This form cannot use the markup check. Load the page again."
+        record_not_found: "The record of this form does not exist any more."
+        parts:
+          element: "the <%{element}> element"
+          attribute: "the \"%{name}\" attribute of a <%{element}> element"
+          css_property: "the CSS property \"%{name}\""
+          attribute_markup: "markup in the \"%{name}\" attribute of a <%{element}> element"
+          dropped_tag: "a <%{element}> tag that the HTML parser drops"
+          comment: "a comment"
+          marker_in_tag: "a translation marker inside a tag"
+          cut_off_tag: "a tag that has no end in the value"
+          editor_tag: "a tag or a value that the text editor reads in another way than a browser"
+          removed_character: "the character U+FEFF in an attribute value"
+          unparsable: "markup that the HTML parser cannot read"
+          too_large: "a value over the size limit of the scan"
+          other: "other markup that the scan refuses"
       message:
         are_you_sure_you_want_log_out_int: 'Are you sure you want to log out?'
         are_you_sure_to_import: "Are you sure you want to import?"

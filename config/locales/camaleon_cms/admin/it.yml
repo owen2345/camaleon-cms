@@ -190,6 +190,33 @@ it:
         create_new: 'Crea menù'
         select: 'Seleziona Menù'
         select_edit: 'Seleziona il menù da modificare:'
+      markup_check:
+        confirm_title: "Conferma il markup di questo salvataggio"
+        confirm_intro: "Questo salvataggio contiene markup che Camaleon rifiuta da un ruolo con meno permessi, per esempio un frame incorporato o uno script. Salva solo se vuoi questo markup."
+        new_parts: "Nuovo in questo salvataggio"
+        stored_parts: "Già salvato"
+        more_parts: "Altre parti rifiutate: %{count}"
+        save_anyway: "Salva comunque"
+        back_to_editor: "Torna all'editor"
+        warning_title: "Il controllo del markup non è stato eseguito"
+        warning_message: "Camaleon non ha potuto controllare il markup di questo salvataggio, quindi non è stato salvato nulla."
+        try_again: "Riprova"
+        invalid_reference: "Questo modulo non può usare il controllo del markup. Ricarica la pagina."
+        record_not_found: "Il record di questo modulo non esiste più."
+        parts:
+          element: "l'elemento <%{element}>"
+          attribute: "l'attributo \"%{name}\" di un elemento <%{element}>"
+          css_property: "la proprietà CSS \"%{name}\""
+          attribute_markup: "markup nell'attributo \"%{name}\" di un elemento <%{element}>"
+          dropped_tag: "un tag <%{element}> che il parser HTML scarta"
+          comment: "un commento"
+          marker_in_tag: "un marcatore di traduzione dentro un tag"
+          cut_off_tag: "un tag che non termina nel valore"
+          editor_tag: "un tag o un valore che l'editor di testo legge in modo diverso da un browser"
+          removed_character: "il carattere U+FEFF nel valore di un attributo"
+          unparsable: "markup che il parser HTML non può leggere"
+          too_large: "un valore oltre il limite di dimensione del controllo"
+          other: "altro markup che il controllo rifiuta"
       message:
         are_you_sure_you_want_log_out_int: 'Vuoi fare il logout?'
         are_you_sure_to_import: "Sei sicuro che si desidera importare?"

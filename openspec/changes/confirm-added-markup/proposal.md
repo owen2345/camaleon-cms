@@ -89,6 +89,8 @@ Non-goals:
   becomes a class method.
 - A new admin action and route for the check, and a helper that gives a form a signed reference
   of its record.
+- `app/models/camaleon_cms/markup_check.rb`: a new class, which signs the reference and compares
+  the values.
 - `app/views/camaleon_cms/admin/posts/form.html.erb` and the partial of the `editor` field: data
   attributes on the text editor textareas.
 - A new admin script, which the admin manifest loads.

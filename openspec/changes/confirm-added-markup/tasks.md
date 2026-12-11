@@ -48,16 +48,20 @@ This group is one fix. It goes in a commit of its own, before the other groups
 
 ## 4. The check action
 
-- [ ] 4.1 Add `spec/requests/admin/markup_check_spec.rb`. It covers three requirements of the
+- [x] 4.1 Add `spec/requests/admin/markup_check_spec.rb`. It covers three requirements of the
   `refused-markup-confirmation` delta: the comparison with the stored value, the signed reference,
   and the draft buffer. Verify: the spec fails before the action exists
-- [ ] 4.2 Add the helper `cama_markup_check_reference`, the route and the `markup_check` action, as
+- [x] 4.2 Add the helper `cama_markup_check_reference`, the route and the `markup_check` action, as
   `design.md` D3 to D6 and D10 say. Verify: the request spec passes
-- [ ] 4.3 Add the keys under `camaleon_cms.admin.markup_check` to
+- [x] 4.3 Add the keys under `camaleon_cms.admin.markup_check` to
   `config/locales/camaleon_cms/admin/en.yml`. Verify: the request spec finds each text of the
   answer in the locale file
-- [ ] 4.4 Add the translated keys to the other 11 admin locale files. Add a spec that compares the
+- [x] 4.4 Add the translated keys to the other 11 admin locale files. Add a spec that compares the
   keys of each file with `en.yml`. Verify: the spec passes
+- [x] 4.5 Add `CamaleonCms::MarkupCheck`, the class that the helper and the action call, and
+  `CustomFieldsRelationship.markup_refused_parts`. Add
+  `spec/helpers/camaleon_cms/admin/markup_check_reference_helper_spec.rb`. Verify: the helper spec
+  passes
 
 ## 5. The data attributes, the script and the documents
 

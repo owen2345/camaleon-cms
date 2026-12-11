@@ -212,6 +212,33 @@ zh-CN:
         create_new: '新建导航菜单'
         select: '选择导航菜单'
         select_edit: '选择要编辑的导航菜单:'
+      markup_check:
+        confirm_title: "请确认本次保存的标记"
+        confirm_intro: "本次保存包含 Camaleon 会拒绝权限较少的角色提交的标记，例如嵌入框架或脚本。只有在您需要这些标记时才保存。"
+        new_parts: "本次保存新增"
+        stored_parts: "已保存"
+        more_parts: "其他被拒绝的部分：%{count}"
+        save_anyway: "仍然保存"
+        back_to_editor: "返回编辑器"
+        warning_title: "标记检查未运行"
+        warning_message: "Camaleon 无法检查本次保存的标记，因此未保存任何内容。"
+        try_again: "重试"
+        invalid_reference: "此表单无法使用标记检查。请重新加载页面。"
+        record_not_found: "此表单的记录已不存在。"
+        parts:
+          element: "<%{element}> 元素"
+          attribute: "<%{element}> 元素的 \"%{name}\" 属性"
+          css_property: "CSS 属性 \"%{name}\""
+          attribute_markup: "<%{element}> 元素的 \"%{name}\" 属性中的标记"
+          dropped_tag: "HTML 解析器丢弃的 <%{element}> 标签"
+          comment: "注释"
+          marker_in_tag: "标签内的翻译标记"
+          cut_off_tag: "在值中没有结束的标签"
+          editor_tag: "文本编辑器与浏览器读取方式不同的标签或值"
+          removed_character: "属性值中的字符 U+FEFF"
+          unparsable: "HTML 解析器无法读取的标记"
+          too_large: "超过检查大小限制的值"
+          other: "检查拒绝的其他标记"
       message:
         are_you_sure_you_want_log_out_int: '确定注销当前登录?'
         are_you_sure_to_import: "确定导入?"

@@ -186,6 +186,33 @@ nl:
         create_new: 'Maak een nieuw menu'
         select: 'Selecteer Menu'
         select_edit: 'Selecteer welk menu je wilt bewerken:'
+      markup_check:
+        confirm_title: "Bevestig de markup van deze opslag"
+        confirm_intro: "Deze opslag bevat markup die Camaleon weigert van een rol met minder rechten, bijvoorbeeld een ingesloten frame of een script. Sla alleen op als u deze markup wilt."
+        new_parts: "Nieuw in deze opslag"
+        stored_parts: "Al opgeslagen"
+        more_parts: "Meer geweigerde delen: %{count}"
+        save_anyway: "Toch opslaan"
+        back_to_editor: "Terug naar de editor"
+        warning_title: "De markupcontrole is niet uitgevoerd"
+        warning_message: "Camaleon kon de markup van deze opslag niet controleren, dus er is niets opgeslagen."
+        try_again: "Opnieuw proberen"
+        invalid_reference: "Dit formulier kan de markupcontrole niet gebruiken. Laad de pagina opnieuw."
+        record_not_found: "Het record van dit formulier bestaat niet meer."
+        parts:
+          element: "het element <%{element}>"
+          attribute: "het attribuut \"%{name}\" van een element <%{element}>"
+          css_property: "de CSS-eigenschap \"%{name}\""
+          attribute_markup: "markup in het attribuut \"%{name}\" van een element <%{element}>"
+          dropped_tag: "een tag <%{element}> die de HTML-parser weglaat"
+          comment: "een commentaar"
+          marker_in_tag: "een vertaalmarkering binnen een tag"
+          cut_off_tag: "een tag die niet eindigt in de waarde"
+          editor_tag: "een tag of een waarde die de teksteditor anders leest dan een browser"
+          removed_character: "het teken U+FEFF in een attribuutwaarde"
+          unparsable: "markup die de HTML-parser niet kan lezen"
+          too_large: "een waarde boven de groottelimiet van de controle"
+          other: "andere markup die de controle weigert"
       message:
         are_you_sure_you_want_log_out_int: 'Weet je zeker dat je uit wilt loggen?'
         are_you_sure_to_import: "Wit je zeker dat je wilt importeren?"

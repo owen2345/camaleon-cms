@@ -227,6 +227,23 @@ module CamaleonCms
         end
       end
 
+      # The refused parts of a value for the markup rule of gate_rejection_reason, each as an
+      # UnsafeMarkup::RefusedPart. The method reads the texts that the rule reads: the value, and the
+      # members of a value that is JSON. So the list is not empty exactly when the reason of a value
+      # of the editor kind is :too_large or :html. The markup check of the admin panel calls it.
+      def markup_refused_parts(value)
+        return [] if value.blank?
+        if CamaleonCms::UnsafeMarkup.too_large?(value)
+          return [CamaleonCms::UnsafeMarkup::RefusedPart.new(kind: :too_large)]
+        end
+
+        json_member_values(value).flat_map do |member|
+          CamaleonCms::UnsafeMarkup.refused_parts(
+            member, tags: CamaleonCms::Post::CONTENT_ALLOWED_TAGS, attributes: CamaleonCms::Post::CONTENT_ALLOWED_ATTRIBUTES
+          )
+        end.uniq
+      end
+
       # True when the save scan trusts the author of the current request for the custom field values
       # of a record. The validation of a value calls it with the owner of the value.
       #
