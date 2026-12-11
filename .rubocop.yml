@@ -16,6 +16,7 @@ inherit_mode:
 AllCops:
   Include:
     - .claude/skills/**/*.rb # The Ruby scripts of the skills, in a dot directory
+    - .claude/hooks/**/*.rb # The Ruby scripts of the Claude Code hooks
   Exclude:
     - bin/**/* # Exclude executable scripts
     - db/**/*
@@ -46,6 +47,7 @@ RSpec/DescribeClass:
       - Exclude
   Exclude:
     - spec/skills/**/* # Specs of scripts, which have no class
+    - spec/hooks/**/* # Specs of hook scripts, which have no class
 
 Metrics/BlockLength:
   Exclude:
