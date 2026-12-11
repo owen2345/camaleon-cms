@@ -73,9 +73,11 @@ what theme/plugin developers should know.
 | Has authors who save a `video`, `audio`, `iframe` or `object` element in a text editor, or a page that needs the HTML filter of the TinyMCE media plugin | The text editors no longer filter the content of such an element, so its scripts and `on*` attributes stay. A page that needs the filter gives `media_filter_html: true` to `cama_get_tinymce_settings`. A `tinymce_global_settings["settings"]` handler turns it on for the editors of Camaleon ([details](#the-text-editors-keep-the-content-of-a-media-element)) |
 | Has authors who paste markup with event handlers, such as `onclick`, into a text editor | A paste now loses its `on*` attributes, scripts, comments, `srcdoc` attributes, script URLs and `data-mce-` attributes. It also loses `base` elements, `meta` refreshes, raw text elements whose text holds `<`, and `data:` URLs of SVG `use` elements. A drop of dragged markup is a paste too. Content that an author writes does not change ([details](#a-paste-loses-its-event-handlers-and-scripts)) |
 | Has a role other than an administrator that stores content with a `data-mce-` attribute, such as `data-mce-src`, or with a `data-*` or `aria-*` name that holds a dot, or with an attribute value with no quotes that holds a quote or a no-break space, or with a tag that TinyMCE reads in another way than the browser, or with a character reference such as `&#106q;` or `&ltp;`, or the character U+FEFF, in an attribute value | The save of such a value is now refused, unless the role is trusted for the owner of the value, as for other markup outside the allowlist. Run the scan task ([details](#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save)) |
+| Has a role other than an administrator that writes posts | The draft autosave of the post editor now refuses markup outside the allowlist, and a shortcode, from a role without the permission for it. Run `rake camaleon_cms:security:scan_content`, which lists a stored draft buffer with such markup ([details](#a-draft-save-refuses-unsafe-content)) |
 | Has content with two attributes of one name on an element, such as two `style` attributes | A save in a text editor now keeps the first one, as a browser shows it. Before, it kept the second `style`, `href` or `src` ([details](#a-text-editor-keeps-the-first-of-two-attributes-with-one-name)) |
 | Has content with a character reference that needs no `;` for a browser, such as `&amp` or `&copy` before a space | A save in a text editor now keeps the value that the page shows, and stores `&amp` as `&amp;`. Before, it stored `&amp;amp`, and the page then showed `&amp` ([details](#a-text-editor-reads-a-character-reference-as-a-browser-reads-it)) |
 | Has a trusted role that saves a script URL in a text editor, or content with an `href` or `src` that holds the text `javascript:` | A save in a text editor no longer removes such a value, so a trusted role can store a script URL there. The save scan still refuses it for each other role ([details](#the-text-editors-remove-no-url-value)) |
+| Has administrators, or roles with a permission such as `post_content_unfiltered_html`, who save in a text editor, or has a plugin form that shows the custom-fields partial | A save with markup that the save scan refuses from other roles now asks the author to confirm ([details](#a-trusted-save-asks-to-confirm-refused-markup)) |
 
 ---
 
@@ -270,6 +272,40 @@ CamaleonCms::CustomField.where(object_class: '_fields').select { |field| field.s
 Review the records whose form shows one of these fields, and that a user saved through an admin form
 on 2.9.2 to 2.9.4. Code that calls `set_field_value` or `save_field_value` stored its values
 correctly.
+
+---
+
+## A draft save refuses unsafe content
+
+The post editor stores a draft buffer, the unsaved content of a post, each minute while an author works. Before, the draft save ran no content check. So a role without `post_content_unfiltered_html` could store a `<script>` in a draft buffer. A role without `content_shortcodes` could store a shortcode there. The preview of the post showed that content to each user who can edit the post, also to an administrator.
+
+Now the draft save runs the two content checks of the post save. It refuses markup outside the post-content allowlist, and a shortcode, from a role without the permission for it. The author sees the error of the check, and the draft buffer is not stored. A trusted role stores a draft buffer as written, as before.
+
+Two cases get no check. One is a draft buffer that holds the stored content of its post. The other is a draft save that does not change the content of a stored buffer.
+
+**Action:** run `bundle exec rake camaleon_cms:security:scan_content`. It lists each stored draft buffer whose content the markup scan refuses, as a post with "content would be rejected". A draft buffer has the status `draft_child`. The task reads the markup only, so it does not list a stored shortcode.
+
+Read the content of a listed buffer in a Rails console, and do not open its preview. To remove the buffer, destroy its row in the console. The upgrade does not change a stored draft buffer.
+
+---
+
+## A trusted save asks to confirm refused markup
+
+The save scan refuses nothing from an administrator, or from a role with the permission that stops the scan, such as `post_content_unfiltered_html`. So a text editor value of such an author can hold markup that the scan refuses from other roles. Examples are an `iframe` element and an `onclick` attribute. Before, the author got no sign of it.
+
+Now the admin panel checks each text editor value before the browser sends the save. These values are the content of a post, and each custom field of the `editor` kind. When a value holds such markup, a dialog box lists each part in two groups: new in this save, and already stored. "Save anyway" stores the form as it is, and "Back to the editor" stores nothing. The server does not refuse the value and does not change it.
+
+The dialog box opens at each save of such a value, also when the save does not change the value. For example, each save of a post with an embedded video asks again.
+
+When the check gives no result, a second dialog box says that nothing is saved. That happens for an error of the server, and for no answer in 30 seconds. "Try again" runs the check again. The draft autosave of the post editor still stores the content of a post in that time.
+
+A plugin form that shows the partial `camaleon_cms/admin/settings/custom_fields/render` gets the check for its `editor` fields, with no change to the plugin. A plugin form with a text editor of its own gets no check.
+
+**Action:** none for most installs. Check these three cases:
+
+- A script with a `submit` listener on an admin form with a text editor gets the submit after the check. When a script sends such a form with `$(form).submit()`, the listeners run after the check, and not inside that call. A script that calls `form.submit()` itself sends the form with no check.
+- A browser test that clicks a save button of such a form sees one more request, to `markup_check`, before the save.
+- A plugin or theme partial for the `editor` field kind gets a new local, `record`, from the custom-fields partial.
 
 ---
 

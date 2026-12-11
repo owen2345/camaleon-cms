@@ -189,6 +189,33 @@ fr:
         create_new: 'Créer un nouveau menu'
         select: 'Sélectionner un menu'
         select_edit: 'Sélectionner le menu à éditer:'
+      markup_check:
+        confirm_title: "Confirmez le balisage de cet enregistrement"
+        confirm_intro: "Cet enregistrement contient du balisage que Camaleon refuse d'un rôle qui a moins de permissions, par exemple un cadre intégré ou un script. Enregistrez seulement si vous voulez ce balisage."
+        new_parts: "Nouveau dans cet enregistrement"
+        stored_parts: "Déjà enregistré"
+        more_parts: "Autres parties refusées : %{count}"
+        save_anyway: "Enregistrer quand même"
+        back_to_editor: "Retour à l'éditeur"
+        warning_title: "La vérification du balisage n'a pas eu lieu"
+        warning_message: "Camaleon n'a pas pu vérifier le balisage de cet enregistrement, donc rien n'est enregistré."
+        try_again: "Réessayer"
+        invalid_reference: "Ce formulaire ne peut pas utiliser la vérification du balisage. Rechargez la page."
+        record_not_found: "L'enregistrement de ce formulaire n'existe plus."
+        parts:
+          element: "l'élément <%{element}>"
+          attribute: "l'attribut \"%{name}\" d'un élément <%{element}>"
+          css_property: "la propriété CSS \"%{name}\""
+          attribute_markup: "du balisage dans l'attribut \"%{name}\" d'un élément <%{element}>"
+          dropped_tag: "une balise <%{element}> que l'analyseur HTML supprime"
+          comment: "un commentaire"
+          marker_in_tag: "un marqueur de traduction dans une balise"
+          cut_off_tag: "une balise qui ne se termine pas dans la valeur"
+          editor_tag: "une balise ou une valeur que l'éditeur de texte lit autrement qu'un navigateur"
+          removed_character: "le caractère U+FEFF dans la valeur d'un attribut"
+          unparsable: "du balisage que l'analyseur HTML ne peut pas lire"
+          too_large: "une valeur qui dépasse la limite de taille de l'analyse"
+          other: "un autre balisage que l'analyse refuse"
       message:
         are_you_sure_you_want_log_out_int: 'Êtes vous sûr de vouloir vous déconnecter ?'
         are_you_sure_to_import: "Êtes vous sûr de vouloir importer ?"

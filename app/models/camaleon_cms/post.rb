@@ -69,6 +69,20 @@ module CamaleonCms
       self
     end
 
+    # The error messages of the two content checks of a save: the markup scan and the shortcode gate.
+    # The draft save calls this method, because it stores a draft buffer with no validation. Each
+    # check adds its error to the record, as a validation does. The post save does not check content
+    # that it does not change. So a draft buffer that holds the stored content of its post gets no
+    # check either.
+    def content_check_messages
+      return [] if draft_child? && parent.present? && content == parent.content
+
+      before = errors.full_messages
+      reject_untrusted_dangerous_content
+      cama_reject_unauthorized_shortcodes(%i[content])
+      errors.full_messages - before
+    end
+
     alias_attribute :post_type_id, :taxonomy_id
     default_scope -> { where(post_class: 'Post').order(post_order: :asc, created_at: :desc) }
 

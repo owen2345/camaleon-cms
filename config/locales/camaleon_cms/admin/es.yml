@@ -183,6 +183,33 @@ es:
         create_new: 'crear un nuevo menú'
         select: 'Seleccione Menú'
         select_edit: 'Seleccione el menú que desea editar:'
+      markup_check:
+        confirm_title: "Confirme el marcado de este guardado"
+        confirm_intro: "Este guardado contiene marcado que Camaleon rechaza de un rol con menos permisos, por ejemplo un marco incrustado o un script. Guárdelo solo si quiere este marcado."
+        new_parts: "Nuevo en este guardado"
+        stored_parts: "Ya guardado"
+        more_parts: "Más partes rechazadas: %{count}"
+        save_anyway: "Guardar de todos modos"
+        back_to_editor: "Volver al editor"
+        warning_title: "La comprobación del marcado no se ejecutó"
+        warning_message: "Camaleon no pudo comprobar el marcado de este guardado, así que no se guardó nada."
+        try_again: "Intentar de nuevo"
+        invalid_reference: "Este formulario no puede usar la comprobación del marcado. Cargue la página de nuevo."
+        record_not_found: "El registro de este formulario ya no existe."
+        parts:
+          element: "el elemento <%{element}>"
+          attribute: "el atributo \"%{name}\" de un elemento <%{element}>"
+          css_property: "la propiedad CSS \"%{name}\""
+          attribute_markup: "marcado en el atributo \"%{name}\" de un elemento <%{element}>"
+          dropped_tag: "una etiqueta <%{element}> que el analizador de HTML descarta"
+          comment: "un comentario"
+          marker_in_tag: "un marcador de traducción dentro de una etiqueta"
+          cut_off_tag: "una etiqueta que no termina en el valor"
+          editor_tag: "una etiqueta o un valor que el editor de texto lee de otro modo que un navegador"
+          removed_character: "el carácter U+FEFF en el valor de un atributo"
+          unparsable: "marcado que el analizador de HTML no puede leer"
+          too_large: "un valor que supera el límite de tamaño del análisis"
+          other: "otro marcado que el análisis rechaza"
       message:
         are_you_sure_you_want_log_out_int: '¿Seguro que quieres salir?'
         are_you_sure_to_import: "Esta seguro que desea importar?"

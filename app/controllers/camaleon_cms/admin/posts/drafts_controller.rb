@@ -91,8 +91,13 @@ module CamaleonCms
         # slugs, ids and group numbers of its choice. The options come from params[:options], which
         # post_params_refusals checks.
         #
-        # Returns true on success, and nil when a callback of the draft stops the save.
+        # The save runs no validation, because a draft buffer can have a blank title. So it runs the two
+        # content checks of the post save first, and stores nothing when one of them refuses the content.
+        #
+        # Returns true on success, and nil when a content check or a callback of the draft stops the save.
         def save_draft_with_fields(draft, draft_status: nil)
+          return if draft.content_check_messages.any?
+
           ActiveRecord::Base.transaction do
             draft.set_option('draft_status', draft_status) if draft_status
             raise ActiveRecord::Rollback unless draft.save(validate: false)

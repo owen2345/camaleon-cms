@@ -205,6 +205,33 @@ de:
         create_new: 'Neues Menü erstellen'
         select: 'Menü auswählen'
         select_edit: 'Wähle das zu bearbeitende Menü aus:'
+      markup_check:
+        confirm_title: "Bestätigen Sie das Markup dieser Speicherung"
+        confirm_intro: "Diese Speicherung enthält Markup, das Camaleon von einer Rolle mit weniger Berechtigungen ablehnt, zum Beispiel einen eingebetteten Frame oder ein Skript. Speichern Sie nur, wenn Sie dieses Markup wollen."
+        new_parts: "Neu in dieser Speicherung"
+        stored_parts: "Bereits gespeichert"
+        more_parts: "Weitere abgelehnte Teile: %{count}"
+        save_anyway: "Trotzdem speichern"
+        back_to_editor: "Zurück zum Editor"
+        warning_title: "Die Markup-Prüfung wurde nicht ausgeführt"
+        warning_message: "Camaleon konnte das Markup dieser Speicherung nicht prüfen, deshalb wurde nichts gespeichert."
+        try_again: "Erneut versuchen"
+        invalid_reference: "Dieses Formular kann die Markup-Prüfung nicht verwenden. Laden Sie die Seite neu."
+        record_not_found: "Der Datensatz dieses Formulars existiert nicht mehr."
+        parts:
+          element: "das Element <%{element}>"
+          attribute: "das Attribut \"%{name}\" eines Elements <%{element}>"
+          css_property: "die CSS-Eigenschaft \"%{name}\""
+          attribute_markup: "Markup im Attribut \"%{name}\" eines Elements <%{element}>"
+          dropped_tag: "ein Tag <%{element}>, das der HTML-Parser verwirft"
+          comment: "ein Kommentar"
+          marker_in_tag: "eine Übersetzungsmarkierung innerhalb eines Tags"
+          cut_off_tag: "ein Tag, das im Wert nicht endet"
+          editor_tag: "ein Tag oder ein Wert, den der Texteditor anders liest als ein Browser"
+          removed_character: "das Zeichen U+FEFF in einem Attributwert"
+          unparsable: "Markup, das der HTML-Parser nicht lesen kann"
+          too_large: "ein Wert über der Größengrenze der Prüfung"
+          other: "anderes Markup, das die Prüfung ablehnt"
       message:
         are_you_sure_you_want_log_out_int: 'Willst du dich wirklich ausloggen?'
         are_you_sure_to_import: 'Bist du sicher, dass du importieren willst?'

@@ -180,6 +180,33 @@ pt:
         create_new: 'criar um novo menu'
         select: 'Selecionar menu'
         select_edit: 'Selecione o menu que quer editar:'
+      markup_check:
+        confirm_title: "Confirme a marcação desta gravação"
+        confirm_intro: "Esta gravação contém marcação que o Camaleon recusa de um papel com menos permissões, por exemplo uma moldura incorporada ou um script. Grave apenas se quiser esta marcação."
+        new_parts: "Novo nesta gravação"
+        stored_parts: "Já gravado"
+        more_parts: "Mais partes recusadas: %{count}"
+        save_anyway: "Gravar mesmo assim"
+        back_to_editor: "Voltar ao editor"
+        warning_title: "A verificação da marcação não foi executada"
+        warning_message: "O Camaleon não conseguiu verificar a marcação desta gravação, por isso nada foi gravado."
+        try_again: "Tentar novamente"
+        invalid_reference: "Este formulário não pode usar a verificação da marcação. Carregue a página novamente."
+        record_not_found: "O registo deste formulário já não existe."
+        parts:
+          element: "o elemento <%{element}>"
+          attribute: "o atributo \"%{name}\" de um elemento <%{element}>"
+          css_property: "a propriedade CSS \"%{name}\""
+          attribute_markup: "marcação no atributo \"%{name}\" de um elemento <%{element}>"
+          dropped_tag: "uma etiqueta <%{element}> que o analisador de HTML descarta"
+          comment: "um comentário"
+          marker_in_tag: "um marcador de tradução dentro de uma etiqueta"
+          cut_off_tag: "uma etiqueta que não termina no valor"
+          editor_tag: "uma etiqueta ou um valor que o editor de texto lê de outro modo que um navegador"
+          removed_character: "o carácter U+FEFF no valor de um atributo"
+          unparsable: "marcação que o analisador de HTML não consegue ler"
+          too_large: "um valor acima do limite de tamanho da verificação"
+          other: "outra marcação que a verificação recusa"
       message:
         are_you_sure_you_want_log_out_int: 'Tem certeza que quer sair?'
         are_you_sure_to_import: "Tem certeza que quer importar?"

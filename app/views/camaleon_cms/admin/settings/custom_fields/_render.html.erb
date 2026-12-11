@@ -46,7 +46,8 @@
                                       custom_field_render = (cama_custom_field_elements[normalized_field_key.to_sym][:render] rescue nil)
                                       render(
                                         field.get_option('render') || custom_field_render || "camaleon_cms/admin/settings/custom_fields/fields/#{normalized_field_key}",
-                                        field: field, values: nil, is_disabled: is_disabled, default_use: default_use, field_name: field_name
+                                        field: field, values: nil, is_disabled: is_disabled, default_use: default_use, field_name: field_name,
+                                        record: record
                                       )
                                     rescue => e
                                       Rails.logger.error "Camaleon CMS - Render Custom Fields Error: Custom field template was not found => #{e.message}: #{$!.backtrace}".cama_log_style(:red)

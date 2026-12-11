@@ -227,7 +227,66 @@ module CamaleonCms
         end
       end
 
+      # The refused parts of a value for the markup rule of gate_rejection_reason, each as an
+      # UnsafeMarkup::RefusedPart. The method reads the texts that the rule reads: the value, and the
+      # members of a value that is JSON. So the list is not empty exactly when the reason of a value
+      # of the editor kind is :too_large or :html. The markup check of the admin panel calls it.
+      def markup_refused_parts(value)
+        return [] if value.blank?
+        if CamaleonCms::UnsafeMarkup.too_large?(value)
+          return [CamaleonCms::UnsafeMarkup::RefusedPart.new(kind: :too_large)]
+        end
+
+        json_member_values(value).flat_map do |member|
+          CamaleonCms::UnsafeMarkup.refused_parts(
+            member, tags: CamaleonCms::Post::CONTENT_ALLOWED_TAGS, attributes: CamaleonCms::Post::CONTENT_ALLOWED_ATTRIBUTES
+          )
+        end.uniq
+      end
+
+      # True when the save scan trusts the author of the current request for the custom field values
+      # of a record. The validation of a value calls it with the owner of the value. The confirm step of
+      # the admin panel calls it with the record of a form (MarkupCheck.reference), so the two cannot
+      # disagree.
+      #
+      # An administrator is trusted for each record. Another role is trusted through one of the
+      # abilities that owner_trust_abilities gives for the record. Without a user or a site, no
+      # author is trusted, so the scan applies in a background job, a Rake task and the console.
+      def author_trusted_for_values_of?(record)
+        user = CurrentRequest.user
+        site = CurrentRequest.site
+        return false if user.blank? || site.blank?
+        return true if user.admin?
+
+        abilities = owner_trust_abilities(record, site)
+        return false if abilities.empty?
+
+        ability = CamaleonCms::Ability.new(user, site)
+        abilities.any? { |args| ability.can?(*args) }
+      end
+
       private
+
+      # The abilities that trust a role for the values of a record. An empty list means that only an
+      # admin is trusted:
+      # - a post: post_content_unfiltered_html for its post type, the permission of the post body.
+      # - the current site: the abilities of ADMIN_TRUST_ABILITIES.
+      # - a theme of the current site: those abilities and theme_settings, the permission of the
+      #   theme settings save.
+      # - a site or a theme of another site, and no record: none.
+      # - each other record, such as a category or a post type: the abilities of ADMIN_TRUST_ABILITIES.
+      def owner_trust_abilities(record, site)
+        case record
+        when nil then []
+        when CamaleonCms::Post
+          record.post_type.present? ? [[:post_content_unfiltered_html, record.post_type]] : []
+        when CamaleonCms::Site
+          record.id == site.id ? ADMIN_TRUST_ABILITIES : []
+        when CamaleonCms::Theme
+          record.parent_id == site.id ? ADMIN_TRUST_ABILITIES + [%i[manage theme_settings]] : []
+        else ADMIN_TRUST_ABILITIES
+        end
+      end
 
       # True for an Integer from 0 to MAX_GROUP_NUMBER, and for a String of 1 to MAX_GROUP_NUMBER_DIGITS
       # digits with such a number ('5'). Each other class is invalid. The encoding test comes before the
@@ -321,6 +380,8 @@ module CamaleonCms
     # The scan comes before the trust check of a non-admin, because that check loads the role and
     # its metas for each value. Most values pass the scan, so most saves load no role. An admin
     # skips the scan, as before.
+    #
+    # The trust check is the class-level author_trusted_for_values_of?, with the owner of the value.
     def reject_untrusted_dangerous_value
       return if value.blank? || unfiltered_value || previously_stored
       return if request_admin?
@@ -328,7 +389,7 @@ module CamaleonCms
       field_key = custom_field&.options&.[](:field_key).to_s
       reason = self.class.gate_rejection_reason(field_key, value)
       return unless reason
-      return if author_trusted_for_unfiltered_value?
+      return if self.class.author_trusted_for_values_of?(owner)
 
       errors.add(:base, cama_rejection_message(rejection_message_key(reason)))
     end
@@ -417,43 +478,6 @@ module CamaleonCms
       slug.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
     rescue EncodingError
       slug.b.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
-    end
-
-    # The trust of a non-admin: reject_untrusted_dangerous_value lets an admin pass before this check.
-    # A role is trusted through one of the abilities that owner_trust_abilities gives for the owner.
-    # Fails closed (the gate applies) without a request context — benign values still pass the scan.
-    def author_trusted_for_unfiltered_value?
-      user = CurrentRequest.user
-      site = CurrentRequest.site
-      return false if user.blank? || site.blank?
-
-      abilities = owner_trust_abilities(site)
-      return false if abilities.empty?
-
-      ability = CamaleonCms::Ability.new(user, site)
-      abilities.any? { |args| ability.can?(*args) }
-    end
-
-    # The abilities that trust a role for the values of the owner. An empty list means that only an
-    # admin is trusted:
-    # - a post: post_content_unfiltered_html for its post type, the permission of the post body.
-    # - the current site: the abilities of ADMIN_TRUST_ABILITIES.
-    # - a theme of the current site: those abilities and theme_settings, the permission of the
-    #   theme settings save.
-    # - a site or a theme of another site, and a row with no owner: none.
-    # - each other owner, such as a category or a post type: the abilities of ADMIN_TRUST_ABILITIES.
-    def owner_trust_abilities(site)
-      parent = owner
-      case parent
-      when nil then []
-      when CamaleonCms::Post
-        parent.post_type.present? ? [[:post_content_unfiltered_html, parent.post_type]] : []
-      when CamaleonCms::Site
-        parent.id == site.id ? ADMIN_TRUST_ABILITIES : []
-      when CamaleonCms::Theme
-        parent.parent_id == site.id ? ADMIN_TRUST_ABILITIES + [%i[manage theme_settings]] : []
-      else ADMIN_TRUST_ABILITIES
-      end
     end
 
     def set_parent_slug

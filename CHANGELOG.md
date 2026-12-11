@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Feature:** A save in a text editor now asks an administrator to confirm markup that the save scan refuses from other roles. An `iframe` is an example. A dialog box lists that markup as new or already stored. A role with the permission for such markup gets the dialog box too. When the markup check cannot run, the form is not saved. [#1388](https://github.com/owen2345/camaleon-cms/pull/1388)
+  - [Upgrade notes](docs/upgrading-to-2.9.5.md#a-trusted-save-asks-to-confirm-refused-markup).
+
+- **Security fix:** The draft save of the post editor now refuses unsafe markup, and a shortcode, from a role without the permission for it. Before, the draft autosave stored such content, and the preview of the post showed it. [#1388](https://github.com/owen2345/camaleon-cms/pull/1388)
+  - [Upgrade notes](docs/upgrading-to-2.9.5.md#a-draft-save-refuses-unsafe-content).
+
 - **Security fix:** The save scan now refuses each `data-mce-` attribute for a role that it does not trust. It refuses a `data-*` or `aria-*` name with a dot, and a tag or a value that TinyMCE reads in another way than a browser. Before, a later save by an administrator in a text editor stored a script, a handler or a `javascript:` link. A text editor now keeps the first of two attributes with one name, and removes no URL value. [#1386](https://github.com/owen2345/camaleon-cms/pull/1386).
   - [Upgrade notes](docs/upgrading-to-2.9.5.md#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save).
 

@@ -91,6 +91,23 @@ module CamaleonCms
       index
     end
 
+    # The markup check of a form with a text editor (CamaleonCms::MarkupCheck). The script of the
+    # form sends the reference of its record, the new content of a post as `content`, and the new
+    # values of each custom field of the editor kind as `fields[slug][]`. The answer is JSON: the
+    # values that hold a refused part, with the text of each part in the admin language.
+    #
+    # The action stores nothing. It needs no authorisation rule of its own: only a reference that
+    # Rails signed for the current user and the current site gets names. Each other request gets an
+    # error and no names.
+    def markup_check
+      check = CamaleonCms::MarkupCheck.for_reference(params[:reference], user: cama_current_user, site: current_site)
+      return markup_check_error(:invalid_reference, :forbidden) if check.nil?
+
+      render json: { refused: check.refused(content: params[:content], fields: params[:fields]) }
+    rescue ActiveRecord::RecordNotFound
+      markup_check_error(:record_not_found, :not_found)
+    end
+
     # render search results
     # receive params[:q]
     # receive params[:kind]: define de type of the results type (content|category|tag) => default content
@@ -140,6 +157,10 @@ module CamaleonCms
     end
 
     private
+
+    def markup_check_error(key, status)
+      render json: { error: CamaleonCms::MarkupCheck.text(key) }, status: status
+    end
 
     # Answers a refused admin save with its message. A submitted form gets the message as a flash and
     # a redirect back. So does an XHR that loads admin pages in place (camaleon_admin_ajax sends

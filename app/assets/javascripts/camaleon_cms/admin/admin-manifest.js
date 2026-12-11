@@ -47,6 +47,7 @@
 // post
 //= require camaleon_cms/admin/_jquery.tagsinput.min
 //= require camaleon_cms/admin/_post
+//= require camaleon_cms/admin/_markup_check
 
 //= require camaleon_cms/admin/_posttype
 
