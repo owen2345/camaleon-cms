@@ -4,11 +4,11 @@
 # The Stop hook of Claude Code for the clarity check of docs/ai/prose.md. Claude Code runs it when Claude
 # wants to end a turn, and gives it a JSON object on the standard input.
 #
-# The script lists the Markdown files that the branch changes: each file that differs from the default branch
-# of origin, and each file that git does not track. When that list or the content of a file changed since the
-# last run in the same session, the script prints a "block" decision. Claude Code then keeps the turn open,
-# and gives the reason to Claude. The script asks each session one time for each change: it keeps the last
-# state of each session and branch in the git folder.
+# The script lists the Markdown files that the branch changes. These are the files that changed since the branch
+# left the default branch of origin, and the files that git does not track. When that list or the content changed
+# since the last run of the session on that branch, the script prints a "block" decision. Claude Code then keeps
+# the turn open, and gives the reason to Claude. The script asks each session one time for each change: it keeps
+# the last state of each session and branch in the git folder.
 #
 # After an error the script prints nothing and exits with 0, so it never keeps a turn open by mistake. It uses
 # only the syntax of Ruby 2.6, the system Ruby of macOS, because a hook does not always get the Ruby of the project.
