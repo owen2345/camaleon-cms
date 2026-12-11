@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # The Stop hook of Claude Code for the clarity check of docs/ai/prose.md. It keeps a turn open one time when
-# the Markdown files that the branch changes are not the files of the last run.
+# the Markdown files of the branch changed. A change is a change of the list or the content of those files since
+# the last run of the session on that branch.
 RSpec.describe 'hooks/prose-clarity-check.rb' do
   include ReviewLoopScripts
 
