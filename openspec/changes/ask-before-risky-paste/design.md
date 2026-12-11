@@ -18,14 +18,15 @@ open them again.
 - The choices are: paste without the items (the default), keep them, or cancel.
 - Only a role that the save scan lets store such content gets the keep choice.
 - The keep choice pastes the markup as it came. The code does not judge that markup (D2).
+- TinyMCE also removes nothing that a trusted role wrote or chose to keep (D9).
 
-A probe in headless Chrome 158 gave the facts that D1, D3, D4 and D5 name.
+A probe in headless Chrome 158 gave the facts that D1, D3, D4, D5 and D9 name.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- A trusted role can keep a paste as it came, when that role chooses so.
+- A trusted role loses nothing of a paste, when that role chooses so.
 - The default choice gives the paste that the filter of PR #1381 gives.
 - A paste with nothing to ask about goes through the editor in the same call, as before.
 
@@ -53,7 +54,8 @@ The other removed parts are no items: an attribute with a `data-mce-` name and n
 helper element with no item. A paste from another text editor holds many of them, and a question
 about them tells the author nothing.
 
-For a trusted role, the listener opens the dialog when the filter removed an item.
+For a trusted role, the listener opens the dialog when the filter removed an item. The editor of
+that role keeps the items (D9).
 
 For a role with no keep button, a second condition applies: the default choice must change the
 content. The listener parses the paste as it came, and the filtered paste. It parses them as the
@@ -77,8 +79,8 @@ what the default button removes, so the marks have no use.
 After the keep choice, the listener inserts the markup as the paste event gave it, with
 `insertContent`. A first listener of Camaleon records that markup, before the paste filters of
 TinyMCE, of the page and of a plugin. No rule of the filter applies. The paste plugin removes each
-script URL and each `meta` element from a paste, and in Chrome each `style` attribute (probe). At
-the insert, TinyMCE still removes from the markup what its rules do not permit.
+script URL and each `meta` element from a paste, and in Chrome each `style` attribute (probe). The
+editor of a trusted role keeps the markup (D9).
 
 The first version of this decision inserted the markup as it came to the main listener of
 Camaleon, after the earlier paste filters. A kept paste then lost its `style` attributes in
@@ -88,6 +90,11 @@ that an earlier filter removed comes back with the keep choice, and the list doe
 
 The insert does not have the `paste` flag of TinyMCE. With that flag, the paste plugin removes an
 image with a `data:` URL.
+
+Chrome puts a `meta` element with the charset before copied markup, and a kept paste stores that
+element (probe). The maintainer decided on 2026-12-07 that it stays. Alternative: the keep choice
+removes a first `meta` element that has only a `charset` attribute. That is a filter of the kept
+markup, and the keep choice has none.
 
 The code does not judge what the kept markup holds (intended). The reasons of the maintainer:
 
@@ -139,7 +146,8 @@ paste with only that element and an item thus deleted the selected text before t
 White space alone counts as nothing.
 
 The command fires `PastePreProcess` again. In that second event, the listener of Camaleon sets
-`e.content` to the filtered markup. It does nothing else. It knows the second event from a variable that
+`e.content` to the filtered markup. In the editor of a trusted role, it also starts the second
+set of child rules (D10). It does nothing else. It knows the second event from a variable that
 it sets only for the time of its own call of the command.
 
 The paste plugin then does its own steps with the filtered markup: the parse with the schema of
@@ -205,7 +213,7 @@ covers it. An editor on a page without the admin scripts has no `open_modal`.
 
 Alternative: `window.confirm`. It has two choices and cannot show a list.
 
-### D6: The keep button follows the trust of the save scan
+### D6: The keep button and the rules of D9 follow the trust of the save scan
 
 The page tells the editor if the role gets the keep button. The answer comes from the rules that
 the save scan uses, so the two cannot disagree:
@@ -226,7 +234,7 @@ the save scan uses, so the two cannot disagree:
 - For an administrator, the admin layout sets `tinymce_global_settings.paste_keep` to `true`. An
   administrator thus gets the keep button in each editor, also in an editor of a plugin.
 - Without the attribute and without the layout value, the dialog has no keep button.
-- The setup of the editor reads the answer one time, for the keep button.
+- The setup of the editor reads the answer one time, for the keep button and for the rules of D9.
   The field of the editor is in the page at that time (probe).
 
 A role without the keep button gets the same dialog with two buttons. The dialog tells that role
@@ -269,7 +277,407 @@ other JavaScript string.
   example is `cama_contact_form` with `contact_form_unfiltered_html`. `docs/ai/ecosystem.md`
   records the attribute as a contract.
 
+### D9: The editor of a trusted role keeps each element, each attribute and each script URL
+
+TinyMCE removes what its schema does not permit, in three places. The paste plugin parses a
+paste. The editor inserts markup. At each save, the editor writes its document as markup. So a
+rule for one paste cannot keep the markup: the next save removes it. The same applied to markup
+that a trusted role wrote in the source view.
+
+So the setup gives the editor of a trusted role (D6) wider rules, for all its content:
+
+- No rule for a script URL of an attribute. The setup gives each editor `allow_script_urls: true`,
+  unless the page gives that setting (`text-editor-repeated-attributes`). So a page that gives
+  `allow_script_urls: false` gets the URL filter of TinyMCE also for a trusted role.
+- At `PreInit`, the schema gets the rule `*[*]` for the elements that it does not know, such as
+  `script`, `svg` and a custom element. The setup does not write the rule into
+  `extended_valid_elements`: a plugin can read that setting.
+- At `PreInit`, each element that the schema knows takes each attribute.
+- At `PreInit`, each element takes a `base`, `meta`, `link`, `title`, `style` and `script` element
+  as a child. The schema permits the first five only in the `head` element, and the editor
+  removed them. The schema permits a `script` element in a `div` or a `p` element, and not in
+  each element, for example not in a `ul` element.
+- An `svg` and a `math` element are content. Without this rule, the editor empties a paragraph
+  that holds only such an element (probe). TinyMCE gives all the schemas of a page one map of
+  the elements that are content, unless the `non_empty_elements` setting names them (probe). So
+  the setup writes that setting for a trusted editor, before TinyMCE makes the schema. The
+  setting holds the elements of that map, and `svg` and `math`.
+- After the Enter key, TinyMCE puts the caret before an element of a second map, such as an
+  `img` element. The setup writes the `move_caret_before_on_enter_elements` setting the same
+  way, with `svg` and `math`. Without that setting, the caret went into the `svg` or `math`
+  element (probe).
+- TinyMCE removes an element of some kinds when it has no content, for example `strong`, `em`,
+  `sub`, `blockquote` and `table`. That rule stays on. For the rule, TinyMCE calls the `isEmpty`
+  method of its node class at the end tag of each such element. It calls the method again
+  after it removes the last `br` element of a block. At `PreInit`, the setup wraps that method
+  once for the page.
+- For an element of those kinds, the wrapper answers that the element has content when it has
+  an attribute. It answers the same when the element holds an element with an attribute. Else
+  the method of TinyMCE answers, so an element with no attribute goes at the same time as in
+  each other editor.
+- TinyMCE also fills a block of some kinds with a space when it has no content, for example
+  `td` and `h2`. It then removes what the block holds. It asks the same method. For such a
+  block, the wrapper answers that the block has content when it holds an element with an
+  attribute.
+- The caller of that rule gives the method a test of its own. A filter of the editor puts a
+  `br` element into a heading with no text, for the caret. It gives no test, and the wrapper
+  gives it the answer of TinyMCE (probe).
+- In an insert at the caret, TinyMCE moves a block out of an inline element around the caret
+  (D10). For the content before the block, it makes a copy of that element and asks the method
+  about the copy. The copy has the attributes of the
+  element and no parent. The wrapper gives a node with no parent the answer of TinyMCE. Else
+  the editor stored the copy with no content beside the element (probe). An element with an
+  attribute and no content before that block goes with the copy.
+- The wrapper is on a class, so each editor of the page calls it. It changes the answer only
+  for the schema of a trusted editor. Each caller gives the method the map of the elements
+  that are content. The schema of a trusted editor has a map of its own, as above, and the
+  setup puts a mark on that map. The editor of another role and the schema of the paste filter
+  thus get the answer of TinyMCE.
+- An attribute that Camaleon or TinyMCE adds for its own use is no attribute of the content.
+  Those attributes are the marks of Camaleon and each attribute with a name that starts with
+  `data-mce-`, except `data-mce-tabindex` (below). An example is the mark that TinyMCE gives
+  each element of an insert.
+  `camaleon_editor` tests with a `data-mce-kept-tag` attribute if the editor removes an element.
+  When that attribute was content, four more examples of its suite failed. An element with a `data-mce-type` attribute is an element of TinyMCE,
+  such as a selection mark, and the method of TinyMCE reads it.
+- An attribute of the content is an attribute that the editor writes at a save. TinyMCE gives a
+  table and an anchor in its document a `class` attribute with a `mce-item-` name. It writes no
+  `style`, `src` or `href` attribute that has no value. With those attributes as content, the
+  editor stored a `table` element with no content and no attribute (probe).
+- TinyMCE keeps a `tabindex` attribute of the content as `data-mce-tabindex` in its document. So
+  that attribute is content. Without this rule, the editor removed a `strong` element with only
+  a `tabindex` attribute (probe).
+- At each save, the serializer of TinyMCE removes the last `br` element of a block, and does not
+  read its attributes. An example is `<br style="clear: both">` at the end of a `div` element
+  (probe). The maintainer decided on 2026-12-08 that the editor of a trusted role keeps such a
+  `br` element when it has an attribute of the content.
+- No hook runs before that rule: it is the first `br` filter of the serializer. So the wrapper of
+  `editor.serializer.serialize` gives the serializer a copy of the content when the content
+  holds such a `br` element. In the copy, a `wbr` element with the mark of the editor follows
+  that `br` element, and the `br` elements directly after it. The rule then finds no last `br`
+  element there. The wrapper removes those `wbr` elements from the result.
+- The copy is in a document with no window. Such a copy loads no image and runs no handler of
+  the content (probe). Two `br` elements at the end of a block stay, as before (probe).
+- TinyMCE does not count a selection mark between two `br` elements. So the `wbr` element goes
+  after the last `br` element that follows directly, also behind such a mark (probe).
+- The page gives the document for the copy, and not the document of the editor. An `img` element
+  with the name `implementation` in the content stands for that property of the document of the
+  editor (probe). The format commands below take their copy the same way.
+- A form control with the name `attributes` stands for that property of its form. So the code
+  reads and writes the attributes of an element with the methods of the class (probe).
+- Alternative: the `remove_trailing_brs` setting off, and a copy of the rule in Camaleon. The
+  copy needs functions that TinyMCE does not give to a page.
+
+- The parser of TinyMCE reads only letters, digits, `_`, `:` and `-` in an attribute name. It
+  made `click` of `@click`, and two attributes of `x-on:click.prevent` (probe). It does this for
+  each role, at each read of markup. The maintainer decided on 2026-12-08 that the editor of a
+  trusted role keeps such a name.
+- No setting and no hook of TinyMCE 4.9.11 reaches the pattern of that parser. So the parser gets
+  another name for such an attribute: `data-cama-name-`, the mark of the editor and the code of
+  each character. The parser reads each character of that name.
+- The wrapper of `editor.parser.parse` puts those names into the markup, and puts the names of
+  the author back into the tree. The copy of the content for the serializer has those names
+  too. The wrapper of the serializer puts the names of the author back into the result.
+- A `template` element keeps its children in a fragment of its own, and the markup of the
+  document holds them. So the copy for the serializer also gets the new names and the `wbr`
+  elements in that fragment (probe).
+- The paste plugin parses a paste after the paste listeners. So the paste filter and the paste
+  listener of Camaleon put those names into a paste. A paste listener that a plugin adds after
+  them reads those names, and not the names of the author (probe).
+- A plugin adds an attribute filter of the parser or of the serializer by the name of the
+  attribute in the document. Such a filter runs while the attribute has its new name, so it ran
+  for no element. The editor thus adds a filter for such a name under the new name, and the
+  filter gets that name as its name argument. Without this, `camaleon_editor` stored a protected
+  part in the value of such an attribute as an escaped comment (probe).
+- The function that puts the names in reads a start tag as the HTML parser of a browser reads
+  it. It changes a start tag only when the start tag pattern of TinyMCE 4.9.11 gives the same
+  end. A comment and the raw text of an element such as `script` stay as they are (probe).
+- TinyMCE uses that pattern on the markup with a `>` after it, and reads a start tag with no end
+  as text. The function does the same. On the markup alone, the pattern needed hours for a start
+  tag with no end and many words (probe). As for TinyMCE, a comment ends at `-->` or at `--!>`,
+  and a comment start with no end is text.
+- That pattern ends a quoted value at its first `>` when one white-space character, or another
+  character, follows the value. TinyMCE then cut the value and changed the attribute names of
+  the tag, for each role (probe). The maintainer decided on 2026-12-08 that the editor of a
+  trusted role reads such a tag to its end.
+- So the function removes that white-space character, or puts a space after the value. A browser
+  reads the same attributes from the changed tag. The function does this only when the pattern
+  then gives the same end, and not for a tag with a quote outside a value (probe).
+- The function reads a comment, a CDATA section, a doctype, a processing instruction and an end
+  tag as TinyMCE reads them. So it changes no start tag in the text of such a token (probe).
+- Alternative: `&gt;` for each `>` of a quoted value. It changes each tag with such a value, and
+  not only the tags that TinyMCE cuts.
+- Alternative: a stated limit of the requirement. The maintainer refused it on 2026-12-08.
+- The parser of TinyMCE can read such a start tag as text. The new name is then in a text or in
+  a value. So the wrapper also puts the names back into each text and each value of the tree.
+- At each of those places, the editor writes the markup from a tree. A name of the author is
+  thus one whole attribute name in the markup that a browser gets. Such a name is no `on*` name,
+  so the paste filter does not read it. In the probe, a paste with the name `a"onmouseover` kept
+  one attribute with that name.
+- The media plugin keeps an attribute of a media element in its placeholder, under `data-mce-p-`
+  and the new name. That name stays in the document. At a save, the media element gets the new
+  name, and the wrapper puts the name of the author back (probe).
+- A placeholder from another editor has the mark of that editor in such a name. The copy for the
+  serializer gives it the mark of this editor, and the paste filter reads the name of the author
+  from it (probe).
+- Content of another role, and a paste, can hold a name of that form with the codes of any text.
+  The save scan permits such a `data-` name. The first code put back a name with any mark, and
+  wrote the text of its codes into the markup. The codes of `onerror` thus gave an `onerror`
+  attribute with no dialog, and codes with a `>` gave a `script` element (probe).
+- So the editor puts back only a name with its own mark. The mark is a new random value for each
+  editor, so markup from another role or from another page does not hold it. The codes must also
+  give one attribute name that the parser of TinyMCE cannot read. Such a name has no white
+  space, `/` or `>`, and has `=` only as its first character. Each other name of that form stays
+  as it is (probe).
+- The mark of another editor counts only in a `data-mce-p-` name of a media placeholder, at a
+  save and in the paste filter. There too, the codes give only a name that the parser of TinyMCE
+  cannot read, so no `on*` name.
+- A browser writes the letters A to Z of a name in lower case, and the function does the same.
+- About 1,800 random documents of correct markup with no such name gave the same content before
+  and after this rule (probe).
+- Alternative: a stated exception of the requirement. The maintainer refused it on 2026-12-08.
+
+- TinyMCE parses each `style` attribute. Its style parser removes a script URL and an SVG `data:`
+  URL, and cuts a URL with no quotes at `;` (probe). At `PreInit`, the setup gives the style
+  object of the editor a parser with `allow_script_urls`. That parser gets each URL with no
+  quotes in quotes. The text `url(` in a CSS string is no URL, also after a quote with a
+  backslash, and the string stays as it is.
+- A loop over the characters of the value puts those quotes, and reads each character one time.
+  The first version was a regular expression. It needed seconds for a long value with many
+  `url(` starts and no `)` (probe). A CSS string or a URL with no end stays as it is.
+- TinyMCE makes a `span` element of a `font` or `strike` element, with a style parser of its
+  own. The setup wraps those node filters, and puts back each declaration that they removed. The
+  declaration goes back at its place in the style: after a longhand such as `background-color`,
+  the `background` shorthand resets that longhand.
+
+The maintainer decided on 2026-12-06 that the editor of a trusted role keeps the URLs of a
+`style` attribute too. No setting of TinyMCE 4.9.11 reaches the two style parsers. So the setup
+replaces the `parse` function of `editor.dom.styles`, and wraps the filters in the list of
+`editor.parser.getNodeFilters()`. The new parser also keeps a `behavior` declaration, an
+`expression()` value and a comment in a value. A URL with no quotes that holds a bracket stays
+cut: it is not valid CSS, and Chrome ignores its declaration (probe).
+
+The maintainer decided on 2026-12-06 that an element with no content stays when it has an
+attribute. With the rule off and no filter, the editor stored the `strong` element that it puts
+into the new paragraph after the Enter key (probe). After the Enter key, the editor also copies a
+format element with its attributes into the new paragraph. That copy stays when it has no
+content, as a `span` element with a `style` attribute stays (probe).
+
+The maintainer decided on 2026-12-07 that a wrapper of `isEmpty` keeps such an element.
+Alternative: the rule off in the schema, and node filters that remove such an element when it
+has no attribute. A node filter cannot run at the time of the rule, and other filters changed
+an element before it. The cost of the wrapper is a change of a TinyMCE class for each editor of
+the page.
+
+With the node filters, the editor of a trusted role did not return the markup of TinyMCE for
+some elements with no attribute. It removed a `blockquote` element that holds only a paragraph
+with a `br` element, after a `br` element earlier in the content. It kept a `strong` element
+that holds only a selection mark (probe).
+
+The other rules of the editor stay. For example, a `b` element becomes a `strong` element, and
+the editor writes each attribute name in lower case.
+
+A page that gives `media_filter_html: true` keeps the filter of the media plugin, for each role
+(the `text-editor-media-content` spec). That filter removes the `script` tags and the `on*`
+attributes of media content, also from a kept paste. The example of that setting in the suite
+runs as an administrator.
+
+Two elements act on the document of the editor itself:
+
+- A `base` element changes the URLs of that document. In the probe, an image with a relative URL
+  then loaded from the other path.
+- A `meta` element with a refresh loads another page into the frame of the editor. In the probe,
+  the frame showed the other page after the time of the refresh.
+
+The maintainer decided on 2026-12-06 that the editor of a trusted role keeps both, and that they
+act in the document of the editor (intended). After a refresh, the frame shows the other page, and
+the author cannot change the content there. The editor still returns the content that it had
+before that page, so a save stores it (probe). The author removes the element in the source view.
+
+Alternative: other element names for the two elements in the document of the editor, so that they
+do not act there. The maintainer refused it on 2026-12-06.
+
+The editor of another role keeps its rules. When such a role saves content of a trusted role, its
+editor removes what its rules do not permit, as before this change.
+
+Alternative: `verify_html: false`, which turns the rules of the schema off. In the probe, a `b`
+element then stayed a `b` element, and the editor still removed `link`, `style` and `meta`
+elements.
+
+### D10: The editor of a trusted role keeps an element that holds a block
+
+TinyMCE removes an element that holds a block where its rules permit none. An example is an `a`,
+`span`, `ul` or `h2` element around a `div` element. The attributes of the element go with it.
+TinyMCE also splits an inline element around a block, and it nests a copy of the element in the
+first part (probe). The maintainer decided on 2026-12-07 that the editor of a trusted role (D6)
+keeps such an element.
+
+The rules:
+
+- The setup makes a second set of child rules. In that set, each element can also hold each
+  element that the HTML parser of a browser keeps there.
+- The first version of the second set added only the blocks that a `div` element can hold. The
+  editor then still removed a `dt` element in a `div` element, and moved a `span` element out
+  of a `ul` element (probe). The maintainer decided on 2026-12-07 that the second set holds each
+  pair that a browser keeps.
+- A probe parsed each pair of the element names of the schema in Chrome 158. The browser can
+  move or ignore the children of this list, and the rules of TinyMCE stay for these pairs:
+  - each child of a part of a table or of a `keygen` element
+  - a part of a table outside a table, and an `html`, `head` or `body` element in each parent
+  - an element that ends a `p` element, in a `p` element
+  - an `a`, `form` or `li` element in an element of the same name
+  - a heading in a heading, and a `dd` or `dt` element in a `dd` or `dt` element
+  - a `select` or `input` element in a `select`, `optgroup` or `option` element
+  - an `hr` or `optgroup` element in an `optgroup` or `option` element
+  - an `option` element in an `option` element
+- The setup decides a pair by the names of the parent and the child. So the rules of TinyMCE
+  also stay where Chrome keeps such a pair. An example is an `input` element in an `option`
+  element outside a `select` element (probe).
+- The schema of TinyMCE does not know the `search`, `listing`, `plaintext` and `xmp` elements,
+  so the probe did not read them. A browser also ends a `p` element before each of them. The
+  editor of a trusted role keeps them, and TinyMCE puts a `p` element around a `search` element
+  at the top level. Each save then added `br` elements around that element (probe). So these
+  four names are blocks for the rule of a `p` element that holds a block, below.
+- Before each use, the setup makes the two sets again when the child rules of the schema
+  changed. A plugin can change those rules after the setup, for example with
+  `addCustomElements`. With two sets from `PreInit`, the editor of a trusted role removed such
+  a custom element (probe).
+- The second set applies while the editor reads content, writes content or inserts at the caret.
+  For this, the setup wraps `editor.parser.parse` and `editor.serializer.serialize` of that
+  editor. At other times the rules of TinyMCE apply, so the commands of the editor do not change.
+- The paste plugin parses each paste with a parser of its own, after the paste listeners
+  (Context). With the rules of TinyMCE, that parser removed such an element from a paste
+  (probe). So the paste listener of Camaleon starts the second set, and the next command of the
+  editor ends it. That command is the insert of the paste. A timer ends it when a later
+  listener cancels the paste.
+- TinyMCE joins a pasted list with the list of the caret, and takes only the `li` elements of
+  the pasted list. With the second set, a pasted list kept a child that is no `li` element.
+  TinyMCE then lost that child, or stopped with an error and split the list item (probe). So
+  for a paste into a list item, a `ul` and an `ol` element keep the rules of TinyMCE in that
+  parse. Those rules move such a child out of the pasted list.
+- A browser moves a block out of a `p` element, and each child out of a part of a table. With
+  such a pair in the second set, the browser made copies of the elements around the block
+  (probe).
+- A `select` element takes the second set. Chrome 158 keeps a block in a `select` element, also
+  in a `p` element (probe). The first version kept the rules of TinyMCE for a `select` element.
+  The editor then removed that element, or made copies of it around the block (probe). The
+  maintainer decided on 2026-12-07 that the second set applies there.
+
+A `p` element that holds a block:
+
+- TinyMCE puts a `p` element around an inline element at the top level, also when that element
+  holds a block. A browser then ends the `p` element before the block.
+- So a node filter makes a `div` element of a `p` element that holds a block in an inline
+  element. It gives that `div` element a `data-cama-block` attribute with the mark of the editor.
+- At a save, a `div` element with that mark and no other attribute goes when each of its children
+  holds a block. The content then is as it was stored. Else the `div` element stays, with no mark.
+- Each editor removes the attribute at a save, because a copy can bring it to another editor.
+- A `p` element of the content that holds such a block gets the same change. With an attribute,
+  it thus becomes a `div` element with that attribute.
+- In a browser, a `button`, `select`, `object` or `svg` element keeps its block in a `p`
+  element. A `p` element with a block only in such an element stays.
+
+An insert at the caret:
+
+- TinyMCE parses the markup of an insert. When the caret element cannot hold it, TinyMCE parses
+  the top block of the caret again, with the markup in it. That parse reads each element of the
+  top block, so the second set applies to the two.
+- An insert of a block must still split the inline elements around the caret. So the names of
+  those elements keep the rules of TinyMCE for the time of the insert. The names end at the first
+  element around the caret that is a block or holds a block.
+- A heading, a `pre` element and a `summary` element take text and no block in the rules of
+  TinyMCE. A `caption` element takes no `table` element. With the second set, an insert of a
+  paragraph into the text of a heading put the paragraph into the heading (probe).
+- So the first block around the caret keeps the rules of TinyMCE too, when it holds no block.
+  This applies to a block in which those rules permit text, and not each block of the second
+  set.
+- A block in an inline element must not go into a `p` element. For a caret in a `p` element, the
+  setup tells TinyMCE that the caret element cannot hold such an insert. TinyMCE then parses the
+  top block again, and the node filter makes a `div` element of the `p` element.
+- In an insert, only a `p` element that held no content before the insert gets the mark.
+- After an insert, TinyMCE empties the block of the caret when `editor.dom.isEmpty` finds no
+  content there. The last block of an insert thus lost an element with an attribute and no
+  content (probe). For the time of an insert, a wrapper of that method finds content in a block
+  that holds an element with an attribute.
+- The time of an insert is from the `BeforeExecCommand` event of `mceInsertContent` to its
+  `ExecCommand` event. A timer ends it when the command stops with an error.
+
+The format commands:
+
+- TinyMCE cannot take a format off a format element that holds a block, when the selection ends
+  at the end of that block. Examples are a `strong`, `em`, `u`, `sub`, `sup` or `code` element,
+  and a bold `span` element, around a `p` element.
+- The command then stopped with an error. Before the error, it cut the paragraph and removed the
+  element, and an undo did not put them back (probe). The Clear formatting command did the same.
+- So the `remove` and `toggle` methods of the formatter put back the content and the selection
+  when they stop with an error. The command then changes nothing, and the console shows the
+  error. The maintainer decided this on 2026-12-08.
+- The content before the command is a copy in a document with no window. Such a copy loads no
+  image and runs no handler. In the probe, only those two methods stopped with an error.
+- TinyMCE fires the `NodeChange` event in those methods after the format is done. An error after
+  the start of that event comes from a listener of a plugin or a page, and not from the format.
+  The methods then keep the content, and the error goes to the caller, as before this change
+  (probe).
+- A script can give the editor a selection that starts outside the body, for example at the
+  `html` element. The methods read the place of a node in the body only for a node of the body
+  (probe).
+
+Alternative: the rules of TinyMCE for a format element around a block. A bold `span` element and
+an `a` element still failed, and the editor removed such a format element again.
+
+Alternative: a stated limit with no guard. The author then lost the paragraph.
+
+Alternative: the second set at all times. An insert of a `div` element into bold text then put
+the block into the `strong` element (probe).
+
+Alternative: no `div` element around an inline element at the top level. TinyMCE then put a `p`
+element around that element in its document, after a change of the selection (probe).
+
+Alternative: a stated limit of the requirement. The maintainer refused it on 2026-12-07.
+
+Real keys in Chrome gave these results (probe). The Enter key, a letter, the Backspace key and
+the Delete key in the block of such an element keep the element. An undo gives the markup as it
+was.
+
 ## Risks / Trade-offs
+
+- The pairs of the second set come from Chrome 158 (D10). Another browser can move an element
+  that Chrome keeps. An example by the HTML standard is a `button` element in a `button`
+  element.
+- A browser with the older rules of the HTML standard ignores the tags of a block in a `select`
+  element (D10). Such a browser keeps the text of the block. The probe ran only in Chrome 158.
+- A key that joins two blocks can change an element that holds a block (D10). The browser does
+  that join when the two blocks have different parents. An example is the Delete key at the end
+  of a paragraph before a top-level `a` element. It moved the block out of that element, and the
+  `onclick` attribute went (probe). The Backspace key at the start of the paragraph after it put
+  the `a` element into the block (probe).
+- The browser still changes markup that HTML does not permit (D10). An example is an `a` element
+  in an `a` element: the browser makes copies of the outer element (probe).
+- An insert of a block into an inline element still nests a copy of that element in the first
+  part (D10, probe). An element with the same name that holds a block in the same top block loses
+  that block (probe).
+- A format command that TinyMCE cannot do on a format element that holds a block changes nothing
+  (D10). The author gets no message, and only the console shows the error.
+- A browser reads a `<` character in a start tag as a part of an attribute name. The editor of a
+  trusted role now keeps that attribute, for example `<=""` after `<div class="a"</p>` (D9,
+  probe). Before, the parser of TinyMCE ignored the character.
+- A start tag with a `>` in a quoted value and a quote outside a value stays as TinyMCE reads it
+  (D9). An example is `<div a"b title="x>y" >`. TinyMCE cuts the value there (probe).
+- A paste listener of a plugin that reads attribute names reads the `data-cama-name-` names in
+  the editor of a trusted role (D9). No surveyed plugin reads attribute names there.
+- An insert of a block into the text of a heading splits that heading (D10). A second heading in
+  the same top block that holds a block then loses that block, and goes when it then holds no
+  content (probe).
+
+- A `meta` refresh in the content loads another page into the frame of the editor of a trusted
+  role (D9). This occurs each time such a role opens the content. A hostile page that a trusted
+  role keeps in a paste can thus show its own page in that frame.
+- A handler that needs no action of the user runs in the editor of a trusted role. An example is
+  the `onerror` attribute of an `img` element whose image does not load (probe). It runs each time
+  such a role opens the content, with the session of that role. Before, the editor removed it.
+- The editors of plugins and themes with the settings of Camaleon get the rules of D9 for an
+  administrator. A plugin that relies on a removal by the editor loses that removal there. Eight
+  examples of the suite of `camaleon_editor` fail against this change (`docs/ai/ecosystem.md`).
 
 - The list of the dialog is no guarantee (D2). After the keep choice, markup that the list shows
   as text, or does not show, can run in the editor and on the page. The design accepts this risk.

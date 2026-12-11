@@ -19,7 +19,13 @@ ships the silent removal as the safe default. This change must land before the 2
   show the other pasted markup.
 - The dialog has three choices: paste without the items (the default button), keep them, or cancel.
 - The keep button pastes the markup as it came, with no filter. The code does not judge what that
-  markup holds: the choice is of the author.
+  markup holds: the choice is of the author. A trusted role thus loses nothing of a paste.
+- The editor of a trusted role keeps each element, each attribute and each script URL of its
+  content. Before, TinyMCE removed such markup at the paste and at each save. Examples are the
+  `onerror` attribute of an `img` element, a `script` element and a `javascript:` URL. This also
+  applies to content that the role writes in the source view.
+- The editor of a trusted role also keeps a `base` element and a `meta` refresh. They act in the
+  document of the editor: a refresh loads another page into the frame of the editor.
 - Only a role that the save scan lets store such markup in that field gets the keep button. For
   another role, a kept handler runs in the editor with the session of that role, before any save
   scan.
@@ -39,6 +45,11 @@ Non-goals:
 
 ## Capabilities
 
+### New Capabilities
+
+- `text-editor-trusted-markup`: the text editor of a trusted role keeps each element, each
+  attribute and each script URL of its content.
+
 ### Modified Capabilities
 
 - `text-editor-paste-filter`: new requirements for the dialog and its three choices. They also
@@ -53,10 +64,11 @@ Non-goals:
 - The JavaScript locale files under `config/locales/camaleon_cms/admin/js` get the strings of the
   dialog.
 - An editor of a plugin or a theme with the settings of Camaleon gets the dialog. There, only an
-  administrator gets the keep button, unless the page marks the field
+  administrator gets the keep button and the wider rules, unless the page marks the field
   (`design.md` D6).
-- Three paste examples of the suite of `camaleon_editor` fail against this change, because they
-  now meet the dialog (`docs/ai/ecosystem.md`). The open PR #32 of the plugin takes the change of its specs, after
+- Eight examples of the suite of `camaleon_editor` fail against this change. Three paste examples
+  now meet the dialog, and five rely on a removal by the editor of an administrator
+  (`docs/ai/ecosystem.md`). The open PR #32 of the plugin takes the change of its specs, after
   this change is on `master`.
 - The spec is `spec/features/admin/text_editor_paste_handlers_spec.rb`.
 - The 2.9.5 upgrade guide, `docs/security/permissions.md`, `docs/ai/ecosystem.md` and the changelog

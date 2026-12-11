@@ -194,6 +194,20 @@ of this spec, and no paste filter of TinyMCE, of the page or of a plugin, SHALL 
   element with a `data:` URL, and chooses the keep button
 - **THEN** the content holds the comment, and the `use` element with that URL
 
+#### Scenario: Markup that the paste plugin of TinyMCE removes
+
+- **GIVEN** a paste with an `img` element that has an `onerror` attribute
+- **AND** an `a` element with a `javascript:` URL, and a `meta` element with an `itemprop`
+  attribute
+- **WHEN** an administrator pastes it, and chooses the keep button
+- **THEN** the content holds each of them
+
+#### Scenario: The meta element that a browser puts before copied markup
+
+- **WHEN** an administrator pastes markup that starts with a `meta` element with a `charset`
+  attribute, and chooses the keep button
+- **THEN** the content holds that `meta` element
+
 #### Scenario: A style attribute, which a filter of the paste plugin removes
 
 - **WHEN** an administrator pastes a `div` element with an `onclick` and a `style` attribute, and
@@ -206,6 +220,12 @@ of this spec, and no paste filter of TinyMCE, of the page or of a plugin, SHALL 
 - **WHEN** an administrator pastes a `div` element with an `onclick` attribute, and chooses the
   keep button
 - **THEN** the content holds the `div` element with the text that the paste event gave
+
+#### Scenario: A paste listener of a plugin that removes scripts
+
+- **GIVEN** a paste listener after the listener of Camaleon that removes each `script` element
+- **WHEN** an administrator pastes a `script` element, and chooses the keep button
+- **THEN** the content holds the `script` element
 
 #### Scenario: One undo step
 

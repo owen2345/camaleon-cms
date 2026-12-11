@@ -47,9 +47,29 @@
 - [x] 3.3 Change the two strings of the dialog in the nine locale files, and the documents of 1.4
   and 2.8. Verify: the upgrade guide says that the list is no guarantee
 
-## 4. Checks
+## 4. The editor of a trusted role keeps all markup
 
-- [x] 4.1 Run the checks of `AGENTS.md` "Verify before pushing" for each commit. Verify: the lint,
+- [x] 4.1 Add `spec/features/admin/text_editor_trusted_markup_spec.rb`, and change the keep
+  examples of the paste spec. Verify: the new examples fail before the change
+- [x] 4.2 Give the editor of a trusted role the rules of `design.md` D9, and insert a kept paste
+  with `insertContent` (D2, D3). Verify: both specs pass
+- [x] 4.3 Add the `text-editor-trusted-markup` spec, and describe the change in the documents of
+  1.4 and 2.8. Verify: `openspec validate --all --strict` passes
+- [x] 4.4 Run the suite of `camaleon_editor` against the branch, and record the result in
+  `docs/ai/ecosystem.md`. Verify: the note names each example that fails
+
+## 5. The editor of a trusted role keeps an element that holds a block
+
+- [x] 5.1 Add the examples of `design.md` D10 to
+  `spec/features/admin/text_editor_trusted_markup_spec.rb`. Verify: the new examples fail before
+  the change
+- [x] 5.2 Give the editor of a trusted role the rules of D10. Verify: the spec passes
+- [x] 5.3 Add the requirement to the `text-editor-trusted-markup` spec, and describe the change
+  in the upgrade guide. Verify: `openspec validate --all --strict` passes
+
+## 6. Checks
+
+- [x] 6.1 Run the checks of `AGENTS.md` "Verify before pushing" for each commit. Verify: the lint,
   the specs of the branch and the adjacent specs, Brakeman and `zeitwerk:check` pass
 
 ## Workflow follow-up
