@@ -33,7 +33,7 @@
                     <% if @post.manage_content?(@post_type) %>
                         <div class="form-group">
                             <%= f.label t('camaleon_cms.admin.sidebar.content') %> <em class="text-danger">*</em><br>
-                            <%= f.text_area :content, :class => "form-control tinymce_textarea required translatable", :height => '520px', :style => "width: 100%" %>
+                            <%= f.text_area :content, :class => "form-control tinymce_textarea required translatable", :height => '520px', :style => "width: 100%", data: cama_markup_check_data(@post) %>
                         </div>
                     <% end %>
                     <% if @post.manage_summary?(@post_type) %>

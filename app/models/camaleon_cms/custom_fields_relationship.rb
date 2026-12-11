@@ -245,7 +245,9 @@ module CamaleonCms
       end
 
       # True when the save scan trusts the author of the current request for the custom field values
-      # of a record. The validation of a value calls it with the owner of the value.
+      # of a record. The validation of a value calls it with the owner of the value. The confirm step of
+      # the admin panel calls it with the record of a form (MarkupCheck.reference), so the two cannot
+      # disagree.
       #
       # An administrator is trusted for each record. Another role is trusted through one of the
       # abilities that owner_trust_abilities gives for the record. Without a user or a site, no

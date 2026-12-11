@@ -77,6 +77,7 @@ what theme/plugin developers should know.
 | Has content with two attributes of one name on an element, such as two `style` attributes | A save in a text editor now keeps the first one, as a browser shows it. Before, it kept the second `style`, `href` or `src` ([details](#a-text-editor-keeps-the-first-of-two-attributes-with-one-name)) |
 | Has content with a character reference that needs no `;` for a browser, such as `&amp` or `&copy` before a space | A save in a text editor now keeps the value that the page shows, and stores `&amp` as `&amp;`. Before, it stored `&amp;amp`, and the page then showed `&amp` ([details](#a-text-editor-reads-a-character-reference-as-a-browser-reads-it)) |
 | Has a trusted role that saves a script URL in a text editor, or content with an `href` or `src` that holds the text `javascript:` | A save in a text editor no longer removes such a value, so a trusted role can store a script URL there. The save scan still refuses it for each other role ([details](#the-text-editors-remove-no-url-value)) |
+| Has administrators, or roles with a permission such as `post_content_unfiltered_html`, who save in a text editor, or has a plugin form that shows the custom-fields partial | A save with markup that the save scan refuses from other roles now asks the author to confirm ([details](#a-trusted-save-asks-to-confirm-refused-markup)) |
 
 ---
 
@@ -285,6 +286,26 @@ Two cases get no check. One is a draft buffer that holds the stored content of i
 **Action:** run `bundle exec rake camaleon_cms:security:scan_content`. It lists each stored draft buffer whose content the markup scan refuses, as a post with "content would be rejected". A draft buffer has the status `draft_child`. The task reads the markup only, so it does not list a stored shortcode.
 
 Read the content of a listed buffer in a Rails console, and do not open its preview. To remove the buffer, destroy its row in the console. The upgrade does not change a stored draft buffer.
+
+---
+
+## A trusted save asks to confirm refused markup
+
+The save scan refuses nothing from an administrator, or from a role with the permission that stops the scan, such as `post_content_unfiltered_html`. So a text editor value of such an author can hold markup that the scan refuses from other roles. Examples are an `iframe` element and an `onclick` attribute. Before, the author got no sign of it.
+
+Now the admin panel checks each text editor value before the browser sends the save. These values are the content of a post, and each custom field of the `editor` kind. When a value holds such markup, a dialog box lists each part in two groups: new in this save, and already stored. "Save anyway" stores the form as it is, and "Back to the editor" stores nothing. The server does not refuse the value and does not change it.
+
+The dialog box opens at each save of such a value, also when the save does not change the value. For example, each save of a post with an embedded video asks again.
+
+When the check gives no result, a second dialog box says that nothing is saved. That happens for an error of the server, and for no answer in 30 seconds. "Try again" runs the check again. The draft autosave of the post editor still stores the content of a post in that time.
+
+A plugin form that shows the partial `camaleon_cms/admin/settings/custom_fields/render` gets the check for its `editor` fields, with no change to the plugin. A plugin form with a text editor of its own gets no check.
+
+**Action:** none for most installs. Check these three cases:
+
+- A script with a `submit` listener on an admin form with a text editor gets the submit after the check. When a script sends such a form with `$(form).submit()`, the listeners run after the check, and not inside that call. A script that calls `form.submit()` itself sends the form with no check.
+- A browser test that clicks a save button of such a form sees one more request, to `markup_check`, before the save.
+- A plugin or theme partial for the `editor` field kind gets a new local, `record`, from the custom-fields partial.
 
 ---
 

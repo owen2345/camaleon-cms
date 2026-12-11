@@ -89,7 +89,7 @@ The pieces that implement the rule:
   example a comment. `unsafe_html?` is true exactly when that list is not empty, because the two
   methods read the value with one list of checks. `refused_parts` searches for the names only in a
   value that the scan refuses, so only such a value costs one more parse. The method refuses nothing
-  and stores nothing, and no save calls it.
+  and stores nothing, and only the confirm step of a trusted save calls it (below).
 - **A mis-encoded value gets a verdict.** `UnsafeMarkup` gives a verdict for mis-encoded input, and
   it does not raise. It reads a valid String in another encoding, such as UTF-16, as UTF-8, because
   a database stores it as UTF-8 text. A save of such a String, or of one with invalid bytes, still
@@ -232,6 +232,53 @@ The pieces that implement the rule:
   returns it to a status a post may be restored to (`published`, `pending`, `draft`, or the
   `draft_child` buffer), `published` only for a holder of the publish permission. A stored value
   from before these rules is never rewritten; `camaleon_cms:security:scan_content` lists it.
+
+### The confirm step of a trusted save
+
+The save scan refuses nothing from a trusted role: an administrator, or a role with the permission
+that stops the scan for a record. So a text editor value of such a role can hold markup that the
+scan refuses from other roles, for example an `iframe` element. The author can add it, a paste can
+add it, and TinyMCE can write stored content again in another form.
+
+A refused part is one part of a value that the save scan refuses. Before the browser sends a form
+with a text editor, the admin panel asks the server for the refused parts of each text editor
+value. This is the confirm step. It covers the content of a post, and each custom field of the
+`editor` kind on each admin form that shows the custom-fields partial. It does not cover a value
+that no text editor writes, such as the summary of a post.
+
+- **When the confirm dialog box opens.** It opens when a value of the form holds a refused part,
+  also a part that the stored value already holds. It lists the parts of each value in two groups:
+  new in this save, and already stored. "Save anyway" sends the form as it is. "Back to the editor"
+  sends nothing, and the form keeps each edit.
+- **When the warning dialog box opens.** It opens when the check gives no result: an answer with an
+  error, an answer that is no JSON, or no answer in 30 seconds. The browser then sends no save. The
+  warning dialog box offers "Try again" and "Back to the editor".
+- **The server never refuses and never changes the value.** The remedy rule holds: the check only
+  names the parts. `CamaleonCms::MarkupCheck` compares the values, and the admin action
+  `markup_check` answers. The action stores nothing.
+- **Who gets the check.** A form carries a signed reference of its record only for a role that the
+  save scan trusts for that record (`CustomFieldsRelationship.author_trusted_for_values_of?`). The
+  form of another role sends no check, and the save scan refuses its unsafe content. The
+  `markup_check` action gives names only for a reference of the current user and the current site.
+
+The confirm step has these limits (intended):
+
+- The confirm step runs in the browser. With JavaScript off, or when the script does not load, a
+  trusted save gets no check. The server does not stop such a save, because a trusted role may
+  store each value.
+- A script that sends a form with `form.submit()` fires no submit event, so that save gets no
+  check. A submit that a script sends with the trigger of jQuery gets the check.
+- The draft autosave of the post editor opens no dialog box. The confirm dialog box opens when the
+  author saves the post.
+- While the check cannot run, the form stores nothing. The draft autosave still keeps the content
+  of a post.
+- A change of `secret_key_base` makes the reference of an open form invalid. The check then fails
+  until the author loads the form again.
+- The check reads the values that the browser sends. When a hook changes a value after that, the
+  check does not read the changed value.
+- Each save of a value with refused markup opens the confirm dialog box, for example each save of a
+  post with an embedded video.
+- No native speaker checked the 11 translations of the texts.
 
 The rule is codified as a requirement in `openspec/specs/security-capability-gating/spec.md`.
 

@@ -1,3 +1,5 @@
+<%# The data attributes name the field to the script of the confirm step (cama_markup_check_data). A form that gives the partial no record gets none. %>
+<% markup_check = local_assigns[:record] ? cama_markup_check_data(local_assigns[:record], field.slug) : {} %>
 <div class="group-input-fields-content" data-callback-render="custom_field_editor">
-  <textarea id="" name="<%= field_name %>[<%= field.slug %>][values][]"  rows="8" class="form-control <%= 'is_translate' if field.options[:translate].to_s.to_bool %> input-value <%= "required" if field.options[:required].to_s.to_bool %>" <%= "readonly" if true %> <%= "disabled" if field.options[:disabled].present? %>></textarea>
+  <textarea id="" name="<%= field_name %>[<%= field.slug %>][values][]"  rows="8" class="form-control <%= 'is_translate' if field.options[:translate].to_s.to_bool %> input-value <%= "required" if field.options[:required].to_s.to_bool %>" <%= "readonly" if true %> <%= "disabled" if field.options[:disabled].present? %><% markup_check.each do |name, value| %> data-<%= name %>="<%= value %>"<% end %>></textarea>
 </div>

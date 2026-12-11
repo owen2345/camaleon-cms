@@ -304,6 +304,83 @@ RSpec.describe 'Admin markup check', type: :request do
     end
   end
 
+  describe 'the data attributes of a form' do
+    let(:edit_post_path) { "/admin/post_type/#{post_type.id}/posts/#{published_post.id}/edit" }
+    let(:new_post_path) { "/admin/post_type/#{post_type.id}/posts/new" }
+
+    def textareas(path)
+      get path
+      expect(response).to have_http_status(:ok)
+      Nokogiri::HTML5.parse(response.body).css('textarea')
+    end
+
+    def content_textarea(path)
+      textareas(path).find { |textarea| textarea['id'] == 'post_content' }
+    end
+
+    it 'puts the reference, the address of the check and the texts on the content textarea of an administrator' do
+      textarea = content_textarea(edit_post_path)
+
+      expect(textarea['data-cama-markup-check']).to eq(reference_of(published_post))
+      expect(textarea['data-cama-markup-check-url']).to eq('/admin/markup_check')
+      expect(textarea['data-cama-markup-check-field']).to be_nil
+      expect(JSON.parse(textarea['data-cama-markup-check-texts']))
+        .to include('confirm_title' => text(:confirm_title), 'save_anyway' => text(:save_anyway),
+                    'back_to_editor' => text(:back_to_editor), 'warning_title' => text(:warning_title),
+                    'try_again' => text(:try_again))
+    end
+
+    it 'puts a reference on the content textarea of a new post' do
+      expect(content_textarea(new_post_path)['data-cama-markup-check']).to eq(reference_of(post_type.posts.new))
+    end
+
+    it 'puts the slug of the custom field on the textarea of an editor field' do
+      path = "/admin/post_type/#{post_type.id}/categories/#{category.id}/edit"
+
+      textarea = textareas(path).find { |field| field['name'] == 'field_options[intro][values][]' }
+
+      expect(textarea['data-cama-markup-check']).to eq(reference_of(category))
+      expect(textarea['data-cama-markup-check-field']).to eq('intro')
+      expect(textarea['data-cama-markup-check-url']).to eq('/admin/markup_check')
+    end
+
+    it 'puts the data attributes on no other textarea of the post form' do
+      marked = textareas(edit_post_path).select { |textarea| textarea['data-cama-markup-check'] }
+
+      expect(marked.pluck('id')).to eq(['post_content'])
+    end
+
+    it 'gives the texts in the admin language of the site' do
+      current_site.set_admin_language('es')
+
+      texts = JSON.parse(content_textarea(edit_post_path)['data-cama-markup-check-texts'])
+
+      expect(texts['save_anyway']).to eq(text(:save_anyway, locale: :es))
+    ensure
+      I18n.locale = I18n.default_locale
+    end
+
+    it 'puts no data attribute on the form of a role that the save scan does not trust' do
+      current_site.user_roles.find_by(slug: 'editor')
+                  .set_meta("_post_type_#{current_site.id}", edit: [post_type.id], create: [post_type.id],
+                                                             edit_other: [post_type.id])
+      sign_in_as(editor, site: current_site)
+
+      [edit_post_path, new_post_path].each do |path|
+        textarea = content_textarea(path)
+
+        expect(textarea).to be_present
+        expect(textarea.attribute_nodes.map(&:name).grep(/cama-markup-check/)).to eq([]), path
+      end
+    end
+
+    it 'accepts the reference of the form in the check' do
+      check(content_textarea(edit_post_path)['data-cama-markup-check'], content: "#{iframe}<p>text</p>")
+
+      expect(refused.first).to include('kind' => 'content', 'new' => [part(:element, element: 'iframe')])
+    end
+  end
+
   describe 'the texts of the answer' do
     # An admin request sets the language of the process, and no later code of the example sets it back.
     after { I18n.locale = I18n.default_locale }

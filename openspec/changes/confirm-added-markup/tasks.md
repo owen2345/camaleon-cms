@@ -65,24 +65,24 @@ This group is one fix. It goes in a commit of its own, before the other groups
 
 ## 5. The data attributes, the script and the documents
 
-- [ ] 5.1 Put the data attributes of `design.md` D4 and D10 on the content textarea of the post
+- [x] 5.1 Put the data attributes of `design.md` D4 and D10 on the content textarea of the post
   form. Put them also on the textarea of the `editor` field partial. Verify: a request spec finds
   the attributes in the form of an administrator, and finds none in the form of a contributor
-- [ ] 5.2 Add `spec/features/admin/markup_confirmation_spec.rb` with the dialog box scenarios of the
+- [x] 5.2 Add `spec/features/admin/markup_confirmation_spec.rb` with the dialog box scenarios of the
   `refused-markup-confirmation` delta. They cover the post content, an `editor` field of a category
   and the two buttons. They cover a confirm dialog box that the author does not answer, and the
   warning dialog box of a check with no answer. They also cover a name with a markup character, the
   summary and the Spanish admin language. Clear `spec/dummy/tmp/cache` and
   `spec/dummy/public/assets` first. Verify: the spec fails before the script exists
-- [ ] 5.3 Add `_markup_check.js` and load it in the admin manifest, as `design.md` D8 says. Verify:
+- [x] 5.3 Add `_markup_check.js` and load it in the admin manifest, as `design.md` D8 says. Verify:
   the feature spec passes
-- [ ] 5.4 Add feature examples for a submit that `_post.js` stops while a draft save runs. Add
+- [x] 5.4 Add feature examples for a submit that `_post.js` stops while a draft save runs. Add
   examples for a form that `camaleon_admin_ajax` loads, and for the draft autosave. Verify: the
   examples pass, and `spec/features/admin/post_draft_autosave_spec.rb` passes
-- [ ] 5.5 Describe the confirm step in `docs/security/permissions.md`, below the remedy rule.
+- [x] 5.5 Describe the confirm step in `docs/security/permissions.md`, below the remedy rule.
   Verify: the text says when the confirm dialog box opens, and gives the limits of `design.md`,
   "Risks / Trade-offs"
-- [ ] 5.6 Add a note to `docs/upgrading-to-2.9.5.md`, with a row in "At a glance". Verify: the note
+- [x] 5.6 Add a note to `docs/upgrading-to-2.9.5.md`, with a row in "At a glance". Verify: the note
   says what an administrator sees, and what a plugin form gets
 
 ## 6. Checks and archive
@@ -92,5 +92,6 @@ This group is one fix. It goes in a commit of its own, before the other groups
 - [ ] 6.2 After the PR exists, add two changelog entries, as `docs/ai/workflows.md` Phase 4 says.
   One is a **Security fix** entry for the draft save, and one is for the confirm step. Verify: each
   entry has a maximum of 500 characters, and it links the PR and its upgrade note
-- [ ] 6.3 Archive the change on the branch, and let the archive skill sync the delta specs. Verify:
-  `openspec validate --archived` passes
+- [ ] 6.3 Archive the change on the branch, and let the archive skill sync the delta specs. Then
+  name the main spec, `openspec/specs/refused-markup-confirmation/spec.md`, in the confirm step
+  section of `docs/security/permissions.md`. Verify: `openspec validate --archived` passes

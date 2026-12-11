@@ -38,6 +38,14 @@ a role that the save scan trusts for the record.
 - **WHEN** an administrator changes the text of the content and clicks the save button
 - **THEN** no dialog box opens, and the save is stored
 
+#### Scenario: A script sends the form with the trigger of jQuery
+
+- **GIVEN** the "Save pending" link of the post form, which sends the form with the trigger of
+  jQuery
+- **WHEN** an administrator adds an `iframe` element and clicks that link
+- **THEN** a confirm dialog box opens and names the `iframe` element
+- **AND** nothing is stored before the administrator answers
+
 #### Scenario: A role that the scan does not trust gets no dialog box
 
 - **WHEN** a contributor saves content with an `iframe` element

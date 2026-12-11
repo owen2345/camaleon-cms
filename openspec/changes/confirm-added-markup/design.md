@@ -117,9 +117,11 @@ The check action must read the stored values, so it must know the record. A help
 record, the id of the user and the id of the site. Rails signs the reference, so a browser cannot
 change it. The helper gives no reference to a role that is not trusted for the record (D9).
 
-The post form and the custom-fields partial put two data attributes on each text editor textarea.
-One attribute holds the reference. The other says which value the textarea holds: the content of a
-post, or a custom field with its slug. The script reads only a textarea with these attributes.
+The post form and the custom-fields partial put data attributes on each text editor textarea. They
+hold the reference, the address of the check action and, for a custom field, its slug. A textarea
+with no slug holds the content of a post. The script reads only a textarea with these attributes.
+The helper `cama_markup_check_data` gives the attributes, and the custom-fields partial gives the
+record to the partial of the `editor` field.
 
 The check action verifies the signature of the reference. It also compares the user and the site of
 the reference with the request. So the action needs no authorisation rule of its own, and it never
@@ -234,12 +236,14 @@ one `submit` listener on `document`, in the capture phase. So the listener runs 
 submit handlers. It serves each form of the page, also on a page that the `camaleon_admin_ajax`
 plugin loads.
 
-1. The listener acts only on a form with a textarea that has the data attributes of D4. It acts
+1. The listener acts only on a form with a textarea that has the data attributes of D4.
+2. The listener writes the content of each text editor to its textarea, as `sync_editors` of
+   `_post.js` does. It does this before the validation, because the validator reads the textarea.
+   A textarea that already holds the content of its text editor gets no change event. So a change
+   listener of the page, for example one of a plugin, runs only for new content. The listener acts
    only when the form validation passes.
-2. The listener stops the submit. It writes the content of each text editor to its textarea, as
-   `sync_editors` of `_post.js` does.
-3. The listener sends the reference, and each value with its name, to the check action. It also
-   sends the CSRF token of the `csrf-token` meta tag.
+3. The listener stops the submit. It sends the reference, and each value with its name, to the
+   check action. It also sends the CSRF token of the `csrf-token` meta tag.
 4. When the answer holds no refused part, the listener sends the submit again with `requestSubmit`
    and the same button. `send_held_submit` of `_post.js` does the same.
 5. When the answer holds a refused part, the listener opens a confirm dialog box with `open_modal`.
@@ -247,7 +251,16 @@ plugin loads.
 
 `_post.js` and `camaleon_admin_ajax` can stop the submit that the listener sent, and send it again
 later. The listener then gets the same submit a second time. So the listener remembers the values
-that it checked, and it lets a submit with the same values pass.
+that it checked, and it lets a submit of the same form with the same values pass.
+
+A script can send a form with the trigger of jQuery, as the "Save pending" link of the post form
+does. The browser then fires no submit event. So the script also sets the `trigger` hook of jQuery
+for the submit event, which jQuery calls before its listeners. The hook does what the listener
+does. A script that calls `form.submit()` itself reaches neither the listener nor the hook, so
+that submit gets no check.
+
+The script runs one check at a time. While a check waits for its answer, or while a dialog box is
+open, the script sends no other form with a text editor.
 
 The script waits for the answer for a maximum of 30 seconds. After that time it does not send the
 save, as the next paragraph says. So the limit is long: a slow server or a large value must not
@@ -267,11 +280,13 @@ nobody checked.
 A save opens one dialog box at most. The confirm dialog box opens when the check finds a refused
 part. The warning dialog box opens when the check gives no result.
 
-Each of the two dialog boxes stays open until the author clicks a button. Neither dialog box has a
-time limit, and the script never sends the save alone. The user chose this (2026-12-11). The other
-option was a countdown of 30 seconds that cancels the save, and the user did not choose it. It does
-the same as "Back to the editor". An author who is away then returns to a form that is not saved,
-and no dialog box says so.
+Each of the two dialog boxes stays open until the author clicks a button. A dialog box has no close
+button, and the Escape key or a click beside the dialog box does not close it. Neither dialog box
+has a time limit, and the script never sends the save alone.
+
+The user chose this (2026-12-11). The other option was a countdown of 30 seconds that cancels the
+save, and the user did not choose it. It does the same as "Back to the editor". An author who is
+away then returns to a form that is not saved, and no dialog box says so.
 
 When the script itself raises an error after it stopped the submit, it opens the same warning dialog
 box. The script puts each name into the confirm dialog box as text, never as HTML.
@@ -371,6 +386,9 @@ post. The post already shows that content, so the buffer adds nothing.
 
 - [JavaScript off, or a script that did not load, gives no check] → The server does not stop the
   save of a trusted role. A text editor needs JavaScript too.
+- [A script that calls `form.submit()` gives no check] → That call fires no event that a script can
+  stop. No script of the admin panel calls it for a form with a text editor. The trigger of jQuery
+  gets the check (D8).
 - [While the check cannot run, the form stores nothing] → The browser cannot know if a value holds
   a refused part. So it stops each save, as the user chose (2026-12-11). "Try again" runs the check
   again. The draft autosave keeps the content of a post. An administrator can still store a value
