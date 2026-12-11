@@ -114,6 +114,23 @@ module ProseClarityCheck
     return unless files
 
     mark = files.empty? ? nil : fingerprint(root, files)
+    ask = locked(path) { record(path, input, branch, mark, now) }
+    return unless ask
+
+    { 'decision' => 'block', 'reason' => format(REASON, files: named(files)) }
+  end
+
+  # Runs the block while the script holds the lock of the state file. Without the lock, two sessions that stop
+  # at one time write the state from the same old copy, and the record of one session is lost.
+  def locked(path)
+    File.open("#{path}.lock", File::RDWR | File::CREAT, 0o644) do |lock|
+      lock.flock(File::LOCK_EX)
+      yield
+    end
+  end
+
+  # Records the mark of the branch for the session of the input. Returns true when the script must ask.
+  def record(path, input, branch, mark, now)
     state = read_state(path)
     # Each session has its own state. So the check stays with the session that changed the Markdown, also when
     # another session sees the change first.
@@ -125,10 +142,15 @@ module ProseClarityCheck
     ask = !mark.nil? && own[branch] != mark && !kept_open
     entry = own.merge(branch => mark, KEPT_OPEN => ask || nil).compact
     sessions = recent(state, now).merge(session => entry.empty? ? nil : entry.merge(TIME => now)).compact
-    File.write(path, JSON.generate(sessions)) unless entry == own && sessions.keys == state.keys
-    return unless ask
+    write_state(path, sessions) unless entry == own && sessions.keys == state.keys
+    ask
+  end
 
-    { 'decision' => 'block', 'reason' => format(REASON, files: named(files)) }
+  # Writes a new file and renames it to the state file, so the state file is never a part of the state.
+  def write_state(path, state)
+    temp = "#{path}.#{Process.pid}"
+    File.write(temp, JSON.generate(state))
+    File.rename(temp, path)
   end
 
   def input_from(text)

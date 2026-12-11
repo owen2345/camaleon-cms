@@ -82,6 +82,14 @@ RSpec.describe 'hooks/prose-clarity-check.rb' do
     expect(hook({ 'session_id' => 'author', 'stop_hook_active' => true }).out).to eq('')
   end
 
+  it 'keeps the record of each session when eight sessions stop at one time' do
+    write_files(dir, 'docs/new.md' => "Text.\n")
+    sessions = Array.new(8) { |i| "s#{i}" }
+    sessions.map { |session| Thread.new { hook({ 'session_id' => session }) } }.each(&:join)
+    state = JSON.parse(File.read(File.join(dir, '.git', 'claude-prose-clarity.json')))
+    expect(state.keys).to match_array(sessions)
+  end
+
   it 'removes the state of a session after 14 days, and a state in the earlier form' do
     state_path = File.join(dir, '.git', 'claude-prose-clarity.json')
     File.write(state_path, JSON.generate('old' => { 'main' => 'x', ':time' => Time.now.to_i - (15 * 86_400) },
