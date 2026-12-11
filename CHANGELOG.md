@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Tooling:** A Claude Code hook now asks an agent for the clarity check of `docs/ai/prose.md` before the agent ends a turn that changed Markdown. The Markdown gate tests only the length of a sentence. Development-only. [#1387](https://github.com/owen2345/camaleon-cms/pull/1387).
+
 - **Security fix:** The save scan now refuses each `data-mce-` attribute for a role that it does not trust. It refuses a `data-*` or `aria-*` name with a dot, and a tag or a value that TinyMCE reads in another way than a browser. Before, a later save by an administrator in a text editor stored a script, a handler or a `javascript:` link. A text editor now keeps the first of two attributes with one name, and removes no URL value. [#1386](https://github.com/owen2345/camaleon-cms/pull/1386).
   - [Upgrade notes](docs/upgrading-to-2.9.5.md#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save).
 
