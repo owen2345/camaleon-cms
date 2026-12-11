@@ -146,7 +146,8 @@ module ProseClarityCheck
     ask
   end
 
-  # Writes a new file and renames it to the state file, so the state file is never a part of the state.
+  # Writes a new file and renames it to the state file, so a reader never reads a state file that holds only a
+  # part of the state.
   def write_state(path, state)
     temp = "#{path}.#{Process.pid}"
     File.write(temp, JSON.generate(state))
