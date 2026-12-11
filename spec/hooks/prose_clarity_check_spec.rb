@@ -211,6 +211,16 @@ RSpec.describe 'hooks/prose-clarity-check.rb' do
     expect(reason).to include("n#{[0xFFFD].pack('U')}.md")
   end
 
+  it 'keeps the turn open on a branch whose name is not valid UTF-8' do
+    require hook_path
+    allow(ProseClarityCheck).to receive(:git).and_call_original
+    allow(ProseClarityCheck).to receive(:git).with(anything, 'rev-parse', '--abbrev-ref',
+                                                   'HEAD').and_return(+"br\xE9\n")
+    write_files(dir, 'docs/new.md' => "Text.\n")
+    expect(ProseClarityCheck.decision({}, dir)).to include('decision' => 'block')
+    expect(ProseClarityCheck.decision({}, dir)).to be_nil
+  end
+
   it 'keeps the turn open for a Markdown file whose name is not ASCII, when the locale is not UTF-8' do
     write_files(dir, 'docs/café.md' => "Text.\n")
     result = hook({}, env: { 'LANG' => 'C', 'LC_ALL' => 'C' })

@@ -51,7 +51,8 @@ module ProseClarityCheck
   module_function
 
   # The output of a git command in the repository, or nil when git fails. The script reads it as UTF-8, also when
-  # the locale of the hook is another one, such as the US-ASCII of a hook with no locale.
+  # the locale of the hook is another one, such as the US-ASCII of a hook with no locale. A caller uses chomp on
+  # it, and not strip, because strip fails on a text that is not valid UTF-8.
   def git(root, *args)
     out, status = Open3.capture2('git', '--no-optional-locks', '-C', root, *args, err: File::NULL)
     out.force_encoding(Encoding::UTF_8) if status.success?
@@ -62,9 +63,9 @@ module ProseClarityCheck
   # The commit where the branch left the default branch of origin, or HEAD when origin has no such branch.
   def base(root)
     default = git(root, 'symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD')
-    [default&.strip, 'origin/master', 'origin/main'].compact.each do |branch|
+    [default&.chomp, 'origin/master', 'origin/main'].compact.each do |branch|
       commit = git(root, 'merge-base', 'HEAD', branch)
-      return commit.strip if commit
+      return commit.chomp if commit
     end
     'HEAD'
   end
@@ -91,7 +92,7 @@ module ProseClarityCheck
 
   def state_path(root)
     path = git(root, 'rev-parse', '--git-path', STATE_FILE)
-    File.expand_path(path.strip, root) if path
+    File.expand_path(path.chomp, root) if path
   end
 
   def read_state(path)
@@ -121,11 +122,12 @@ module ProseClarityCheck
   # the repository, and now is the time in seconds.
   def decision(input, start, now = Time.now.to_i)
     root = git(start, 'rev-parse', '--show-toplevel')
-    root &&= root.strip
+    root &&= root.chomp
     path = root && state_path(root)
     return unless path
 
-    branch = git(root, 'rev-parse', '--abbrev-ref', 'HEAD').to_s.strip
+    # The JSON of the state cannot hold a branch name that is not valid UTF-8.
+    branch = git(root, 'rev-parse', '--abbrev-ref', 'HEAD').to_s.chomp.scrub
     files = changed_files(root)
     return unless files
 
