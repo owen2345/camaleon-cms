@@ -23,7 +23,7 @@ module ProseClarityCheck
   # open. TIME is the time of the last write in seconds. No branch name has a colon.
   KEPT_OPEN = ':kept_open'
   TIME = ':time'
-  # The script removes the state of a session 14 days after its last write.
+  # A run removes the state of each other session when the last write of that state is more than 14 days old.
   MAX_AGE = 14 * 24 * 60 * 60
   # A run with no change writes the state again when the last write is one day old. So the state of a session
   # that runs stays.
