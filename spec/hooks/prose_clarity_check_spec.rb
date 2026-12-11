@@ -70,6 +70,14 @@ RSpec.describe 'hooks/prose-clarity-check.rb' do
     expect(hook.out).to eq('')
   end
 
+  it 'keeps open a turn that it kept open on another branch, one time for the new branch' do
+    write_files(dir, 'docs/new.md' => "Text.\n")
+    hook
+    git(dir, 'checkout', '-q', '-b', 'other')
+    expect(decision(hook({ 'stop_hook_active' => true }))).to include('decision' => 'block')
+    expect(hook({ 'stop_hook_active' => true }).out).to eq('')
+  end
+
   it 'keeps open a turn that another Stop hook kept open, when the Markdown changed' do
     write_files(dir, 'docs/new.md' => "Text.\n")
     expect(decision(hook({ 'stop_hook_active' => true }))).to include('decision' => 'block')
