@@ -57,10 +57,14 @@ module ProseClarityCheck
     'HEAD'
   end
 
+  # The Markdown files that the branch changes, or nil when git fails. An empty list would remove the record
+  # of the branch, and the next run would ask again.
   def changed_files(root)
-    changed = git(root, 'diff', '--name-only', '-z', base(root), '--', '*.md').to_s.split("\0")
-    untracked = git(root, 'ls-files', '--others', '--exclude-standard', '-z', '--', '*.md').to_s.split("\0")
-    (changed + untracked).uniq.sort
+    changed = git(root, 'diff', '--name-only', '-z', base(root), '--', '*.md')
+    untracked = git(root, 'ls-files', '--others', '--exclude-standard', '-z', '--', '*.md')
+    return unless changed && untracked
+
+    (changed.split("\0") + untracked.split("\0")).uniq.sort
   end
 
   # One digest of the names and the content of the files.
@@ -107,6 +111,8 @@ module ProseClarityCheck
 
     branch = git(root, 'rev-parse', '--abbrev-ref', 'HEAD').to_s.strip
     files = changed_files(root)
+    return unless files
+
     mark = files.empty? ? nil : fingerprint(root, files)
     state = read_state(path)
     # Each session has its own state. So the check stays with the session that changed the Markdown, also when

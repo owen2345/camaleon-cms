@@ -8,8 +8,23 @@ RSpec.describe 'hooks/prose-clarity-check.rb' do
   let(:hook_path) { CAMALEON_CMS_ROOT.join('.claude/hooks/prose-clarity-check.rb').to_s }
 
   # Runs the hook with the input of Claude Code, in the scratch repository.
-  def hook(input = {}, stdin: nil, project: dir)
-    run_script(hook_path, stdin: stdin || input.to_json, env: { 'CLAUDE_PROJECT_DIR' => project })
+  def hook(input = {}, stdin: nil, project: dir, env: {})
+    run_script(hook_path, stdin: stdin || input.to_json, env: { 'CLAUDE_PROJECT_DIR' => project }.merge(env))
+  end
+
+  # The environment with a git first on PATH that fails for the diff command, and runs the real git for each
+  # other command.
+  def failing_git_diff
+    real = Open3.capture2('sh', '-c', 'command -v git').first.strip
+    bin = File.join(File.dirname(dir), 'fake bin')
+    FileUtils.mkdir_p(bin)
+    File.write(File.join(bin, 'git'), <<~SH)
+      #!/bin/sh
+      for arg in "$@"; do [ "$arg" = diff ] && exit 128; done
+      exec '#{real}' "$@"
+    SH
+    File.chmod(0o755, File.join(bin, 'git'))
+    { 'PATH' => "#{bin}:#{ENV.fetch('PATH')}" }
   end
 
   def decision(result)
@@ -80,6 +95,13 @@ RSpec.describe 'hooks/prose-clarity-check.rb' do
     git(dir, 'update-ref', 'refs/remotes/origin/master', git(dir, 'rev-parse', 'HEAD'))
     commit(dir, { 'docs/new.md' => "Text.\n" }, 'docs')
     expect(decision(hook)['reason']).to include('docs/new.md')
+    expect(hook.out).to eq('')
+  end
+
+  it 'keeps the record of the branch when git cannot list the Markdown files' do
+    write_files(dir, 'README.md' => "# Another title\n")
+    hook
+    expect(hook({}, env: failing_git_diff).out).to eq('')
     expect(hook.out).to eq('')
   end
 
