@@ -60,7 +60,12 @@ Do the clarity check before a person reads new prose, and before each commit tha
 - Use the plain name of each thing. When you need a term of your own, define it one time. A `design.md` can start with a list of its terms.
 - Count again each number that the text states.
 
-A hook is a script that Claude Code runs by itself at a fixed moment. One hook asks for this check: `.claude/hooks/prose-clarity-check.rb`, which `.claude/settings.json` names. It runs when Claude wants to end a turn, and it lists the Markdown files that the branch changes. When that list or the content of a file changed since the last run of the session, Claude Code keeps the turn open one time. It then gives Claude the steps of this section.
+A hook is a script that Claude Code runs by itself at a fixed moment. One hook asks for this check: `.claude/hooks/prose-clarity-check.rb`, which `.claude/settings.json` names. It runs when Claude wants to end a turn, and it lists the Markdown files that the branch changes. When the list is not empty, Claude Code keeps the turn open one time in these cases:
+
+- The session has no earlier run on the current branch.
+- The list or the content of a file changed since the last run of the session on the current branch.
+
+Claude Code then gives Claude the steps of this section.
 
 The hook keeps the result of its last run for each session and branch. So a session gets the check when the Markdown changed since its last run, also when another session made the change. The hook cannot judge the result of the check.
 
