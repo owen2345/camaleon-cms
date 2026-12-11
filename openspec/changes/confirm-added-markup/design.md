@@ -260,13 +260,19 @@ box. The script puts each name into the confirm dialog box as text, never as HTM
 
 ### D9: One trust test for the helper and for the validation of a custom field value
 
-Today a private method of a custom field value decides if its author is trusted:
-`CustomFieldsRelationship#author_trusted_for_unfiltered_value?`. The answer depends on the record
-that the value belongs to. For a post, the role needs `post_content_unfiltered_html` for the post
-type, as for the post content.
+Before this change, a private method of a custom field value said if the save scan trusts the
+author of that value: `CustomFieldsRelationship#author_trusted_for_unfiltered_value?`. The answer
+depends on the record that the value belongs to. For a post, the role needs
+`post_content_unfiltered_html` for the post type, as for the post content.
 
-The design moves this test to a class method that takes the record. The validation of a custom
-field value and the helper of D4 both call that method, so they cannot disagree.
+The design moves the trust test to a class method,
+`CustomFieldsRelationship.author_trusted_for_values_of?`. The method takes the record that the
+values belong to. The validation of a custom field value and the helper of D4 both call that
+method, so they cannot disagree.
+
+The class method gives true for an administrator, because the save scan trusts an administrator
+for each record. So the helper of D4 needs no other test. The validation still tests for an
+administrator before it scans the value, because the scan costs more than that test.
 
 The check action does not run the test again. A role that lost its permission after the form loaded
 gets the names one more time. The server then refuses its save.

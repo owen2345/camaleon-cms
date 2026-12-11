@@ -38,9 +38,13 @@ This group is one fix. It goes in a commit of its own, before the other groups
 
 ## 3. One trust test for a record
 
-- [ ] 3.1 Move the trust test of a custom field value to a class method of
+- [x] 3.1 Move the trust test of a custom field value to a class method of
   `CustomFieldsRelationship`, as `design.md` D9 says. The method takes the record. Verify: the
   adjacent specs of `CustomFieldsRelationship` pass with no change
+- [x] 3.2 Add `spec/models/custom_field_value_author_trust_spec.rb`. Its examples call the class
+  method with no request context, and as an administrator. They call it for a post, a site, a
+  theme, a record of another site, and another record, such as a category. Verify: the examples
+  fail before the method exists
 
 ## 4. The check action
 
