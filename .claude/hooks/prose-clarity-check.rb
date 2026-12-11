@@ -6,8 +6,9 @@
 #
 # The script lists the Markdown files that the branch changes: each file that differs from the default branch
 # of origin, and each file that git does not track. When that list or the content of a file changed since the
-# last run, the script prints a "block" decision. Claude Code then keeps the turn open, and gives the reason
-# to Claude. The script asks one time for each change: it keeps the last state of each branch in the git folder.
+# last run in the same session, the script prints a "block" decision. Claude Code then keeps the turn open,
+# and gives the reason to Claude. The script asks each session one time for each change: it keeps the last
+# state of each session and branch in the git folder.
 #
 # After an error the script prints nothing and exits with 0, so it never keeps a turn open by mistake. It uses
 # only the syntax of Ruby 2.6, the system Ruby of macOS, because a hook does not always get the Ruby of the project.
@@ -18,8 +19,12 @@ require 'open3'
 
 module ProseClarityCheck
   STATE_FILE = 'claude-prose-clarity.json'
-  # The key of the state that is true when the last run kept the turn open. No branch name has a colon.
+  # The keys of the state of a session, next to its branches: true when the last run kept the turn open, and
+  # the time of the last change in seconds. No branch name has a colon.
   KEPT_OPEN = ':kept_open'
+  TIME = ':time'
+  # The script removes the state of a session after 14 days.
+  MAX_AGE = 14 * 24 * 60 * 60
   # The largest number of file names in the reason.
   NAMED_FILES = 10
   REASON = <<~TEXT.tr("\n", ' ').strip
@@ -85,9 +90,16 @@ module ProseClarityCheck
     rest > 0 ? "#{names} and #{rest} more" : names
   end
 
+  # The state of each session that ran in the last MAX_AGE seconds. A state in another form goes away.
+  def recent(state, now)
+    state.select do |_, entry|
+      entry.is_a?(Hash) && entry[TIME].is_a?(Integer) && now - entry[TIME] <= MAX_AGE
+    end
+  end
+
   # The decision for the input of the hook: a Hash to print, or nil to let the turn end. start is a folder of
-  # the repository.
-  def decision(input, start)
+  # the repository, and now is the time in seconds.
+  def decision(input, start, now = Time.now.to_i)
     root = git(start, 'rev-parse', '--show-toplevel')
     root &&= root.strip
     path = root && state_path(root)
@@ -97,12 +109,17 @@ module ProseClarityCheck
     files = changed_files(root)
     mark = files.empty? ? nil : fingerprint(root, files)
     state = read_state(path)
+    # Each session has its own state, so a session that sees the change of another session first does not
+    # take the check away from the session that made the change.
+    session = input['session_id'].to_s
+    own = state[session].is_a?(Hash) ? state[session].reject { |key, _| key == TIME } : {}
     # stop_hook_active is true in a turn that a Stop hook kept open. The script does not ask twice, but it asks
     # in a turn that another Stop hook kept open, such as the hook of a goal.
-    kept_open = input['stop_hook_active'] && state[KEPT_OPEN] == true
-    ask = !mark.nil? && state[branch] != mark && !kept_open
-    new_state = state.merge(branch => mark, KEPT_OPEN => ask || nil).compact
-    File.write(path, JSON.generate(new_state)) unless new_state == state
+    kept_open = input['stop_hook_active'] && own[KEPT_OPEN] == true
+    ask = !mark.nil? && own[branch] != mark && !kept_open
+    entry = own.merge(branch => mark, KEPT_OPEN => ask || nil).compact
+    sessions = recent(state, now).merge(session => entry.empty? ? nil : entry.merge(TIME => now)).compact
+    File.write(path, JSON.generate(sessions)) unless entry == own && sessions.keys == state.keys
     return unless ask
 
     { 'decision' => 'block', 'reason' => format(REASON, files: named(files)) }
