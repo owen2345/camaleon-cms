@@ -46,12 +46,17 @@ RSpec.describe 'hooks/prose-clarity-check.rb' do
     expect(decision(hook)).to include('decision' => 'block')
   end
 
-  it 'does not keep open a turn that a Stop hook already kept open, and keeps the new state' do
+  it 'does not keep open a turn that it already kept open, and keeps the new state' do
     write_files(dir, 'docs/new.md' => "Text.\n")
     hook
     write_files(dir, 'docs/new.md' => "A clear text.\n")
     expect(hook({ 'stop_hook_active' => true }).out).to eq('')
     expect(hook.out).to eq('')
+  end
+
+  it 'keeps open a turn that another Stop hook kept open, when the Markdown changed' do
+    write_files(dir, 'docs/new.md' => "Text.\n")
+    expect(decision(hook({ 'stop_hook_active' => true }))).to include('decision' => 'block')
   end
 
   it 'reads the Markdown that the branch committed after the default branch of origin' do

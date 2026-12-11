@@ -18,6 +18,8 @@ require 'open3'
 
 module ProseClarityCheck
   STATE_FILE = 'claude-prose-clarity.json'
+  # The key of the state that is true when the last run kept the turn open. No branch name has a colon.
+  KEPT_OPEN = ':kept_open'
   # The largest number of file names in the reason.
   NAMED_FILES = 10
   REASON = <<~TEXT.tr("\n", ' ').strip
@@ -95,11 +97,13 @@ module ProseClarityCheck
     files = changed_files(root)
     mark = files.empty? ? nil : fingerprint(root, files)
     state = read_state(path)
-    return if state[branch] == mark
-
-    File.write(path, JSON.generate(state.merge(branch => mark).compact))
-    # stop_hook_active is true in a turn that a Stop hook already kept open: the script does not ask twice.
-    return if mark.nil? || input['stop_hook_active']
+    # stop_hook_active is true in a turn that a Stop hook kept open. The script does not ask twice, but it asks
+    # in a turn that another Stop hook kept open, such as the hook of a goal.
+    kept_open = input['stop_hook_active'] && state[KEPT_OPEN] == true
+    ask = !mark.nil? && state[branch] != mark && !kept_open
+    new_state = state.merge(branch => mark, KEPT_OPEN => ask || nil).compact
+    File.write(path, JSON.generate(new_state)) unless new_state == state
+    return unless ask
 
     { 'decision' => 'block', 'reason' => format(REASON, files: named(files)) }
   end
