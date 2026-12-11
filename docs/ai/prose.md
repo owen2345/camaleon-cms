@@ -87,8 +87,8 @@ ASD-STE100 asks for American English spelling, unless a style guide gives anothe
 
 - Spelling: "behaviour", "colour", "centre", "licence" (the noun), "labelled" and "authorise".
 - Words: "full stop" and "brackets", not "period" and "parentheses".
+- Words: for a window that a program opens to ask or to tell the user something, write "dialog box", and not "dialog" alone. For a conversation between people, write "dialogue".
 - Grammar: "got", not "gotten".
-- For a window that a program opens to ask or to tell the user something, write "dialog box", and not "dialog" alone. For a conversation between people, write "dialogue".
 - Punctuation: put a full stop or a comma after the closing quotation mark, unless it is a part of the quoted text.
 - A technical name, such as a method, a CSS property or a file name, keeps its spelling. Write `color`, `initialize` and `post-content-sanitization` as they are.
 
