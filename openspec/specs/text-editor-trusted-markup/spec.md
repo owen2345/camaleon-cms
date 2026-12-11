@@ -1,0 +1,735 @@
+# text-editor-trusted-markup Specification
+
+## Purpose
+
+The save scan lets some roles store markup that can run. The TinyMCE text editor of such a role
+keeps that markup: each element, each attribute and each script URL. The editor of another role
+keeps the rules of TinyMCE.
+
+## Requirements
+
+### Requirement: The text editor of a trusted role keeps each element, attribute and script URL
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. A trusted role is a role that the save scan lets store unfiltered
+markup in the field of the editor. The editor of such a role SHALL return each element, each
+attribute and each script URL of its content. This SHALL apply to content that the page loads,
+that the author writes, and that a script inserts. An element with no content and no attribute is
+an exception.
+
+#### Scenario: Markup that TinyMCE removes by default
+
+- **GIVEN** content with an `img` element that has an `onerror` attribute, and a `script` element
+- **AND** an `a` element with a `javascript:` URL, and a `td` element with an `onclick` attribute
+- **WHEN** the editor of an administrator gets that content
+- **THEN** the editor returns each of them
+
+#### Scenario: Elements that the schema of TinyMCE does not know
+
+- **GIVEN** content with a `style` element, and an `svg` element with a `use` element
+- **AND** a custom element, and an `iframe` element with a `srcdoc` attribute
+- **WHEN** the editor of an administrator gets that content
+- **THEN** the editor returns each of them
+
+#### Scenario: A custom element that a plugin adds to the schema
+
+- **GIVEN** a plugin that adds a custom element to the schema of the editor after the setup of
+  Camaleon
+- **WHEN** the editor of an administrator gets that custom element with a `class` attribute
+- **THEN** the editor returns the element with its attribute
+
+#### Scenario: A role with the post content permission
+
+- **GIVEN** a user whose role has `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post of that post type gets an `img` element with an `onerror`
+  attribute
+- **THEN** the editor returns the attribute
+
+#### Scenario: Markup that a script inserts at the caret
+
+- **WHEN** a script inserts a `script` element and an `img` element with an `onerror` attribute
+  into the editor of an administrator
+- **THEN** the editor returns both
+
+#### Scenario: The last block of the markup that a script inserts
+
+- **GIVEN** markup with two `p` elements, where the last one holds only an `i` element with a
+  `class` attribute and no content
+- **WHEN** a script inserts that markup into the editor of an administrator
+- **THEN** the editor returns both `p` elements, and the last one holds the `i` element
+
+#### Scenario: A page that turns the filter of the media plugin on
+
+- **GIVEN** a page that gives `media_filter_html: true` to `cama_get_tinymce_settings`
+- **WHEN** the editor of an administrator gets a `video` element whose content holds a `script`
+  element and an `onerror` attribute
+- **THEN** the editor removes the `script` tags and the `onerror` attribute, as the
+  `text-editor-media-content` spec says
+
+#### Scenario: A start tag with a ">" in a quoted value
+
+- **GIVEN** a start tag whose last quoted value holds a `>`, with one white-space character before
+  its end
+- **WHEN** the editor of an administrator gets an element with that start tag and an `@click`
+  attribute
+- **THEN** the editor returns each attribute with its name and its whole value
+- **AND** the editor does the same when another character directly follows a quoted value
+
+#### Scenario: The same start tag for another role
+
+- **WHEN** the editor of a role with no keep button gets an `a` element with such a start tag
+- **THEN** the editor cuts the value at the `>`, as before
+
+### Requirement: The text editor of a trusted role keeps each attribute name
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. The parser of TinyMCE reads only letters, digits, `_`, `:` and `-` in
+an attribute name. The editor of a trusted role SHALL return each attribute under the name that a
+browser reads, such as `@click`. This SHALL apply to content, to an insert and to a paste.
+
+#### Scenario: Attribute names of a script library
+
+- **WHEN** the editor of an administrator gets a `div` element with the attributes `@click`,
+  `x-on:click.prevent`, `:class`, `[hidden]` and `#ref`
+- **THEN** the editor returns each attribute with its name and its value
+- **AND** a second save returns the same markup
+
+#### Scenario: A name with capital letters
+
+- **WHEN** the editor of an administrator gets a `div` element with an `@Click` attribute
+- **THEN** the editor returns the attribute as `@click`, as a browser reads it
+
+#### Scenario: A start tag in the text of a script element
+
+- **WHEN** the editor of an administrator gets a `script` element whose text holds
+  `<div @click="a">`
+- **THEN** the editor returns that text as written
+
+#### Scenario: Markup that a script inserts at the caret
+
+- **WHEN** a script inserts a `span` element with an `@click` attribute into the editor of an
+  administrator
+- **THEN** the editor returns the `span` element with that attribute
+
+#### Scenario: A media element
+
+- **WHEN** the editor of an administrator gets a `video` element with an `@play` attribute
+- **THEN** the editor returns the `video` element with that attribute, also after a second save
+
+#### Scenario: A paste with such a name and an item
+
+- **WHEN** an administrator pastes a `div` element with an `@click` attribute and an `onclick`
+  attribute, and takes the default choice
+- **THEN** the content holds the `div` element with the `@click` attribute and no `onclick`
+  attribute
+
+#### Scenario: A kept paste with such a name
+
+- **WHEN** an administrator pastes the same `div` element, and takes the keep choice
+- **THEN** the content holds the `div` element with the two attributes
+
+#### Scenario: The same markup for another role
+
+- **WHEN** the editor of a role with no keep button gets a `div` element with an `@click`
+  attribute
+- **THEN** the editor returns the attribute as `click`, as before
+
+#### Scenario: An attribute filter of a plugin for such a name
+
+- **GIVEN** an attribute filter of the parser or of the serializer that a plugin adds for the name
+  `@click`
+- **WHEN** the editor of an administrator gets a `div` element with an `@click` attribute
+- **THEN** the filter runs for that element, with the `data-cama-name-` name as its name argument
+
+#### Scenario: An attribute in a template element
+
+- **WHEN** the editor of an administrator gets a `template` element that holds a `p` element
+  with an `@click.away` attribute
+- **THEN** the editor returns that attribute with its name, also after a second save
+
+#### Scenario: A name after a comment that ends with --!>
+
+- **WHEN** the editor of an administrator gets a comment that ends with `--!>`, and then a `div`
+  element with an `@x` attribute
+- **THEN** the editor returns the `div` element with that attribute
+
+#### Scenario: Markup that ends with a start tag with no end
+
+- **WHEN** the editor of an administrator gets markup that ends with a start tag with no `>`,
+  an `@a` attribute and many words
+- **THEN** the editor returns that start tag as text, in less than a second
+
+### Requirement: The text editor of a trusted role makes an attribute name only of its own codes
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. The editor of a trusted role gives the parser of TinyMCE names that
+start with `data-cama-name-`. Markup can hold such a name with the codes of any text. The editor
+SHALL make an attribute name of the codes only when they give one attribute name that the parser
+of TinyMCE cannot read. It SHALL do this only for a name with its own mark, or for a name of a
+media placeholder.
+
+#### Scenario: The codes of an event handler in content
+
+- **WHEN** the editor of an administrator gets an `img` element with an attribute whose name is
+  `data-cama-name-`, a mark and the codes of `onerror`
+- **THEN** the document of the editor holds no `onerror` attribute
+- **AND** the editor returns the attribute under the same name
+
+#### Scenario: Codes with a character that ends a start tag
+
+- **WHEN** the name of the attribute holds the codes of `x><script>`
+- **THEN** the editor of an administrator returns the attribute under the same name, and no
+  `script` element
+
+#### Scenario: Such a name in a paste
+
+- **WHEN** an administrator pastes a `div` element with an attribute whose name holds the codes
+  of `onclick`
+- **THEN** no dialog opens
+- **AND** the content holds the attribute under the same name, and no `onclick` attribute
+
+#### Scenario: The codes of a plain name in a media placeholder
+
+- **WHEN** the content holds a media placeholder with a `data-mce-p-` attribute whose name holds
+  such a name with the codes of `onclick`
+- **THEN** the editor of an administrator returns the media element with the attribute under its
+  `data-cama-name-` name
+
+#### Scenario: The mark of the editor and the codes of a plain name
+
+- **WHEN** the name of the attribute holds the mark of the editor and the codes of `onclick`
+- **THEN** the editor of an administrator returns the attribute under the same name
+
+#### Scenario: A media placeholder from another editor
+
+- **GIVEN** a media placeholder from another editor, with a `data-mce-p-` attribute whose name
+  holds the mark of that editor and the codes of `@play`
+- **WHEN** an administrator pastes that placeholder
+- **THEN** the content holds the media element with the `@play` attribute, also after the keep
+  choice
+
+### Requirement: The text editor of a trusted role keeps an element that holds a block
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. TinyMCE removes an element that holds a block where its rules permit
+none, such as an `a` element around a `div` element. The editor of a trusted role SHALL return
+such an element with its block. A `p` element and the parts of a table SHALL keep the rules of
+TinyMCE, because a browser moves a block out of them. A heading in a heading SHALL keep those
+rules too.
+
+#### Scenario: An inline element at the top level that holds a block
+
+- **GIVEN** an `a` element with `href`, `class` and `onclick` attributes that holds a `div`
+  element
+- **WHEN** the editor of an administrator gets it, with no element around it
+- **THEN** the editor returns the same markup, with no element around the `a` element
+
+#### Scenario: An inline element with text around a block
+
+- **WHEN** the editor of an administrator gets an `em` element with an `onclick` attribute that
+  holds text, an `h3` element and text
+- **THEN** the editor returns one `em` element, which holds the text and the `h3` element
+
+#### Scenario: A list, a heading and a format element that hold a block
+
+- **GIVEN** a `ul` element with a `class` attribute that holds a `p` element
+- **AND** an `h2` element that holds a `div` element
+- **AND** a `strong` element with a `class` attribute that holds a `p` element
+- **WHEN** the editor of an administrator gets them
+- **THEN** the editor returns the same markup
+
+#### Scenario: A select element that holds a block
+
+- **WHEN** the editor of an administrator gets a `select` element with a `class` attribute whose
+  `option` element holds a `div` element
+- **THEN** the editor returns the same markup
+
+#### Scenario: A p element that holds a block in an inline element
+
+- **GIVEN** a `p` element with a `class` attribute that holds an `a` element, and that `a`
+  element holds a `div` element
+- **WHEN** the editor of an administrator gets it
+- **THEN** the editor returns a `div` element with that `class` attribute in the place of the
+  `p` element
+- **AND** that `div` element holds the `a` element with its `div` element
+
+#### Scenario: A search element at the top level
+
+- **WHEN** the editor of an administrator gets a `search` element that holds text, with no
+  element around it
+- **THEN** the editor returns the same markup, with no element around the `search` element
+- **AND** a second save returns the same markup
+
+#### Scenario: A p element that holds a search element
+
+- **WHEN** the editor of an administrator gets a `p` element that holds text and a `search`
+  element
+- **THEN** the editor returns a `div` element in the place of the `p` element, with the text
+  and the `search` element in it
+
+#### Scenario: A block that a p element or a table element holds
+
+- **GIVEN** a `p` element that holds text and then a `div` element
+- **AND** a `table` element with a `class` attribute that holds only a `p` element
+- **WHEN** the editor of an administrator gets them
+- **THEN** the editor returns the `div` element after the `p` element, as TinyMCE does
+- **AND** the editor returns the inner `p` element before the `table` element, which keeps its
+  attribute
+
+#### Scenario: Such an element that a script inserts at the caret
+
+- **WHEN** a script inserts an `a` element that holds a `div` element into a paragraph with no
+  content, in the editor of an administrator
+- **THEN** the editor returns the `a` element with its `div` element, and no paragraph around it
+
+#### Scenario: Such an element that a script inserts into the text of a paragraph
+
+- **WHEN** a script inserts an `a` element that holds a `div` element into the text of a
+  paragraph, in the editor of an administrator
+- **THEN** the editor returns a `div` element in the place of the paragraph, with the text and
+  the `a` element in it
+
+#### Scenario: Such an element in a paste
+
+- **WHEN** an administrator pastes an `a` element that holds a `div` element into a paragraph
+  with no content
+- **THEN** the editor returns the `a` element with its `div` element
+
+#### Scenario: Such an element with an item, after the default choice of the paste dialog
+
+- **WHEN** an administrator pastes an `a` element with an `onclick` attribute that holds a `div`
+  element, and chooses the default button of the paste dialog
+- **THEN** the editor returns the `a` element with its `div` element, without the `onclick`
+  attribute
+
+#### Scenario: A block that a script inserts into bold text beside such an element
+
+- **GIVEN** a `div` element that holds an `a` element around a `div` element, and a paragraph
+  with bold text
+- **WHEN** a script inserts a `p` element into the bold text, in the editor of an administrator
+- **THEN** the editor splits the paragraph and its `strong` element around the new `p` element
+- **AND** the editor returns the `a` element with its `div` element
+
+#### Scenario: A block that a script inserts or an administrator pastes into the text of a heading
+
+- **GIVEN** an `h2` element that holds only text
+- **WHEN** a script inserts a `p` element into that text, or an administrator pastes it there
+- **THEN** the editor splits the `h2` element around the new `p` element, as TinyMCE does
+
+#### Scenario: A block that a script inserts into a heading that holds a block
+
+- **GIVEN** an `h2` element that holds text and an `a` element around a `div` element
+- **WHEN** a script inserts a `p` element into that text, in the editor of an administrator
+- **THEN** the editor returns the `h2` element with the `a` element and the new `p` element
+
+#### Scenario: The Enter key in the block of such an element
+
+- **GIVEN** an `a` element with an `onclick` attribute that holds a `div` element with text
+- **WHEN** an administrator presses the Enter key in that text and types a letter
+- **THEN** the editor returns the `a` element with that attribute, and it holds two `div` elements
+- **AND** an undo of both changes gives the markup as it was
+
+### Requirement: A format command that stops with an error changes no content
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. TinyMCE cannot take a format off a format element that holds a block,
+when the selection ends at the end of that block. In the editor of a trusted role, such a command
+SHALL change no content and SHALL keep the selection. Each other format command SHALL work as
+before.
+
+#### Scenario: The Bold command at the end of a block in a strong element
+
+- **GIVEN** a `strong` element with a `class` attribute that holds a `p` element with text
+- **WHEN** an administrator selects the end of that text and runs the Bold command
+- **THEN** the editor returns the markup as it was, and the selection is the same
+
+#### Scenario: The Clear formatting command and the code format
+
+- **WHEN** the selection ends at the end of the first block of such a `strong` or `code` element
+- **AND** the administrator runs the Clear formatting command, or takes the code format off
+- **THEN** the editor returns the markup as it was
+
+#### Scenario: A format command that TinyMCE can do
+
+- **GIVEN** the `strong` element of the first scenario, with the same selection
+- **WHEN** the administrator runs the Italic command
+- **THEN** the selected text is in an `em` element
+
+#### Scenario: An error of a listener after the format
+
+- **GIVEN** a listener of the `NodeChange` event that stops with an error in a `strong` element
+- **WHEN** the administrator runs the Bold command on a word
+- **THEN** the word is in a `strong` element, and the error goes to the caller, as for another
+  role
+
+#### Scenario: A selection that starts outside the body
+
+- **WHEN** the selection holds the `html` element, and the administrator runs the Bold command
+- **THEN** the text of each paragraph is in a `strong` element, as for another role
+
+#### Scenario: A format command with an element that has the name of a property
+
+- **GIVEN** content with a paragraph and an `img` element with the name `implementation`
+- **WHEN** the administrator selects the text of the paragraph and runs the Bold command
+- **THEN** the selected text is in a `strong` element
+
+### Requirement: The text editor of a trusted role keeps an element where a browser keeps it
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. TinyMCE removes or moves an element that its rules do not permit in
+its parent, such as a `dt` element in a `div` element. The editor of a trusted role SHALL return
+such an element in its place. A pair of names that the HTML parser of a browser can move or
+ignore SHALL keep the rules of TinyMCE. An example is an `li` element in an `li` element.
+
+#### Scenario: A dt and a dd element in a div element
+
+- **WHEN** the editor of an administrator gets a `div` element that holds a `dt` element with a
+  `class` attribute and a `dd` element
+- **THEN** the editor returns the same markup
+
+#### Scenario: A div element in a dl element
+
+- **GIVEN** a `dl` element that holds a `div` element with a `class` attribute
+- **AND** that `div` element holds a `dt` and a `dd` element
+- **WHEN** the editor of an administrator gets it
+- **THEN** the editor returns the same markup
+
+#### Scenario: An inline element directly in a list or in an option element
+
+- **GIVEN** a `ul` element that holds a `span` element with a `class` attribute before its `li`
+  element
+- **AND** a `select` element whose `option` element holds a `span` element with a `class`
+  attribute
+- **WHEN** the editor of an administrator gets them
+- **THEN** the editor returns the same markup
+
+#### Scenario: An element outside its usual parent
+
+- **GIVEN** an `li` element with a `class` attribute and no list around it
+- **AND** a `figcaption` element in a `div` element, and an `option` element in a `p` element
+- **WHEN** the editor of an administrator gets them
+- **THEN** the editor returns the same markup, and puts no `ul` element around the `li` element
+
+#### Scenario: An element that a browser moves
+
+- **GIVEN** an `a` element that holds text and then an `a` element
+- **AND** an `li` element that holds text and then an `li` element
+- **WHEN** the editor of an administrator gets them
+- **THEN** the editor returns the two `a` elements one after the other, as TinyMCE does
+- **AND** the editor returns the two `li` elements one after the other, as TinyMCE does
+
+#### Scenario: A paste of a list into a list item
+
+- **GIVEN** a `ul` element that holds a `span` element with a `class` attribute before its `li`
+  element
+- **WHEN** an administrator pastes it into the text of a list item
+- **THEN** the editor moves the `span` element out of the pasted list, as TinyMCE does
+- **AND** the list item holds the `span` element and the pasted list
+
+### Requirement: The text editor of a trusted role keeps an element with no content that has an attribute
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. TinyMCE removes an element of some kinds when it has no content, for
+example a `strong`, `sub`, `blockquote` or `table` element. The editor of a trusted role SHALL
+return such an element when it has an attribute. It SHALL still remove such an element when it
+has no attribute. A block that TinyMCE fills, such as `td`, SHALL keep an element with an attribute.
+
+#### Scenario: Elements with no content that have an attribute
+
+- **GIVEN** a `strong` element with an `onclick` attribute and a `table` element with a `class`
+  attribute, both with no content
+- **WHEN** the editor of an administrator gets them
+- **THEN** the editor returns both elements
+
+#### Scenario: An element with no content and no attribute
+
+- **WHEN** the editor of an administrator gets a `strong` element with no content and no attribute
+- **THEN** the editor returns no `strong` element
+
+#### Scenario: An element with no content that has only an attribute of TinyMCE
+
+- **WHEN** the editor of an administrator gets an `em` element with no content, and its only
+  attribute is a mark of TinyMCE or of a plugin, with a name that starts with `data-mce-`
+- **THEN** the editor returns no `em` element
+
+#### Scenario: An element with no content that has only an attribute that a save does not write
+
+- **GIVEN** a `table` element with no attribute that holds only a `p` element
+- **AND** TinyMCE gives a table a `class` attribute of its own in its document
+- **WHEN** the editor of an administrator gets that `table` element
+- **THEN** the editor returns the `p` element and no `table` element
+
+#### Scenario: An element with no content that has only a tabindex attribute
+
+- **WHEN** the editor of an administrator gets a `strong` element with no content and a
+  `tabindex` attribute
+- **THEN** the editor returns the `strong` element with that attribute
+
+#### Scenario: An element with an attribute in a block that TinyMCE fills
+
+- **GIVEN** a `td` element that holds only a `strong` element with a `class` attribute
+- **AND** an `h2` element that holds only an `em` element with an `id` attribute
+- **WHEN** the editor of an administrator gets them
+- **THEN** the editor returns both blocks with their elements, and puts no space into them
+
+#### Scenario: The Enter key after bold text
+
+- **WHEN** an administrator presses the Enter key at the end of bold text
+- **THEN** the content holds no `strong` element with no content
+
+#### Scenario: A blockquote that holds only a paragraph with no content
+
+- **WHEN** the editor of an administrator gets a paragraph with text, and then a `blockquote`
+  element that holds only a `p` element with no content
+- **THEN** the editor returns no `blockquote` element
+
+#### Scenario: A blockquote that holds only a br element
+
+- **WHEN** the document of the editor of an administrator holds a `blockquote` element that holds
+  only a `br` element
+- **THEN** the editor returns no `blockquote` element
+
+#### Scenario: A blockquote that holds a paragraph with only a br element
+
+- **GIVEN** content with a paragraph that holds text and a `br` element
+- **AND** then a `blockquote` element that holds only a `p` element with a `br` element
+- **WHEN** the editor of an administrator gets that content
+- **THEN** the editor returns the `blockquote` element, as the editor of another role does
+
+#### Scenario: An element that holds only a selection mark of TinyMCE
+
+- **WHEN** the document of the editor of an administrator holds a `strong` element that holds
+  only a selection mark of TinyMCE
+- **THEN** the editor returns no `strong` element
+
+#### Scenario: A page that keeps the last br element of a block
+
+- **GIVEN** an editor whose page sets `remove_trailing_brs` to `false`
+- **WHEN** the document of that editor holds a `blockquote` element that holds only a `br` element
+- **THEN** the editor of an administrator returns the `blockquote` element with the `br` element
+
+#### Scenario: A font element with no content and no attribute
+
+- **WHEN** the editor of an administrator gets a `font` element with no content and no attribute
+- **THEN** the editor returns no `font` element and no `span` element
+
+#### Scenario: Markup that a script inserts at the caret
+
+- **WHEN** a script inserts an `em` element with no content and no attribute into the editor of
+  an administrator
+- **THEN** the editor returns no `em` element
+
+### Requirement: The text editor of a trusted role keeps a last br element that has an attribute
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. TinyMCE removes the last `br` element of a block at each save, also
+when it has an attribute. It keeps that element when a `br` element is directly before it. The
+editor of a trusted role SHALL return a last `br` element when it has an attribute that the editor
+writes at a save. Each other `br` element SHALL get the rule of TinyMCE.
+
+#### Scenario: A br element that clears a float
+
+- **WHEN** the editor of an administrator gets a `div` element with text and a last `br` element
+  with a `style` attribute
+- **THEN** the editor returns the `br` element with that attribute, also after a second save
+
+#### Scenario: A br element that is the only content of a block
+
+- **WHEN** the editor of an administrator gets a `p` element that holds only a `br` element with
+  a `class` attribute
+- **THEN** the editor returns the `p` element with that `br` element
+
+#### Scenario: A last br element with no attribute
+
+- **WHEN** the editor of an administrator gets a `div` element with text and a last `br` element
+  with no attribute
+- **THEN** the editor returns the `div` element without the `br` element, as before
+
+#### Scenario: Two br elements at the end of a block
+
+- **GIVEN** a `div` element that ends with a `br` element with a `class` attribute and a `br`
+  element with no attribute
+- **WHEN** the editor of an administrator gets that `div` element
+- **THEN** the editor returns the two `br` elements, as the editor of another role does
+
+#### Scenario: A br element of TinyMCE
+
+- **WHEN** the last `br` element of a block has only a `data-mce-bogus` attribute
+- **THEN** the editor of an administrator does not return that `br` element
+
+#### Scenario: The same markup for another role
+
+- **WHEN** the editor of a role with no keep button gets a `div` element with text and a last
+  `br` element with a `style` attribute
+- **THEN** the editor returns the `div` element without the `br` element, as before
+
+#### Scenario: A br element in a template element
+
+- **GIVEN** a `template` element that holds a `div` element with text and a last `br` element
+  with a `style` attribute
+- **WHEN** the editor of an administrator gets that `template` element
+- **THEN** the editor returns the `br` element with that attribute
+
+#### Scenario: A selection mark of TinyMCE between two br elements
+
+- **WHEN** a block ends with a `br` element with a `class` attribute, a selection mark of TinyMCE
+  and a `br` element with no attribute
+- **THEN** the editor of an administrator returns the two `br` elements, as the editor of another
+  role does
+
+#### Scenario: A save with an element that has the name of a property
+
+- **GIVEN** content with a last `br` element with a `class` attribute and an `img` element with
+  the name `implementation`
+- **WHEN** the editor of an administrator gets that content
+- **THEN** the editor returns the content as it was written
+- **AND** the editor does the same with a form control with the name `attributes`
+
+### Requirement: The text editor of a trusted role keeps each URL of a style attribute
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. TinyMCE removes a script URL and an SVG `data:` URL from a `style`
+attribute, and it cuts a URL with no quotes at `;`. The editor of a trusted role SHALL return each
+such URL, in quotes. This SHALL also apply to a `font` or `strike` element, which the editor
+returns as a `span` element. A URL with no quotes that holds a bracket is not valid CSS, and this
+requirement does not apply to it.
+
+#### Scenario: An SVG data: URL and a script URL
+
+- **GIVEN** a `div` element whose `style` attribute holds `url('data:image/svg+xml,a')`
+- **AND** a `div` element whose `style` attribute holds `url('javascript:c()')`
+- **WHEN** the editor of an administrator gets both elements
+- **THEN** the editor returns both URLs
+
+#### Scenario: A URL with no quotes
+
+- **WHEN** the editor of an administrator gets a `style` attribute with
+  `url(data:image/png;base64,AAAA)`
+- **THEN** the editor returns `url('data:image/png;base64,AAAA')`
+
+#### Scenario: A CSS string that holds the text of a URL
+
+- **WHEN** the editor of an administrator gets a `style` attribute whose `font-family` value is a
+  string that holds an escaped quote and the text `url(y)`
+- **THEN** the editor returns that string as written
+
+#### Scenario: A font element
+
+- **WHEN** the editor of an administrator gets a `font` element whose `style` attribute holds an
+  SVG `data:` URL
+- **THEN** the editor returns a `span` element with that URL
+
+#### Scenario: The sequence of the declarations of a font or strike element
+
+- **GIVEN** a `font` or `strike` element whose `style` attribute holds a `background` declaration
+  with a script URL before a `background-color` declaration
+- **WHEN** the editor of an administrator gets that element
+- **THEN** the editor returns a `span` element with both declarations in that sequence
+
+#### Scenario: A style that the author changes
+
+- **GIVEN** a `p` element whose `style` attribute holds an SVG `data:` URL
+- **WHEN** an administrator centers the text of that element
+- **THEN** the editor returns the URL and the alignment
+
+### Requirement: The text editor of a trusted role keeps the other rules of TinyMCE
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. The editor of a trusted role SHALL still apply the rules of TinyMCE
+that remove no element, no attribute and no script URL.
+
+#### Scenario: A b element
+
+- **WHEN** the editor of an administrator gets a `b` element
+- **THEN** the editor returns a `strong` element, as before
+
+#### Scenario: The Enter key before an svg element
+
+- **WHEN** an administrator presses the Enter key before an `svg` element in a paragraph
+- **THEN** the caret is before the `svg` element in the new paragraph, as before an `img` element
+
+### Requirement: The text editor of a trusted role keeps a base element and a meta refresh
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. The editor of a trusted role SHALL return each `base` element of its
+content, and each `meta` element with a refresh. The two elements act in the document of the
+editor. After a refresh loads another page into its frame, the editor SHALL still return the
+content.
+
+#### Scenario: A meta refresh
+
+- **WHEN** the editor of an administrator gets a `meta` element with a refresh of one second
+- **THEN** the editor returns that `meta` element
+- **AND** after that time, the frame of the editor shows the other page
+- **AND** the editor still returns the content with that `meta` element
+
+#### Scenario: A base element
+
+- **WHEN** the editor of an administrator gets a `base` element with a `target` attribute
+- **THEN** the editor returns the `base` element with its attributes
+- **AND** the document of the editor has the base URL of that element
+
+### Requirement: The text editor of another role keeps the rules of TinyMCE
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. For a role that is not trusted, the editor SHALL apply the rules of
+TinyMCE as before. The same SHALL apply when the page does not tell the editor that the role is
+trusted.
+
+#### Scenario: A role without the post content permission
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **AND** content with an `img` element that has an `onerror` attribute, a `script` element and
+  an `a` element with a `javascript:` URL
+- **WHEN** the content editor of a post gets that content
+- **THEN** the editor returns the `img` element without the `onerror` attribute, and no `script`
+  element
+- **AND** the editor returns the `a` element with its URL, as each text editor does
+  (`text-editor-repeated-attributes`)
+
+#### Scenario: A base element and a meta refresh for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets a `base` element and a `meta` element with a refresh
+- **THEN** the editor returns neither of them
+
+#### Scenario: An element with no content for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets a `strong` element with a `class` attribute and no
+  content
+- **THEN** the editor returns no `strong` element
+
+#### Scenario: A URL of a style attribute for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets a `div` element whose `style` attribute holds an SVG
+  `data:` URL
+- **THEN** the editor returns the `div` element without that URL
+
+#### Scenario: An element that holds a block for that role
+
+- **WHEN** the editor of a role without `post_content_unfiltered_html` gets an `a` element with
+  a `class` attribute that holds a `div` element
+- **THEN** the editor returns the `div` element and no `a` element
+
+#### Scenario: A dt element in a div element for that role
+
+- **WHEN** the editor of a role without `post_content_unfiltered_html` gets a `div` element
+  that holds a `dt` element with a `class` attribute
+- **THEN** the editor returns the `div` element with the text, and no `dt` element
+
+#### Scenario: A field that the page does not mark
+
+- **GIVEN** a user who is not an administrator, on a page with no `data-cama-paste-keep` attribute
+  around a field
+- **WHEN** the editor of that field gets a `script` element
+- **THEN** the editor returns no `script` element
+
+#### Scenario: An element with no content in a field that the page does not mark
+
+- **GIVEN** a page with the content editor of a trusted role
+- **AND** a field of that page with no `data-cama-paste-keep` attribute around it
+- **WHEN** the editor of that field gets a `strong` element with a `class` attribute and no
+  content
+- **THEN** the editor of that field returns no `strong` element
