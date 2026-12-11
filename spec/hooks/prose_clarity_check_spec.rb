@@ -2,7 +2,8 @@
 
 # The Stop hook of Claude Code for the clarity check of docs/ai/prose.md. It keeps a turn open one time when the
 # branch has Markdown changes and the session has no earlier run on that branch. It asks again when the list or the
-# content of those files changed since the last run of the session on that branch.
+# content of those files changed since the last run of the session on that branch. An empty list never keeps the
+# turn open.
 RSpec.describe 'hooks/prose-clarity-check.rb' do
   include ReviewLoopScripts
 
