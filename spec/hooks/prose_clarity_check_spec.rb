@@ -205,9 +205,16 @@ RSpec.describe 'hooks/prose-clarity-check.rb' do
 
   it 'keeps the turn open for a Markdown file whose name is not valid UTF-8' do
     require hook_path
-    allow(ProseClarityCheck).to receive(:changed_files).and_return(["n\xE9.md"])
+    allow(ProseClarityCheck).to receive(:git).and_call_original
+    allow(ProseClarityCheck).to receive(:git).with(anything, 'ls-files', any_args).and_return(+"n\xE9.md\0")
     reason = JSON.parse(JSON.generate(ProseClarityCheck.decision({}, dir)))['reason']
     expect(reason).to include("n#{[0xFFFD].pack('U')}.md")
+  end
+
+  it 'keeps the turn open for a Markdown file whose name is not ASCII, when the locale is not UTF-8' do
+    write_files(dir, 'docs/café.md' => "Text.\n")
+    result = hook({}, env: { 'LANG' => 'C', 'LC_ALL' => 'C' })
+    expect(decision(result)['reason']).to include('docs/café.md')
   end
 
   it 'lets the turn end when the input is no JSON object' do

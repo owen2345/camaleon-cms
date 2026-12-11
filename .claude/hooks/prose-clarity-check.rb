@@ -50,10 +50,11 @@ module ProseClarityCheck
 
   module_function
 
-  # The output of a git command in the repository, or nil when git fails.
+  # The output of a git command in the repository, or nil when git fails. The script reads it as UTF-8, also when
+  # the locale of the hook is another one, such as the US-ASCII of a hook with no locale.
   def git(root, *args)
     out, status = Open3.capture2('git', '--no-optional-locks', '-C', root, *args, err: File::NULL)
-    out if status.success?
+    out.force_encoding(Encoding::UTF_8) if status.success?
   rescue SystemCallError
     nil
   end
@@ -75,7 +76,8 @@ module ProseClarityCheck
     untracked = git(root, 'ls-files', '--others', '--exclude-standard', '-z', '--', '*.md')
     return unless changed && untracked
 
-    (changed.split("\0") + untracked.split("\0")).uniq.sort
+    # The script splits the bytes, because split fails on a name that is not valid UTF-8.
+    (changed.b.split("\0") + untracked.b.split("\0")).uniq.sort.map { |file| file.force_encoding(Encoding::UTF_8) }
   end
 
   # One checksum of the names and the content of the files.
