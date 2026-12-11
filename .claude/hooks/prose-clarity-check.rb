@@ -145,7 +145,7 @@ module ProseClarityCheck
     # The script ignores each key with a colon, also a key of an earlier form, and the next write removes it.
     own = state[session].is_a?(Hash) ? state[session].reject { |key, _| key.start_with?(':') } : {}
     # The script asks also in a turn that a Stop hook kept open, its own hook too. A hook of a goal can keep the
-    # same stop open, and then the turn changes the Markdown after the check.
+    # same stop open, and then the turn can change the Markdown after the check.
     ask = !mark.nil? && own[branch] != mark
     entry = own.merge(branch => mark).compact
     sessions = recent(state, now).merge(session => entry.empty? ? nil : entry.merge(TIME => now)).compact
