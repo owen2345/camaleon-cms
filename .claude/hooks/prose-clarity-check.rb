@@ -22,9 +22,8 @@ require 'open3'
 
 module ProseClarityCheck
   STATE_FILE = 'claude-prose-clarity.json'
-  # Two keys of the state of a session, next to its branches. KEPT_OPEN is the branch of the last run, when that
-  # run kept the turn open. TIME is the time of the last write in seconds. No branch name has a colon.
-  KEPT_OPEN = ':kept_open'
+  # The key of the time of the last write of a session, in seconds, next to its branches. No branch name has a
+  # colon, so a key with a colon is never a branch.
   TIME = ':time'
   # A run removes the state of each other session when the last write of that state is more than 14 days old.
   MAX_AGE = 14 * 24 * 60 * 60
@@ -143,12 +142,12 @@ module ProseClarityCheck
     # Each session has its own state. So the check stays with the session that changed the Markdown, also when
     # another session sees the change first.
     session = input['session_id'].to_s
-    own = state[session].is_a?(Hash) ? state[session].reject { |key, _| key == TIME } : {}
-    # stop_hook_active is true in a turn that a Stop hook kept open. The script does not ask twice for one branch,
-    # but it asks in a turn that another Stop hook kept open, such as the hook of a goal.
-    kept_open = input['stop_hook_active'] && own[KEPT_OPEN] == branch
-    ask = !mark.nil? && own[branch] != mark && !kept_open
-    entry = own.merge(branch => mark, KEPT_OPEN => ask ? branch : nil).compact
+    # The script ignores each key with a colon, also a key of an earlier form, and the next write removes it.
+    own = state[session].is_a?(Hash) ? state[session].reject { |key, _| key.start_with?(':') } : {}
+    # The script asks also in a turn that a Stop hook kept open, its own hook too. A hook of a goal can keep the
+    # same stop open, and then the turn changes the Markdown after the check.
+    ask = !mark.nil? && own[branch] != mark
+    entry = own.merge(branch => mark).compact
     sessions = recent(state, now).merge(session => entry.empty? ? nil : entry.merge(TIME => now)).compact
     unchanged = entry == own && sessions.keys == state.keys && (entry.empty? || fresh?(state[session], now))
     write_state(path, sessions) unless unchanged

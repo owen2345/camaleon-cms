@@ -64,12 +64,23 @@ RSpec.describe 'hooks/prose-clarity-check.rb' do
     expect(decision(hook)).to include('decision' => 'block')
   end
 
-  it 'does not keep open a turn that it already kept open, and keeps the new state' do
+  it 'keeps open again a turn that it kept open, when the Markdown changed in that turn' do
     write_files(dir, 'docs/new.md' => "Text.\n")
     hook
     write_files(dir, 'docs/new.md' => "A clear text.\n")
+    expect(decision(hook({ 'stop_hook_active' => true }))).to include('decision' => 'block')
     expect(hook({ 'stop_hook_active' => true }).out).to eq('')
-    expect(hook.out).to eq('')
+  end
+
+  it 'ignores the kept-open key of an earlier form, and the next write removes it' do
+    state_path = File.join(dir, '.git', 'claude-prose-clarity.json')
+    write_files(dir, 'docs/new.md' => "Text.\n")
+    hook
+    state = JSON.parse(File.read(state_path))
+    File.write(state_path, JSON.generate('' => state[''].merge(':kept_open' => 'main')))
+    write_files(dir, 'docs/new.md' => "A clear text.\n")
+    expect(decision(hook({ 'stop_hook_active' => true }))).to include('decision' => 'block')
+    expect(JSON.parse(File.read(state_path))['']).not_to have_key(':kept_open')
   end
 
   it 'keeps open a turn that it kept open on another branch, one time for the new branch' do
