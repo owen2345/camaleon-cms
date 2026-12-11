@@ -82,8 +82,9 @@ Write British English, and not American English. This rule covers the spelling, 
 
 - Spelling: "behaviour", "colour", "centre", "licence" (the noun), "labelled" and "authorise".
 - Words: "full stop" and "brackets", not "period" and "parentheses".
+- Grammar: "got", not "gotten".
 - Punctuation: put a full stop or a comma after the closing quotation mark, unless it is a part of the quoted text.
-- A technical name, such as a method, a CSS property or a file name, keeps its spelling. Write `color`, `initialize` and `post-content-sanitization` as the code writes them.
+- A technical name, such as a method, a CSS property or a file name, keeps its spelling. Write `color`, `initialize` and `post-content-sanitization` as they are.
 
 ## Concise prose
 
