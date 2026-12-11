@@ -53,3 +53,12 @@ es:
           save_new_image: 'Guardar Nueva Imagen'
           auto_crop: 'Recorte Automático'
           edit_image: 'Editar Imagen'
+
+        paste:
+          title: 'Pegado con código'
+          intro: 'El contenido pegado incluye estos elementos. Pueden ejecutar código u ocultar otro marcado.'
+          keep_hint: 'El botón de conservar pega todo el marcado tal como está. Úselo solo si sabe qué hace cada elemento.'
+          no_keep_hint: 'Su rol no puede conservarlos.'
+          remove: 'Pegar sin ellos'
+          keep: 'Conservarlos'
+          cancel: 'Cancelar'

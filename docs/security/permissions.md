@@ -194,6 +194,22 @@ The pieces that implement the rule:
   They also remove `base` elements, `meta` elements with a refresh, and each raw text element, such
   as `style`, whose text holds `<`. An SVG `use` element and an SVG animation lose a `data:` URL
   (`text-editor-paste-filter`). Content that the author writes is not changed.
+- **A trusted role can keep a paste as it came.** Before the paste filter removes an item that can
+  run code or hide markup, the editor shows each such item as text in a dialog. The default button
+  pastes without the items. The keep button pastes the markup as it came, with no filter. The code
+  does not judge that markup: the list informs the author, and it is no guarantee of what runs.
+- **The keep button of that dialog follows the save scan.** Only a role that the save scan lets
+  store such markup in the field gets the button. For another role, a kept handler runs in the
+  editor with the session of that role, before any save scan. The save scan still decides what a
+  role stores.
+  - The content of a post and the `editor` custom fields of a post: `post_content_unfiltered_html`
+    for the post type.
+  - An `editor` custom field of another record: the permissions that the save of its value trusts.
+    These are `settings` and `custom_fields`, and also `theme_settings` for a theme of the site.
+  - An administrator: each text editor.
+  - The page tells the editor with a `data-cama-paste-keep="true"` attribute on an element around
+    the field (`cama_paste_keep_attribute`). For an administrator, the admin layout sets
+    `tinymce_global_settings.paste_keep` to `true`. Without both, the dialog has no keep button.
 - **The post editor's metas and options** are refused the same way, though they are configuration
   rather than content (`post-editor-write-integrity`). The check sits in `PostsController`, which the
   drafts save shares, not on the model. The offered lists come from the theme and the

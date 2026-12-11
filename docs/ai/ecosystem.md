@@ -440,6 +440,29 @@ Changes that look free from inside this repository and are not:
   parser now keeps a script URL of such a paste. The paste filter of Camaleon and the paste
   plugin still remove it. No surveyed repository sets or reads `allow_script_urls` on its default
   branch.
+- **Asking the author before a paste loses an item that can run code** breaks three examples of
+  the suite of `camaleon_editor`. A grep of the local checkouts of plugins, themes and host apps
+  ran on 2026-12-06. The suite of `camaleon_editor` ran against the branch on that date.
+  - The editors of `cama_subscriber`, `camaleon-ecommerce`, `cama-ecommerce-theme`,
+    `camaleon-cms-efashion`, the `sky` and `e_shop` themes of `camaleon_website` and the grid
+    editor of `camaleon_editor` get the dialog. Their pages do not mark the field, so only an
+    administrator gets the keep button there.
+  - `data-cama-paste-keep="true"` on a field, or on an element around it, is a contract. It gives
+    each user of that page the keep button, which pastes the markup with no filter. A plugin sets
+    it only when its save stores markup that can run from that user.
+    `tinymce_global_settings.paste_keep` is the value for an administrator.
+  - No surveyed repository calls `mceInsertClipboardContent`, which now returns before the insert
+    when the dialog opens. None sets `paste_preprocess` or `paste_postprocess`.
+  - `camaleon_editor` removes pasted scripts in a `PastePreProcess` listener after the listener of
+    Camaleon. After the default choice, that listener reads the filtered markup, as before. After
+    the keep choice, Camaleon inserts the paste as content, and that listener does not read it.
+  - Three examples of `text_editor_scripts_spec.rb` of `camaleon_editor` paste a script as an
+    administrator and read the content in the same call. The paste now waits for the dialog, so
+    they fail. The plugin must choose the default button in its paste helper. The examples are:
+    - "takes the scripts out of pasted markup"
+    - "takes out a pasted script that carries the id of a text editor, and leaves that editor in
+      place"
+    - "runs no handler of pasted markup"
 - **The `CamaleonCms::MultipartEncodingGuard` middleware** (#1319) changes no surveyed consumer. It
   goes directly after `ActionDispatch::Executor` in the stack of each host. It answers a multipart
   request with a 400 when the param parser of Rack raises an encoding error. No surveyed consumer

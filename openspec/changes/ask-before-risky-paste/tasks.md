@@ -1,0 +1,59 @@
+# Tasks
+
+## 1. The page tells the editor if the role gets the keep button
+
+- [x] 1.1 Add a request spec for the post form and for a custom field group of a post and of a
+  category. Cases: an administrator, a role with the permission, a role without it. Verify: the
+  spec fails, because the page has no `data-cama-paste-keep` attribute and no layout value
+- [x] 1.2 Make the trust rules of `CamaleonCms::CustomFieldsRelationship` readable for a record
+  through one class method, as `design.md` D6 says. The save scan calls the same method. Verify:
+  the specs of the custom field value scan pass with no change
+- [x] 1.3 Add the view helper and the value in the admin layout (D6). Add the attribute in the
+  post form and in the partial of the custom field groups. Verify: the spec of 1.1 passes
+- [x] 1.4 Describe the keep button and its roles in `docs/security/permissions.md`. Verify: the
+  text names the attribute, the layout value and the permissions
+
+## 2. The dialog and the paste flow
+
+- [x] 2.1 Change `spec/features/admin/text_editor_paste_handlers_spec.rb`. Its paste helper takes
+  the default choice when the dialog opens. Add examples for the three choices, for the role
+  without the keep button and for the Enter and Escape keys. Add examples for a drop, the paste
+  command and an item that holds markup. Add examples for the rules that the keep choice does not
+  lift. Verify: the new examples fail
+- [x] 2.2 Find the items for the list, and build the two markups (`design.md` D1, D2). Verify: the
+  examples of the list of the dialog pass
+- [x] 2.3 Cancel the paste, open the dialog and paste the chosen markup with the paste command
+  (D3, D4, D5). Verify: the examples of the three choices, the drop and the undo step pass
+- [x] 2.4 Read the attribute and the layout value for the keep button (D6). Verify: the examples
+  of the roles pass
+- [x] 2.5 Add the strings of D7 to the nine JavaScript locale files. Verify: the dialog shows the
+  German strings when the admin locale is `de`
+- [x] 2.6 Open the dialog for an editor inside a Bootstrap modal, as in the settings of a menu
+  item. Verify: the three buttons and the Enter and Escape keys work, and `design.md` D5 records
+  the result
+- [x] 2.7 Change the Purpose of `openspec/specs/text-editor-paste-filter/spec.md` so that it names
+  the dialog. Verify: `openspec validate --all --strict` passes
+- [x] 2.8 Describe the change in `docs/upgrading-to-2.9.5.md` and in `docs/ai/ecosystem.md`. The
+  ecosystem note records the `data-cama-paste-keep` attribute and the surveyed editors. Verify:
+  the guide tells a plugin author how to give the keep button to a field
+
+## 3. The keep button pastes the markup as it came
+
+- [x] 3.1 Change the keep examples of the spec. The keep choice keeps a comment, a `script`
+  element whose text holds `<` and a `data:` URL. The list shows each removed item. Verify: the
+  changed examples fail with the first version of the listener
+- [x] 3.2 Make the keep choice paste the markup as it came, and record each removed item for the
+  list (`design.md` D1 and D2). Verify: the spec passes
+- [x] 3.3 Change the two strings of the dialog in the nine locale files, and the documents of 1.4
+  and 2.8. Verify: the upgrade guide says that the list is no guarantee
+
+## 4. Checks
+
+- [x] 4.1 Run the checks of `AGENTS.md` "Verify before pushing" for each commit. Verify: the lint,
+  the specs of the branch and the adjacent specs, Brakeman and `zeitwerk:check` pass
+
+## Workflow follow-up
+
+- Open the PR only after the go-ahead of the maintainer.
+- Commit the changelog entry after the PR exists, with the link of the PR.
+- Archive the change on the branch, with the sync of the delta spec, before the merge.

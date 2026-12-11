@@ -51,3 +51,12 @@ en:
           root: "root"
           replace_image: 'Replace Image'
           save_new_image: 'Save New Image'
+
+        paste:
+          title: 'Paste with code'
+          intro: 'The paste holds these items. They can run code or hide other markup.'
+          keep_hint: 'The keep button pastes all the markup as it is. Use it only if you know what each item does.'
+          no_keep_hint: 'Your role cannot keep them.'
+          remove: 'Paste without them'
+          keep: 'Keep them'
+          cancel: 'Cancel'

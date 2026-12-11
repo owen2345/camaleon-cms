@@ -459,10 +459,23 @@ function cama_get_tinymce_settings(settings){
                 }
             };
 
+            // The save scan lets some roles store markup that can run. The page says so with a
+            // data-cama-paste-keep attribute around the field, and the admin layout says so for
+            // an administrator (docs/security/permissions.md).
+            var trusted = (window.tinymce_global_settings && tinymce_global_settings.paste_keep === true) ||
+                $(editor.getElement()).closest('[data-cama-paste-keep="true"]').length > 0;
+
+            // The markup of a paste as the paste event gives it. This listener runs first, before
+            // the paste filters of TinyMCE, of the page and of a plugin. In Chrome, a filter of the
+            // paste plugin removes each style attribute of a paste from another page. The keep
+            // choice of the dialog inserts this markup.
+            var pasteAsGiven = null;
+            editor.on('PastePreProcess', function (e) { pasteAsGiven = e.content; }, true);
+
             // A paste brings markup from another page. The author did not write it and does not see it.
             // A pasted on* attribute ran in the document of the editor, which has the origin of the
             // admin page, and an admin save stored it. So a paste loses what can run a script. The
-            // text-editor-paste-filter spec of OpenSpec lists these items. Content that the author
+            // text-editor-paste-filter spec of OpenSpec lists the rules. Content that the author
             // writes does not change (the remedy rule in docs/security/permissions.md).
             // - The listener is added at PreInit, after the plugins add theirs. The filters of the paste
             //   plugin and the paste_preprocess setting of the page thus run first.
@@ -471,8 +484,14 @@ function cama_get_tinymce_settings(settings){
             // - In media content, a paste keeps a link, a plaintext and a style element (intended).
             // - With a PastePostProcess listener of a page, an old browser writes "<" in an attribute
             //   value as it is. The filter does not guard against that (intended).
+            // - Before the filter removes an item that can run code or hide markup, a dialog shows
+            //   each such item as text. The author pastes without the items, or cancels. A trusted
+            //   role can also keep the paste as it came, with no paste filter (intended).
             editor.on('PreInit', function () {
-                editor.on('PastePreProcess', function (e) {
+                // Filters the markup of a paste. The result holds the new markup, or null when the
+                // filter changed nothing. It also holds the text of each removed item that can run
+                // code or hide markup, for the dialog.
+                var filterPaste = function (content) {
                     var schema = new tinymce.html.Schema(editor.settings);
                     // The elements whose content is raw text for the editor and markup for a browser.
                     var special = schema.getSpecialElements(), editorSpecial = editor.schema.getSpecialElements();
@@ -483,7 +502,7 @@ function cama_get_tinymce_settings(settings){
                     var parser = new tinymce.html.DomParser({ validate: false, allow_script_urls: true }, schema);
                     var serializer = new tinymce.html.Serializer({ validate: false }, schema);
                     var parse = function (markup) { return parser.parse(markup, { forced_root_block: false, isRootContent: true }); };
-                    var root = parse(e.content);
+                    var root = parse(content);
                     var urlAttribute = /^(src|href|data|background|formaction|poster|xlink:href|action)$/i;
                     // An SVG set or animate element puts the value of these attributes into another
                     // attribute, such as href.
@@ -492,7 +511,16 @@ function cama_get_tinymce_settings(settings){
                     // its content, and the walk then does not see that content. The parser of the editor
                     // does not always skip the same element. So a paste with the text data-mce-bogus, in
                     // any form, is always written again.
-                    var removed = [], unwrapped = [], changed = /data-mce-bogus/i.test(e.content);
+                    var removed = [], unwrapped = [], changed = /data-mce-bogus/i.test(content);
+                    // found: the removed items for the dialog. Each one has the node from which the
+                    // search for a removed element around it starts.
+                    var found = [];
+                    var remove = function (node, text, helperElement) {
+                        if (node.camaRemoved) return;
+                        node.camaRemoved = true;
+                        removed.push(node);
+                        found.push({ within: node.parent, text: text, helper: helperElement && node });
+                    };
                     var scriptUrl = function (value) {
                         // As the parser of the editor reads a URL.
                         var url = String(value).replace(/[\s\x00-\x1F]+/g, '');
@@ -523,6 +551,20 @@ function cama_get_tinymce_settings(settings){
                         }
                         return marked;
                     };
+                    var rawText = function (node) {
+                        var text = '';
+                        for (var child = node.firstChild; child; child = child.next) text += child.value || '';
+                        return text;
+                    };
+                    // The start tag of an element, for the dialog. Each value is the value that a
+                    // browser reads, with its character references decoded. The walk keeps the start tag
+                    // of an element before it removes an attribute, so that a removed element shows it.
+                    var startTag = function (node) {
+                        if (node.camaStartTag) return node.camaStartTag;
+                        var text = '<' + node.name;
+                        for (var k = 0; k < node.attributes.length; k++) text += ' ' + node.attributes[k].name + '="' + node.attributes[k].value + '"';
+                        return text + '>';
+                    };
                     // A placeholder of the media plugin holds most attributes of its media element in
                     // data-mce-p- attributes, and the content in data-mce-html. The markup of the
                     // element is parsed again, so the walk below reads all of it. The media element
@@ -534,8 +576,8 @@ function cama_get_tinymce_settings(settings){
                             if (node.attributes[k].name === 'data-mce-object') return node.attributes[k].value;
                         }
                     };
-                    for (var found = root.firstChild; found; found = found.walk()) {
-                        if (found.type === 1 && /^(video|audio|object|embed|iframe)$/.test(firstObject(found))) placeholders.push(found);
+                    for (var placed = root.firstChild; placed; placed = placed.walk()) {
+                        if (placed.type === 1 && /^(video|audio|object|embed|iframe)$/.test(firstObject(placed))) placeholders.push(placed);
                     }
                     for (var p = 0; p < placeholders.length; p++) {
                         var placeholder = placeholders[p];
@@ -562,18 +604,25 @@ function cama_get_tinymce_settings(settings){
                     }
                     for (var node = root.firstChild; node; node = node.walk()) {
                         var marked = node.type === 1 && node.attributes && helper(node);
-                        if (node.name === 'script' || node.name === 'base' || metaRefresh(node) ||
-                            node.type === 4 || node.type === 7 || node.type === 8) {
-                            removed.push(node);
+                        if (node.type === 4) {
+                            remove(node, '<![CDATA[' + node.value + ']]>');
+                        } else if (node.type === 7) {
+                            remove(node, '<?' + node.name + (node.value ? ' ' + node.value : '') + '?>');
+                        } else if (node.type === 8) {
+                            remove(node, '<!--' + node.value + '-->');
+                        } else if (node.name === 'script') {
+                            remove(node, startTag(node) + rawText(node) + '</script>');
+                        } else if (node.name === 'base' || metaRefresh(node)) {
+                            remove(node, startTag(node));
                         } else if (node.type === 3 && node.parent.name !== 'script' &&
                                    special[node.parent.name] && node.value.indexOf('<') >= 0) {
                             // The serializer writes raw text as it is.
-                            removed.push(node.parent);
+                            remove(node.parent, startTag(node.parent) + rawText(node.parent) + '</' + node.parent.name + '>');
                         } else if (marked === 'all' ||
                                    (marked && (special[node.name] || rawInEditor.indexOf(node.name) >= 0))) {
                             // As the parser of the editor: it removes this helper element with its
                             // content. An unwrap would write the raw text as markup.
-                            removed.push(node);
+                            remove(node, serializer.serialize(node), true);
                         } else if (marked) {
                             // As the parser of the editor: it keeps only the content.
                             unwrapped.push(node);
@@ -584,24 +633,141 @@ function cama_get_tinymce_settings(settings){
                             var count = node.attributes.length;
                             keepFirstAttributes(node);
                             if (node.attributes.length !== count) changed = true;
+                            node.camaStartTag = startTag(node);
+                            // The loop goes from the last attribute to the first, and the dialog
+                            // lists the items of an element in the sequence of its attributes.
+                            var ofNode = [];
                             for (var i = node.attributes.length - 1; i >= 0; i--) {
                                 var name = node.attributes[i].name, value = node.attributes[i].value;
                                 var useTarget = node.name === 'use' && /^(xlink:)?href$/i.test(name);
-                                if (/^(on|data-mce-|srcdoc$)/i.test(name) ||
-                                    ((urlAttribute.test(name) || animationAttribute.test(name)) && scriptUrl(value)) ||
-                                    ((useTarget || animationAttribute.test(name)) && dataUrl(value))) {
-                                    node.attributes.splice(i, 1);
-                                    delete node.attributes.map[name];
-                                    changed = true;
-                                }
+                                // An attribute of an editor. The editor writes some of them back
+                                // under another name, such as data-mce-href as href.
+                                var ofEditor = /^data-mce-/i.test(name);
+                                var canRun = /^(on|srcdoc$)/i.test(name) ||
+                                    ((ofEditor || urlAttribute.test(name) || animationAttribute.test(name)) && scriptUrl(value)) ||
+                                    ((useTarget || animationAttribute.test(name)) && dataUrl(value));
+                                if (!canRun && !ofEditor) continue;
+                                node.attributes.splice(i, 1);
+                                delete node.attributes.map[name];
+                                changed = true;
+                                if (canRun) ofNode.unshift({ within: node, text: '<' + node.name + ' ' + name + '="' + value + '">' });
                             }
+                            found.push.apply(found, ofNode);
                         }
                     }
-                    if (!changed && removed.length === 0 && unwrapped.length === 0) return;
+                    // The text of a removed element shows the items inside it. A helper element of
+                    // an editor is an item only when it holds an item.
+                    var items = [];
+                    for (var s = 0; s < found.length; s++) {
+                        for (var around = found[s].within; around; around = around.parent) {
+                            if (around.camaRemoved) around.camaHoldsItem = found[s].inside = true;
+                        }
+                    }
+                    for (var t = 0; t < found.length; t++) {
+                        if (!found[t].inside && (!found[t].helper || found[t].helper.camaHoldsItem)) items.push(found[t].text);
+                    }
+                    if (!changed && removed.length === 0 && unwrapped.length === 0) return { content: null, items: items };
                     // Collect first: remove() unlinks a node, and a walk from an unlinked node stops.
                     for (var u = 0; u < unwrapped.length; u++) unwrapped[u].unwrap();
                     for (var j = 0; j < removed.length; j++) removed[j].remove();
-                    e.content = serializer.serialize(root);
+                    return { content: serializer.serialize(root), items: items };
+                };
+
+                // The markup as the editor reads it at the insert. The paste plugin parses a paste
+                // with the schema of the editor and removes each meta element.
+                var asTheEditorReads = function (markup) {
+                    var parser = new tinymce.html.DomParser({}, editor.schema);
+                    parser.addNodeFilter('meta', function (nodes) { for (var i = 0; i < nodes.length; i++) nodes[i].remove(); });
+                    return new tinymce.html.Serializer({ validate: editor.settings.validate }, editor.schema)
+                        .serialize(parser.parse(markup, { forced_root_block: false, isRootContent: true }));
+                };
+
+                var label = function (key, english) { return typeof I18n === 'function' ? I18n('paste.' + key, english) : english; };
+                var asking = false, chosen = null;
+
+                // Pastes the filtered markup with the paste command, at the place of the first
+                // paste. The listener below gives the markup to the second event of that command.
+                // The paste plugin and each later paste listener then read it as any paste.
+                var pasteChosen = function (markup, internal, range) {
+                    editor.focus();
+                    editor.selection.setRng(range);
+                    chosen = markup;
+                    try {
+                        editor.execCommand('mceInsertClipboardContent', false, { content: markup, internal: internal });
+                    } finally {
+                        chosen = null;
+                    }
+                };
+
+                // Inserts the paste as the paste event gave it, as content at the place of the
+                // paste. No filter of the paste plugin, of the page or of a plugin changes it: the
+                // paste plugin removes each script URL, each meta element and, in Chrome, each
+                // style attribute. Only a trusted role gets the keep button:
+                // a kept handler can run in the editor, with the session of the user, before any
+                // save scan. The code does not judge the kept markup: the choice is of the author
+                // (intended).
+                var insertAsItCame = function (markup, range) {
+                    editor.focus();
+                    editor.selection.setRng(range);
+                    editor.insertContent(markup, { merge: editor.getParam('paste_merge_formats', true) });
+                };
+
+                // Shows each removed item as text, and asks the author what to paste.
+                var ask = function (items, without, asItCame, internal) {
+                    var range = editor.selection.getRng().cloneRange(), choice = null, canKeep = trusted;
+                    var choose = function (name) { return function () { choice = name; dialog.close(); }; };
+                    var html = '<p style="margin:0 0 10px;white-space:normal">' +
+                        editor.dom.encode(label('intro', 'The paste holds these items. They can run code or hide other markup.') + ' ' +
+                            (canKeep ? label('keep_hint', 'The keep button pastes all the markup as it is. Use it only if you know what each item does.') : label('no_keep_hint', 'Your role cannot keep them.'))) + '</p>';
+                    for (var i = 0; i < items.length; i++) {
+                        html += '<pre class="cama-paste-item" style="margin:0 0 6px;font-family:monospace;white-space:pre-wrap;overflow-wrap:anywhere">' + editor.dom.encode(items[i]) + '</pre>';
+                    }
+                    var buttons = [{ text: label('remove', 'Paste without them'), subtype: 'primary', classes: 'cama-paste-remove', onclick: choose('remove') }];
+                    if (canKeep) buttons.push({ text: label('keep', 'Keep them'), classes: 'cama-paste-keep', onclick: choose('keep') });
+                    buttons.push({ text: label('cancel', 'Cancel'), classes: 'cama-paste-cancel', onclick: choose('cancel') });
+                    // The box of the items has a fixed size and scrolls. Else the window takes the
+                    // width of the longest item.
+                    var width = Math.min(640, Math.max(280, window.innerWidth - 40));
+                    var height = Math.min(320, Math.max(160, window.innerHeight - 200));
+                    asking = true;
+                    var dialog = editor.windowManager.open({
+                        title: label('title', 'Paste with code'),
+                        width: width,
+                        height: height,
+                        html: '<div class="cama-paste-dialog" style="width:' + width + 'px;height:' + height + 'px;overflow:auto;padding:12px;box-sizing:border-box">' + html + '</div>',
+                        buttons: buttons,
+                        onclose: function () {
+                            asking = false;
+                            // The timer does not run for an editor that the page removed. When the
+                            // filtered paste holds nothing that the editor inserts, the default choice
+                            // runs no paste, and a selected text stays (intended). The paste plugin
+                            // removes each meta element, and Chrome puts one before copied markup.
+                            if (choice === 'keep') {
+                                tinymce.util.Delay.setEditorTimeout(editor, function () { insertAsItCame(asItCame, range); }, 0);
+                            } else if (choice === 'remove' && without && /[^\t\n\f\r ]/.test(asTheEditorReads(without))) {
+                                tinymce.util.Delay.setEditorTimeout(editor, function () { pasteChosen(without, internal, range); }, 0);
+                            }
+                        }
+                    });
+                };
+
+                editor.on('PastePreProcess', function (e) {
+                    if (chosen !== null) { e.content = chosen; return; }
+                    // TinyMCE calls each later paste listener, also for a paste that the editor
+                    // does not insert. So each paste is filtered first.
+                    var asItCame = e.content, without = filterPaste(asItCame);
+                    if (without.content !== null) e.content = without.content;
+                    // A second insert moves the content under the place of the first paste.
+                    if (asking) { e.preventDefault(); return; }
+                    // No question about a paste that an earlier listener cancelled, such as the
+                    // paste_preprocess filter of a page. The editor inserts nothing of it.
+                    if (e.isDefaultPrevented()) return;
+                    if (without.items.length === 0) return;
+                    // For a role with no keep button, no question when the filter changes nothing
+                    // that the editor inserts: the editor then removes each item itself.
+                    if (!trusted && asTheEditorReads(asItCame) === asTheEditorReads(without.content)) return;
+                    e.preventDefault();
+                    ask(without.items, without.content, pasteAsGiven, e.internal);
                 });
             });
 

@@ -42,3 +42,12 @@ nl:
           insert: "Invoegen"
           url: "URL"
           root: "root"
+
+        paste:
+          title: 'Plakken met code'
+          intro: 'De geplakte inhoud bevat deze items. Ze kunnen code uitvoeren of andere opmaak verbergen.'
+          keep_hint: 'De knop om te behouden plakt alle opmaak ongewijzigd. Gebruik hem alleen als u weet wat elk item doet.'
+          no_keep_hint: 'Uw rol mag ze niet behouden.'
+          remove: 'Plakken zonder deze items'
+          keep: 'Behouden'
+          cancel: 'Annuleren'
