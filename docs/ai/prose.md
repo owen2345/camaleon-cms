@@ -67,7 +67,7 @@ A hook is a script that Claude Code runs by itself at a fixed moment. One hook a
 
 Claude Code then gives Claude the steps of this section.
 
-The hook keeps the result of its last run for each session and branch. So a session gets the check when the Markdown changed since its last run, also when another session made the change. The hook cannot judge the result of the check.
+For each session and branch, the hook records a checksum of the names and the content of the files. So a session gets the check when the Markdown changed since its last run, also when another session made the change. The hook cannot judge the result of the check.
 
 ## Verbs
 
