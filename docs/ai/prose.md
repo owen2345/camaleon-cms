@@ -40,6 +40,7 @@ Apply the standard to the prose that you add or change. These limits apply:
 - Write about one topic in each sentence.
 - Use a maximum of six sentences in a paragraph.
 - Use a bullet list for an enumeration of more than five items, or for a set of conditions.
+- In an instruction, write the condition first: "If the save fails, read the log."
 
 ## The Markdown gate
 
@@ -69,16 +70,19 @@ A hook is a script that Claude Code runs by itself at a fixed moment. One hook a
 - In a requirement of an OpenSpec spec, write SHALL or MUST for an obligation. `openspec validate --strict` fails a requirement that has neither.
 - Keep the body of an OpenSpec requirement under 500 characters. `openspec validate --strict` fails a longer body. Put examples and edge cases in scenarios, or split the requirement.
 - Do not use the "-ing" form of a verb. A technical name such as "closing tag" is correct.
+- Use a verb for an action, and not a noun. Write "the scan refuses the value", not "the scan does a refusal of the value".
+- Do not use a phrasal verb, which is a verb with a second word that changes its meaning. Write "continue", not "carry on", and "find", not "find out".
 
 ## Words and punctuation
 
 - Do not use semicolons, contractions or idioms.
 - Keep the articles and the word "that".
 - Use one term for each thing. Use the term the same way everywhere.
+- A noun can have more than one word, for example "draft save action". Use a maximum of three words in such a noun. Write "the save action for a draft", not "the post draft save action".
 
 ## British English
 
-Write British English, and not American English. This rule covers the spelling, the words, the grammar and the punctuation. Where ASD-STE100 gives an American form, use the British form.
+ASD-STE100 asks for American English spelling, unless a style guide gives another rule (Rule 1.14). This document gives another rule: write British English, and not American English. The rule covers the spelling, the words, the grammar and the punctuation.
 
 - Spelling: "behaviour", "colour", "centre", "licence" (the noun), "labelled" and "authorise".
 - Words: "full stop" and "brackets", not "period" and "parentheses".
@@ -109,3 +113,7 @@ Write British English, and not American English. This rule covers the spelling, 
 | A post type groups the posts. | A post type is a kind of content, for example "News" or "Product". Each post belongs to one post type. |
 | The method takes the id as an integer or as a text. | The method takes the id as an `Integer` or a `String`. |
 | The core runs the hook. | Camaleon runs the hook. |
+| Read the log if the save fails. | If the save fails, read the log. |
+| The scan does a refusal of the value. | The scan refuses the value. |
+| Find out why the save fails. | Find the cause of the failed save. |
+| The post draft save action stores a buffer. | The save action for a draft stores a buffer. |
