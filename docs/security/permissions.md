@@ -155,9 +155,12 @@ The pieces that implement the rule:
 - **The gate and the audit share one dispatch.** The `scan_content` audit task calls the same
   class-level dispatch, so the two cannot drift.
 - **Gates sit on models** (`Post#reject_untrusted_dangerous_content`,
-  `CustomFieldsRelationship#reject_untrusted_dangerous_value`), so no controller path can skip
-  them; the admin post save wraps the parent and its field values in one transaction, so a refused
-  value rolls the whole save back rather than leaving a half-applied post. Positions the platform
+  `CustomFieldsRelationship#reject_untrusted_dangerous_value`), so a controller that validates its
+  record cannot skip them. The draft save stores a draft buffer, the unsaved content of a post,
+  with no validation. So it calls `Post#content_check_messages`, which runs the markup scan and the
+  shortcode gate, and it stores nothing when one of them refuses the content. The admin post save
+  stores the post and its field values in one transaction. So a refused value stops the whole
+  save, and nothing of the post is stored. Positions the platform
   escapes by default (plain `<%= %>` output of non-markup values) carry no gate — that is the
   platform's normal output encoding, not a remedy.
 - **Every custom field kind is scanned.** A custom field value is not such a position. The `data` shortcode

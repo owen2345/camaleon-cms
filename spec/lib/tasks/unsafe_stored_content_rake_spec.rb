@@ -151,6 +151,15 @@ RSpec.describe 'camaleon_cms:security:scan_content Rake task', type: :task do
       expect { task.invoke }.to output(/Post id=#{post_record.id}\b.*summary would be rejected/).to_stdout
     end
 
+    # A draft buffer holds the unsaved content of a post. An earlier release stored a buffer with no
+    # content check.
+    it 'flags the content of a draft buffer that the content scan would refuse' do
+      draft = create(:post, post_type: post_type, status: 'draft_child', post_parent: post_record.id)
+      draft.update_column(:content, 'Intro <script>alert(1)</script>') # rubocop:disable Rails/SkipsModelValidations
+
+      expect { task.invoke }.to output(/Post id=#{draft.id}\b.*content would be rejected/).to_stdout
+    end
+
     it 'does not flag a summary within the content allowlist' do
       post_record.set_meta('summary', 'Plain <b>bold</b> summary')
 
