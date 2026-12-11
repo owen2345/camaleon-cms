@@ -54,7 +54,7 @@ Judge its output. A template line, a fragment of a changelog entry and a line of
 
 The Markdown gate tests only the length of a sentence and of a paragraph. No tool can test if a reader understands a text. So a pass of the gate is no clarity check.
 
-Do the clarity check before a person reads new prose, and before each commit that adds prose:
+Before a person reads new prose, and before each commit that adds prose, do the clarity check:
 
 - Read each sentence that you added or changed alone. Ask what the sentence tells a developer who reads the code for the first time.
 - Use the plain name of each thing. When you need a term of your own, define it one time. A `design.md` can start with a list of its terms.
