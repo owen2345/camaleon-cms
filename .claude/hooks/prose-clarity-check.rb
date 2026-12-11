@@ -34,7 +34,7 @@ module ProseClarityCheck
     Markdown files of this branch changed: %<files>s.
     A pass of the Markdown gate is no clarity check.
     Before you end the turn, do the clarity check of docs/ai/prose.md ("The clarity check").
-    Read each sentence that you added or changed alone, as a developer who sees the text for the first time.
+    Read each sentence that you added or changed alone, as a developer who is new to the code.
     Use the plain name of each thing, or define your own term one time.
     Count again each number that the text states.
     If you changed none of these files in this turn, end the turn again.
