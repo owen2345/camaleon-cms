@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Tooling:** A Claude Code hook now asks for the clarity check of `docs/ai/prose.md` at the end of a turn. It asks the first time that a session ends a turn on a branch with Markdown changes. It asks again when those files changed since the last run of that session on that branch. The prose standard now asks for British English, and it states four more rules of ASD-STE100. Development-only. [#1387](https://github.com/owen2345/camaleon-cms/pull/1387).
+- **Tooling:** A Claude Code hook now asks for the clarity check of `docs/ai/prose.md` at the end of a turn. It asks the first time that a session ends a turn on a branch with Markdown changes. It asks again when the Markdown files of the branch changed since the last run of that session on that branch. The prose standard now asks for British English, and it states four more rules of ASD-STE100. Development-only. [#1387](https://github.com/owen2345/camaleon-cms/pull/1387).
 
 - **Security fix:** The save scan now refuses each `data-mce-` attribute for a role that it does not trust. It refuses a `data-*` or `aria-*` name with a dot, and a tag or a value that TinyMCE reads in another way than a browser. Before, a later save by an administrator in a text editor stored a script, a handler or a `javascript:` link. A text editor now keeps the first of two attributes with one name, and removes no URL value. [#1386](https://github.com/owen2345/camaleon-cms/pull/1386).
   - [Upgrade notes](docs/upgrading-to-2.9.5.md#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save).
