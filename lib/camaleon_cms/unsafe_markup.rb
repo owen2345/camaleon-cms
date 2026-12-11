@@ -164,6 +164,32 @@ module CamaleonCms
     # The whitespace that ends an attribute value with no quotes, as the HTML parser reads it.
     HTML_WHITESPACE = /[\t\n\f\r ]/
 
+    # One part of a value that the scan refuses, which refused_parts gives. `kind` is one of
+    # REFUSED_PART_KINDS. `element` is the name of an element or of a tag, and `name` is the name of
+    # an attribute or of a CSS property. A member that the kind does not use is nil. Two parts are
+    # equal when their three members are equal.
+    RefusedPart = Struct.new(:kind, :element, :name, keyword_init: true)
+
+    # The kinds of a refused part. These kinds have names:
+    # - :element has the name of an element outside the allowlist.
+    # - :attribute has an element and the name of an attribute that the scan refuses on it. An
+    #   attribute with a script URL is such an attribute.
+    # - :css_property has the name of a CSS property that the scan refuses in a style value.
+    # - :attribute_markup has an element and the name of an attribute whose value holds markup.
+    # - :dropped_tag has the name of a tag that the HTML parser drops.
+    # The other kinds have no name: a comment, a translation marker inside a tag, a tag that the
+    # value ends inside of, a tag or a value that TinyMCE reads in another way than a browser, U+FEFF
+    # in an attribute value, markup that the HTML parser cannot read, a value over the size limit,
+    # and other markup that the scan cannot name.
+    REFUSED_PART_KINDS = %i[
+      element attribute css_property attribute_markup dropped_tag comment marker_in_tag cut_off_tag
+      editor_tag removed_character unparsable too_large other
+    ].freeze
+
+    # The name of the property at the start of a CSS declaration with no white space.
+    CSS_PROPERTY_NAME = /\A(-?[a-zA-Z_][-a-zA-Z0-9_]*):/
+    private_constant :CSS_PROPERTY_NAME
+
     # rails-html-sanitizer >= 1.6 exposes the scrubber under Rails::HTML (all caps); older releases
     # (valid with Rails 6.1/7.0, which this gem supports) expose only Rails::Html. Resolve whichever
     # the host bundled so the engine loads across the whole supported range.
@@ -191,7 +217,20 @@ module CamaleonCms
         return false unless string.match?(SANITIZER_SIGNIFICANT)
         return true if string.bytesize > MAX_GATED_VALUE_BYTES
 
-        [string, *shown_texts(string)].uniq.any? { |text| unsafe_text?(text, tags, attributes) }
+        scanned_texts(string).any? { |text| unsafe_text?(text, tags, attributes) }
+      end
+
+      # The refused parts of `value`, as a list of RefusedPart with each part one time. The list is
+      # empty exactly when unsafe_html? is false for the same arguments, because the two methods read
+      # the value with the same checks. The scan searches for the names only in a text that it
+      # refuses. So a value that passes costs the same as in unsafe_html?, and a refused text costs
+      # one more parse. A value over the size limit gives one part, and the scan does not parse it.
+      def refused_parts(value, tags:, attributes:)
+        string = scannable_string(value)
+        return [] unless string.match?(SANITIZER_SIGNIFICANT)
+        return [refused_part(:too_large)] if string.bytesize > MAX_GATED_VALUE_BYTES
+
+        scanned_texts(string).flat_map { |text| text_refused_parts(text, tags, attributes) }.uniq
       end
 
       # Each text that String#translate shows for the string: each translation, or the string itself
@@ -252,34 +291,95 @@ module CamaleonCms
 
       private
 
-      # The checks of unsafe_html? for one text: the stored value or one translation of it.
-      def unsafe_text?(string, tags, attributes)
-        return false unless string.match?(SANITIZER_SIGNIFICANT)
-        return true if disallowed_comment?(string)
-        return true if marker_inside_tag?(string)
-        return true if unterminated_tag?(string)
-        return true if editor_reads_another_tag?(string)
+      # The stored text, and each text that the page shows for it.
+      def scanned_texts(string)
+        [string, *shown_texts(string)].uniq
+      end
 
+      def refused_part(kind, element: nil, name: nil)
+        RefusedPart.new(kind: kind, element: element, name: name).freeze
+      end
+
+      # True when the scan refuses one text: the stored value or one translation of it. The method
+      # stops at the first refused part.
+      def unsafe_text?(string, tags, attributes)
+        scan_text(string, tags, attributes, named: false) { return true }
+        false
+      end
+
+      # The refused parts of one text. A first pass gives the verdict, so a text that passes costs no
+      # search for names. The last check gives a part of the kind :other when it finds no name for
+      # the markup that it removed. The list keeps that part only when it holds no other part: a
+      # check before it names a comment, which the last check removes too.
+      def text_refused_parts(string, tags, attributes)
+        return [] unless unsafe_text?(string, tags, attributes)
+
+        parts = []
+        scan_text(string, tags, attributes, named: true) { |part| parts << part }
+        parts.size > 1 ? parts - [refused_part(:other)] : parts
+      end
+
+      # The checks of the scan for one text, in one list for unsafe_html? and refused_parts, so the
+      # two methods cannot disagree. The method gives each refused part to the block. With `named`,
+      # the last check also finds the names of the elements and the attributes that it removes.
+      def scan_text(string, tags, attributes, named:, &block)
+        return unless string.match?(SANITIZER_SIGNIFICANT)
+
+        scan_source(string, &block)
         shielded = string.gsub(CamaleonRecord::TRANSLATION_TAG_HIDE_REGEX, CamaleonRecord::TRANSLATION_TAG_HIDE_MAP)
         fragment = parse(shielded)
-        return true if fragment.nil?
+        return yield(refused_part(:unparsable)) if fragment.nil?
 
-        # The checks below change only attribute values, so one list of the elements serves all three.
+        # The checks below change only attribute values, so one list of the elements serves all of them.
         nodes = elements(fragment)
-        # The css scrubber reformats whitespace while it scrubs, so a benign `text-align: center`
-        # would register as a removal in the comparison below. Check style values separately
-        # (whitespace-insensitively) and normalize them on the tree first, so the comparison sees
-        # identical css on both sides and only element/attribute removals register.
-        return true if dangerous_or_normalized_css!(nodes)
-        return true if attribute_holds_markup?(nodes)
-        return true if attribute_holds_removed_character?(nodes)
-
+        scan_attributes(nodes, &block)
         baseline = fragment.to_s
-        return true if markup_dropped?(shielded, nodes)
+        dropped_tag_names(shielded, nodes).each { |name| yield refused_part(:dropped_tag, element: name) }
+        scan_removals(fragment, nodes, baseline, scrubber_for(tags, attributes), named: named, &block)
+      end
 
-        # One parse, not two: scrub the fragment already built, so both sides of the comparison
-        # share the same parser and serializer and only a genuine removal differs.
-        fragment.scrub!(scrubber_for(tags, attributes)).to_s != baseline
+      # The checks that read the source text, before the parse.
+      def scan_source(string)
+        yield refused_part(:comment) if disallowed_comment?(string)
+        yield refused_part(:marker_in_tag) if marker_inside_tag?(string)
+        yield refused_part(:cut_off_tag) if unterminated_tag?(string)
+        yield refused_part(:editor_tag) if editor_reads_another_tag?(string)
+      end
+
+      # The checks that read the attribute values of the parse.
+      # The css scrubber reformats whitespace while it scrubs, so a benign `text-align: center`
+      # would register as a removal in the last check. So the first check here reads the style values
+      # (whitespace-insensitively) and normalizes them on the tree. The last check then sees
+      # identical css on both sides, and only element/attribute removals register.
+      def scan_attributes(nodes, &block)
+        scan_css!(nodes, &block)
+        scan_attribute_markup(nodes, &block)
+        yield refused_part(:removed_character) if attribute_holds_removed_character?(nodes)
+      end
+
+      # The last check. One parse, not two: scrub the fragment already built, so both sides of the
+      # comparison share the same parser and serializer and only a genuine removal differs. With
+      # `named`, the check reads the attribute names of each element before the scrub and after it.
+      def scan_removals(fragment, nodes, baseline, scrubber, named:, &block)
+        attribute_names = nodes.map { |node| node.attribute_nodes.map(&:name) } if named
+        return if fragment.scrub!(scrubber).to_s == baseline
+
+        parts = named ? scrubbed_parts(nodes, attribute_names) : []
+        parts = [refused_part(:other)] if parts.empty?
+        parts.each(&block)
+      end
+
+      # The elements and the attributes that the scrubber removed. The scrubber takes a removed
+      # element out of the parse and leaves its children there, so only a removed element has no
+      # parent. It does not read the attributes of an element that it removes.
+      def scrubbed_parts(nodes, attribute_names)
+        nodes.each_with_index.flat_map do |node, index|
+          next [refused_part(:element, element: node.name)] if node.parent.nil?
+
+          (attribute_names[index] - node.attribute_nodes.map(&:name)).map do |name|
+            refused_part(:attribute, element: node.name, name: name)
+          end
+        end
       end
 
       # True when TinyMCE reads a tag of the text in another way than the HTML parser does. The check
@@ -436,15 +536,28 @@ module CamaleonCms
       # save in a text editor. It splits the declarations first, and then decodes a hex escape such as
       # \3b. So a save by a trusted role there can store a declaration that this check refuses, such as
       # position: fixed. The check has no rule for such an escape (intended).
-      def dangerous_or_normalized_css!(nodes)
-        nodes.any? do |node|
-          next false unless node.has_attribute?('style')
+      def scan_css!(nodes, &block)
+        nodes.each do |node|
+          next unless node.has_attribute?('style')
 
           original = node['style'].to_s
           scrubbed = Loofah::HTML5::Scrub.scrub_css(original)
           node['style'] = scrubbed
-          css_declarations(original) != css_declarations(scrubbed)
+          written = css_declarations(original)
+          kept = css_declarations(scrubbed)
+          css_parts(written - kept).each(&block) if written != kept
         end
+      end
+
+      # The refused parts of the declarations that the css scrubber did not keep as written: one
+      # part for each property name. A declaration whose property name the scan cannot read gives a
+      # part of the kind :other. So does a style value that the scrubber changed in another way.
+      def css_parts(declarations)
+        parts = declarations.map do |declaration|
+          name = declaration[CSS_PROPERTY_NAME, 1]
+          name ? refused_part(:css_property, name: name.downcase) : refused_part(:other)
+        end
+        parts.empty? ? [refused_part(:other)] : parts.uniq
       end
 
       # Every element of the parse. Do not use `fragment.css`: a fragment runs the query once for
@@ -480,13 +593,14 @@ module CamaleonCms
 
       # Every tag the author wrote has to appear in the parse. Compared by name rather than by
       # count, because the parser *inserts* elements too — an implied `<tbody>` would otherwise
-      # cancel out a dropped `<td>` and let the pair through.
-      def markup_dropped?(shielded, nodes)
+      # cancel out a dropped `<td>` and let the pair through. The method gives the names of the
+      # tags that the parse does not hold.
+      def dropped_tag_names(shielded, nodes)
         written = shielded.scan(START_TAG_NAME).flatten.map(&:downcase).tally
-        return false if written.empty?
+        return [] if written.empty?
 
         parsed = nodes.map { |node| node.name.downcase }.tally
-        written.any? { |name, count| parsed.fetch(name, 0) < count }
+        written.select { |name, count| parsed.fetch(name, 0) < count }.keys
       end
 
       # An attribute value that decodes to a tag-open is markup smuggled through an attribute the
@@ -496,9 +610,13 @@ module CamaleonCms
       # stored bytes, so `markup_dropped?` never sees it; but the parser has already entity-decoded
       # the value on the node, so a tag-open here is real markup the renderer would emit. Reject it
       # (never rewrite). A legitimate `<` in an attribute value (rare) must be entity-escaped by hand.
-      def attribute_holds_markup?(nodes)
-        nodes.any? do |node|
-          node.attribute_nodes.any? { |attr| attr.value.to_s.match?(TAG_OPEN) }
+      def scan_attribute_markup(nodes)
+        nodes.each do |node|
+          node.attribute_nodes.each do |attr|
+            next unless attr.value.to_s.match?(TAG_OPEN)
+
+            yield refused_part(:attribute_markup, element: node.name, name: attr.name)
+          end
         end
       end
 

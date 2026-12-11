@@ -83,6 +83,13 @@ The pieces that implement the rule:
   parsed fragment with `css`: its cost grows with the square of the number of top-level nodes. The
   cama_contact_form plugin calls this detector for its authored markup, so a change here applies
   there too.
+- **The detector names what it refuses.** `UnsafeMarkup.refused_parts` gives the list of the refused
+  parts of a value, where a refused part is one part that the scan refuses. The list names each
+  refused element, attribute and CSS property, and gives each other refused part by its kind, for
+  example a comment. `unsafe_html?` is true exactly when that list is not empty, because the two
+  methods read the value with one list of checks. `refused_parts` searches for the names only in a
+  value that the scan refuses, so only such a value costs one more parse. The method refuses nothing
+  and stores nothing, and no save calls it.
 - **A mis-encoded value gets a verdict.** `UnsafeMarkup` gives a verdict for mis-encoded input, and
   it does not raise. It reads a valid String in another encoding, such as UTF-16, as UTF-8, because
   a database stores it as UTF-8 text. A save of such a String, or of one with invalid bytes, still

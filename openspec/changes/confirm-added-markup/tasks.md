@@ -23,16 +23,16 @@ This group is one fix. It goes in a commit of its own, before the other groups
 
 ## 2. Name the refused parts in the save scan
 
-- [ ] 2.1 Add examples for `UnsafeMarkup.refused_parts` to
+- [x] 2.1 Add examples for `UnsafeMarkup.refused_parts` to
   `spec/lib/camaleon_cms/unsafe_markup_spec.rb`, one for each scenario of the
   `post-content-sanitization` delta. Verify: the examples fail before the method exists
-- [ ] 2.2 Add `UnsafeMarkup.refused_parts`, which uses the same checks as `unsafe_html?`, as
+- [x] 2.2 Add `UnsafeMarkup.refused_parts`, which uses the same checks as `unsafe_html?`, as
   `design.md` D6 and D7 say. Verify: the new examples pass, and each earlier example of the spec
   file passes
-- [ ] 2.3 Add an example that compares the result of `unsafe_html?` with the list that
+- [x] 2.3 Add an example that compares the result of `unsafe_html?` with the list that
   `refused_parts` gives, for each value of the spec file. Add an example that counts the parses of a
   value that passes. Verify: both examples pass
-- [ ] 2.4 Describe `refused_parts` in the `UnsafeMarkup` entry of `docs/security/permissions.md`.
+- [x] 2.4 Describe `refused_parts` in the `UnsafeMarkup` entry of `docs/security/permissions.md`.
   Verify: the entry says that `unsafe_html?` is true exactly when the list of `refused_parts` is not
   empty
 

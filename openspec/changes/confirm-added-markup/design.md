@@ -197,10 +197,17 @@ The design does not read the names inside rails-html-sanitizer, the library that
 markup. That library removes markup in more than one private method, and a later version can add
 one more.
 
-When that step changes the markup and `refused_parts` finds no name, the list holds one refused part
-with no name. So `unsafe_html?` is true exactly when the list is not empty. `refused_parts` searches
-for names only in a value that the scan refuses. So the scan takes the same time as before for a
-value that passes.
+When that step changes the markup and finds no name, it gives one refused part of the kind `other`.
+The scan reads the stored value and each translation of it, and each of them is a text here. The
+list keeps the part of the kind `other` only when the scan found no other refused part in the same
+text. A check before that step names a comment, and that step removes the comment too. A style
+declaration whose property name the scan cannot read also gives a part of the kind `other`. So
+`unsafe_html?` is true exactly when the list is not empty.
+
+`refused_parts` first reads the verdict of a text, and it searches for names only in a text that the
+scan refuses. So a value that passes takes the same time as before, and a refused text costs one
+more parse. A refused part is an `UnsafeMarkup::RefusedPart`, and `UnsafeMarkup::REFUSED_PART_KINDS`
+lists the kinds.
 
 ### D8: One script stops the submit of each form with a text editor
 

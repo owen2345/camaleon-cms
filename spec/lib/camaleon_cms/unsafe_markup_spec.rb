@@ -7,8 +7,20 @@ RSpec.describe CamaleonCms::UnsafeMarkup do
   let(:tags) { CamaleonCms::Post::CONTENT_ALLOWED_TAGS }
   let(:attributes) { CamaleonCms::Post::CONTENT_ALLOWED_ATTRIBUTES }
 
+  # Each call also compares the verdict with the list of refused_parts: the verdict is true exactly
+  # when the list is not empty. So each value that an example of this file reads is compared.
   def unsafe?(value)
-    described_class.unsafe_html?(value, tags: tags, attributes: attributes)
+    verdict = described_class.unsafe_html?(value, tags: tags, attributes: attributes)
+    expect(refused(value).any?).to be(verdict)
+    verdict
+  end
+
+  def refused(value)
+    described_class.refused_parts(value, tags: tags, attributes: attributes)
+  end
+
+  def part(kind, element: nil, name: nil)
+    described_class::RefusedPart.new(kind: kind, element: element, name: name)
   end
 
   describe '.unsafe_html? attribute-smuggled markup (M1)' do
@@ -548,6 +560,102 @@ RSpec.describe CamaleonCms::UnsafeMarkup do
       attrs = (1..401).map { |i| "data-a#{i}=\"x\"" }.join(' ')
 
       expect(unsafe?("<p #{attrs}>y</p>")).to be true
+    end
+  end
+
+  # The confirm step of the admin panel shows the refused parts of a value to a trusted author.
+  describe '.refused_parts' do
+    it 'names a refused element, and a refused attribute with its element' do
+      expect(refused('<iframe src="/x"></iframe><p onclick="x()">t</p>'))
+        .to contain_exactly(part(:element, element: 'iframe'), part(:attribute, element: 'p', name: 'onclick'))
+    end
+
+    it 'names a refused CSS property, and not a property that passes' do
+      expect(refused('<p style="color: red; position: fixed">t</p>')).to eq([part(:css_property, name: 'position')])
+    end
+
+    it 'names the attribute that holds a script URL' do
+      expect(refused('<a href="javascript:alert(1)">x</a>')).to eq([part(:attribute, element: 'a', name: 'href')])
+    end
+
+    it 'gives a comment as one part with no name' do
+      expect(refused('<p>t</p><!-- note -->')).to eq([part(:comment)])
+    end
+
+    it 'gives an empty list for a value that passes' do
+      expect(refused('<p style="color: red">text</p>')).to be_empty
+      expect(unsafe?('<p style="color: red">text</p>')).to be false
+    end
+
+    it 'lists a refused part one time' do
+      expect(refused('<iframe src="/a"></iframe><iframe src="/b"></iframe>')).to eq([part(:element, element: 'iframe')])
+    end
+
+    it 'names a refused part that only one translation holds' do
+      expect(refused('<!--:en--><p>a</p><!--:--><!--:es--><p onclick="x()">b</p><!--:-->'))
+        .to eq([part(:attribute, element: 'p', name: 'onclick')])
+    end
+
+    it 'names the attribute whose value holds markup' do
+      expect(refused('<span title="&lt;img src=x&gt;">x</span>'))
+        .to eq([part(:attribute_markup, element: 'span', name: 'title')])
+    end
+
+    it 'names a tag that the HTML parser drops' do
+      expect(refused('<td>x</td>')).to eq([part(:dropped_tag, element: 'td')])
+    end
+
+    it 'gives other markup that the scan cannot name as one part' do
+      expect(refused('<?php x ?><p>t</p>')).to eq([part(:other)])
+    end
+
+    it 'gives a value that the HTML parser cannot read as one part' do
+      expect(refused("#{'<div>' * 401}x#{'</div>' * 401}")).to eq([part(:unparsable)])
+    end
+
+    {
+      marker_in_tag: '<p <!--:en-->class="a">t</p>',
+      cut_off_tag: '<p>t</p><a href="x',
+      editor_tag: '<p title=a"b>t</p>',
+      removed_character: "<a title=\"a#{0xFEFF.chr(Encoding::UTF_8)}b\">x</a>"
+    }.each do |kind, value|
+      it "gives a part of the kind #{kind} with no name" do
+        expect(refused(value)).to include(part(kind))
+      end
+    end
+
+    it 'gives each part a kind of the list of kinds' do
+      parts = refused('<iframe></iframe><p onclick="x()" style="position: fixed">t</p><!-- note --><td>x</td>')
+
+      expect(parts.map(&:kind)).to contain_exactly(:comment, :css_property, :dropped_tag, :element, :attribute)
+      expect(described_class::REFUSED_PART_KINDS).to include(*parts.map(&:kind))
+    end
+
+    context 'when the examples count the parses' do
+      it 'parses a value that passes one time for the verdict' do
+        expect(described_class).to receive(:parse).once.and_call_original
+
+        described_class.unsafe_html?('<p style="color: red">text</p>', tags: tags, attributes: attributes)
+      end
+
+      it 'parses a value that passes one time for the list' do
+        expect(described_class).to receive(:parse).once.and_call_original
+
+        expect(refused('<p style="color: red">text</p>')).to be_empty
+      end
+
+      # The scan searches for the names only in a value that it refuses.
+      it 'parses a refused value one more time for the names' do
+        expect(described_class).to receive(:parse).twice.and_call_original
+
+        expect(refused('<p onclick="x()">t</p>')).to eq([part(:attribute, element: 'p', name: 'onclick')])
+      end
+
+      it 'gives a value beyond the size limit as one part, and does not parse it' do
+        expect(described_class).not_to receive(:parse)
+
+        expect(refused("<p>#{'a' * described_class::MAX_GATED_VALUE_BYTES}</p>")).to eq([part(:too_large)])
+      end
     end
   end
 
