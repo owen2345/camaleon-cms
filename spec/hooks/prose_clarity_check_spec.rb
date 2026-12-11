@@ -146,6 +146,13 @@ RSpec.describe 'hooks/prose-clarity-check.rb' do
     expect(hook.out).to eq('')
   end
 
+  it 'reads the default branch of origin from origin/HEAD' do
+    git(dir, 'update-ref', 'refs/remotes/origin/develop', git(dir, 'rev-parse', 'HEAD'))
+    git(dir, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/develop')
+    commit(dir, { 'docs/new.md' => "Text.\n" }, 'docs')
+    expect(decision(hook)['reason']).to include('docs/new.md')
+  end
+
   it 'keeps the record of the branch when git cannot list the Markdown files' do
     write_files(dir, 'README.md' => "# Another title\n")
     hook
