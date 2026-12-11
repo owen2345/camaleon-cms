@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ruby \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/prose-clarity-check.rb\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

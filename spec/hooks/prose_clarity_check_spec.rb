@@ -1,0 +1,102 @@
+# frozen_string_literal: true
+
+# The Stop hook of Claude Code for the clarity check of docs/ai/prose.md. It keeps a turn open one time when
+# the Markdown files that the branch changes are not the files of the last run.
+RSpec.describe 'hooks/prose-clarity-check.rb' do
+  include ReviewLoopScripts
+
+  let(:hook_path) { CAMALEON_CMS_ROOT.join('.claude/hooks/prose-clarity-check.rb').to_s }
+
+  # Runs the hook with the input of Claude Code, in the scratch repository.
+  def hook(input = {}, stdin: nil, project: dir)
+    run_script(hook_path, stdin: stdin || input.to_json, env: { 'CLAUDE_PROJECT_DIR' => project })
+  end
+
+  def decision(result)
+    JSON.parse(result.out)
+  end
+
+  before { init_repo(dir, 'README.md' => "# Title\n", 'a.rb' => "1\n") }
+
+  it 'lets the turn end when no Markdown file changed' do
+    write_files(dir, 'a.rb' => "2\n", 'notes.txt' => "text\n")
+    result = hook
+    expect(result.out).to eq('')
+    expect(result.status).to eq(0)
+  end
+
+  it 'keeps the turn open one time for a new Markdown file, and names the file' do
+    write_files(dir, 'docs/new.md' => "Text.\n")
+    result = hook
+    expect(decision(result)).to include('decision' => 'block')
+    expect(decision(result)['reason']).to include('docs/new.md', 'docs/ai/prose.md')
+    expect(result.status).to eq(0)
+    expect(hook.out).to eq('')
+  end
+
+  it 'keeps the turn open for a tracked Markdown file that changed' do
+    write_files(dir, 'README.md' => "# Another title\n")
+    expect(decision(hook)['reason']).to include('README.md')
+  end
+
+  it 'keeps the turn open again after the Markdown changes again' do
+    write_files(dir, 'docs/new.md' => "Text.\n")
+    hook
+    write_files(dir, 'docs/new.md' => "Another text.\n")
+    expect(decision(hook)).to include('decision' => 'block')
+  end
+
+  it 'does not keep open a turn that a Stop hook already kept open, and keeps the new state' do
+    write_files(dir, 'docs/new.md' => "Text.\n")
+    hook
+    write_files(dir, 'docs/new.md' => "A clear text.\n")
+    expect(hook({ 'stop_hook_active' => true }).out).to eq('')
+    expect(hook.out).to eq('')
+  end
+
+  it 'reads the Markdown that the branch committed after the default branch of origin' do
+    git(dir, 'update-ref', 'refs/remotes/origin/master', git(dir, 'rev-parse', 'HEAD'))
+    commit(dir, { 'docs/new.md' => "Text.\n" }, 'docs')
+    expect(decision(hook)['reason']).to include('docs/new.md')
+    expect(hook.out).to eq('')
+  end
+
+  it 'keeps one state for each branch' do
+    write_files(dir, 'docs/new.md' => "Text.\n")
+    hook
+    git(dir, 'checkout', '-q', '-b', 'other')
+    expect(decision(hook)).to include('decision' => 'block')
+    git(dir, 'checkout', '-q', 'main')
+    expect(hook.out).to eq('')
+  end
+
+  it 'lets the turn end again after the Markdown change is gone' do
+    write_files(dir, 'docs/new.md' => "Text.\n")
+    hook
+    File.unlink(File.join(dir, 'docs/new.md'))
+    expect(hook.out).to eq('')
+    write_files(dir, 'docs/new.md' => "Text.\n")
+    expect(decision(hook)).to include('decision' => 'block')
+  end
+
+  it 'names ten files and the number of the other files' do
+    write_files(dir, (1..12).to_h { |i| [format('docs/n%02d.md', i), "Text.\n"] })
+    reason = decision(hook)['reason']
+    expect(reason).to include('docs/n10.md and 2 more')
+    expect(reason).not_to include('docs/n11.md')
+  end
+
+  it 'lets the turn end when the input is no JSON object' do
+    expect(hook(stdin: 'no json').out).to eq('')
+    expect(hook(stdin: '[1]').status).to eq(0)
+  end
+
+  it 'lets the turn end outside a git repository' do
+    outside = File.join(File.dirname(dir), 'no repo')
+    Dir.mkdir(outside)
+    File.write(File.join(outside, 'new.md'), "Text.\n")
+    result = hook(project: outside)
+    expect(result.out).to eq('')
+    expect(result.status).to eq(0)
+  end
+end

@@ -49,6 +49,18 @@ Run it on the staged Markdown files before a commit: `git add -A && git diff --c
 
 Judge its output. A template line, a fragment of a changelog entry and a line of a fenced block without its fence are no sentences. A code span counts as one word. The gate joins a sentence that starts with a lower-case word to the sentence before it. An abbreviation stays in its sentence only when a lower-case word follows it. Write a name such as `trace.md` in a code span.
 
+## The clarity check
+
+The Markdown gate tests only the length of a sentence and of a paragraph. No tool can test if a reader understands a text. So a pass of the gate is no clarity check.
+
+Do the clarity check before a person reads new prose, and before each commit that adds prose:
+
+- Read each sentence that you added or changed alone. Ask what the sentence tells a developer who reads the code for the first time.
+- Use the plain name of each thing. When you need a term of your own, define it one time. A `design.md` can start with a list of its terms.
+- Count again each number that the text states.
+
+A hook is a script that Claude Code runs by itself at a fixed moment. One hook asks for this check: `.claude/hooks/prose-clarity-check.rb`, which `.claude/settings.json` names. It runs when Claude wants to end a turn, and it lists the Markdown files that the branch changes. When that list or the content of a file changed since the last run, Claude Code keeps the turn open one time. It then gives Claude the steps of this section. The hook cannot judge the result of the check.
+
 ## Verbs
 
 - Use the active voice when you know who or what does the action.
