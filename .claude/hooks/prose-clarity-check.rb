@@ -99,9 +99,11 @@ module ProseClarityCheck
     {}
   end
 
+  # The names for the reason. Git and a Linux file system allow a name that is not valid UTF-8, and the JSON of the
+  # reason cannot hold such a name. So the script replaces each byte that is not valid UTF-8.
   def named(files)
     rest = files.size - NAMED_FILES
-    names = files.first(NAMED_FILES).join(', ')
+    names = files.first(NAMED_FILES).map(&:scrub).join(', ')
     rest > 0 ? "#{names} and #{rest} more" : names
   end
 

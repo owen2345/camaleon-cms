@@ -203,6 +203,13 @@ RSpec.describe 'hooks/prose-clarity-check.rb' do
     expect(reason).not_to include('docs/n11.md')
   end
 
+  it 'keeps the turn open for a Markdown file whose name is not valid UTF-8' do
+    require hook_path
+    allow(ProseClarityCheck).to receive(:changed_files).and_return(["n\xE9.md"])
+    reason = JSON.parse(JSON.generate(ProseClarityCheck.decision({}, dir)))['reason']
+    expect(reason).to include("n#{[0xFFFD].pack('U')}.md")
+  end
+
   it 'lets the turn end when the input is no JSON object' do
     expect(hook(stdin: 'no json').out).to eq('')
     expect(hook(stdin: '[1]').status).to eq(0)
