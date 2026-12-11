@@ -47,7 +47,7 @@ RSpec.describe 'hooks/prose-clarity-check.rb' do
     result = hook
     expect(decision(result)).to include('decision' => 'block')
     expect(decision(result)['reason']).to include('docs/new.md', 'docs/ai/prose.md',
-                                                  'a developer who is new to the code')
+                                                  'a developer who reads the code for the first time')
     expect(result.status).to eq(0)
     expect(hook.out).to eq('')
   end

@@ -5,10 +5,11 @@
 # wants to end a turn, and gives it a JSON object on the standard input.
 #
 # The script lists the Markdown files that the branch changes. These are the files that changed since the branch
-# left the default branch of origin, and the files that git does not track. When that list or the content changed
-# since the last run of the session on that branch, the script prints a "block" decision. Claude Code then keeps
-# the turn open, and gives the reason to Claude. The script asks each session one time for each change: it keeps
-# the last state of each session and branch in the git folder.
+# left the default branch of origin, and the files that git does not track. When that list is empty, the script
+# lets the turn end. Otherwise, when the list or the content changed since the last run of the session on that
+# branch, the script prints a "block" decision. Claude Code then keeps the turn open, and gives the reason to
+# Claude. The script asks each session one time for each change: it keeps the last state of each session and
+# branch in the git folder.
 #
 # After an error the script prints nothing and exits with 0, so it never keeps a turn open by mistake. It uses
 # only the syntax of Ruby 2.6, the system Ruby of macOS, because a hook does not always get the Ruby of the project.
@@ -34,7 +35,8 @@ module ProseClarityCheck
     Markdown files of this branch changed: %<files>s.
     A pass of the Markdown gate is no clarity check.
     Before you end the turn, do the clarity check of docs/ai/prose.md ("The clarity check").
-    Read each sentence that you added or changed alone, as a developer who is new to the code.
+    Read each sentence that you added or changed alone.
+    Ask what the sentence tells a developer who reads the code for the first time.
     Use the plain name of each thing, or define your own term one time.
     Count again each number that the text states.
     If you changed none of these files in this turn, end the turn again.
