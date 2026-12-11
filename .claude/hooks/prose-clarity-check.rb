@@ -125,7 +125,7 @@ module ProseClarityCheck
   end
 
   # Runs the block while the script holds the lock of the state file. Without the lock, two sessions that stop
-  # at one time write the state from the same old copy, and the record of one session is lost.
+  # at one time write the state from the same old copy. Then the record of one session is lost.
   def locked(path)
     File.open("#{path}.lock", File::RDWR | File::CREAT, 0o644) do |lock|
       lock.flock(File::LOCK_EX)
@@ -156,8 +156,7 @@ module ProseClarityCheck
     entry.is_a?(Hash) && entry[TIME].is_a?(Integer) && now - entry[TIME] < REFRESH_AGE
   end
 
-  # Writes a new file and renames it to the state file, so a reader never reads a state file that holds only a
-  # part of the state.
+  # Writes a new file and renames it to the state file. So a reader never reads only a part of the state.
   def write_state(path, state)
     temp = "#{path}.#{Process.pid}"
     File.write(temp, JSON.generate(state))
