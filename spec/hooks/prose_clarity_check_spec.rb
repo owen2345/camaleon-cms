@@ -3,7 +3,7 @@
 # The Stop hook of Claude Code for the clarity check of docs/ai/prose.md. It keeps a turn open one time when the
 # branch has Markdown changes and the session has no earlier run on that branch. It asks again when the list or the
 # content of those files changed since the last run of the session on that branch. An empty list never keeps the
-# turn open.
+# turn open. It keeps one turn open a maximum of three times in a row.
 RSpec.describe 'hooks/prose-clarity-check.rb' do
   include ReviewLoopScripts
 
@@ -70,6 +70,24 @@ RSpec.describe 'hooks/prose-clarity-check.rb' do
     write_files(dir, 'docs/new.md' => "A clear text.\n")
     expect(decision(hook({ 'stop_hook_active' => true }))).to include('decision' => 'block')
     expect(hook({ 'stop_hook_active' => true }).out).to eq('')
+  end
+
+  it 'keeps one turn open a maximum of three times in a row, and asks for the change later' do
+    (1..4).each do |i|
+      write_files(dir, 'docs/new.md' => "Text #{i}.\n")
+      result = hook({ 'stop_hook_active' => i > 1 })
+      expect(result.out.empty?).to eq(i == 4)
+    end
+    expect(decision(hook({ 'stop_hook_active' => true }))).to include('decision' => 'block')
+  end
+
+  it 'counts the asks in a row again in a new turn' do
+    (1..3).each do |i|
+      write_files(dir, 'docs/new.md' => "Text #{i}.\n")
+      hook({ 'stop_hook_active' => i > 1 })
+    end
+    write_files(dir, 'docs/new.md' => "Text 4.\n")
+    expect(decision(hook)).to include('decision' => 'block')
   end
 
   it 'ignores the kept-open key of an earlier form, and the next write removes it' do

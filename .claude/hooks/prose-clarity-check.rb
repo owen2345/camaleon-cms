@@ -9,7 +9,7 @@
 # lets the turn end. Otherwise, when the list or the content changed since the last run of the session on that
 # branch, the script prints a "block" decision. Claude Code then keeps the turn open, and gives the reason to
 # Claude. The script asks each session one time for each change: it keeps the last state of each session and
-# branch in the git folder.
+# branch in the git folder. It keeps one turn open a maximum of three times in a row.
 #
 # After an error the script prints nothing and exits with 0, so it never keeps a turn open by mistake. It uses
 # only the syntax of Ruby 2.6, the system Ruby of macOS, because a hook does not always get the Ruby of the project.
@@ -25,6 +25,11 @@ module ProseClarityCheck
   # The key of the time of the last write of a session, in seconds, next to its branches. No branch name has a
   # colon, so a key with a colon is never a branch.
   TIME = ':time'
+  # The key of the number of asks in a row, since the last stop that the script let end.
+  ASKS = ':asks'
+  # The largest number of asks in a row. Another session or a tool can change the Markdown before each stop.
+  # Without a limit, the script then keeps the turn open again and again.
+  MAX_ASKS = 3
   # A run removes the state of each other session when the last write of that state is more than 14 days old.
   MAX_AGE = 14 * 24 * 60 * 60
   # A run with no change writes the state again when the last write is one day old. So the state of a session
@@ -142,14 +147,21 @@ module ProseClarityCheck
     # Each session has its own state. So the check stays with the session that changed the Markdown, also when
     # another session sees the change first.
     session = input['session_id'].to_s
+    old = state[session].is_a?(Hash) ? state[session] : {}
     # The script ignores each key with a colon, also a key of an earlier form, and the next write removes it.
-    own = state[session].is_a?(Hash) ? state[session].reject { |key, _| key.start_with?(':') } : {}
+    own = old.reject { |key, _| key.start_with?(':') }
     # The script asks also in a turn that a Stop hook kept open, its own hook too. A hook of a goal can keep the
     # same stop open, and then the turn can change the Markdown after the check.
-    ask = !mark.nil? && own[branch] != mark
-    entry = own.merge(branch => mark).compact
+    changed = !mark.nil? && own[branch] != mark
+    # stop_hook_active is true in a turn that a Stop hook kept open. The asks count in a row only while it is true.
+    asks = input['stop_hook_active'] && old[ASKS].is_a?(Integer) ? old[ASKS] : 0
+    ask = changed && asks < MAX_ASKS
+    # At the limit, the script lets the stop end and keeps the old mark. So a later stop asks for the change.
+    entry = changed && !ask ? own : own.merge(branch => mark).compact
+    entry = entry.merge(ASKS => asks + 1) if ask
     sessions = recent(state, now).merge(session => entry.empty? ? nil : entry.merge(TIME => now)).compact
-    unchanged = entry == own && sessions.keys == state.keys && (entry.empty? || fresh?(state[session], now))
+    unchanged = entry == old.reject { |key, _| key == TIME } && sessions.keys == state.keys &&
+                (entry.empty? || fresh?(state[session], now))
     write_state(path, sessions) unless unchanged
     ask
   end
