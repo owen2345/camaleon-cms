@@ -78,7 +78,7 @@ A hook is a script that Claude Code runs by itself at a fixed moment. One hook a
 - Do not use semicolons, contractions or idioms.
 - Keep the articles and the word "that".
 - Use one term for each thing. Use the term the same way everywhere.
-- Use plain words. ASD-STE100 has a dictionary of approved words, and this repository does not follow it. So "save" and "allow" are correct here, though that dictionary gives "keep" and "let".
+- Use plain words. ASD-STE100 has a dictionary of approved words, and this repository does not follow it. So "save" and "allow" are correct here, though that dictionary gives "keep" and "let" in their place.
 - A noun can have more than one word, for example "draft save action". Use a maximum of three words in such a noun. Write "the save action for a draft", not "the post draft save action".
 
 ## British English
