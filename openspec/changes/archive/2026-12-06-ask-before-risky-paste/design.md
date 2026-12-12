@@ -456,6 +456,10 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
 - A loop over the characters of the value puts those quotes, and reads each character one time.
   The first version was a regular expression. It needed seconds for a long value with many
   `url(` starts and no `)` (probe). A CSS string or a URL with no end stays as it is.
+- A comment of the value stays as it is. With quotes around a URL in a comment, the style parser
+  of TinyMCE removed the declaration after that comment (probe).
+- In a URL with no quotes, a backslash and the character after it stay as they are. The first
+  version put a second backslash before `\'`, and a browser then ignored the declaration (probe).
 - TinyMCE makes a `span` element of a `font` or `strike` element, with a style parser of its
   own. The setup wraps those node filters, and puts back each declaration that they removed. The
   declaration goes back at its place in the style: after a longhand such as `background-color`,

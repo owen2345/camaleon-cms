@@ -1006,6 +1006,19 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(content)).to eq(content)
   end
 
+  # A URL with no quotes can hold an apostrophe after a backslash, and a comment can hold the text
+  # of a URL. The editor put a second backslash before that apostrophe, and it put quotes into the
+  # comment. TinyMCE then removed the declaration after the comment.
+  it 'keeps an apostrophe after a backslash in a URL with no quotes, and a comment that holds a URL' do
+    open_editor_as
+    comment = '<p style="color: red; /* url(a;b) */ background: url(data:image/png;base64,AAAA);">b</p>'
+
+    expect(through_the_editor(%q(<p style="background: url(O\'Brien.png);">a</p>)))
+      .to eq(%q(<p style="background: url('O\'Brien.png');">a</p>))
+    expect(through_the_editor(comment))
+      .to eq(%q(<p style="color: red; /* url(a;b) */ background: url('data:image/png;base64,AAAA');">b</p>))
+  end
+
   # A regular expression needed seconds to read such a value. The editor now reads each character
   # of a style value one time.
   it 'reads a long style value with many URL starts and no end in a short time' do

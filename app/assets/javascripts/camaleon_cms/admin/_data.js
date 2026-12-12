@@ -566,7 +566,9 @@ function cama_get_tinymce_settings(settings){
                     // Puts each URL with no quotes in quotes. The loop reads each character one time:
                     // a regular expression needed seconds for a long value with many URL starts and
                     // no end. A CSS string ends at its quote, and a backslash takes the next
-                    // character. A CSS string or a URL with no end stays as it is.
+                    // character. A CSS string or a URL with no end stays as it is. A comment stays
+                    // as it is too: with quotes in a comment, TinyMCE removed the next declaration.
+                    // In a URL, a backslash and the character after it stay as they are.
                     var quoteUrls = function (css) {
                         var text = String(css), out = '', i = 0, from = 0, open = {}, noEnd = false, space = /\s/;
                         while (i < text.length) {
@@ -575,6 +577,10 @@ function cama_get_tinymce_settings(settings){
                                 for (j = i + 1; j < text.length && text.charAt(j) !== ch; j++) if (text.charAt(j) === '\\') j++;
                                 if (j < text.length) { i = j + 1; continue; }
                                 open[ch] = true;
+                            } else if (ch === '/' && text.charAt(i + 1) === '*') {
+                                j = text.indexOf('*/', i + 2);
+                                i = j < 0 ? text.length : j + 2;
+                                continue;
                             } else if ((ch === 'u' || ch === 'U') && !noEnd && text.charAt(i + 3) === '(' && text.substr(i, 3).toLowerCase() === 'url') {
                                 for (j = i + 4; j < text.length && space.test(text.charAt(j)); j++);
                                 var first = text.charAt(j);
@@ -585,7 +591,8 @@ function cama_get_tinymce_settings(settings){
                                     } else {
                                         var last = end;
                                         while (space.test(text.charAt(last - 1))) last--;
-                                        out += text.slice(from, i) + "url('" + text.slice(j, last).replace(/'/g, "\\'") + "')";
+                                        var url = text.slice(j, last).replace(/\\[\s\S]|'/g, function (part) { return part === "'" ? "\\'" : part; });
+                                        out += text.slice(from, i) + "url('" + url + "')";
                                         i = from = end + 1;
                                         continue;
                                     }

@@ -618,6 +618,17 @@ requirement does not apply to it.
   string that holds an escaped quote and the text `url(y)`
 - **THEN** the editor returns that string as written
 
+#### Scenario: An apostrophe after a backslash in a URL with no quotes
+
+- **WHEN** the editor of an administrator gets a `style` attribute with `url(O\'Brien.png)`
+- **THEN** the editor returns `url('O\'Brien.png')`
+
+#### Scenario: A comment that holds the text of a URL
+
+- **WHEN** the editor of an administrator gets a `style` attribute with the comment
+  `/* url(a;b) */` between two declarations
+- **THEN** the editor returns the comment and the two declarations
+
 #### Scenario: A font element
 
 - **WHEN** the editor of an administrator gets a `font` element whose `style` attribute holds an
