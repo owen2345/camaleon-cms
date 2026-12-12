@@ -798,7 +798,27 @@ The line feeds of the serializer:
   removes the two `wbr` elements beside it.
 - A result as a tree has no line feed of the serializer, and gets no such `wbr` element.
 - The parser of TinyMCE removes the white space directly before a block, also in a `pre`
-  element, and has no setting for it. That rule stays.
+  element, and has no setting for it. A blank line before a block then went from the page
+  (probe). The maintainer decided on 2026-12-12 that this white space stays in a `pre` or
+  `code` element.
+- So the function that puts the names in also adds a comment with the mark of the editor. The
+  comment goes between that white space and the start tag of the block. The parser then finds
+  no white space directly before the block. The copy for the serializer gets the same comment.
+  The editor removes each such comment from the tree and from the markup of each result.
+- A comment is valid in each element, and TinyMCE puts no paragraph around a comment at the
+  top level. So a comment in a wrong place changes no structure.
+- The function counts the `pre` and `code` tags in the text, and TinyMCE can read broken
+  markup in another way. So the tree of TinyMCE decides where a comment is correct. The editor
+  removes a comment with no `pre` or `code` element around it, and the white space before that
+  comment. Outside a `pre` or `code` element, the rule of TinyMCE stays.
+- The paste listener of Camaleon puts the same comments into the markup that the paste plugin
+  parses. The paste filter gets no such comment, because the filter shows each comment as an
+  item.
+- Two rules of TinyMCE for a `pre` element stay, for each role (probe). A line feed at the start
+  of a `pre` element goes at a save: a browser ignores the first one, and TinyMCE writes none
+  back. After an inner `code`, `pre` or `script` element, TinyMCE reads the text of the outer
+  `pre` element as text outside a `pre` element. TinyMCE then makes one space of each group of
+  white space in that text.
 - Alternative: the rules of TinyMCE for a `pre` and a `code` element. The editor then moved the
   block out of the element.
 - Alternative: no indent for the editor of a trusted role. The editor then wrote all its content

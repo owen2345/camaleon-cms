@@ -1918,10 +1918,15 @@ What you must know:
   the `id` and `name` attributes of such an element.
 - At each save, TinyMCE writes a line feed before and after a block. It reads each line feed
   in a `pre` or `code` element as content. So each save added line feeds to a `pre` or `code`
-  element that holds a block. The editor of a trusted role now adds no line feed there. TinyMCE
-  still removes the white space directly before a block in a `pre` or `code` element. A
+  element that holds a block. The editor of a trusted role now adds no line feed there. A
   `PostProcess` listener, and a filter of `editor.serializer`, find a `wbr` element with a
   `data-cama-indent` attribute beside a block in a `pre` or `code` element.
+- TinyMCE removes the white space directly before a block, also in a `pre` or `code` element,
+  where a browser shows it. The editor of a trusted role now keeps the white space before a
+  block in a `pre` or `code` element. This applies to content, to an insert and to a paste. For
+  this, the editor puts a comment that starts with `cama-space-` between the white space and
+  the block. A later paste listener, and a filter of `editor.parser` or `editor.serializer`,
+  read that comment. The stored content does not hold that comment.
 - The media plugin shows a media element as a placeholder, and a browser moves that placeholder
   out of an `svg` or `math` element. The editor of a trusted role now keeps a `video`, `audio`,
   `iframe` or `object` element in such an element in its place, with no placeholder. A browser

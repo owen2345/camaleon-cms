@@ -897,7 +897,10 @@ function cama_get_tinymce_settings(settings){
                     var ofTinymce = function (node) {
                         return node.type === 1 && ('data-mce-type' in node.attributes.map || 'data-mce-bogus' in node.attributes.map);
                     };
-                    var blank = function (node) { return node.type === 3 && !/\S/.test(node.value); };
+                    // A comment with a mark of the editor (spaceMark, below) is no content either.
+                    var blank = function (node) {
+                        return (node.type === 3 && !/\S/.test(node.value)) || (node.type === 8 && node.value === spaceMark);
+                    };
                     var onlyTheInsert = function (node) {
                         for (var child = node.firstChild; child; child = child.next) {
                             if (blank(child) || ofTinymce(child) || child.name === 'br') continue;
@@ -990,6 +993,43 @@ function cama_get_tinymce_settings(settings){
                     //   puts the name of the author back.
                     // - The editor puts back only a name with its own mark. The mark is a new random
                     //   value for each editor, so markup from another role or page does not hold it.
+                    // The parser of TinyMCE removes the white space directly before a block. A pre
+                    // and a code element show each space and each line feed, and the second set
+                    // of rules keeps a block there. So that white space stays in such an element.
+                    // - carryNames puts a comment with the mark of the editor between that white
+                    //   space and the start tag of the block, when the caller asks for it. The
+                    //   parser then finds no white space directly before the block. The copy
+                    //   for the serializer gets the same comment.
+                    // - A comment is valid in each element, and TinyMCE puts no paragraph around
+                    //   it. The editor removes each such comment from the tree and from the
+                    //   markup that the serializer returns.
+                    // - carryNames counts the pre and code tags in the text, and TinyMCE can read
+                    //   broken markup in another way. So the tree decides: a comment with no
+                    //   pre or code element around it goes with the white space before it, as
+                    //   TinyMCE removes that white space.
+                    // - The paste filter gets no such comment: it shows a comment as an item.
+                    var spaceMark = 'cama-space-' + paragraph_mark, spaceComment = '<!--' + spaceMark + '-->';
+                    // True for an element before which the parser of TinyMCE removes white space.
+                    var tinymceBlock = function (name) {
+                        return Object.prototype.hasOwnProperty.call(editor.schema.getBlockElements(), name) ||
+                            /^(script|style|head|html|body|title|meta|param)$/.test(name);
+                    };
+                    var dropMarks = function (root) {
+                        var marks = [], node, m;
+                        for (node = root; node; node = node.walk()) if (node.type === 8 && node.value === spaceMark) marks.push(node);
+                        for (m = 0; m < marks.length; m++) {
+                            var inside = false;
+                            for (node = marks[m].parent; node && !inside; node = node.parent) inside = node.name === 'pre' || node.name === 'code';
+                            for (var text = marks[m].prev; !inside && text && text.type === 3;) {
+                                var kept = text.value.replace(/[ \t\r\n]+$/, '');
+                                if (kept.length > 0) { text.value = kept; break; }
+                                var before = text.prev;
+                                text.remove();
+                                text = before;
+                            }
+                            marks[m].remove();
+                        }
+                    };
                     var ownStart = nameStart + paragraph_mark + '-';
                     var ownName = new RegExp(nameStart + paragraph_mark + '((?:-[0-9a-f]+)+)', 'g');
                     var ownWholeName = new RegExp('^' + nameStart + paragraph_mark + '((?:-[0-9a-f]+)+)$');
@@ -1043,15 +1083,18 @@ function cama_get_tinymce_settings(settings){
                         if (text.indexOf(paragraph_mark) < 0) return text;
                         return unmasked(text.replace(ownName, function (all, codes) { return writtenName(codes) || anchorNames[all] || all; }));
                     };
-                    carryNames = function (markup, special) {
+                    carryNames = function (markup, special, spaces) {
                         var text = String(markup), out = '', from = 0, match, end, ended = null, e;
+                        // The number of open pre and code elements, for the comments before a block.
+                        var depth = 0;
                         // The place of the next "data-mce-type" text. The search goes through
                         // the markup one time.
                         var typeAt = text.indexOf(typeText);
                         // The tokens of TinyMCE that can hold a "<" in their text: a comment, a CDATA
                         // section, a doctype and a processing instruction. Then a start tag. Each
-                        // other "<" is text, or the start of an end tag.
-                        var tagStart = /<(?:(!--)|(!\[CDATA\[)|(!DOCTYPE)|(\?[^\s\/<>])|([A-Za-z][^\t\n\f\r \/>]*))/g;
+                        // other "<" is text, or the start of an end tag. The end tag of a pre or
+                        // code element counts for the number of those open elements.
+                        var tagStart = /<(?:(!--)|(!\[CDATA\[)|(!DOCTYPE)|(\?[^\s\/<>])|([A-Za-z][^\t\n\f\r \/>]*)|(\/(?:[Pp][Rr][Ee]|[Cc][Oo][Dd][Ee])(?=[\t\n\f\r \/>])))/g;
                         var tokenEnds = [null, /--!?>/g, /\]\]>/g, />/g, /[?\/]>/g];
                         var space = /[\t\n\f\r ]/, nameEnd = /[\t\n\f\r \/>=]/;
                         // The second alternative of sameTag takes one character. So a start tag
@@ -1071,6 +1114,7 @@ function cama_get_tinymce_settings(settings){
                                 tagStart.lastIndex = tokenEnds[kind].exec(ended) ? Math.min(tokenEnds[kind].lastIndex, text.length) : at;
                                 continue;
                             }
+                            if (match[6]) { if (depth > 0) depth--; continue; }
                             if (!match[5]) continue;
                             var names = [], values = [], bare = [], holdsEnd = false, ofTinymce = false;
                             // A browser reads a "/" directly after the name of the element as white
@@ -1188,6 +1232,14 @@ function cama_get_tinymce_settings(settings){
                                 var inName = false;
                                 for (n = 0; agrees && n < names.length; n++) if (typeAt >= names[n][0] && typeAt < names[n][1]) inName = true;
                                 if (!ofTinymce && !inName && at < text.length) edits.push([typeAt, typeAt + typeText.length, typeMask]);
+                            }
+                            // The comment before a block in a pre or code element (spaceMark).
+                            var element = match[5].toLowerCase();
+                            if (spaces && at < text.length) {
+                                if (depth > 0 && match.index > 0 && /[ \t\r\n]/.test(text.charAt(match.index - 1)) && tinymceBlock(element)) {
+                                    edits.push([match.index, match.index, spaceComment]);
+                                }
+                                if (element === 'pre' || element === 'code') depth++;
                             }
                             edits.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
                             for (e = 0; e < edits.length; e++) {
@@ -1310,7 +1362,7 @@ function cama_get_tinymce_settings(settings){
                     editor.parser.parse = function (markup, args) {
                         var parser = this, given = [].slice.call(arguments), strictNames = null;
                         var parse = function () { return parseAsTinymce.apply(parser, given); };
-                        given[0] = carryNames(restoreAnchors(markup));
+                        given[0] = carryNames(restoreAnchors(markup), null, true);
                         // The names come from the parse that TinyMCE makes for the insert, which
                         // has a context. A listener of the insert can call the parser before it,
                         // and before TinyMCE removes the selected content.
@@ -1328,6 +1380,7 @@ function cama_get_tinymce_settings(settings){
                             strictNames = {};
                         }
                         var root = strictNames ? withRules(strictNames, parse) : parse();
+                        if (given[0].indexOf(spaceMark) >= 0) dropMarks(root);
                         if (given[0].indexOf(nameStart) >= 0 || given[0].indexOf(typeMask) >= 0) restoreTree(root);
                         if (insert && insert.inParagraph && args && args.context && !args.invalid && holdsBlock(root)) args.invalid = true;
                         return root;
@@ -1438,10 +1491,32 @@ function cama_get_tinymce_settings(settings){
                         for (var e = 0; e < inside.length; e++) add(inside[e]);
                         return found;
                     };
+                    // The same for the previous sibling and the parent of a node.
+                    var readPrevious = Object.getOwnPropertyDescriptor(Node.prototype, 'previousSibling');
+                    var readParent = Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode');
+                    var previousOf = function (node) {
+                        return readPrevious && readPrevious.get ? readPrevious.get.call(node) : node.previousSibling;
+                    };
+                    var parentOf = function (node) {
+                        return readParent && readParent.get ? readParent.get.call(node) : node.parentNode;
+                    };
+                    // True for a block in a pre or code element that has white space directly
+                    // before it (spaceMark). The search for the pre or code element ends at root.
+                    var afterSpace = function (element, root) {
+                        var before = previousOf(element);
+                        if (!before || before.nodeType !== 3 || !/[ \t\r\n]$/.test(before.nodeValue)) return false;
+                        if (!tinymceBlock(String(element.nodeName).toLowerCase())) return false;
+                        for (var up = parentOf(element); up && up.nodeType === 1; up = up === root ? null : parentOf(up)) {
+                            if (up.nodeName === 'PRE' || up.nodeName === 'CODE') return true;
+                        }
+                        return false;
+                    };
                     var forTheSerializer = function (node) {
                         if (!node || node.nodeType !== 1) return node;
                         var all = elementsOf(node), changed = [], i, a;
-                        for (i = 0; i < all.length; i++) if (lastBreak(all[i]) || otherNames(all[i]) || emptyUrls(all[i]).length) changed.push(i);
+                        for (i = 0; i < all.length; i++) {
+                            if (lastBreak(all[i]) || otherNames(all[i]) || emptyUrls(all[i]).length || (i > 0 && afterSpace(all[i], node))) changed.push(i);
+                        }
                         if (!changed.length) return node;
                         // The page gives the document for the copy, as for TinyMCE. An img element
                         // with the name "implementation" in the content stands for that property
@@ -1471,6 +1546,9 @@ function cama_get_tinymce_settings(settings){
                                 Element.prototype.setAttribute.call(copied, urls[a], emptyUrl);
                                 Element.prototype.setAttribute.call(copied, 'data-mce-' + urls[a], emptyUrl);
                             }
+                            if (changed[i] > 0 && afterSpace(written, node)) {
+                                Node.prototype.insertBefore.call(parentOf(copied), inert.createComment(spaceMark), copied);
+                            }
                             if (changed[i] === 0 || !lastBreak(written)) continue;
                             // The mark goes after the br elements that follow directly. As for
                             // TinyMCE, a selection mark between two br elements does not count.
@@ -1484,7 +1562,10 @@ function cama_get_tinymce_settings(settings){
                         return copy;
                     };
                     var asWritten = function (result) {
-                        if (typeof result === 'string') return restoreNames(result.replace(breakMark, '').replace(indentMarks, ''));
+                        if (typeof result === 'string') {
+                            return restoreNames(result.replace(breakMark, '').replace(indentMarks, '').split(spaceComment).join(''));
+                        }
+                        dropMarks(result);
                         var marks = [];
                         for (var node = result; node; node = node.walk()) {
                             if (node.name === 'wbr' && node.attr('data-cama-br') === paragraph_mark) marks.push(node);
@@ -1908,12 +1989,12 @@ function cama_get_tinymce_settings(settings){
                 };
 
                 editor.on('PastePreProcess', function (e) {
-                    if (chosen !== null) { e.content = chosen; beforePasteParse(); return; }
+                    if (chosen !== null) { e.content = carryNames(chosen, null, true); beforePasteParse(); return; }
                     // TinyMCE calls each later paste listener, also for a paste that the editor
                     // does not insert. So each paste is filtered first.
                     var asItCame = e.content, without = filterPaste(asItCame);
                     // The paste plugin parses the paste after this listener (carryNames).
-                    e.content = without.content !== null ? without.content : carryNames(asItCame);
+                    e.content = carryNames(without.content !== null ? without.content : asItCame, null, true);
                     // A second insert moves the content under the place of the first paste.
                     if (asking) { e.preventDefault(); return; }
                     // No question about a paste that an earlier listener cancelled, such as the

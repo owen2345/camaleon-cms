@@ -463,7 +463,8 @@ rules too.
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. The serializer of TinyMCE writes a line feed before and after a
 block. It reads each line feed in a `pre` or `code` element as content. The editor of a trusted
-role SHALL add no line feed in a `pre` or `code` element.
+role SHALL add no line feed in a `pre` or `code` element. That editor SHALL keep the white space
+directly before a block in a `pre` or `code` element.
 
 #### Scenario: A pre or code element that holds a block
 
@@ -472,6 +473,30 @@ role SHALL add no line feed in a `pre` or `code` element.
 - **THEN** each time the editor returns the same markup, with no line feed in the `pre` element
 - **AND** a `code` element that holds two `div` elements gives the same result
 - **AND** a line feed that the author wrote after a `div` element in the `pre` element stays
+
+#### Scenario: White space before a block in a pre element
+
+- **GIVEN** the parser of TinyMCE removes the white space directly before a block
+- **WHEN** the editor of an administrator gets a `pre` element that holds a text, an empty line
+  and then a `div` element
+- **THEN** the editor returns the same markup, also after a second save
+- **AND** a line feed between two `div` elements in a `pre` element stays
+- **AND** a paste of such a `pre` element keeps that white space too
+
+#### Scenario: A pre element with no end tag
+
+- **WHEN** the editor of an administrator gets a `pre` element that has no end tag, and that
+  holds a line feed before a `div` element
+- **THEN** the editor returns the `pre` element with that line feed and with an end tag
+- **AND** the result holds no comment of the editor
+
+#### Scenario: A pre start tag that ends with a slash
+
+- **GIVEN** TinyMCE reads `<pre/>` as a `pre` element with no content
+- **WHEN** the editor of an administrator gets `<pre/>`, a text, a line feed and a `div` element
+- **THEN** the editor returns the text without that line feed, as TinyMCE removes a line feed
+  before a block outside a `pre` element
+- **AND** the result holds no comment of the editor
 
 #### Scenario: A block outside a pre or code element
 
@@ -966,12 +991,6 @@ that remove no element, no attribute and no script URL.
 - **WHEN** the editor of an administrator gets `<p><i class="fa fa-check" /> Done</p>`
 - **THEN** the editor returns `<p><i class="fa fa-check"></i> Done</p>`, as TinyMCE reads it for
   each role
-
-#### Scenario: White space before a block in a pre element
-
-- **GIVEN** a `pre` element that holds a text, a line feed and then a `div` element
-- **WHEN** the editor of an administrator gets it
-- **THEN** the editor returns the `pre` element without that line feed, as TinyMCE reads it
 
 #### Scenario: The Enter key before an svg element
 

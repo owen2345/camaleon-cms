@@ -583,10 +583,66 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     # The editor writes no p element around an inline element that holds only a block.
     expect(through_the_editor('<pre><p><a href="/x"><div>k</div></a></p></pre>'))
       .to eq('<pre><a href="/x"><div>k</div></a></pre>')
-    # TinyMCE removes the white space directly before a block, also in a pre element.
-    expect(through_the_editor("<pre>x\n<div>a</div></pre>")).to eq('<pre>x<div>a</div></pre>')
     # A block outside such an element gets its line feeds, as before.
     expect(through_the_editor('<div><div>a</div></div><pre>x</pre>')).to eq("<div>\n<div>a</div>\n</div>\n<pre>x</pre>")
+  end
+
+  # The parser of TinyMCE removes the white space directly before a block. A pre and a code element
+  # show each space and each line feed.
+  it 'keeps the white space before a block in a pre or code element, also after a second save' do
+    open_editor_as
+
+    ["<pre>a\n\n<div>b</div></pre>", "<pre><div>a</div>\n<div>b</div></pre>", '<pre>  <div>a</div></pre>',
+     "<pre><code><div class=\"line\">a</div>\n<div class=\"line\">b</div></code></pre>",
+     "<pre><ul>\n<li>a</li>\n<li>b</li>\n</ul></pre>"].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored).to eq(content)
+      expect(through_the_editor(stored)).to eq(content)
+    end
+    # The helper removes each line feed from its result, so this text has spaces.
+    expect(insert_at_caret('<p>written</p>', '<pre>a  <div>b</div></pre>'))
+      .to eq('<p>written</p><pre>a  <div>b</div></pre>')
+  end
+
+  it 'keeps that white space in a paste' do
+    open_editor_as
+
+    pasted = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>one</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.execCommand('mceInsertClipboardContent', false, { content: '<pre>a\\n\\n<div>b</div>\\n<div>c</div></pre>' });
+        return editor.getContent();
+      })()
+    JS
+
+    expect(pasted).to include("<pre>a\n\n<div>b</div>\n<div>c</div></pre>")
+    expect(pasted).not_to include('cama-space')
+  end
+
+  # The editor counts the pre and code tags in the text, and TinyMCE can read broken markup in
+  # another way. The tree of TinyMCE then decides where the white space stays.
+  it 'leaves no mark of its own in broken markup, and removes the white space outside a pre element' do
+    open_editor_as
+
+    { "<pre>a\n<div>b</div><p>after</p>\n<p>more</p>" => "<pre>a\n<div>b</div><p>after</p>\n<p>more</p></pre>",
+      "<pre/>t\n<div>b</div>" => "<pre>&nbsp;</pre>\n<p>t</p>\n<div>b</div>",
+      "</pre><div>a</div>\n<div>b</div>" => "<div>a</div>\n<div>b</div>",
+      "<pre title=\"x\n<div>\">a\n<div>b</div></pre>" =>
+        "<pre title=\"x\n&lt;div&gt;\">a\n<div>b</div></pre>" }.each do |written, stored|
+      expect(through_the_editor(written)).to eq(stored)
+    end
+  end
+
+  it 'still removes the white space before a block in a pre element for a role without that permission' do
+    open_editor_as_writer
+
+    expect(through_the_editor("<pre>a\n\n<span>b</span>\n<div>c</div></pre>"))
+      .to eq("<pre>a\n\n<span>b</span></pre>\n<div>c</div>")
   end
 
   # TinyMCE moves the content out of an a element that has an id or a name attribute and no href
