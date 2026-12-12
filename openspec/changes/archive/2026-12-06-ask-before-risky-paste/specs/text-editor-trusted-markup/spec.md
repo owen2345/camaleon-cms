@@ -116,6 +116,28 @@ an exception.
 - **AND** the editor returns each attribute whole also when another character directly follows a
   quoted value that holds a `>`
 
+#### Scenario: A start tag with a ">" in a quoted value and a quote outside a quoted value
+
+- **GIVEN** the start tag `<div a"b title="x>y" >`, in which the name `a"b` holds a quote
+- **WHEN** the editor of an administrator gets an element with that start tag
+- **THEN** the editor returns the attribute `a"b`, and the `title` attribute with its whole value
+- **AND** the same applies to a quote in a value with no quotes, such as `x=a"b`
+
+#### Scenario: A start tag with a quote in a name and no ">" in a value
+
+- **WHEN** the editor of an administrator gets `<i "q" @b>x</i>`, which TinyMCE read as text
+- **THEN** the editor returns an `i` element with the attributes `"q"` and `@b`, as a browser
+  reads it
+- **AND** the editor returns 5,000 such elements in a few seconds
+
+#### Scenario: A start tag with a quote in a value with no quotes
+
+- **GIVEN** the content `<div x=a"b>t</div><p>u "v" w</p>`, in which TinyMCE reads a quoted value
+  from the first quote to the second
+- **WHEN** the editor of an administrator gets that content
+- **THEN** the editor returns the `div` element with the attribute `x="a&quot;b"`, and the `p`
+  element after it
+
 #### Scenario: A character after the value that is white space only for TinyMCE
 
 - **GIVEN** a start tag in which U+00A0 follows a quoted value that holds a `>`
@@ -227,7 +249,7 @@ browser reads, such as `@click`. This SHALL apply to content, to an insert and t
 #### Scenario: Markup with many start tags that TinyMCE reads as text
 
 - **WHEN** the editor of an administrator gets markup with 40,000 start tags of the form
-  `<a "q" @b>`
+  `<a"q" @b>`
 - **THEN** the editor returns each of them as text, in a few seconds
 
 ### Requirement: The text editor of a trusted role makes an attribute name only of its own codes

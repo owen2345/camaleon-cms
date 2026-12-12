@@ -1182,6 +1182,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
     expect(paste('<div @click="go()" :class="{ open: n > 0 }" >pasted</div>')).to include(kept)
     expect(paste('<div @click="go()" onclick="h()" :class="{ open: n > 0 }" >pasted</div>')).to include(kept)
+    expect(paste('<div a"b title="x>y" >pasted</div>')).to include('<div a"b="" title="x&gt;y">pasted</div>')
   end
 
   # The editor removes the later attributes of a paste before the paste plugin reads it. For the

@@ -281,14 +281,14 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(content.delete("\n")).to eq("<p>one</p><p>&lt;div @a#{' b' * 17}</p>")
   end
 
+  # The pattern of TinyMCE does not match a start tag with a quote in the name of its element.
   it 'does not change a start tag that TinyMCE reads as text' do
     open_editor_as
 
-    expect(through_the_editor('<p>x</p><a c c @X=1"<br>y" text').delete("\n"))
-      .to eq('<p>x</p><p>&lt;a c c @X=1"&lt;br&gt;y" text</p>')
+    expect(through_the_editor('<p>x</p><a"b c @X=1>y').delete("\n")).to eq('<p>x</p><p>&lt;a"b c @X=1&gt;y</p>')
   end
 
-  # The pattern of TinyMCE does not match a start tag such as <a "q" @b>. For each such tag, the
+  # The pattern of TinyMCE does not match a start tag such as <a"q" @b>. For each such tag, the
   # editor of a trusted role then searched the rest of the markup for a match.
   it 'reads markup with many start tags that TinyMCE reads as text in a short time' do
     open_editor_as
@@ -296,7 +296,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     time, tags = page.evaluate_script(<<~JS)
       (function () {
         var editor = tinymce.get('post_content'), start = performance.now();
-        editor.setContent('<p>one</p>' + new Array(40001).join('<a "q" @b>'));
+        editor.setContent('<p>one</p>' + new Array(40001).join('<a"q" @b>'));
         return [performance.now() - start, editor.getContent().split('@b').length - 1];
       })()
     JS
@@ -386,6 +386,50 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
       expect(through_the_editor(%(<div title="a>b" class="k">t</div>)))
         .to eq(%(<div title="a&gt;b"  class="k">t</div>))
+    end
+
+    # A quote in a name, or in a value with no quotes, can start a value for TinyMCE. TinyMCE then
+    # read the tag with another end.
+    it 'keeps its attributes with a quote outside a quoted value' do
+      open_editor_as
+
+      { '<div a"b title="x>y" >t</div>' => '<div a"b="" title="x&gt;y">t</div>',
+        '<div x=a"b @click="n > 0" >t</div>' => '<div x="a&quot;b" @click="n &gt; 0">t</div>',
+        '<div title="a>b"x"y >t</div>' => '<div title="a&gt;b" x"y="">t</div>',
+        '<div "x" title="a>b" >t</div>' => '<div "x"="" title="a&gt;b">t</div>' }.each do |written, stored|
+        expect(through_the_editor(written)).to eq(stored)
+        expect(through_the_editor(stored)).to eq(stored)
+      end
+      expect(through_the_editor('<div a"b title="x>y" >t</div><p title="z">u "v" w</p>').delete("\n"))
+        .to eq('<div a"b="" title="x&gt;y">t</div><p title="z">u "v" w</p>')
+    end
+
+    # TinyMCE read a quoted value from a quote in a value with no quotes to the next quote, also
+    # after the end of the tag.
+    it 'reads a tag with a quote in a value with no quotes to its end' do
+      open_editor_as
+
+      expect(through_the_editor('<div x=a"b>t</div><p>u "v" w > z</p>').delete("\n"))
+        .to eq('<div x="a&quot;b">t</div><p>u "v" w &gt; z</p>')
+      expect(through_the_editor('<p>x</p><a c c @X=1"<br>y" text').delete("\n"))
+        .to eq('<p>x</p><p><a c="" @x="1&quot;&lt;br">y" text</a></p>')
+    end
+
+    # TinyMCE read a start tag whose first attribute name starts with a quote as text.
+    it 'reads many tags with a quote in a name as a browser reads them, in a short time' do
+      open_editor_as
+
+      expect(through_the_editor('<i "q" @b>x</i>')).to eq('<p><i "q"="" @b="">x</i></p>')
+      time, tags = page.evaluate_script(<<~JS)
+        (function () {
+          var editor = tinymce.get('post_content'), start = performance.now();
+          editor.setContent('<p>one</p>' + new Array(5001).join('<i "q" @b>x</i>'));
+          return [performance.now() - start, editor.getContent().split('<i "q"="" @b="">x</i>').length - 1];
+        })()
+      JS
+
+      expect(time).to be < 10_000
+      expect(tags).to eq(5000)
     end
 
     it 'is still cut for a role without post_content_unfiltered_html' do

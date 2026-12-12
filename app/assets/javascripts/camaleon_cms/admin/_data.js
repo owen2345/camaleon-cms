@@ -1072,7 +1072,7 @@ function cama_get_tinymce_settings(settings){
                                 continue;
                             }
                             if (!match[5]) continue;
-                            var names = [], values = [], holdsEnd = false, ofTinymce = false;
+                            var names = [], values = [], bare = [], holdsEnd = false, ofTinymce = false;
                             for (;;) {
                                 while (at < text.length && (space.test(text.charAt(at)) || text.charAt(at) === '/')) at++;
                                 if (at >= text.length || text.charAt(at) === '>') break;
@@ -1094,14 +1094,18 @@ function cama_get_tinymce_settings(settings){
                                     }
                                     at = end < 0 ? text.length : end + 1;
                                 } else {
+                                    var valueStart = at;
                                     while (at < text.length && !space.test(text.charAt(at)) && text.charAt(at) !== '>') at++;
+                                    bare.push([valueStart, at]);
                                 }
                             }
                             // TinyMCE uses its pattern on the markup with a ">" after it, and reads
                             // a start tag with no end as text. On the markup alone, the pattern
                             // needed hours for a start tag with no end and many words.
-                            var agrees = false, edits = [];
-                            if ((names.length || holdsEnd) && at < text.length) {
+                            // A quote in a value with no quotes can also give TinyMCE another end.
+                            var agrees = false, edits = [], stray = false;
+                            for (var b = 0; b < bare.length && !stray; b++) stray = /["']/.test(text.slice(bare[b][0], bare[b][1]));
+                            if ((names.length || holdsEnd || stray) && at < text.length) {
                                 sameTag.lastIndex = match.index;
                                 var same = sameTag.exec(ended === null ? (ended = text + '>') : ended);
                                 agrees = !!same && same[1] !== undefined && sameTag.lastIndex === at + 1;
@@ -1128,13 +1132,46 @@ function cama_get_tinymce_settings(settings){
                                     outside += text.slice(read, at);
                                     tag += text.slice(read, at + 1);
                                     // A quote outside a value can start a value for TinyMCE that ends
-                                    // after the tag. Such a tag stays as it is.
+                                    // after the tag. Such a tag gets the references below.
                                     var repairs = edits.length;
                                     sameTag.lastIndex = 0;
                                     same = !/["']/.test(outside) && edits.length && sameTag.exec(tag);
                                     agrees = !!same && same[1] !== undefined && same[0].length === tag.length;
                                     // A tag that needs no change keeps the answer of the first test.
                                     if (!agrees) { edits = []; if (!repairs) agrees = agreed; }
+                                }
+                                // A quote outside a quoted value can start a value for TinyMCE, which
+                                // then reads the tag with another end: a quote in a name, or in a
+                                // value with no quotes. For such a tag, each ">" of a quoted value
+                                // and each quote of a value with no quotes becomes a character
+                                // reference, and each name gets its new name. The tag then holds a
+                                // ">" only at its end and a quote only around a value, and TinyMCE
+                                // reads it to that end. A browser reads the same attributes.
+                                if (!agrees) {
+                                    var escapes = [], c, k;
+                                    for (k = 0; k < values.length; k++) {
+                                        for (c = text.indexOf('>', values[k][0]); c >= 0 && c < values[k][1]; c = text.indexOf('>', c + 1)) escapes.push([c, c + 1, '&gt;']);
+                                    }
+                                    for (k = 0; k < bare.length; k++) {
+                                        for (c = bare[k][0]; c < bare[k][1]; c++) {
+                                            if (text.charAt(c) === '"') escapes.push([c, c + 1, '&quot;']);
+                                            else if (text.charAt(c) === "'") escapes.push([c, c + 1, '&#39;']);
+                                        }
+                                    }
+                                    var changes = escapes.slice(), written = '', readAt = match.index;
+                                    for (k = 0; k < names.length; k++) changes.push([names[k][0], names[k][1], carried(lowerCase(text.slice(names[k][0], names[k][1])))]);
+                                    changes.sort(function (a, b) { return a[0] - b[0]; });
+                                    for (k = 0; k < changes.length; k++) {
+                                        written += text.slice(readAt, changes[k][0]) + changes[k][2];
+                                        readAt = changes[k][1];
+                                    }
+                                    written += text.slice(readAt, at + 1);
+                                    sameTag.lastIndex = 0;
+                                    same = changes.length && sameTag.exec(written);
+                                    if (same && same[1] !== undefined && same[0].length === written.length) {
+                                        agrees = true;
+                                        edits = escapes;
+                                    }
                                 }
                             }
                             for (var n = 0; agrees && n < names.length; n++) {

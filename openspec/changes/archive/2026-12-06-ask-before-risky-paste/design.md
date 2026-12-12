@@ -451,7 +451,7 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   a value. So the wrapper also puts the names back into each text and each value of the tree.
 - The function tests the pattern only at the index of each start tag. A pattern with the `g`
   flag searches the rest of the markup after a failed match. With 20,000 start tags of the form
-  `<a "q" @b>`, the editor then needed many seconds (probe). So the pattern has a second
+  `<a"q" @b>`, the editor then needed many seconds (probe). So the pattern has a second
   alternative, which takes one character at that index.
 - That pattern can end a quoted value at its first `>`. It does so when only one white-space
   character stands between the value and the end of the tag. It also does so when another
@@ -464,11 +464,22 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
 - A character such as U+00A0 is white space for that pattern, and the start of an attribute name
   for a browser. So the function also puts a space after a quoted value before such a name. Else
   the new name followed the value directly, and TinyMCE cut the tag (probe).
+- A quote outside a quoted value can start a value for TinyMCE: a quote in a name, or in a value
+  with no quotes. TinyMCE then read the tag with another end, for example
+  `<div a"b title="x>y" >` (probe). The maintainer decided on 2026-12-12 that the editor of a
+  trusted role reads such a tag to its end too.
+- For such a tag, the function writes each `>` of a quoted value as a character reference. It
+  does the same for each quote of a value with no quotes. Each name gets its new name. The tag
+  then holds a `>` only at its end, and a quote only around a value. So TinyMCE reads the tag
+  to that end.
+- The function reads the same attributes as a browser in the changed tag. It tests that tag
+  alone against the pattern, so the cost is one pass over the tag.
 - The function reads a comment, a CDATA section, a doctype and a processing instruction as
   TinyMCE reads them. So it changes no start tag in the text of such a token (probe). Because
   of the added `>`, a token that lacks only its last `>` is a token too.
-- Alternative: `&gt;` for each `>` of a quoted value. It changes each tag with such a value, and
-  not only the tags that TinyMCE cuts.
+- Alternative: `&gt;` for each `>` of each quoted value. It changes each tag with such a value,
+  and not only the tags that TinyMCE cuts. So only a tag with a quote outside a quoted value
+  gets those references.
 - Alternative: a stated limit of the requirement. The maintainer refused it on 2026-12-08.
 - At each of those places, the editor writes the markup from a tree. A name of the author is
   thus one whole attribute name in the markup that a browser gets. Such a name is no `on*` name,
@@ -824,8 +835,6 @@ was.
   probe). Before, the parser of TinyMCE ignored the character.
 - A `br` element with an attribute goes when it is the only content of a part of a `p` element
   that TinyMCE splits (D9). TinyMCE tests that case by the name of the element (probe).
-- A start tag with a `>` in a quoted value and a quote outside a value stays as TinyMCE reads it
-  (D9). An example is `<div a"b title="x>y" >`. TinyMCE cuts the value there (probe).
 - A paste listener of a plugin that reads attribute names reads the `data-cama-name-` names in
   the editor of a trusted role (D9). No surveyed plugin reads attribute names there.
 - An insert of a block into the text of a heading splits that heading (D10). A second heading in

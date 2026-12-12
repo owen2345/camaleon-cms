@@ -1879,7 +1879,8 @@ What you must know:
   white-space character stands between that value and the end of the tag. An example is a
   closing `>` on its own line after `@click="items.filter(i => i.on)"`. It also does so when
   another character directly follows that value. The editor of a trusted role now reads such a
-  tag to its end, and the editor of another role still cuts it.
+  tag to its end, and the editor of another role still cuts it. This also applies to a tag
+  with a quote in a name, or in a value with no quotes.
 - TinyMCE removes the last `br` element of a block at each save. The editor of a trusted role
   now keeps such a `br` element when it has an attribute, for example
   `<br style="clear: both">`. The editor of another role still removes it. A `PreProcess` or
