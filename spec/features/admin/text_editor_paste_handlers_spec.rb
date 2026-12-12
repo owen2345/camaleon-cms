@@ -1247,6 +1247,16 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(paste(markup)).not_to include('<meta')
     end
 
+    # A page can turn the URL filter of TinyMCE on. That filter then also reads a kept paste.
+    it 'keeps no script URL of a kept paste on a page that gives allow_script_urls: false' do
+      open_editor
+      start_editor_again('settings.allow_script_urls = false;')
+
+      content = paste('<p onclick="a()"><a href="javascript:b()">link</a></p>', choice: :keep)
+
+      expect(content).to include('<p onclick="a()"><a>link</a></p>')
+    end
+
     it 'keeps the paste as the paste event gave it, before the paste_preprocess filter of a page' do
       open_editor
       start_editor_again(<<~JS)

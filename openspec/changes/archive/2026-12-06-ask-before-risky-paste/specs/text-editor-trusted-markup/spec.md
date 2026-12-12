@@ -70,6 +70,12 @@ an exception.
 - **THEN** the editor removes the `script` tags and the `onerror` attribute, as the
   `text-editor-media-content` spec says
 
+#### Scenario: A page that turns the URL filter of TinyMCE on
+
+- **GIVEN** a page that gives `allow_script_urls: false` to `cama_get_tinymce_settings`
+- **WHEN** the editor of an administrator gets an `a` element with a `javascript:` URL
+- **THEN** the editor removes that URL, as the `text-editor-repeated-attributes` spec says
+
 #### Scenario: A start tag with a ">" in a quoted value
 
 - **GIVEN** a start tag whose last quoted value holds a `>`, with one white-space character before

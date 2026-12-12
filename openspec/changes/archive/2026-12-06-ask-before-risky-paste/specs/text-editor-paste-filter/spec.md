@@ -207,6 +207,13 @@ of this spec, and no paste filter of TinyMCE, of the page or of a plugin, SHALL 
 - **THEN** the content holds the `video` element without the `script` tags, as the
   `text-editor-media-content` spec says
 
+#### Scenario: A kept paste on a page that turns the URL filter of TinyMCE on
+
+- **GIVEN** a page that gives `allow_script_urls: false` to `cama_get_tinymce_settings`
+- **WHEN** an administrator keeps a paste with an `a` element that has a `javascript:` URL, in
+  a `p` element with an `onclick` attribute
+- **THEN** the content holds the `onclick` attribute, and the `a` element without the URL
+
 #### Scenario: An administrator keeps a comment and a data: URL
 
 - **WHEN** an administrator pastes a comment, and a `video` element whose content has a `use`

@@ -1888,6 +1888,9 @@ What you must know:
   ([above](#the-text-editors-keep-the-content-of-a-media-element)). That filter still removes
   the `script` tags and the `on*` attributes of media content, also for a trusted role and from
   a kept paste.
+- A page that gives `allow_script_urls: false` gets the URL filter of TinyMCE
+  ([below](#the-text-editors-remove-no-url-value)). That filter then removes a script URL also
+  for a trusted role, and from a kept paste.
 - The editor of a plugin or a theme with the settings of `cama_get_tinymce_settings` gets these
   rules for an administrator. For another role, it gets them only with
   `data-cama-paste-keep="true"` on the field or on an element around it.
