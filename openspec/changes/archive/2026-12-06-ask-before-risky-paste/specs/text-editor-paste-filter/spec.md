@@ -1,3 +1,48 @@
+## MODIFIED Requirements
+
+### Requirement: A text editor does not change a paste with nothing to remove
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. The editor SHALL write the pasted markup again when it removes
+something from the paste. It SHALL also write a paste with a `video`, `audio` or `object` element
+again, when the editor has the media plugin. It SHALL also write a paste that holds the text
+`data-mce-bogus` again. It SHALL give each other paste to the paste plugin as the paste was, or
+with changed start tags for a trusted role.
+
+#### Scenario: A paste with nothing to remove
+
+- **WHEN** the author pastes a `p` element with an attribute value without quotes and a `br`
+  element
+- **THEN** the markup after the filter is the same as the markup before the filter
+
+#### Scenario: A paste with a media element and nothing to remove
+
+- **WHEN** the author pastes a `p` element with an attribute value without quotes, and a `video`
+  element
+- **THEN** the filter writes the markup again, with quotes around the attribute value
+
+#### Scenario: A paste with the text data-mce-bogus and nothing to remove
+
+- **WHEN** the author pastes a `p` element with an attribute value without quotes, and a `p` element
+  with the text `data-mce-bogus`
+- **THEN** the filter writes the markup again, with quotes around the attribute value
+
+#### Scenario: A paste with a media element in an editor without the media plugin
+
+- **WHEN** the editor does not have the media plugin
+- **AND** the author pastes a `p` element with an attribute value without quotes, and a `video`
+  element
+- **THEN** the markup after the filter is the same as the markup before the filter
+
+#### Scenario: A paste with nothing to remove in the editor of a trusted role
+
+- **GIVEN** the editor of a trusted role gives the parser of TinyMCE another name for an
+  attribute name such as `@click` (`text-editor-trusted-markup`)
+- **WHEN** an administrator pastes a `p` element with an `@click` attribute and nothing to remove
+- **THEN** a paste listener after the listener of Camaleon reads a `data-cama-name-` name in the
+  place of `@click`
+- **AND** the content holds the `p` element with the `@click` attribute
+
 ## ADDED Requirements
 
 ### Requirement: A text editor asks the author before a paste loses an item

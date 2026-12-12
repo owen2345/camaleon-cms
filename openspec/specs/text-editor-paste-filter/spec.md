@@ -251,7 +251,8 @@ This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. The editor SHALL write the pasted markup again when it removes
 something from the paste. It SHALL also write a paste with a `video`, `audio` or `object` element
 again, when the editor has the media plugin. It SHALL also write a paste that holds the text
-`data-mce-bogus` again. It SHALL give each other paste to the paste plugin as the paste was.
+`data-mce-bogus` again. It SHALL give each other paste to the paste plugin as the paste was, or
+with changed start tags for a trusted role.
 
 #### Scenario: A paste with nothing to remove
 
@@ -277,6 +278,15 @@ again, when the editor has the media plugin. It SHALL also write a paste that ho
 - **AND** the author pastes a `p` element with an attribute value without quotes, and a `video`
   element
 - **THEN** the markup after the filter is the same as the markup before the filter
+
+#### Scenario: A paste with nothing to remove in the editor of a trusted role
+
+- **GIVEN** the editor of a trusted role gives the parser of TinyMCE another name for an
+  attribute name such as `@click` (`text-editor-trusted-markup`)
+- **WHEN** an administrator pastes a `p` element with an `@click` attribute and nothing to remove
+- **THEN** a paste listener after the listener of Camaleon reads a `data-cama-name-` name in the
+  place of `@click`
+- **AND** the content holds the `p` element with the `@click` attribute
 
 ### Requirement: A text editor keeps the on* attributes of content that is not pasted
 

@@ -1409,6 +1409,24 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(content).to include('pasted', '<div>div</div>', 'later')
     end
 
+    # The editor of a trusted role gives the parser of TinyMCE another name for an attribute name
+    # such as "@click". A later paste listener reads that name, also in a paste with nothing to
+    # remove. The content holds the name of the author.
+    it 'gives a later paste listener the data-cama-name- name of a paste with nothing to remove' do
+      open_editor
+      start_editor_again(<<~JS)
+        settings.init_instance_callback = function (editor) {
+          editor.on('PastePreProcess', function (e) { window.camaPasteAfter = e.content; });
+        };
+      JS
+
+      content = paste('<p class="a" @click="go()">pasted</p>')
+
+      expect(page.evaluate_script('window.camaPasteAfter'))
+        .to match(%r{\A<p class="a" data-cama-name-[0-9a-z]+-40-63-6c-69-63-6b="go\(\)">pasted</p>\z})
+      expect(content).to include('<p class="a" @click="go()">pasted</p>')
+    end
+
     # While the dialog is open, the editor inserts no other paste. A later paste listener still
     # reads that paste, so the filter must run first.
     it 'gives the filtered markup of a paste that the open dialog refuses to a later paste listener' do
