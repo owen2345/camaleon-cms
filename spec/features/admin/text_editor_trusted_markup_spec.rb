@@ -924,6 +924,18 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(bold).to include('<p><strong>text</strong><br class="x" /></p>')
   end
 
+  # An insert reads the elements around the caret, and the elements of the last block of the
+  # insert. With a form control that has the name "getElementsByTagName", it stopped with an error.
+  it 'inserts markup into a form, and a form, with a control that has the name of a method' do
+    open_editor_as
+    control = '<input name="getElementsByTagName" type="text" />'
+
+    expect(insert_at_caret("<form>text#{control}</form>", '<b>x</b>', caret: 'form'))
+      .to eq("<form>t<strong>x</strong>ext#{control}</form>")
+    expect(insert_at_caret('<p>one</p>', "<form>#{control}two</form>"))
+      .to eq("<p>one</p><form>#{control}two</form>")
+  end
+
   # After the Enter key at the end of bold text, TinyMCE puts a strong element with no content into
   # the new paragraph. The editor must not store that element.
   it 'stores no format element with no content after the Enter key' do

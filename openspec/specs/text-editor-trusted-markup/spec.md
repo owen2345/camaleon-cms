@@ -58,6 +58,12 @@ an exception.
 - **WHEN** a script inserts that markup into the editor of an administrator
 - **THEN** the editor returns both `p` elements, and the last one holds the `i` element
 
+#### Scenario: An insert into a form with a control that has the name of a method
+
+- **GIVEN** a `form` element that holds text and a control with the name `getElementsByTagName`
+- **WHEN** a script inserts markup into that text, in the editor of an administrator
+- **THEN** the editor returns the `form` element with the markup in its text
+
 #### Scenario: A page that turns the filter of the media plugin on
 
 - **GIVEN** a page that gives `media_filter_html: true` to `cama_get_tinymce_settings`

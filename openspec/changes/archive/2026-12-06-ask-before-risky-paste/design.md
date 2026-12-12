@@ -374,6 +374,9 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   editor (probe). The format commands below take their copy the same way.
 - A form control with the name `attributes` stands for that property of its form. So the code
   reads and writes the attributes of an element with the methods of the class (probe).
+- An insert also calls `querySelector` and `getElementsByTagName` on an element of the content.
+  With a form control of that last name, an insert stopped with an error (probe). So the code
+  calls those two methods of the class too.
 - Alternative: the `remove_trailing_brs` setting off, and a copy of the rule in Camaleon. The
   copy needs functions that TinyMCE does not give to a page.
 

@@ -690,7 +690,8 @@ function cama_get_tinymce_settings(settings){
                     // The same test for an element of the document of the editor.
                     // A form element gives each of its controls as a property under the name of the
                     // control, also under the name "attributes". So this code reads and writes the
-                    // attributes of an element of the document with the methods of the class.
+                    // attributes of an element of the document with the methods of the class. It
+                    // calls the querySelector and getElementsByTagName methods of the class too.
                     var readAttributes = Object.getOwnPropertyDescriptor(Element.prototype, 'attributes') ||
                         Object.getOwnPropertyDescriptor(Node.prototype, 'attributes');
                     var attributesOf = function (element) {
@@ -892,7 +893,7 @@ function cama_get_tinymce_settings(settings){
                         var names = {}, body = editor.getBody(), node = editor.selection.getNode();
                         for (; node && node !== body && node.nodeType === 1; node = node.parentNode) {
                             var name = node.nodeName.toLowerCase();
-                            if (editor.dom.select(anyBlock.join(','), node).length) break;
+                            if (anyBlock.length && Element.prototype.querySelector.call(node, anyBlock.join(','))) break;
                             if (editor.dom.isBlock(node)) {
                                 if (limitsBlocks(name)) names[name] = true;
                                 break;
@@ -1213,7 +1214,7 @@ function cama_get_tinymce_settings(settings){
                     var domIsEmpty = editor.dom.isEmpty;
                     editor.dom.isEmpty = function (node) {
                         if (insert && node && node.nodeType === 1) {
-                            var inside = node.getElementsByTagName('*');
+                            var inside = Element.prototype.getElementsByTagName.call(node, '*');
                             for (var e = 0; e < inside.length; e++) if (domHasAttribute(inside[e])) return false;
                         }
                         return domIsEmpty.apply(this, arguments);
