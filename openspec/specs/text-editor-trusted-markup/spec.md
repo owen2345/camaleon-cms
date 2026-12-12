@@ -622,6 +622,33 @@ with its content, from content, from an insert and from a paste. A page that giv
   and text
 - **THEN** the editor moves the text out of the element, as before
 
+### Requirement: The text editor of a trusted role keeps a media element in an svg or math element
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. The media plugin shows a `video`, `audio`, `iframe` or `object`
+element as a placeholder. A browser moves that placeholder out of an `svg` or `math` element.
+The editor of a trusted role SHALL return such a media element in its place. A media element
+in a part of an `svg` or `math` element that holds HTML SHALL keep its placeholder.
+
+#### Scenario: A video element in an svg element
+
+- **WHEN** the editor of an administrator gets an `svg` element that holds a `video` element
+- **THEN** the editor returns the `video` element in the `svg` element, with no new attribute
+- **AND** the document of the editor holds no placeholder for it
+
+#### Scenario: An iframe element in a math element
+
+- **WHEN** the editor of an administrator gets a `math` element whose `mrow` element holds an
+  `iframe` element
+- **THEN** the editor returns the `iframe` element in the `mrow` element
+
+#### Scenario: A video element in a foreignObject element
+
+- **WHEN** the editor of an administrator gets a `video` element in a `foreignObject` element of
+  an `svg` element
+- **THEN** the document of the editor shows a placeholder in that `foreignObject` element
+- **AND** the editor returns the `video` element in its place
+
 ### Requirement: The text editor of a trusted role keeps a list that is directly in a list
 
 This requirement applies to each TinyMCE text editor with the settings of

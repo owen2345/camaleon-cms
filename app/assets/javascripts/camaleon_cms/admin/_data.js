@@ -110,12 +110,12 @@ function cama_get_tinymce_settings(settings){
                 }
                 attrs.length = kept;
             };
+            var keepFirstOfEach = function (nodes) {
+                for (var i = 0; i < nodes.length; i++) keepFirstAttributes(nodes[i]);
+            };
             editor.on('PreInit', function () {
                 var parser = editor.parser, parse = parser.parse;
                 var filtered = Object.create(null), added = null, tagStart = /<([A-Za-z][A-Za-z0-9\-_:.]*)/g;
-                var keepFirstOfEach = function (nodes) {
-                    for (var i = 0; i < nodes.length; i++) keepFirstAttributes(nodes[i]);
-                };
                 // Gives the filter to a name one time. TinyMCE raises an error when a name that each
                 // object has, such as "constructor", gets a filter.
                 var filterName = function (name) {
@@ -1231,6 +1231,55 @@ function cama_get_tinymce_settings(settings){
                     };
                     filtersByNewName(editor.parser);
                     filtersByNewName(editor.serializer);
+                    // The media plugin shows a video, audio, iframe or object element as a
+                    // placeholder: an img element, or a span element for an iframe. A browser
+                    // moves an img or a span element out of an svg or math element, so the editor
+                    // moved such a media element out. There, a browser reads the element as an SVG
+                    // or a MathML element, which is no media element. So a node filter of another
+                    // script for one of those four names does not get such an element, and the
+                    // element stays in its place.
+                    // - The first-attribute filter of this setup still gets each element.
+                    // - A part of an svg or math element can hold HTML, such as foreignObject. A
+                    //   media element there is a media element, and gets its placeholder.
+                    // - A browser moves an element with one of the breaksOut names out of an svg
+                    //   or math element, so the content of such an element is HTML.
+                    var mediaNames = /^(video|audio|iframe|object)$/, svgHoldsHtml = /^(foreignobject|desc|title)$/;
+                    var mathHoldsHtml = /^(mi|mo|mn|ms|mtext)$/, htmlEncoding = /^(text\/html|application\/xhtml\+xml)$/i;
+                    var breaksOut = /^(b|big|blockquote|body|br|center|code|dd|div|dl|dt|em|embed|h[1-6]|head|hr|i|img|li|listing|menu|meta|nobr|ol|p|pre|ruby|s|small|span|strong|strike|sub|sup|table|tt|u|ul|var)$/;
+                    // True when a browser reads the element as an SVG or a MathML element.
+                    var notHtml = function (node) {
+                        var chain = [], space = 'html', n;
+                        for (n = node; n && n.type === 1; n = n.parent) chain.push(n);
+                        for (var i = chain.length - 1; i >= 0; i--) {
+                            var name = chain[i].name, parent = chain[i + 1];
+                            if (name === 'svg' || name === 'math') space = name;
+                            else if (space === 'html') continue;
+                            else if (breaksOut.test(name)) space = 'html';
+                            else if (space === 'svg' ? svgHoldsHtml.test(parent.name) : mathHoldsHtml.test(parent.name) ||
+                                     (parent.name === 'annotation-xml' && htmlEncoding.test(parent.attr('encoding') || ''))) space = 'html';
+                        }
+                        return space !== 'html';
+                    };
+                    var onlyHtml = function (filter) {
+                        return function (nodes, name, args) {
+                            if (!mediaNames.test(name)) return filter.apply(this, arguments);
+                            var html = [];
+                            for (var i = 0; i < nodes.length; i++) if (!notHtml(nodes[i])) html.push(nodes[i]);
+                            if (html.length) filter.call(this, html, name, args);
+                        };
+                    };
+                    // A plugin adds its node filters before or after this setup. An old TinyMCE 4,
+                    // such as 4.7.4, cannot give the filters that it has.
+                    for (f = 0; f < nodeFilters.length; f++) {
+                        if (!mediaNames.test(nodeFilters[f].name)) continue;
+                        for (w = 0; w < nodeFilters[f].callbacks.length; w++) {
+                            if (nodeFilters[f].callbacks[w] !== keepFirstOfEach) nodeFilters[f].callbacks[w] = onlyHtml(nodeFilters[f].callbacks[w]);
+                        }
+                    }
+                    var addNodeFilter = editor.parser.addNodeFilter;
+                    editor.parser.addNodeFilter = function (names, callback) {
+                        return addNodeFilter.call(this, names, callback === keepFirstOfEach ? callback : onlyHtml(callback));
+                    };
                     // The repair of TinyMCE for a list directly in a list (fix_list_elements), for
                     // the markup of a paste into a list item. TinyMCE reads that markup with the
                     // element of the caret as its context.

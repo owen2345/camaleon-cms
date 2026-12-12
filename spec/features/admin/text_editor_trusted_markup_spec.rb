@@ -780,6 +780,41 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<ul><li>a<ul><li>b</li></ul></li></ul>')
   end
 
+  # The media plugin shows a media element as a placeholder, and a browser moves that placeholder
+  # out of an svg or math element. There, a browser reads a video element as an SVG element.
+  it 'keeps a media element in an svg or math element in its place' do
+    open_editor_as
+
+    ['<p><svg class="p"><video class="c">x</video></svg></p>',
+     '<p><math><mrow><iframe src="about:blank"></iframe></mrow></math></p>',
+     '<p><svg><g><object class="o" data="/o.swf"></object></g></svg></p>',
+     '<p><svg class="s"><audio src="/a.mp3" onplay="p()"></audio><circle r="1"></circle></svg></p>'].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored).to eq(content)
+      expect(through_the_editor(stored)).to eq(content)
+    end
+    expect(insert_at_caret('<p>written</p>', '<svg class="i"><video class="c">x</video></svg>'))
+      .to eq('<p>written<svg class="i"><video class="c">x</video></svg></p>')
+  end
+
+  # A part of an svg or math element can hold HTML, such as a foreignObject element. A media
+  # element there is a media element.
+  it 'still shows a media element in a part of an svg element that holds HTML as a placeholder' do
+    open_editor_as
+
+    result = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p><svg><foreignObject><video src="/v.mp4"></video></foreignObject></svg></p>');
+        return [editor.getBody().querySelectorAll('svg img.mce-object-video').length, editor.getContent()];
+      })()
+    JS
+
+    expect(result).to eq([1, '<p><svg><foreignobject><video src="/v.mp4" width="300" height="150"></video>' \
+                             '</foreignobject></svg></p>'])
+  end
+
   # The HTML parser of a browser moves some elements out of their parent. The rules of TinyMCE stay
   # for those elements.
   it 'still applies the rules of TinyMCE to an element that a browser moves' do

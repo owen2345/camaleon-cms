@@ -732,6 +732,21 @@ An insert at the caret:
   `camaleon_editor` has such a listener. The names then came from the selection as it was
   before that removal, and a block went into an inline element (probe).
 
+A media element in an `svg` or `math` element:
+
+- The media plugin shows a `video`, `audio`, `iframe` or `object` element as a placeholder: an
+  `img` element, or a `span` element for an `iframe` element. A browser moves such a
+  placeholder out of an `svg` or `math` element, so the editor moved the media element out
+  (probe).
+- There, a browser reads the element as an SVG or a MathML element, which is no media element.
+  The maintainer decided on 2026-12-12 that the editor of a trusted role keeps it in its place.
+- So a node filter that another script adds to the parser for one of those four names does not
+  get such an element. The setup wraps the filters that the parser has, and the
+  `addNodeFilter` method of `editor.parser`.
+- A part of an `svg` or `math` element can hold HTML, such as a `foreignObject` element. A media
+  element there keeps its placeholder (probe).
+- Alternative: a stated exception of the requirement.
+
 A list directly in a list:
 
 - The settings of Camaleon give each editor `fix_list_elements: true`. TinyMCE then moves a `ul`

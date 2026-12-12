@@ -1909,9 +1909,15 @@ What you must know:
   directly before a block in such an element. A `PostProcess` listener, and a filter of
   `editor.serializer`, find a `wbr` element with a `data-cama-indent` attribute beside such a
   block.
+- The media plugin shows a media element as a placeholder, and a browser moves that placeholder
+  out of an `svg` or `math` element. The editor of a trusted role now keeps a `video`, `audio`,
+  `iframe` or `object` element in such an element in its place, with no placeholder. A browser
+  reads it there as an SVG or a MathML element. A node filter that a plugin adds to
+  `editor.parser` for one of those four names does not get such an element.
 - For these rules, Camaleon wraps `editor.parser.parse`, `editor.serializer.serialize` and
   `editor.dom.isEmpty` of the editor of a trusted role. It also wraps the `addAttributeFilter`
-  method of `editor.parser` and of `editor.serializer`.
+  method of `editor.parser` and of `editor.serializer`, and the `addNodeFilter` method of
+  `editor.parser`.
 - TinyMCE cannot take a format off a format element that holds a block, when the selection ends
   at the end of that block. An example is the Bold command in `<strong><p>text</p></strong>`.
   Such a command now changes nothing, and the console shows the error. For this, Camaleon wraps
