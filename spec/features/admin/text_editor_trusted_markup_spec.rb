@@ -538,9 +538,40 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p>written</p><p>x</p><div class="clearfix"></div>')
   end
 
-  # TinyMCE tests a part that holds only a br element by the name of that element.
-  it 'still removes a part of a p element that holds only a br element with an attribute' do
+  # TinyMCE removes a part of a split p element that holds only a br element. It tests that part
+  # by the name of its one child, so a br element with an attribute went too.
+  it 'keeps a br element with an attribute when TinyMCE splits a p element' do
     open_editor_as
+    floated = '<p>intro<div style="float:left">a</div><br style="clear:both"></p><p>next</p>'
+
+    expect(through_the_editor('<p>text<div>a</div><br class="x"></p>').delete("\n"))
+      .to eq('<p>text</p><div>a</div><p><br class="x" /></p>')
+    expect(through_the_editor(floated).delete("\n"))
+      .to eq('<p>intro</p><div style="float: left;">a</div><p><br style="clear: both;" /></p><p>next</p>')
+    # A br element with no attribute goes there, as in each other editor.
+    expect(through_the_editor('<p>t<div>a</div><br></p>').delete("\n")).to eq('<p>t</p><div>a</div>')
+  end
+
+  it 'keeps a br element with an attribute after a block in a pasted p element' do
+    open_editor_as
+
+    pasted = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>one</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.execCommand('mceInsertClipboardContent', false, { content: '<p>t<div>a</div><br class="x"></p>' });
+        return editor.getContent().replace(/\\n/g, '');
+      })()
+    JS
+
+    expect(pasted).to eq('<p>one</p><p>t</p><div>a</div><p><br class="x" /></p>')
+  end
+
+  it 'still removes a br element with an attribute after a block in a p element for another role' do
+    open_editor_as_writer
 
     expect(through_the_editor('<p>text<div>a</div><br class="x"></p>').delete("\n")).to eq('<p>text</p><div>a</div>')
   end

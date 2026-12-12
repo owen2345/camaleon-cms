@@ -774,13 +774,15 @@ has no attribute. A block that TinyMCE fills, such as `td`, SHALL keep an elemen
 - **THEN** the editor returns the `div` element with the `class` attribute after the new
   paragraph
 
-#### Scenario: A br element with an attribute after a block in a p element (a known limit)
+#### Scenario: A br element with an attribute after a block in a p element
 
 - **GIVEN** TinyMCE splits a `p` element at a block that it holds, and removes a part that holds
   only a `br` element
 - **WHEN** the editor of an administrator gets a `p` element that holds text, a `div` element
   and then a `br` element with a `class` attribute
-- **THEN** the editor returns no `br` element
+- **THEN** the editor returns that `br` element in a `p` element after the `div` element
+- **AND** a paste of that `p` element keeps the `br` element too
+- **AND** a `br` element with no attribute in that place goes, as before
 
 #### Scenario: An element with no content that has only an attribute that a save does not write
 

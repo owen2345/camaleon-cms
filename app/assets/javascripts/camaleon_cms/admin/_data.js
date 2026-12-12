@@ -897,9 +897,10 @@ function cama_get_tinymce_settings(settings){
                     var ofTinymce = function (node) {
                         return node.type === 1 && ('data-mce-type' in node.attributes.map || 'data-mce-bogus' in node.attributes.map);
                     };
-                    // A comment with a mark of the editor (spaceMark, below) is no content either.
+                    // A comment with a mark of the editor (spaceMark and breakComment, below) is no
+                    // content either.
                     var blank = function (node) {
-                        return (node.type === 3 && !/\S/.test(node.value)) || (node.type === 8 && node.value === spaceMark);
+                        return (node.type === 3 && !/\S/.test(node.value)) || (node.type === 8 && (node.value === spaceMark || node.value === breakComment));
                     };
                     var onlyTheInsert = function (node) {
                         for (var child = node.firstChild; child; child = child.next) {
@@ -1014,11 +1015,22 @@ function cama_get_tinymce_settings(settings){
                         return Object.prototype.hasOwnProperty.call(editor.schema.getBlockElements(), name) ||
                             /^(script|style|head|html|body|title|meta|param)$/.test(name);
                     };
+                    // TinyMCE moves a block out of a p element, and removes a part of that p element
+                    // that holds only a br element. It tests that part by the name of its one
+                    // child, so the isEmpty wrapper cannot answer. A br element with an attribute
+                    // went that way, such as <br style="clear: both"> after a block.
+                    // - carryNames puts a comment with the mark of the editor after such a br
+                    //   element when an end tag, a block or the end of the markup follows it.
+                    //   The part then holds two nodes, and stays.
+                    // - An attribute with a data-mce- name is no attribute of the content.
+                    var breakComment = 'cama-br-' + paragraph_mark;
                     var dropMarks = function (root) {
                         var marks = [], node, m;
-                        for (node = root; node; node = node.walk()) if (node.type === 8 && node.value === spaceMark) marks.push(node);
+                        for (node = root; node; node = node.walk()) {
+                            if (node.type === 8 && (node.value === spaceMark || node.value === breakComment)) marks.push(node);
+                        }
                         for (m = 0; m < marks.length; m++) {
-                            var inside = false;
+                            var inside = marks[m].value === breakComment;
                             for (node = marks[m].parent; node && !inside; node = node.parent) inside = node.name === 'pre' || node.name === 'code';
                             for (var text = marks[m].prev; !inside && text && text.type === 3;) {
                                 var kept = text.value.replace(/[ \t\r\n]+$/, '');
@@ -1117,6 +1129,8 @@ function cama_get_tinymce_settings(settings){
                             if (match[6]) { if (depth > 0) depth--; continue; }
                             if (!match[5]) continue;
                             var names = [], values = [], bare = [], holdsEnd = false, ofTinymce = false;
+                            // True for a br element with an attribute of the content (breakComment).
+                            var lineBreak = spaces && /^br$/i.test(match[5]), ofContent = false;
                             // A browser reads a "/" directly after the name of the element as white
                             // space, unless the tag ends there. TinyMCE reads such a tag as text.
                             var slashAt = text.charAt(at) === '/' && text.charAt(at + 1) !== '>' ? at : -1;
@@ -1128,6 +1142,7 @@ function cama_get_tinymce_settings(settings){
                                 while (at < text.length && !nameEnd.test(text.charAt(at))) at++;
                                 if (!plainName.test(text.slice(start, at))) names.push([start, at]);
                                 else if (at - start === typeText.length && lowerCase(text.slice(start, at)) === typeText) ofTinymce = true;
+                                if (lineBreak && !/^data-mce-/i.test(text.slice(start, at))) ofContent = true;
                                 while (at < text.length && space.test(text.charAt(at))) at++;
                                 if (text.charAt(at) !== '=') continue;
                                 for (at++; at < text.length && space.test(text.charAt(at)); at++);
@@ -1240,6 +1255,15 @@ function cama_get_tinymce_settings(settings){
                                     edits.push([match.index, match.index, spaceComment]);
                                 }
                                 if (element === 'pre' || element === 'code') depth++;
+                            }
+                            // The comment after a br element with an attribute (breakComment).
+                            if (lineBreak && ofContent && at < text.length) {
+                                var next = at + 1;
+                                while (next < text.length && space.test(text.charAt(next))) next++;
+                                var follows = /^<([A-Za-z][A-Za-z0-9]*)/.exec(text.substr(next, 16));
+                                if (next >= text.length || text.substr(next, 2) === '</' || (follows && closesParagraph.test(follows[1].toLowerCase()))) {
+                                    edits.push([at + 1, at + 1, '<!--' + breakComment + '-->']);
+                                }
                             }
                             edits.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
                             for (e = 0; e < edits.length; e++) {
@@ -1380,7 +1404,7 @@ function cama_get_tinymce_settings(settings){
                             strictNames = {};
                         }
                         var root = strictNames ? withRules(strictNames, parse) : parse();
-                        if (given[0].indexOf(spaceMark) >= 0) dropMarks(root);
+                        if (given[0].indexOf(spaceMark) >= 0 || given[0].indexOf(breakComment) >= 0) dropMarks(root);
                         if (given[0].indexOf(nameStart) >= 0 || given[0].indexOf(typeMask) >= 0) restoreTree(root);
                         if (insert && insert.inParagraph && args && args.context && !args.invalid && holdsBlock(root)) args.invalid = true;
                         return root;

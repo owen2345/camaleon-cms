@@ -365,8 +365,19 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   TinyMCE neither removes nor fills gets a narrower answer there. A part of it has content only
   when it holds an element of the insert with an attribute. TinyMCE marks each element of an
   insert with a `data-mce-fragment` attribute.
-- TinyMCE also removes a part that holds only a `br` element, and tests that by the name of the
-  element. A `br` element with an attribute thus still goes there (Risks).
+- TinyMCE also removes a part of the `p` element that holds only a `br` element. TinyMCE tests
+  that part by the name of its one child, so the `isEmpty` wrapper cannot answer. TinyMCE thus
+  removed a `br` element with an attribute, for example `<br style="clear: both">` after a
+  floated block (probe).
+- The maintainer decided on 2026-12-12 that a `br` element with an attribute stays in that
+  part. So the function that puts the names in adds a comment with the mark of the editor
+  after that `br` element. The function adds the comment only before an end tag, a block or
+  the end of the markup. The part of the `p` element then holds two nodes, and TinyMCE keeps
+  it. The editor removes the comment from the tree.
+- A `br` element whose attributes all have a `data-mce-` name gets no comment. TinyMCE still
+  removes a part that holds only a `br` element with no attribute, as in each other editor.
+- Alternative: a wrapper of the `empty` method of the node class. TinyMCE calls
+  `empty().remove()` on that part, so the part goes also when `empty` does nothing.
 - The wrapper is on a class, so each editor of the page calls it. It changes the answer only
   for the schema of a trusted editor. Each caller gives the method the map of the elements
   that are content. The schema of a trusted editor has a map of its own, as above, and the
@@ -891,8 +902,6 @@ was.
 - A browser reads a `<` character in a start tag as a part of an attribute name. The editor of a
   trusted role now keeps that attribute, for example `<=""` after `<div class="a"</p>` (D9,
   probe). Before, the parser of TinyMCE ignored the character.
-- A `br` element with an attribute goes when it is the only content of a part of a `p` element
-  that TinyMCE splits (D9). TinyMCE tests that case by the name of the element (probe).
 - A paste listener of a plugin that reads attribute names reads the `data-cama-name-` names in
   the editor of a trusted role (D9). No surveyed plugin reads attribute names there.
 - An insert of a block into the text of a heading splits that heading (D10). A second heading in
