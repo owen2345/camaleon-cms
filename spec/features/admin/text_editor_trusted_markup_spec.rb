@@ -651,6 +651,64 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
   end
 
+  # With the fix_list_elements setting of Camaleon, TinyMCE moves a list that is directly in a list
+  # into the li element before it. A browser keeps such a list in its place.
+  it 'keeps a list that is directly in a list in its place' do
+    open_editor_as
+
+    ['<ul><li>a</li><ul><li>b</li></ul></ul>', '<ul><ul><li>b</li></ul></ul>',
+     '<ol class="o"><li>1</li><ul class="u"><li>2</li></ul><li>3</li></ol>'].each do |content|
+      expect(through_the_editor(content).delete("\n")).to eq(content)
+    end
+    expect(insert_at_caret('<p>written</p>', '<ul><li>x</li><ul><li>y</li></ul></ul>'))
+      .to eq('<p>written</p><ul><li>x</li><ul><li>y</li></ul></ul>')
+  end
+
+  # TinyMCE joins a pasted list with the list of the caret, and reads only the li elements of the
+  # pasted list. So a paste into a list item still gets the repair of TinyMCE.
+  it 'moves such a list into an li element only in a paste into a list item' do
+    open_editor_as
+
+    pasted = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        var paste = function (content, selector, markup) {
+          editor.setContent(content);
+          editor.focus();
+          editor.selection.setCursorLocation(editor.getBody().querySelector(selector).firstChild, 3);
+          editor.execCommand('mceInsertClipboardContent', false, { content: markup });
+          return editor.getContent().replace(/\\n/g, '');
+        };
+        return [paste('<ul><li>one</li></ul>', 'li', '<ul><li>x</li><ul><li>y</li></ul></ul>'),
+                paste('<ul><li>one</li></ul>', 'li', '<ul><ul><li>y</li></ul></ul>'),
+                paste('<p>one</p>', 'p', '<ul><li>x</li><ul><li>y</li></ul></ul>')];
+      })()
+    JS
+
+    expect(pasted).to eq(['<ul><li>one</li><li>x<ul><li>y</li></ul></li></ul>',
+                          '<ul><li>one</li><li style="list-style-type: none;"><ul><li>y</li></ul></li></ul>',
+                          '<p>one</p><ul><li>x</li><ul><li>y</li></ul></ul>'])
+  end
+
+  it 'still moves such a list into the li element before it on a page that gives fix_list_elements' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      $('<textarea id="list_editor"></textarea>').appendTo('body');
+      tinymce.init(cama_get_tinymce_settings({ selector: '#list_editor', fix_list_elements: true }));
+    JS
+    wait_for_editor('list_editor')
+
+    expect(through_the_editor('<ul><li>a</li><ul><li>b</li></ul></ul>', editor: 'list_editor').delete("\n"))
+      .to eq('<ul><li>a<ul><li>b</li></ul></li></ul>')
+  end
+
+  it 'still moves such a list into the li element before it for a role without that permission' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<ul><li>a</li><ul><li>b</li></ul></ul>').delete("\n"))
+      .to eq('<ul><li>a<ul><li>b</li></ul></li></ul>')
+  end
+
   # The HTML parser of a browser moves some elements out of their parent. The rules of TinyMCE stay
   # for those elements.
   it 'still applies the rules of TinyMCE to an element that a browser moves' do

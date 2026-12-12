@@ -546,6 +546,14 @@ function cama_get_tinymce_settings(settings){
                 //   So the paste filter gives the id and name attributes of such an element another
                 //   name (carryAnchor), and the parse function of the editor puts the names back.
                 if (!('allow_html_in_named_anchor' in editor.settings)) editor.settings.allow_html_in_named_anchor = true;
+                // With the fix_list_elements setting of Camaleon, TinyMCE moves a ul or ol element
+                // that is directly in a ul or ol element into the li element before it. A browser
+                // keeps such a list in its place, so the editor of a trusted role keeps it too.
+                // - The settings of the page win: a page that gives fix_list_elements gets its value.
+                // - TinyMCE joins a pasted list with the list of the caret, and reads only the li
+                //   elements of the pasted list. So a paste into a list item still gets that
+                //   repair (below).
+                if (!settings || !('fix_list_elements' in settings)) editor.settings.fix_list_elements = false;
                 editor.on('VisualAid', function (e) {
                     var anchorClass = editor.settings.visual_anchor_class || 'mce-item-anchor';
                     if (!editor.settings.allow_html_in_named_anchor || !e.element || e.element.nodeType !== 1) return;
@@ -1173,6 +1181,23 @@ function cama_get_tinymce_settings(settings){
                     };
                     filtersByNewName(editor.parser);
                     filtersByNewName(editor.serializer);
+                    // The repair of TinyMCE for a list directly in a list (fix_list_elements), for
+                    // the markup of a paste into a list item. TinyMCE reads that markup with the
+                    // element of the caret as its context.
+                    editor.parser.addNodeFilter('ul,ol', function (nodes, name, args) {
+                        if (!insert || !insert.paste || !insert.inListItem || !args || !args.context) return;
+                        for (var i = nodes.length - 1; i >= 0; i--) {
+                            var list = nodes[i], parent = list.parent;
+                            if (!parent || (parent.name !== 'ul' && parent.name !== 'ol')) continue;
+                            if (list.prev && list.prev.name === 'li') {
+                                list.prev.append(list);
+                            } else {
+                                var item = new tinymce.html.Node('li', 1);
+                                item.attr('style', 'list-style-type: none');
+                                list.wrap(item);
+                            }
+                        }
+                    });
                     // TinyMCE parses an insert two times when the caret element cannot hold it: the
                     // markup, and then the top block of the caret with that markup. The rules are
                     // the same for the two. A block in an inline element must not go into a p
@@ -1190,6 +1215,8 @@ function cama_get_tinymce_settings(settings){
                             if (!insert.strictNames) {
                                 insert.strictNames = aroundTheCaret();
                                 insert.inParagraph = !!editor.dom.getParent(editor.selection.getNode(), 'p');
+                                var caretBlock = editor.dom.getParent(editor.selection.getNode(), editor.dom.isBlock);
+                                insert.inListItem = !!caretBlock && caretBlock.nodeName === 'LI';
                             }
                             strictNames = insert.strictNames;
                         } else if (args && args.selection) {
@@ -1374,7 +1401,7 @@ function cama_get_tinymce_settings(settings){
                     editor.on('BeforeExecCommand', function (e) {
                         if (String(e.command).toLowerCase() !== 'mceinsertcontent') { suspendPasteParse(); return; }
                         endPasteParse();
-                        var started = insert = { outer: insert };
+                        var started = insert = { outer: insert, paste: !!(e.value && e.value.paste === true) };
                         tinymce.util.Delay.setEditorTimeout(editor, function () { if (insert === started) insert = started.outer; }, 0);
                     });
                     editor.on('ExecCommand', function (e) {

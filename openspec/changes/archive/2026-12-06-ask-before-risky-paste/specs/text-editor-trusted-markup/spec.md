@@ -598,6 +598,40 @@ with its content, from content, from an insert and from a paste. A page that giv
   and text
 - **THEN** the editor moves the text out of the element, as before
 
+### Requirement: The text editor of a trusted role keeps a list that is directly in a list
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. The settings of Camaleon give `fix_list_elements`. TinyMCE then
+moves a `ul` or `ol` element that is directly in such an element into the `li` element before
+it. The editor of a trusted role SHALL return such a list in its place. A paste into a list
+item SHALL still get that repair. A page that gives `fix_list_elements` SHALL keep its value.
+
+#### Scenario: A list directly in a list
+
+- **WHEN** the editor of an administrator gets a `ul` element that holds an `li` element and
+  then a `ul` element
+- **THEN** the editor returns the inner `ul` element in its place, after the `li` element
+
+#### Scenario: A paste of such a list into a list item
+
+- **GIVEN** TinyMCE joins a pasted list with the list of the caret, and reads only the `li`
+  elements of the pasted list
+- **WHEN** an administrator pastes such a list into a list item
+- **THEN** the content holds the inner list in the `li` element before it, as in each other
+  editor
+- **AND** a paste of such a list into a paragraph keeps the inner list in its place
+
+#### Scenario: A page that gives fix_list_elements
+
+- **GIVEN** an editor with `fix_list_elements: true`
+- **WHEN** that editor of an administrator gets such a list
+- **THEN** the editor moves the inner list into the `li` element before it, as TinyMCE does
+
+#### Scenario: Another role
+
+- **WHEN** the editor of a role with no keep button gets such a list
+- **THEN** the editor moves the inner list into the `li` element before it, as before
+
 ### Requirement: The text editor of a trusted role keeps an element with no content that has an attribute
 
 This requirement applies to each TinyMCE text editor with the settings of

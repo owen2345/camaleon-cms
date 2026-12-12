@@ -709,6 +709,20 @@ An insert at the caret:
   `camaleon_editor` has such a listener. The names then came from the selection as it was
   before that removal, and a block went into an inline element (probe).
 
+A list directly in a list:
+
+- The settings of Camaleon give each editor `fix_list_elements: true`. TinyMCE then moves a `ul`
+  or `ol` element that is directly in a `ul` or `ol` element into the `li` element before it.
+  A browser keeps such a list in its place (probe).
+- The maintainer decided on 2026-12-12 that the editor of a trusted role keeps it there. So the
+  setup turns the setting off for that editor, unless the page gives the setting.
+- TinyMCE joins a pasted list with the list of the caret, and reads only the `li` elements of
+  the pasted list. With the setting off, such a paste lost the inner list, or stopped with an
+  error (probe).
+- So a node filter of the parser makes the repair of TinyMCE for the markup of a paste into a
+  list item. TinyMCE parses that markup with the element of the caret as its context.
+- Alternative: a stated exception of the requirement. The maintainer refused it on 2026-12-12.
+
 The line feeds of the serializer:
 
 - The serializer of TinyMCE writes a line feed before and after each element of its indent
