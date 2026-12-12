@@ -45,6 +45,20 @@ an exception.
 - **THEN** the editor reads it as an element of TinyMCE, and returns it without those three
   attributes
 
+#### Scenario: An href or src attribute with an empty value
+
+- **GIVEN** TinyMCE removes an `href` or `src` attribute with an empty value at each save
+- **WHEN** the editor of an administrator gets an `a` element with `href=""` and an `onclick`
+  attribute, and an `img` element with `src=""`
+- **THEN** the editor returns each element with its empty attribute, also after a second save
+
+#### Scenario: A style attribute that holds no declaration (an exception)
+
+- **GIVEN** TinyMCE writes each `style` attribute again, from the declarations that it reads
+- **WHEN** the editor of an administrator gets a `p` element with `style=""`, and one with a
+  `style` value that holds no declaration
+- **THEN** the editor returns each `p` element with no `style` attribute
+
 #### Scenario: A custom element that a plugin adds to the schema
 
 - **GIVEN** a plugin that adds a custom element to the schema of the editor after the setup of

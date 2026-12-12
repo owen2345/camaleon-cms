@@ -427,7 +427,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     focus = '<p>a<strong tabindex="0"></strong>b</p>'
 
     expect(through_the_editor('<p>a</p><table><p>x</p></table>').delete("\n")).to eq('<p>a</p><p>x</p>')
-    expect(through_the_editor('<p>a<sub href=""></sub>b</p>')).to eq('<p>ab</p>')
+    expect(through_the_editor('<p>a<sub style=""></sub>b</p>')).to eq('<p>ab</p>')
     expect(through_the_editor(focus)).to eq(focus)
     expect(insert_at_caret('<p>written</p>', '<p>t</p><p><strong tabindex="0"></strong></p>'))
       .to eq('<p>written</p><p>t</p><p><strong tabindex="0"></strong></p>')
@@ -606,6 +606,35 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
     expect(through_the_editor('<p><a href="/x" title="the data-mce-type attribute" onclick="go()">link</a></p>'))
       .to eq('<p><a title="the data-mce-type attribute">link</a></p>')
+  end
+
+  # A filter of the serializer of TinyMCE removes an href or src attribute with an empty value at
+  # each save. A browser reads such a value as the URL of the page.
+  it 'keeps an href or src attribute with an empty value, also after a second save' do
+    open_editor_as
+
+    ['<p><a href="" onclick="go()">go</a></p>', '<p><img src="" alt="" data-src="/lazy.png" /></p>',
+     '<p><a href=""></a>text</p>', '<p>a<sub href=""></sub>b</p>'].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored).to eq(content)
+      expect(through_the_editor(stored)).to eq(content)
+    end
+    expect(insert_at_caret('<p>written</p>', '<a href="" class="k">ins</a>'))
+      .to eq('<p>written<a href="" class="k">ins</a></p>')
+  end
+
+  # TinyMCE writes each style attribute again, and writes no style attribute with no declaration.
+  it 'still removes a style attribute that holds no declaration' do
+    open_editor_as
+
+    expect(through_the_editor('<p style="">a</p><p style="bogus">b</p>').delete("\n")).to eq('<p>a</p><p>b</p>')
+  end
+
+  it 'still removes an href attribute with an empty value for a role without that permission' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p><a href="" class="k">go</a></p>')).to eq('<p><a class="k">go</a></p>')
   end
 
   # TinyMCE also removes or moves an element that is no block, where its rules do not permit the

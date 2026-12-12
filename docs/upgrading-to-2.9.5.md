@@ -1876,6 +1876,11 @@ What you must know:
   `<br style="clear: both">`. The editor of another role still removes it. A `PreProcess` or
   `PostProcess` listener, and a filter of `editor.serializer`, find a `wbr` element with a
   `data-cama-br` attribute after such a `br` element.
+- TinyMCE removes an `href` or `src` attribute with an empty value at each save, for example
+  from `<a href="" onclick="go()">go</a>`. The editor of a trusted role now keeps such an
+  attribute. It still removes a `style` attribute that holds no declaration, because TinyMCE
+  writes each `style` value again. A `PostProcess` listener reads `data-cama-empty-` and a mark
+  as the value of such an attribute.
 - The parser of TinyMCE removes the `href`, `src` and `on*` attributes of an element whose start
   tag holds the text `data-mce-type`, also in a value. An example is
   `title="the data-mce-type attribute"`. The editor of a trusted role now keeps those attributes.

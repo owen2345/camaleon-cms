@@ -367,8 +367,8 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   such as a selection mark, and the method of TinyMCE reads it.
 - An attribute of the content is an attribute that the editor writes at a save. TinyMCE gives a
   table and an anchor in its document a `class` attribute with a `mce-item-` name. It writes no
-  `style`, `src` or `href` attribute that has no value. With those attributes as content, the
-  editor stored a `table` element with no content and no attribute (probe).
+  `style` attribute that has no declaration. With those attributes as content, the editor
+  stored a `table` element with no content and no attribute (probe).
 - TinyMCE keeps a `tabindex` attribute of the content as `data-mce-tabindex` in its document. So
   that attribute is content. Without this rule, the editor removed a `strong` element with only
   a `tabindex` attribute (probe).
@@ -525,6 +525,21 @@ With the node filters, the editor of a trusted role did not return the markup of
 some elements with no attribute. It removed a `blockquote` element that holds only a paragraph
 with a `br` element, after a `br` element earlier in the content. It kept a `strong` element
 that holds only a selection mark (probe).
+
+An `href` or `src` attribute with an empty value:
+
+- A filter of the serializer of TinyMCE removes such an attribute at each save, for each role,
+  and no setting stops it. An example is `<a href="" onclick="go()">go</a>` (probe). A browser
+  reads such a value as the URL of the page.
+- The maintainer decided on 2026-12-12 that the editor of a trusted role keeps such an
+  attribute.
+- So in the copy for the serializer, such an attribute has a text with the mark of the editor
+  as its value. Its `data-mce-` copy has that value too. The filter then writes that text, and
+  the wrapper of the serializer removes it from the result.
+- Such an attribute is now an attribute of the content, so an element with no content keeps it.
+- That filter also writes each `style` attribute again, from the declarations that TinyMCE
+  reads. A `style` attribute with no declaration thus goes. This exception stays: the editor
+  also writes each other `style` value again.
 
 The text `data-mce-type` in a start tag:
 

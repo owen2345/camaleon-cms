@@ -690,15 +690,14 @@ function cama_get_tinymce_settings(settings){
                     //   attribute of the content under that name in its document.
                     // - A class attribute with only the mce-item- names that TinyMCE gives a table
                     //   or an anchor in its document.
-                    // - A style, src or href attribute with no value to write. The copy is the value
-                    //   of the data-mce- attribute in which TinyMCE keeps such an attribute.
+                    // - A style attribute with no value to write. The copy is the value of the
+                    //   data-mce-style attribute in which TinyMCE keeps that attribute.
                     var ofContent = function (name, value, copy, element) {
                         if (name === 'data-mce-tabindex') return true;
                         if (name.indexOf('data-mce-') === 0 || name === 'data-cama-block') return false;
                         if (name === 'data-cama-paragraph') return value !== paragraph_mark;
                         if (name === 'class') return !value || value.replace(/(?:^|\s)mce-item-\w+(?!\S)/g, '').length > 0;
-                        if (name === 'style') return !!(copy || styles.serialize(styles.parse(value), element));
-                        return (name !== 'src' && name !== 'href') || !!(copy || value);
+                        return name !== 'style' || !!(copy || styles.serialize(styles.parse(value), element));
                     };
                     // An element with a data-mce-type attribute is an element of TinyMCE, such as a
                     // selection mark.
@@ -1013,7 +1012,12 @@ function cama_get_tinymce_settings(settings){
                     // - A start tag with an attribute of that name stays as it is. Such an
                     //   element is an element of TinyMCE.
                     var typeText = 'data-mce-type', typeMask = 'data-cama-type-' + paragraph_mark;
-                    var unmasked = function (text) { return text.split(typeMask).join(typeText); };
+                    // A filter of the serializer of TinyMCE removes an href or src attribute with
+                    // an empty value at each save, and no setting stops it. So the copy for the
+                    // serializer holds this text as the value of such an attribute, and the
+                    // editor removes the text from the result.
+                    var emptyUrl = 'data-cama-empty-' + paragraph_mark;
+                    var unmasked = function (text) { return text.split(typeMask).join(typeText).split(emptyUrl).join(''); };
                     restoreNames = function (text) {
                         if (text.indexOf(paragraph_mark) < 0) return text;
                         return unmasked(text.replace(ownName, function (all, codes) { return writtenName(codes) || anchorNames[all] || all; }));
@@ -1274,6 +1278,17 @@ function cama_get_tinymce_settings(settings){
                         }
                         return false;
                     };
+                    // The href and src attributes of the element that the serializer writes with
+                    // an empty value. TinyMCE keeps the value to write in a data-mce- attribute.
+                    var emptyUrls = function (element) {
+                        var attributes = attributesOf(element), found = [];
+                        if (attributes.getNamedItem(typeText)) return found;
+                        for (var u = 0; u < 2; u++) {
+                            var name = u ? 'src' : 'href', written = attributes.getNamedItem(name), kept = attributes.getNamedItem('data-mce-' + name);
+                            if (written && (kept || written).value === '') found.push(name);
+                        }
+                        return found;
+                    };
                     // A span element of this type is a selection mark of TinyMCE.
                     var selectionMark = function (element) {
                         return element.nodeName === 'SPAN' && element.getAttribute('data-mce-type') === 'bookmark';
@@ -1296,7 +1311,7 @@ function cama_get_tinymce_settings(settings){
                     var forTheSerializer = function (node) {
                         if (!node || node.nodeType !== 1) return node;
                         var all = elementsOf(node), changed = [], i, a;
-                        for (i = 0; i < all.length; i++) if (lastBreak(all[i]) || otherNames(all[i])) changed.push(i);
+                        for (i = 0; i < all.length; i++) if (lastBreak(all[i]) || otherNames(all[i]) || emptyUrls(all[i]).length) changed.push(i);
                         if (!changed.length) return node;
                         // The page gives the document for the copy, as for TinyMCE. An img element
                         // with the name "implementation" in the content stands for that property
@@ -1320,6 +1335,11 @@ function cama_get_tinymce_settings(settings){
                                     if (masks && renamed.value.indexOf(typeText) >= 0) renamed.value = renamed.value.split(typeText).join(typeMask);
                                     map.setNamedItem(renamed);
                                 }
+                            }
+                            var urls = emptyUrls(written);
+                            for (a = 0; a < urls.length; a++) {
+                                Element.prototype.setAttribute.call(copied, urls[a], emptyUrl);
+                                Element.prototype.setAttribute.call(copied, 'data-mce-' + urls[a], emptyUrl);
                             }
                             if (changed[i] === 0 || !lastBreak(written)) continue;
                             // The mark goes after the br elements that follow directly. As for
