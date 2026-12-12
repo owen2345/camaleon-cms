@@ -93,7 +93,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(markup)).to include(*kept)
   end
 
-  it 'removes them for a role without that permission, as before' do
+  it 'removes those elements and attributes for a role without that permission, and keeps the script URL' do
     open_editor_as_writer
 
     content = through_the_editor(markup)
@@ -104,7 +104,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
   end
 
   # An editor on a page that does not tell if the role is trusted, such as an editor of a plugin.
-  it 'removes them in a field that the page does not mark, for a role that is not an administrator' do
+  it 'removes those elements and attributes in a field that the page does not mark, for another role' do
     open_editor_as_writer('post_content_unfiltered_html')
     page.execute_script(<<~JS)
       $('<textarea id="unmarked_editor"></textarea>').appendTo('body');

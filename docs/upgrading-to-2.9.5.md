@@ -1809,9 +1809,10 @@ Other examples are a `javascript:` URL in a link, a `style` element and an `svg`
 
 The editor of a trusted role now keeps each element, each attribute and each script URL. A trusted
 role is a role that gets the keep button of the section above, in the same fields. The editor of
-another role keeps the rules of TinyMCE: when such a role saves content, its editor removes the
-`onerror` attribute and the `script` element, as before. A `javascript:` URL stays in each editor
-([below](#the-text-editors-remove-no-url-value)), and the save scan refuses it from such a role.
+another role keeps the rules of TinyMCE. For example, it removes the `onerror` attribute and the
+`script` element when such a role saves content, as before. A `javascript:` URL stays in each
+editor ([below](#the-text-editors-remove-no-url-value)), and the save scan refuses it from such
+a role.
 
 What you must know:
 
