@@ -1876,6 +1876,12 @@ What you must know:
   `<br style="clear: both">`. The editor of another role still removes it. A `PreProcess` or
   `PostProcess` listener, and a filter of `editor.serializer`, find a `wbr` element with a
   `data-cama-br` attribute after such a `br` element.
+- TinyMCE writes a line feed before and after a block at each save. A `pre` and a `code` element
+  show each line feed, so each save added lines to such an element that holds a block. The
+  editor of a trusted role now adds no line feed there. TinyMCE still removes the white space
+  directly before a block in such an element. A `PostProcess` listener, and a filter of
+  `editor.serializer`, find a `wbr` element with a `data-cama-indent` attribute beside such a
+  block.
 - For these rules, Camaleon wraps `editor.parser.parse`, `editor.serializer.serialize` and
   `editor.dom.isEmpty` of the editor of a trusted role. It also wraps the `addAttributeFilter`
   method of `editor.parser` and of `editor.serializer`.

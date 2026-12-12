@@ -889,6 +889,9 @@ function cama_get_tinymce_settings(settings){
                                 if (child.type !== 1 || !(closesParagraph.test(child.name) || holdsBlock(child))) continue nextBlock;
                             }
                             if (last) last.remove();
+                            // The indent marks of an element that the save does not write (below).
+                            if (indentMarkOf(block.prev) === indentStart) block.prev.remove();
+                            if (indentMarkOf(block.next) === indentEnd) block.next.remove();
                             block.unwrap();
                         }
                     });
@@ -1137,6 +1140,46 @@ function cama_get_tinymce_settings(settings){
                     //   runs no handler of the content.
                     // - The wbr elements go from the markup or the tree that the serializer returns.
                     var breakMark = new RegExp('<wbr data-cama-br="' + paragraph_mark + '" ?/?>', 'g');
+                    // The serializer of TinyMCE writes a line feed before and after some elements,
+                    // such as a div element (the indent_before and indent_after settings). A pre
+                    // and a code element keep each line feed, and the second set of rules keeps
+                    // such an element there. So each save added lines to that element.
+                    // - Before the serializer writes the markup, a wbr element with the mark of the
+                    //   editor goes before and after each such element in a pre or code element.
+                    //   The line feed of the serializer is then beside a mark, and each mark goes
+                    //   from the markup with that line feed.
+                    // - The marks stand directly beside the tags of their element. So a line feed
+                    //   that the author wrote there stays.
+                    // - A result as a tree has no line feed of the serializer, and gets no mark.
+                    var indentStart = paragraph_mark, indentEnd = paragraph_mark + '-end';
+                    var indentMarks = new RegExp('<wbr data-cama-indent="' + indentStart + '" ?/?>\\n?|\\n?<wbr data-cama-indent="' + indentEnd + '" ?/?>', 'g');
+                    var indentMarkOf = function (node) {
+                        return node && node.name === 'wbr' ? node.attr('data-cama-indent') : undefined;
+                    };
+                    var indentMark = function (value) {
+                        var mark = new tinymce.html.Node('wbr', 1);
+                        mark.shortEnded = true;
+                        mark.attr('data-cama-indent', value);
+                        return mark;
+                    };
+                    editor.serializer.addNodeFilter('pre,code', function (nodes, name, args) {
+                        if (args.format === 'tree' || !editor.settings.indent) return;
+                        var before = tinymce.makeMap(editor.settings.indent_before || ''), after = tinymce.makeMap(editor.settings.indent_after || '');
+                        for (var i = 0; i < nodes.length; i++) {
+                            var root = nodes[i], node = root.firstChild;
+                            while (node) {
+                                if (node.type === 1 && !node.camaIndent) {
+                                    node.camaIndent = true;
+                                    if (before[node.name]) node.parent.insert(indentMark(indentStart), node, true);
+                                    if (after[node.name]) node.parent.insert(indentMark(indentEnd), node);
+                                }
+                                if (node.firstChild) { node = node.firstChild; continue; }
+                                while (node !== root && !node.next) node = node.parent;
+                                if (node === root) break;
+                                node = node.next;
+                            }
+                        }
+                    });
                     // The name that the serializer gets for an attribute of the document, or null
                     // for the same name. A media placeholder from another editor has the mark of
                     // that editor in a data-mce-p- name. TinyMCE makes an attribute of each such
@@ -1214,7 +1257,7 @@ function cama_get_tinymce_settings(settings){
                         return copy;
                     };
                     var asWritten = function (result) {
-                        if (typeof result === 'string') return restoreNames(result.replace(breakMark, ''));
+                        if (typeof result === 'string') return restoreNames(result.replace(breakMark, '').replace(indentMarks, ''));
                         var marks = [];
                         for (var node = result; node; node = node.walk()) {
                             if (node.name === 'wbr' && node.attr('data-cama-br') === paragraph_mark) marks.push(node);

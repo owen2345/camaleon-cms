@@ -664,6 +664,26 @@ An insert at the caret:
   `camaleon_editor` has such a listener. The names then came from the selection as it was
   before that removal, and a block went into an inline element (probe).
 
+The line feeds of the serializer:
+
+- The serializer of TinyMCE writes a line feed before and after each element of its indent
+  lists, such as a `div` element. A `pre` and a `code` element keep each line feed. So each save
+  added lines to such an element that holds a block, and a browser shows those lines (probe).
+- The maintainer decided on 2026-12-12 that the editor adds no line feed there.
+- A node filter of the serializer adds two `wbr` elements with the mark of the editor. One goes
+  before and one after each such element in a `pre` or `code` element. The line feed of the
+  serializer is then beside a mark. The wrapper of the serializer removes each mark with that
+  line feed.
+- The marks stand directly beside the tags of their element, so a line feed of the author stays.
+  The filter that removes a marked `div` element also removes the two marks of that element.
+- A result as a tree has no line feed of the serializer, and gets no mark.
+- The parser of TinyMCE removes the white space directly before a block, also in a `pre`
+  element, and has no setting for it. That rule stays.
+- Alternative: the rules of TinyMCE for a `pre` and a `code` element. The editor then moved the
+  block out of the element.
+- Alternative: no indent for the editor of a trusted role. The editor then wrote all its content
+  on one line.
+
 The format commands:
 
 - TinyMCE cannot take a format off a format element that holds a block, when the selection ends

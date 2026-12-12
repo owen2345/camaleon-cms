@@ -467,6 +467,28 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
   end
 
+  # The serializer of TinyMCE writes a line feed before and after a block. A pre and a code element
+  # keep each line feed, so each save added lines to such an element that holds a block.
+  it 'adds no line feed to a pre or code element that holds a block, also after a third save' do
+    open_editor_as
+
+    ['<pre><div>a</div><div>b</div></pre>', '<code><div>a</div><div>b</div></code>',
+     "<pre>x<div>a</div>\ny</pre>", '<pre><ul><li>a</li><li>b</li></ul></pre>',
+     '<pre><script>var a;</script><style>b{}</style><h2>t</h2></pre>'].each do |content|
+      stored = content
+      3.times { stored = through_the_editor(stored) }
+
+      expect(stored).to eq(content)
+    end
+    # The editor writes no p element around an inline element that holds only a block.
+    expect(through_the_editor('<pre><p><a href="/x"><div>k</div></a></p></pre>'))
+      .to eq('<pre><a href="/x"><div>k</div></a></pre>')
+    # TinyMCE removes the white space directly before a block, also in a pre element.
+    expect(through_the_editor("<pre>x\n<div>a</div></pre>")).to eq('<pre>x<div>a</div></pre>')
+    # A block outside such an element gets its line feeds, as before.
+    expect(through_the_editor('<div><div>a</div></div><pre>x</pre>')).to eq("<div>\n<div>a</div>\n</div>\n<pre>x</pre>")
+  end
+
   # TinyMCE also removes or moves an element that is no block, where its rules do not permit the
   # element in its parent. A browser keeps these elements in their place.
   it 'keeps an element in a parent where the rules of TinyMCE do not permit it' do

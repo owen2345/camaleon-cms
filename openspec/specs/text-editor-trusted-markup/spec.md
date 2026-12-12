@@ -387,6 +387,26 @@ rules too.
 - **THEN** the editor returns the `a` element with that attribute, and it holds two `div` elements
 - **AND** an undo of both changes gives the markup as it was
 
+### Requirement: The text editor of a trusted role adds no line feed in a pre or code element
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. The serializer of TinyMCE writes a line feed before and after a
+block. A `pre` and a `code` element keep each line feed. The editor of a trusted role SHALL add
+no line feed in such an element.
+
+#### Scenario: A pre or code element that holds a block
+
+- **GIVEN** a `pre` element that holds two `div` elements, with no line feed between them
+- **WHEN** the editor of an administrator gets it, and then gets its own result two times
+- **THEN** each time the editor returns the same markup, with no line feed in the `pre` element
+- **AND** a `code` element that holds two `div` elements gives the same result
+- **AND** a line feed that the author wrote after a `div` element in the `pre` element stays
+
+#### Scenario: A block outside such an element
+
+- **WHEN** the editor of an administrator gets a `div` element that holds a `div` element
+- **THEN** the editor returns it with a line feed before and after the inner element, as before
+
 ### Requirement: A format command that stops with an error changes no content
 
 This requirement applies to each TinyMCE text editor with the settings of
@@ -731,6 +751,12 @@ that remove no element, no attribute and no script URL.
 
 - **WHEN** the editor of an administrator gets a `b` element
 - **THEN** the editor returns a `strong` element, as before
+
+#### Scenario: White space before a block in a pre element
+
+- **GIVEN** a `pre` element that holds a text, a line feed and then a `div` element
+- **WHEN** the editor of an administrator gets it
+- **THEN** the editor returns the `pre` element without that line feed, as TinyMCE reads it
 
 #### Scenario: The Enter key before an svg element
 
