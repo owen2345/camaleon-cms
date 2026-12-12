@@ -518,6 +518,9 @@ function cama_get_tinymce_settings(settings){
                 return (match && writtenName(match[1])) || name;
             };
             var carryNames = function (markup) { return markup; }, restoreNames = function (text) { return text; };
+            // The paste filter calls this function for an a element of a paste that has content
+            // and no href value. The editor of a trusted role gives it a body (below).
+            var carryAnchor = function () { return false; };
 
             // The editor of a trusted role keeps each element, each attribute and each script URL.
             // Else the editor removes markup that the role wrote or chose to keep, also at each
@@ -531,6 +534,26 @@ function cama_get_tinymce_settings(settings){
             //   each editor gets. A page that gives allow_script_urls: false thus gets the URL filter
             //   of TinyMCE also for a trusted role.
             if (trusted) {
+                // TinyMCE moves the content out of an a element that has an id or a name attribute
+                // and no href value: <a id="x"><h2>Title</h2></a> became <a id="x"></a><h2>Title</h2>.
+                // The editor of a trusted role keeps the content in that element.
+                // - The settings of the page win: allow_html_in_named_anchor: false gives that
+                //   rule of TinyMCE.
+                // - In its document, TinyMCE gives such an element a class that shows it as a
+                //   small box, which the author cannot edit. An element with content now gets
+                //   no such class. An element with no content keeps the class.
+                // - The paste plugin parses a paste with a parser of its own, which has that rule.
+                //   So the paste filter gives the id and name attributes of such an element another
+                //   name (carryAnchor), and the parse function of the editor puts the names back.
+                if (!('allow_html_in_named_anchor' in editor.settings)) editor.settings.allow_html_in_named_anchor = true;
+                editor.on('VisualAid', function (e) {
+                    var anchorClass = editor.settings.visual_anchor_class || 'mce-item-anchor';
+                    if (!editor.settings.allow_html_in_named_anchor || !e.element || e.element.nodeType !== 1) return;
+                    var marked = Element.prototype.querySelectorAll.call(e.element, 'a');
+                    for (var i = 0; i < marked.length; i++) {
+                        if (marked[i].firstChild && editor.dom.hasClass(marked[i], anchorClass)) editor.dom.removeClass(marked[i], anchorClass);
+                    }
+                });
                 // TinyMCE gives all the schemas of the page one map of the elements that are
                 // content, unless the settings name those elements. So the settings of this
                 // editor name them, and its schema gets a map of its own. An svg or a math
@@ -958,8 +981,31 @@ function cama_get_tinymce_settings(settings){
                         for (var i = 0; i < name.length; i++) codes.push(name.charCodeAt(i).toString(16));
                         return ownStart + codes.join('-');
                     };
+                    // The id and name attributes of an a element with the names that the paste
+                    // plugin gets for them (above). Only this editor makes these two names.
+                    var anchorNames = {};
+                    anchorNames[carried('id')] = 'id';
+                    anchorNames[carried('name')] = 'name';
+                    var carriedAnchorName = new RegExp('(?:' + carried('id') + '|' + carried('name') + ')(?!-?[0-9a-f])', 'g');
+                    var restoreAnchors = function (markup) {
+                        markup = String(markup);
+                        return markup.indexOf(ownStart) < 0 ? markup : markup.replace(carriedAnchorName, function (name) { return anchorNames[name]; });
+                    };
+                    carryAnchor = function (node) {
+                        var changed = false;
+                        if (!editor.settings.allow_html_in_named_anchor) return false;
+                        for (var i = 0; i < node.attributes.length; i++) {
+                            var attribute = node.attributes[i];
+                            if (attribute.name !== 'id' && attribute.name !== 'name') continue;
+                            delete node.attributes.map[attribute.name];
+                            attribute.name = carried(attribute.name);
+                            node.attributes.map[attribute.name] = attribute.value;
+                            changed = true;
+                        }
+                        return changed;
+                    };
                     restoreNames = function (text) {
-                        return text.indexOf(ownStart) < 0 ? text : text.replace(ownName, function (all, codes) { return writtenName(codes) || all; });
+                        return text.indexOf(ownStart) < 0 ? text : text.replace(ownName, function (all, codes) { return writtenName(codes) || anchorNames[all] || all; });
                     };
                     carryNames = function (markup, special) {
                         var text = String(markup), out = '', from = 0, match, end, ended = null, e;
@@ -1077,7 +1123,7 @@ function cama_get_tinymce_settings(settings){
                             if (typeof node.value === 'string') node.value = restoreNames(node.value);
                             for (var i = 0; node.attributes && i < node.attributes.length; i++) {
                                 var attribute = node.attributes[i], own = ownWholeName.exec(attribute.name);
-                                var name = (own && writtenName(own[1])) || attribute.name;
+                                var name = (own && (writtenName(own[1]) || anchorNames[attribute.name])) || attribute.name;
                                 var value = typeof attribute.value === 'string' ? restoreNames(attribute.value) : attribute.value;
                                 if (name === attribute.name && value === attribute.value) continue;
                                 delete node.attributes.map[attribute.name];
@@ -1109,7 +1155,7 @@ function cama_get_tinymce_settings(settings){
                     editor.parser.parse = function (markup, args) {
                         var parser = this, given = [].slice.call(arguments), strictNames = null;
                         var parse = function () { return parseAsTinymce.apply(parser, given); };
-                        given[0] = carryNames(markup);
+                        given[0] = carryNames(restoreAnchors(markup));
                         // The names come from the parse that TinyMCE makes for the insert, which
                         // has a context. A listener of the insert can call the parser before it,
                         // and before TinyMCE removes the selected content.
@@ -1408,7 +1454,12 @@ function cama_get_tinymce_settings(settings){
                     for (var tag in editorSpecial) if (!special[tag]) rawInEditor.push(tag);
                     // allow_script_urls: the parser keeps a script URL, so that the walk sees it and
                     // the markup is written again. Else the parser drops it, and the paste stays as it was.
-                    var parser = new tinymce.html.DomParser({ validate: false, allow_script_urls: true }, schema);
+                    // For a trusted role, an a element with an id or a name attribute keeps its
+                    // content, as in the editor of that role.
+                    var parser = new tinymce.html.DomParser({
+                        validate: false, allow_script_urls: true,
+                        allow_html_in_named_anchor: trusted && !!editor.settings.allow_html_in_named_anchor
+                    }, schema);
                     var serializer = new tinymce.html.Serializer({ validate: false }, schema);
                     var parse = function (markup) { return parser.parse(markup, { forced_root_block: false, isRootContent: true }); };
                     var root = parse(carryNames(content, special));
@@ -1566,6 +1617,8 @@ function cama_get_tinymce_settings(settings){
                                 if (canRun) ofNode.push({ within: node, text: '<' + node.name + ' ' + name + '="' + value + '">' });
                             }
                             for (var o = ofNode.length - 1; o >= 0; o--) found.push(ofNode[o]);
+                            // The parser of the paste plugin moves the content out of this element.
+                            if (node.name === 'a' && node.firstChild && !node.attr('href') && carryAnchor(node)) changed = true;
                         }
                     }
                     // The text of a removed element shows the items inside it. A helper element of

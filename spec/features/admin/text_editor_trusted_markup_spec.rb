@@ -489,6 +489,76 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<div><div>a</div></div><pre>x</pre>')).to eq("<div>\n<div>a</div>\n</div>\n<pre>x</pre>")
   end
 
+  # TinyMCE moves the content out of an a element that has an id or a name attribute and no href
+  # value. The editor of a trusted role keeps the content in that element.
+  it 'keeps the content of an a element that has an id or a name attribute and no href value' do
+    open_editor_as
+
+    ['<p><a id="open" class="btn" onclick="go()">Open</a></p>', '<p><a name="top">Top</a> text</p>',
+     '<a id="x" class="anchor"><h2>Heading</h2></a>', '<p><a id="e"></a>empty</p>'].each do |content|
+      expect(through_the_editor(content).delete("\n")).to eq(content)
+    end
+    expect(insert_at_caret('<p>written</p>', '<a id="i" class="k">ins <b>b</b></a>'))
+      .to eq('<p>written<a id="i" class="k">ins <strong>b</strong></a></p>')
+  end
+
+  # In its document, TinyMCE shows an a element with an id or a name attribute and no href value
+  # as a small box, which the author cannot edit.
+  it 'shows such an element as a box only when it has no content' do
+    open_editor_as
+
+    classes = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p><a id="open">Open</a> <a id="e"></a></p>');
+        return [].map.call(editor.getBody().querySelectorAll('a'), function (a) { return a.className; });
+      })()
+    JS
+
+    expect(classes).to eq(['', 'mce-item-anchor'])
+  end
+
+  # The paste plugin of TinyMCE parses a paste with a parser of its own, which has that rule. So
+  # that parser gets another name for the id and name attributes of such an element.
+  it 'keeps the content of such an element in a paste' do
+    open_editor_as
+
+    result = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), seen = [];
+        editor.on('PastePostProcess', function (e) { seen.push(e.node.innerHTML); });
+        editor.setContent('<p>one</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.execCommand('mceInsertClipboardContent', false,
+                           { content: '<p><a id="p1" name="n1" class="c">pasted <b>text</b></a></p>' });
+        return [editor.getContent().replace(/\\n/g, ''), seen.join('')];
+      })()
+    JS
+
+    expect(result.first).to eq('<p>one</p><p><a id="p1" name="n1" class="c">pasted <strong>text</strong></a></p>')
+    expect(result.last).to match(/<a data-cama-name-\w+-69-64="p1" data-cama-name-\w+-6e-61-6d-65="n1" class="c">/)
+  end
+
+  it 'still moves that content out on a page that gives allow_html_in_named_anchor: false' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      $('<textarea id="anchor_editor"></textarea>').appendTo('body');
+      tinymce.init(cama_get_tinymce_settings({ selector: '#anchor_editor', allow_html_in_named_anchor: false }));
+    JS
+    wait_for_editor('anchor_editor')
+
+    expect(through_the_editor('<p><a id="open">Open</a></p>', editor: 'anchor_editor'))
+      .to eq('<p><a id="open"></a>Open</p>')
+  end
+
+  it 'still moves that content out for a role without that permission' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p><a id="open">Open</a></p>')).to eq('<p><a id="open"></a>Open</p>')
+  end
+
   # TinyMCE also removes or moves an element that is no block, where its rules do not permit the
   # element in its parent. A browser keeps these elements in their place.
   it 'keeps an element in a parent where the rules of TinyMCE do not permit it' do

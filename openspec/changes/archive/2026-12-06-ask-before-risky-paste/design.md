@@ -526,6 +526,21 @@ some elements with no attribute. It removed a `blockquote` element that holds on
 with a `br` element, after a `br` element earlier in the content. It kept a `strong` element
 that holds only a selection mark (probe).
 
+An `a` element with an `id` or a `name` attribute and no `href` value:
+
+- TinyMCE moves the content out of such an element, for each role. An example is
+  `<a id="open" class="btn" onclick="go()">Open</a>`, which lost its text (probe). The maintainer
+  decided on 2026-12-12 that the editor of a trusted role keeps the content in the element.
+- The setup gives the editor of a trusted role `allow_html_in_named_anchor: true`, unless the
+  page gives that setting. The parser and the serializer of the editor then have no such rule.
+- In its document, TinyMCE gives such an element the `mce-item-anchor` class. That class shows
+  the element as a box of 9 pixels, which the author cannot edit (probe). A listener of the
+  `VisualAid` event removes that class from an element with content.
+- The paste plugin parses a paste with a parser of its own, which has the rule. So the paste
+  filter gives the `id` and `name` attributes of such an element a `data-cama-name-` name. The
+  parse function of the editor puts the two names back before it reads the markup.
+- Alternative: a stated exception of the requirement. The maintainer refused it on 2026-12-12.
+
 The other rules of the editor stay. For example, a `b` element becomes a `strong` element, and
 the editor writes each attribute name in lower case.
 

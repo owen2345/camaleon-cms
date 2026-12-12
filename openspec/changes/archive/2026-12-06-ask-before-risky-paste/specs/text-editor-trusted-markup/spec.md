@@ -522,6 +522,52 @@ ignore SHALL keep the rules of TinyMCE. An example is an `li` element in an `li`
 - **THEN** the editor moves the `span` element out of the pasted list, as TinyMCE does
 - **AND** the list item holds the `span` element and the pasted list
 
+### Requirement: The text editor of a trusted role keeps the content of an a element with no href value
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. TinyMCE moves the content out of an `a` element that has an `id` or
+a `name` attribute and no `href` value. The editor of a trusted role SHALL return such an element
+with its content, from content, from an insert and from a paste. A page that gives
+`allow_html_in_named_anchor: false` SHALL get the rule of TinyMCE.
+
+#### Scenario: An a element with an id attribute and text
+
+- **WHEN** the editor of an administrator gets `<a id="open" class="btn" onclick="go()">Open</a>`
+- **THEN** the editor returns the same markup
+- **AND** the element has no `mce-item-anchor` class in the document of the editor
+
+#### Scenario: An a element with an id attribute around a block
+
+- **WHEN** the editor of an administrator gets an `a` element with an `id` attribute around an
+  `h2` element
+- **THEN** the editor returns the `a` element with the `h2` element in it
+
+#### Scenario: An a element with an id attribute and no content
+
+- **WHEN** the editor of an administrator gets an `a` element with an `id` attribute and no
+  content
+- **THEN** the editor returns that element
+- **AND** the element has the `mce-item-anchor` class in the document of the editor
+
+#### Scenario: A paste of an a element with an id attribute, a name attribute and text
+
+- **WHEN** an administrator pastes that element
+- **THEN** the content holds the element with its two attributes and its text
+- **AND** a later paste listener reads a `data-cama-name-` name in the place of each of the two
+  names
+
+#### Scenario: A page that gives the setting of TinyMCE
+
+- **GIVEN** an editor with `allow_html_in_named_anchor: false`
+- **WHEN** that editor of an administrator gets an `a` element with an `id` attribute and text
+- **THEN** the editor moves the text out of the element, as TinyMCE does
+
+#### Scenario: Another role
+
+- **WHEN** the editor of a role with no keep button gets an `a` element with an `id` attribute
+  and text
+- **THEN** the editor moves the text out of the element, as before
+
 ### Requirement: The text editor of a trusted role keeps an element with no content that has an attribute
 
 This requirement applies to each TinyMCE text editor with the settings of

@@ -1876,6 +1876,12 @@ What you must know:
   `<br style="clear: both">`. The editor of another role still removes it. A `PreProcess` or
   `PostProcess` listener, and a filter of `editor.serializer`, find a `wbr` element with a
   `data-cama-br` attribute after such a `br` element.
+- TinyMCE moves the content out of an `a` element that has an `id` or a `name` attribute and no
+  `href` value. An example is `<a id="open" class="btn">Open</a>`. The editor of a trusted role
+  now keeps the content in that element, and the author can edit it there. For this, Camaleon
+  gives that editor `allow_html_in_named_anchor: true`, unless the page gives that setting. A
+  paste listener after the listener of Camaleon reads a `data-cama-name-` name in the place of
+  the `id` and `name` attributes of such an element.
 - TinyMCE writes a line feed before and after a block at each save. A `pre` and a `code` element
   show each line feed, so each save added lines to such an element that holds a block. The
   editor of a trusted role now adds no line feed there. TinyMCE still removes the white space
