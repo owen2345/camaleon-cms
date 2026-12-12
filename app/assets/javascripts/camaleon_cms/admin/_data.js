@@ -531,6 +531,9 @@ function cama_get_tinymce_settings(settings){
             // True for a text that starts with a line feed. The editor of a trusted role can write
             // a line feed as a text with its mark (below).
             var startsWithLineFeed = function (value) { return value.charAt(0) === '\n'; };
+            // The tree of the paste filter for the markup of a paste. The editor of a trusted role
+            // gives it a body (below).
+            var parseForFilter = function (parse, markup, special) { return parse(carryNames(markup, special)); };
             // The paste filter calls this function for an a element of a paste that has content
             // and no href value. The editor of a trusted role gives it a body (below).
             var carryAnchor = function () { return false; };
@@ -1053,7 +1056,8 @@ function cama_get_tinymce_settings(settings){
                     // - carryNames counts the tags in the text, and TinyMCE can read broken markup
                     //   in another way. So the tree decides: when a text with the mark is in no
                     //   white-space element, the editor parses the markup again without them.
-                    // - The paste filter gets no such text.
+                    // - The paste filter gets those texts too, and no comment: it shows each
+                    //   comment as an item. So a paste without its items keeps that white space.
                     var shieldStart = 'cama-ws-' + paragraph_mark + '-';
                     var shielded = new RegExp(shieldStart + '([sntr]+)-', 'g'), whiteSpaceRun = /[ \t\r\n]+/g;
                     var shieldLetters = { ' ': 's', '\n': 'n', '\t': 't', '\r': 'r' }, shieldCharacters = { s: ' ', n: '\n', t: '\t', r: '\r' };
@@ -1082,6 +1086,10 @@ function cama_get_tinymce_settings(settings){
                             if (!inside) return true;
                         }
                         return false;
+                    };
+                    parseForFilter = function (parse, markup, special) {
+                        var carried = carryNames(markup, special, 'texts'), root = parse(carried);
+                        return carried.indexOf(shieldStart) >= 0 && shieldOutside(root) ? parse(carryNames(markup, special)) : root;
                     };
                     var dropMarks = function (root) {
                         var marks = [], node, m;
@@ -1160,10 +1168,11 @@ function cama_get_tinymce_settings(settings){
                         if (text.indexOf(paragraph_mark) < 0) return text;
                         return unshield(unmasked(text.replace(ownName, function (all, codes) { return writtenName(codes) || anchorNames[all] || all; })));
                     };
-                    // spaces: true for the comments and for the texts in the place of white space.
-                    // plain: true for the comments only.
+                    // spaces: true for the comments and for the texts in the place of white space,
+                    // "texts" for those texts only. plain: true for the comments only.
                     carryNames = function (markup, special, spaces, plain) {
                         var text = String(markup), out = '', from = 0, match, end, ended = null, e;
+                        var comments = spaces === true;
                         // The number of open pre and code elements, for the comments before a block.
                         var depth = 0;
                         // The white-space elements of the schema, and the number of them that are
@@ -1230,7 +1239,7 @@ function cama_get_tinymce_settings(settings){
                             // Each attribute with the name data-mce-type: its start, its end and its value.
                             var types = [];
                             // True for a br element with an attribute of the content (breakComment).
-                            var lineBreak = spaces && /^br$/i.test(match[5]), ofContent = false;
+                            var lineBreak = comments && /^br$/i.test(match[5]), ofContent = false;
                             // A browser reads a "/" directly after the name of the element as white
                             // space, unless the tag ends there. TinyMCE reads such a tag as text.
                             var slashAt = text.charAt(at) === '/' && text.charAt(at + 1) !== '>' ? at : -1;
@@ -1364,7 +1373,7 @@ function cama_get_tinymce_settings(settings){
                             }
                             // The comment before a block in a pre or code element (spaceMark).
                             var element = match[5].toLowerCase();
-                            if (spaces && at < text.length) {
+                            if (comments && at < text.length) {
                                 if (depth > 0 && match.index > 0 && /[ \t\r\n]/.test(text.charAt(match.index - 1)) && tinymceBlock(element)) {
                                     edits.push([match.index, match.index, spaceComment]);
                                 }
@@ -1926,7 +1935,7 @@ function cama_get_tinymce_settings(settings){
                     }, schema);
                     var serializer = new tinymce.html.Serializer({ validate: false }, schema);
                     var parse = function (markup) { return parser.parse(markup, { forced_root_block: false, isRootContent: true }); };
-                    var root = parse(carryNames(content, special));
+                    var root = parseForFilter(parse, content, special);
                     var urlAttribute = /^(src|href|data|background|formaction|poster|xlink:href|action)$/i;
                     // An SVG set or animate element puts the value of these attributes into another
                     // attribute, such as href.

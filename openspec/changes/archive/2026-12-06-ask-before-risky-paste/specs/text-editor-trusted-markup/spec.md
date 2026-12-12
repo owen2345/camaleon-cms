@@ -538,6 +538,13 @@ keep each white-space character of a `pre` or `code` element that holds a `code`
   then text with white space
 - **THEN** the content holds that white space as the author wrote it
 
+#### Scenario: A paste of such a pre element without its items
+
+- **GIVEN** a `pre` element with an `onclick` attribute, a `code` element and then two lines
+- **WHEN** an administrator pastes it, and chooses the paste without the items
+- **THEN** the content holds the `pre` element with the two lines
+- **AND** the `pre` element has no `onclick` attribute
+
 #### Scenario: A pre start tag that ends with a slash, before a code element
 
 - **GIVEN** TinyMCE reads `<pre/>` as a `pre` element with no content

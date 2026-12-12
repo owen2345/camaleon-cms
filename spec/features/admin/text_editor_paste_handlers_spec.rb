@@ -1105,6 +1105,18 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(editor_content.delete("\n")).to eq('<p>one</p><p>two</p>')
     end
 
+    # The paste filter reads the paste with a parser of TinyMCE. After the end tag of a code element
+    # in a pre element, that parser made one space of each line feed and each indent.
+    it 'keeps the lines of a pasted pre element that holds a code element, for a trusted role' do
+      open_editor
+      start_paste(%(<pre onclick="x()">  a\n<code>b</code>\nc\n  d\n</pre>))
+      wait_until { dialog_open? }
+
+      expect(dialog_items).to eq(['<pre onclick="x()">'])
+      choose(:remove)
+      expect(editor_content).to include("<pre>  a\n<code>b</code>\nc\n  d\n</pre>")
+    end
+
     # A paste that opens no dialog replaces the selected text, also with nothing.
     it 'inserts nothing and keeps a selected text when the filter leaves nothing of the paste' do
       open_editor

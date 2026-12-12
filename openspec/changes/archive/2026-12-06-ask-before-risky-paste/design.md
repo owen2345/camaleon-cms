@@ -851,8 +851,9 @@ The line feeds of the serializer:
 - The function counts the tags in the text, and TinyMCE can read broken markup in another way.
   So the tree of TinyMCE decides if a text with the mark is correct. When such a text is in no
   white-space element, the editor parses the markup again without the texts with the mark.
-- The paste filter gets no text with the mark. A paste without its items thus still loses the
-  white space after an inner element.
+- The paste filter gets the texts with the mark too. The paste filter gets no comment, because
+  that filter shows each comment as an item. So a paste without its items keeps the white
+  space of an outer element that holds an inner one (probe).
 - Alternative: a wrapper element of the editor after each inner element. In a part of a table,
   TinyMCE moves such an element out, with the cells after it.
 - One rule of TinyMCE for a `pre` element stays (probe). TinyMCE parses an insert at a caret in
