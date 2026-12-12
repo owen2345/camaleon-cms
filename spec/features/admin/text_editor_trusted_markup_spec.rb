@@ -780,12 +780,26 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(tree).to eq(content)
   end
 
-  # An element with a data-mce-type attribute is an element of TinyMCE, such as a selection mark.
-  it 'still reads an element with a data-mce-type attribute as an element of TinyMCE' do
+  # TinyMCE gives its own elements a data-mce-type attribute with the value bookmark or
+  # format-caret. It read each element with that attribute as its own, and removes the attribute
+  # at each save.
+  it 'removes a data-mce-type attribute of the content and keeps the other attributes of its element' do
     open_editor_as
 
     expect(through_the_editor('<p><a href="/x" data-mce-type="foo" onclick="go()">link</a></p>'))
-      .to eq('<p><a>link</a></p>')
+      .to eq('<p><a href="/x" onclick="go()">link</a></p>')
+    expect(through_the_editor('<p><img src="/favicon.ico" DATA-MCE-TYPE="x" alt="" onerror="a()" /></p>'))
+      .to eq('<p><img src="/favicon.ico" alt="" onerror="a()" /></p>')
+    expect(insert_at_caret('<p>written</p>', '<a href="/i" data-mce-type="x" onclick="i()">ins</a>'))
+      .to eq('<p>written<a href="/i" onclick="i()">ins</a></p>')
+  end
+
+  it 'still reads an element with the data-mce-type value of a selection mark as an element of TinyMCE' do
+    open_editor_as
+
+    expect(through_the_editor('<p>a<span data-mce-type="bookmark" id="mce_1_start"></span>b</p>')).to eq('<p>ab</p>')
+    expect(through_the_editor('<p><a href="/x" data-mce-type="bookmark" onclick="go()">link</a></p>'))
+      .to eq('<p>link</p>')
   end
 
   it 'still removes the URL attributes of a start tag with the text data-mce-type for another role' do

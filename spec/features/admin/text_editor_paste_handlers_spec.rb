@@ -165,9 +165,9 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # drops the href of a tag whose attributes hold the text data-mce-type, and it reads that text
   # only in lower case. Without the second attribute, TinyMCE keeps that href, so the editor does
   # not remove the later attributes of the paste. The editor of a trusted role hides that text from
-  # TinyMCE, but not in a tag that has an attribute with that name.
+  # TinyMCE, but not in a tag whose first attribute with that name has the value bookmark.
   def tag_that_keeps_the_paste
-    '<a href="/safe" DATA-MCE-TYPE="a" data-mce-type="b">kept</a>'
+    '<a href="/safe" DATA-MCE-TYPE="bookmark" data-mce-type="bookmark">kept</a>'
   end
 
   it 'takes the on* attributes out of pasted markup, and runs no pasted handler' do
@@ -933,6 +933,17 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(dialog_items).to eq(['<a onclick="go()">'])
       choose(:keep)
       expect(editor_content).to include('<a href="/x" title="the data-mce-type attribute" onclick="go()">link</a>')
+    end
+
+    # TinyMCE read an element with a data-mce-type attribute as its own, and removed its on*
+    # attributes before the filter. The editor of a trusted role removes that attribute first.
+    it 'shows an on* attribute of an element with a data-mce-type attribute, for a trusted role' do
+      open_editor
+      start_paste('<p><a href="/x" data-mce-type="x" onclick="go()">pasted</a></p>')
+
+      expect(dialog_items).to eq(['<a onclick="go()">'])
+      choose(:keep)
+      expect(editor_content).to include('<a href="/x" onclick="go()">pasted</a>')
     end
 
     it 'does not open for a paste that holds only attributes and helper elements of an editor' do

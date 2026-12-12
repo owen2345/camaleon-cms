@@ -606,8 +606,15 @@ The text `data-mce-type` in a start tag:
 - So the function that puts the names in also gives the parser another text in that place.
   The text is `data-cama-type-` and the mark of the editor. The copy for the serializer gets
   that text too. The editor puts the text of the author back where it puts the names back.
-- A start tag with an attribute of that name stays as it is. Such an element is an element of
-  TinyMCE, also in the content of the author.
+- An element of TinyMCE has a `data-mce-type` attribute with the value `bookmark` or
+  `format-caret`. A start tag with such an attribute stays as it is.
+- A `data-mce-type` attribute with another value comes from a copy of an editor document. The
+  function that puts the names in removes that attribute at the read. The element then keeps
+  its other attributes. TinyMCE removes a `data-mce-type` attribute at each save.
+- The editor does not store a `data-mce-type` attribute. In the editor of another role, an
+  element with that attribute skips the attribute rules of TinyMCE. Without the media plugin,
+  a script in the `srcdoc` attribute of an `iframe` element then ran in that editor (probe).
+  The maintainer decided on 2026-12-12 that the editor removes the attribute.
 - Alternative: a stated exception of the requirement. The maintainer refused it on 2026-12-12.
 
 An `a` element with an `id` or a `name` attribute and no `href` value:

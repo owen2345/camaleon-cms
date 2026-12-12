@@ -40,10 +40,13 @@ an exception.
 
 #### Scenario: An element with a data-mce-type attribute
 
+- **GIVEN** TinyMCE gives its own elements a `data-mce-type` attribute with the value `bookmark`
+  or `format-caret`
 - **WHEN** the editor of an administrator gets an `a` element with an `href` attribute, an
-  `onclick` attribute and a `data-mce-type` attribute
-- **THEN** the editor reads it as an element of TinyMCE, and returns it without those three
-  attributes
+  `onclick` attribute and `data-mce-type="foo"`
+- **THEN** the editor returns the element with its `href` and `onclick` attributes, and without
+  the `data-mce-type` attribute
+- **AND** an element with `data-mce-type="bookmark"` is an element of TinyMCE, as before
 
 #### Scenario: An href or src attribute with an empty value
 

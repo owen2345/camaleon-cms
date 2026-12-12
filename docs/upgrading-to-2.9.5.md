@@ -1908,9 +1908,13 @@ What you must know:
 - The parser of TinyMCE removes the `href`, `src` and `on*` attributes of an element whose start
   tag holds the text `data-mce-type`, also in a value. An example is
   `title="the data-mce-type attribute"`. The editor of a trusted role now keeps those attributes.
-  An element with a `data-mce-type` attribute is still an element of TinyMCE, and loses them. A
-  later paste listener, and a filter of `editor.parser` or `editor.serializer`, read a text that
-  starts with `data-cama-type-` in the place of the text `data-mce-type`.
+  A later paste listener, and a filter of `editor.parser` or `editor.serializer`, read a text
+  that starts with `data-cama-type-` in the place of the text `data-mce-type`.
+- TinyMCE gives its own elements a `data-mce-type` attribute with the value `bookmark` or
+  `format-caret`. TinyMCE reads each element with a `data-mce-type` attribute as its own, and
+  removes that attribute at each save. The editor of a trusted role now removes a
+  `data-mce-type` attribute with another value before TinyMCE reads the markup. The element
+  then keeps its `href`, `src` and `on*` attributes.
 - TinyMCE moves the content out of an `a` element that has an `id` or a `name` attribute and no
   `href` value. An example is `<a id="open" class="btn">Open</a>`. The editor of a trusted role
   now keeps the content in that element, and the author can edit it there. For this, Camaleon

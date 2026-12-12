@@ -1082,9 +1082,15 @@ function cama_get_tinymce_settings(settings){
                     // URL attribute and each on* attribute of the element.
                     // - carryNames gives that parser another text in its place (typeMask), and
                     //   the editor puts the text of the author back, as for a name.
-                    // - A start tag with an attribute of that name stays as it is. Such an
-                    //   element is an element of TinyMCE.
+                    // - An element of TinyMCE has an attribute with that name and the value
+                    //   "bookmark" or "format-caret". A start tag with such an attribute stays
+                    //   as it is.
+                    // - carryNames removes an attribute with that name and another value, and the
+                    //   element keeps its other attributes. TinyMCE removes that attribute at
+                    //   each save. The editor does not store it: in the editor of another role,
+                    //   an element with that attribute skips the attribute rules of TinyMCE.
                     var typeText = 'data-mce-type', typeMask = 'data-cama-type-' + paragraph_mark;
+                    var ownType = /^(bookmark|format-caret)$/;
                     // A filter of the serializer of TinyMCE removes an href or src attribute with
                     // an empty value at each save, and no setting stops it. So the copy for the
                     // serializer holds this text as the value of such an attribute, and the
@@ -1129,6 +1135,8 @@ function cama_get_tinymce_settings(settings){
                             if (match[6]) { if (depth > 0) depth--; continue; }
                             if (!match[5]) continue;
                             var names = [], values = [], bare = [], holdsEnd = false, ofTinymce = false;
+                            // Each attribute with the name data-mce-type: its start, its end and its value.
+                            var types = [];
                             // True for a br element with an attribute of the content (breakComment).
                             var lineBreak = spaces && /^br$/i.test(match[5]), ofContent = false;
                             // A browser reads a "/" directly after the name of the element as white
@@ -1140,17 +1148,21 @@ function cama_get_tinymce_settings(settings){
                                 // The first character is in the name, also "=".
                                 var start = at++;
                                 while (at < text.length && !nameEnd.test(text.charAt(at))) at++;
+                                var typeName = at - start === typeText.length && lowerCase(text.slice(start, at)) === typeText, nameAt = at;
                                 if (!plainName.test(text.slice(start, at))) names.push([start, at]);
-                                else if (at - start === typeText.length && lowerCase(text.slice(start, at)) === typeText) ofTinymce = true;
                                 if (lineBreak && !/^data-mce-/i.test(text.slice(start, at))) ofContent = true;
                                 while (at < text.length && space.test(text.charAt(at))) at++;
-                                if (text.charAt(at) !== '=') continue;
+                                if (text.charAt(at) !== '=') {
+                                    if (typeName) types.push([start, nameAt, '']);
+                                    continue;
+                                }
                                 for (at++; at < text.length && space.test(text.charAt(at)); at++);
-                                var quote = text.charAt(at);
+                                var quote = text.charAt(at), valueText = '';
                                 if (quote === '"' || quote === "'") {
                                     end = text.indexOf(quote, at + 1);
                                     if (end >= 0) {
                                         values.push([at, end + 1]);
+                                        valueText = text.slice(at + 1, end);
                                         var inside = text.indexOf('>', at + 1);
                                         if (inside >= 0 && inside < end) holdsEnd = true;
                                     }
@@ -1159,7 +1171,14 @@ function cama_get_tinymce_settings(settings){
                                     var valueStart = at;
                                     while (at < text.length && !space.test(text.charAt(at)) && text.charAt(at) !== '>') at++;
                                     bare.push([valueStart, at]);
+                                    valueText = text.slice(valueStart, at);
                                 }
+                                if (typeName) types.push([start, at, valueText]);
+                            }
+                            // A browser reads the first of two attributes with one name.
+                            if (types.length && ownType.test(types[0][2])) {
+                                ofTinymce = true;
+                                types = [];
                             }
                             // TinyMCE uses its pattern on the markup with a ">" after it, and reads
                             // a start tag with no end as text. On the markup alone, the pattern
@@ -1222,6 +1241,7 @@ function cama_get_tinymce_settings(settings){
                                         }
                                     }
                                     var changes = escapes.slice(), written = '', readAt = match.index;
+                                    for (k = 0; k < types.length; k++) changes.push([types[k][0], types[k][1], '']);
                                     for (k = 0; k < names.length; k++) changes.push([names[k][0], names[k][1], carried(lowerCase(text.slice(names[k][0], names[k][1])))]);
                                     changes.sort(function (a, b) { return a[0] - b[0]; });
                                     for (k = 0; k < changes.length; k++) {
@@ -1243,9 +1263,11 @@ function cama_get_tinymce_settings(settings){
                             // The mask for each "data-mce-type" text of the tag, but not in a
                             // name that gets a new name.
                             while (typeAt >= 0 && typeAt < match.index) typeAt = text.indexOf(typeText, typeAt + 1);
+                            for (n = 0; at < text.length && n < types.length; n++) edits.push([types[n][0], types[n][1], '']);
                             for (; typeAt >= 0 && typeAt < at; typeAt = text.indexOf(typeText, typeAt + typeText.length)) {
                                 var inName = false;
                                 for (n = 0; agrees && n < names.length; n++) if (typeAt >= names[n][0] && typeAt < names[n][1]) inName = true;
+                                for (n = 0; n < types.length; n++) if (typeAt >= types[n][0] && typeAt < types[n][1]) inName = true;
                                 if (!ofTinymce && !inName && at < text.length) edits.push([typeAt, typeAt + typeText.length, typeMask]);
                             }
                             // The comment before a block in a pre or code element (spaceMark).
