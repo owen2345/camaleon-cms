@@ -832,11 +832,9 @@ The line feeds of the serializer:
 - The paste listener of Camaleon puts the same comments into the markup that the paste plugin
   parses. The paste filter gets no such comment, because the filter shows each comment as an
   item.
-- Two rules of TinyMCE for a `pre` element stay, for each role (probe). A line feed at the start
-  of a `pre` element goes at a save: a browser ignores the first one, and TinyMCE writes none
-  back. After an inner `code`, `pre` or `script` element, TinyMCE reads the text of the outer
-  `pre` element as text outside a `pre` element. TinyMCE then makes one space of each group of
-  white space in that text.
+- One rule of TinyMCE for a `pre` element stays, for each role (probe). After an inner `code`,
+  `pre` or `script` element, TinyMCE reads the text of the outer `pre` element as text outside a
+  `pre` element. TinyMCE then makes one space of each group of white space in that text.
 - Alternative: the rules of TinyMCE for a `pre` and a `code` element. The editor then moved the
   block out of the element.
 - Alternative: no indent for the editor of a trusted role. The editor then wrote all its content
@@ -886,6 +884,20 @@ Alternative: a stated limit of the requirement. The maintainer refused it on 202
 Real keys in Chrome gave these results (probe). The Enter key, a letter, the Backspace key and
 the Delete key in the block of such an element keep the element. An undo gives the markup as it
 was.
+
+### D11: A text editor keeps a line feed at the start of a pre element
+
+- A browser ignores one line feed directly after the start tag of a `pre`, `textarea` or
+  `listing` element. The serializer of TinyMCE writes the text of such an element as the
+  document holds it. So a load and a save removed one line feed from the start of that text
+  (probe). That loss applied to each role, and also to plain text.
+- The maintainer decided on 2026-12-12 that this line feed stays. A node filter of the
+  serializer now writes one more line feed before a first text that starts with a line feed.
+  The cause is a rule of a browser, so the filter applies to the editor of each role.
+- One line feed that the author wrote directly after the start tag still goes at a save. A
+  browser shows the element in the same way with that line feed and without it.
+- Alternative: a line feed after the start tag of each `pre` element. That changes the markup
+  of each `pre` element at its first save.
 
 ## Risks / Trade-offs
 

@@ -73,6 +73,16 @@ function cama_get_tinymce_settings(settings){
                 editor.serializer.addAttributeFilter('data-cama-block', function (nodes, name) {
                     for (var i = 0; i < nodes.length; i++) nodes[i].attr(name, null);
                 });
+                // A browser ignores one line feed directly after the start tag of a pre, textarea
+                // or listing element. The serializer wrote the text of such an element as the
+                // document holds it, so each save removed one line feed from the start of that
+                // text. The serializer now writes one more line feed before such a text.
+                editor.serializer.addNodeFilter('pre,textarea,listing', function (nodes) {
+                    for (var i = 0; i < nodes.length; i++) {
+                        var first = nodes[i].firstChild;
+                        if (first && first.type === 3 && first.value.charAt(0) === '\n') first.value = '\n' + first.value;
+                    }
+                });
             });
             editor.on('PostProcess', function (e) {
                 e.content = e.content.split('<p' + paragraph_mark_text + '></p>').join('<br />').split(paragraph_mark_text).join('');

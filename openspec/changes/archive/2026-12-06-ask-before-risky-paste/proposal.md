@@ -50,6 +50,8 @@ Non-goals:
 
 - `text-editor-trusted-markup`: the text editor of a trusted role keeps each element, each
   attribute and each script URL of its content.
+- `text-editor-pre-line-feed`: a text editor keeps a line feed at the start of a `pre` element at
+  a save.
 
 ### Modified Capabilities
 

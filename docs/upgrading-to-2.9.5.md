@@ -1975,6 +1975,17 @@ What you must know:
   rules for an administrator. For another role, it gets them only with
   `data-cama-paste-keep="true"` on the field or on an element around it.
 
+### A text editor keeps a line feed at the start of a `pre` element
+
+A browser ignores one line feed directly after the `<pre>` tag. TinyMCE wrote the text of a `pre`
+element back as its document holds it, without that line feed. So a save in a text editor removed
+an empty first line of a `pre` element from the page.
+
+Now a save in a text editor keeps an empty first line of a `pre` element, for each role. The same
+applies to a `textarea` element. A `pre` element with only one line feed directly after its start
+tag still loses that line feed at a save. A browser shows that element in the same way with the
+line feed and without it.
+
 ### A `data-mce-` attribute, a name with a dot or a value that the editor splits is refused at save
 
 The save scan admits each `data-*` attribute by the form of its name. TinyMCE keeps its own state in
