@@ -832,9 +832,32 @@ The line feeds of the serializer:
 - The paste listener of Camaleon puts the same comments into the markup that the paste plugin
   parses. The paste filter gets no such comment, because the filter shows each comment as an
   item.
-- One rule of TinyMCE for a `pre` element stays, for each role (probe). After an inner `code`,
-  `pre` or `script` element, TinyMCE reads the text of the outer `pre` element as text outside a
-  `pre` element. TinyMCE then makes one space of each group of white space in that text.
+- The parser of TinyMCE has one state for the white space of a `pre` element and of the other
+  white-space elements of its schema. A `code` element is one of them. The end tag of each
+  white-space element sets that state off, also inside another white-space element. After an
+  inner `code`, `pre` or `script` element, the parser thus made one space of each group of
+  white space in the outer element (probe). The parser also removed the indent of the first
+  line and the last line feed of the outer element.
+- The maintainer decided on 2026-12-12 that the white space of the outer element stays for a
+  trusted role. That state of the parser has no setting. Without `code` in the
+  `whitespace_elements` setting, a `code` element outside a `pre` element lost its white space,
+  for each role (probe).
+- So the function that puts the names in finds each outer white-space element that holds an
+  inner one. In such an outer element, the function writes each group of white space of the
+  text as a text with the mark of the editor. That text holds one letter for each character
+  of the group, and the parser finds no white space in it. The copy for the serializer gets
+  the same texts. The editor puts the white space back in the tree and in the markup of each
+  result.
+- The function counts the tags in the text, and TinyMCE can read broken markup in another way.
+  So the tree of TinyMCE decides if a text with the mark is correct. When such a text is in no
+  white-space element, the editor parses the markup again without the texts with the mark.
+- The paste filter gets no text with the mark. A paste without its items thus still loses the
+  white space after an inner element.
+- Alternative: a wrapper element of the editor after each inner element. In a part of a table,
+  TinyMCE moves such an element out, with the cells after it.
+- One rule of TinyMCE for a `pre` element stays (probe). TinyMCE parses an insert at a caret in
+  a `pre` element with no `pre` element around it. So that insert gets one space for each
+  group of white space, with or without an inner element.
 - Alternative: the rules of TinyMCE for a `pre` and a `code` element. The editor then moved the
   block out of the element.
 - Alternative: no indent for the editor of a trusted role. The editor then wrote all its content

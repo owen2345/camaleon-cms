@@ -676,6 +676,65 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq("<pre>a\n\n<span>b</span></pre>\n<div>c</div>")
   end
 
+  # The parser of TinyMCE has one state for the white space of a pre element. The end tag of a code
+  # element in that pre element set the state off. The rest of the pre element then lost its line
+  # feeds and its indents, and the pre element lost the indent of its first line.
+  it 'keeps the white space of a pre element that holds a code element, also after a second save' do
+    open_editor_as
+
+    ["<pre>  a\n<code>b</code>\nc\n  d\n</pre>", "<pre><code>a\n  b</code>\n<code>c\n  d</code>\n</pre>",
+     "<pre>a\n<span><code>b</code> c\n  d</span>\n  e</pre>", "<pre>a\t<code>b</code>\t\tc</pre>",
+     "<pre>a\n<pre>b</pre>\n  c\n<div>k</div>\n  z</pre>", "<pre>a <script>var x;</script>\n  b</pre>",
+     "<pre><code>a</code>\n<div>  b  </div>\n</pre>", "<pre>\n\n  a<code>b</code>\n c</pre>"].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored).to eq(content)
+      expect(through_the_editor(stored)).to eq(content)
+    end
+  end
+
+  it 'keeps that white space in an insert and in a paste' do
+    open_editor_as
+    block = "<pre>  a\n<code>b</code>\nc\n  d\n</pre>"
+
+    # The helper removes each line feed from its result, so this text has spaces.
+    expect(insert_at_caret('<p>written</p>', '<pre>  a <code>b</code>  c   d</pre>'))
+      .to eq('<p>written</p><pre>  a <code>b</code>  c   d</pre>')
+
+    pasted = page.evaluate_script(<<~JS, block)
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>one</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.execCommand('mceInsertClipboardContent', false, { content: markup });
+        return editor.getContent();
+      })(arguments[0])
+    JS
+
+    expect(pasted).to include(block)
+    expect(pasted).not_to include('cama-ws')
+  end
+
+  # The editor counts the tags in the text, and TinyMCE can read broken markup in another way. The
+  # editor then parses the markup again with the rules of TinyMCE.
+  it 'leaves no text of its own in the place of white space in broken markup' do
+    open_editor_as
+
+    { "<pre/>t <code>x</code>\n  y\n<div>b</div>" => "<pre>&nbsp;</pre>\n<p>t <code>x</code> y</p>\n<div>b</div>",
+      "</pre>a <code>b</code>\n c" => '<p>a <code>b</code> c</p>',
+      "<pre>a <code>b</code>\n c" => "<pre>a <code>b</code>\n c</pre>" }.each do |written, stored|
+      expect(through_the_editor(written)).to eq(stored)
+    end
+  end
+
+  it 'still makes one space of that white space for a role without that permission' do
+    open_editor_as_writer
+
+    expect(through_the_editor("<pre>  a\n<code>b</code>\nc\n  d\n</pre>")).to eq("<pre>a\n<code>b</code> c d</pre>")
+  end
+
   # TinyMCE moves the content out of an a element that has an id or a name attribute and no href
   # value. The editor of a trusted role keeps the content in that element.
   it 'keeps the content of an a element that has an id or a name attribute and no href value' do

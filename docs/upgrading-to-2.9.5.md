@@ -1935,6 +1935,13 @@ What you must know:
   this, the editor puts a comment that starts with `cama-space-` between the white space and
   the block. A later paste listener, and a filter of `editor.parser` or `editor.serializer`,
   read that comment. The stored content does not hold that comment.
+- In a `pre` element, the parser of TinyMCE keeps the white space only to the end tag of an inner
+  `code`, `pre` or `script` element. After that end tag, each line feed and each indent became
+  one space. The editor of a trusted role now keeps the white space of a `pre` element that
+  holds a `code` element, also in a paste. For this, the parser gets a text that starts with
+  `cama-ws-` in the place of each group of white space in that `pre` element. A later paste
+  listener, and a filter of `editor.parser` or `editor.serializer`, read that text. The stored
+  content does not hold that text.
 - The media plugin shows a media element as a placeholder, and a browser moves that placeholder
   out of an `svg` or `math` element. The editor of a trusted role now keeps a `video`, `audio`,
   `iframe` or `object` element in such an element in its place, with no placeholder. A browser

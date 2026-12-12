@@ -499,7 +499,8 @@ Changes that look free from inside this repository and are not:
     reads. Each mark holds a random value. The text `data-cama-type-` stands for the text
     `data-mce-type` in a start tag. The text `data-cama-empty-` is the value of an empty `href`
     or `src` attribute at a save. A `wbr` element with a `data-cama-indent` attribute stands
-    beside a block in a `pre` or `code` element at a save.
+    beside a block in a `pre` or `code` element at a save. A text that starts with `cama-ws-`
+    stands for a group of white space in a `pre` element that holds a `code` element.
   - Two of those marks are comments. A comment that starts with `cama-space-` stands between
     white space and a block in a `pre` or `code` element. A comment that starts with `cama-br-`
     stands after a `br` element with an attribute, before an end tag or a block.

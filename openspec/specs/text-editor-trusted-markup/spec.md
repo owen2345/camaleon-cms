@@ -508,6 +508,52 @@ directly before a block in a `pre` or `code` element.
 - **WHEN** the editor of an administrator gets a `div` element that holds a `div` element
 - **THEN** the editor returns it with a line feed before and after the inner element, as before
 
+### Requirement: The text editor of a trusted role keeps the white space of a pre element that holds a code element
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. In a `pre` element, the parser of TinyMCE keeps the white space only
+to the end tag of an inner `code`, `pre` or `script` element. The editor of a trusted role SHALL
+keep each white-space character of a `pre` or `code` element that holds a `code`, `pre` or
+`script` element.
+
+#### Scenario: A code element in a pre element
+
+- **GIVEN** a `pre` element with an indent at its start, a `code` element and then two lines
+- **WHEN** the editor of an administrator gets it, and then gets its own result
+- **THEN** each time the editor returns the same markup
+
+#### Scenario: Two code elements in a pre element
+
+- **WHEN** the editor of an administrator gets a `pre` element that holds two `code` elements
+  with a line feed between them
+- **THEN** the editor returns the line feed between the two `code` elements
+
+#### Scenario: An inner pre element or a script element
+
+- **WHEN** the editor of an administrator gets a `pre` element that holds a `pre` element or a
+  `script` element, and then text with line feeds
+- **THEN** the editor returns the same markup
+
+#### Scenario: An insert and a paste of such a pre element
+
+- **WHEN** an administrator inserts or pastes a `pre` element that holds a `code` element and
+  then text with white space
+- **THEN** the content holds that white space as the author wrote it
+
+#### Scenario: A pre start tag that ends with a slash, before a code element
+
+- **GIVEN** TinyMCE reads `<pre/>` as a `pre` element with no content
+- **WHEN** the editor of an administrator gets `<pre/>`, and then text with a `code` element
+  and a line feed
+- **THEN** the editor returns one space for that line feed, as TinyMCE reads it
+- **AND** the result holds no text of the editor in the place of white space
+
+#### Scenario: A code element in a pre element for another role
+
+- **WHEN** the editor of a role without `post_content_unfiltered_html` gets a `pre` element that
+  holds a `code` element and then two lines
+- **THEN** the editor returns one space for each group of white space after the `code` element
+
 ### Requirement: A format command that stops with an error changes no content
 
 This requirement applies to each TinyMCE text editor with the settings of
