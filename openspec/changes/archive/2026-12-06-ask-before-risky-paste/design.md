@@ -477,6 +477,14 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
 - A browser reads the same attributes in the changed tag as in the tag of the author. The
   function tests the changed tag alone against the pattern, so the cost is one pass over the
   tag.
+- A browser reads a `/` directly after the name of the element as white space, unless the tag
+  ends there. TinyMCE read such a tag as text, for example `<div/class="k">` (probe). The
+  maintainer decided on 2026-12-12 that the editor of a trusted role reads it as a browser
+  reads it. So the function writes a space in the place of that `/`.
+- A `/` directly before the end of a start tag makes TinyMCE read an element with no content,
+  for each role. A browser ignores that `/` for an element that is not void, and keeps the
+  element open. An example is `<i class="fa fa-check" /> Done` (probe). The maintainer decided
+  on 2026-12-12 that this rule of TinyMCE stays: it is what the author of such a tag means.
 - The function reads a comment, a CDATA section, a doctype and a processing instruction as
   TinyMCE reads them. So it changes no start tag in the text of such a token (probe). Because
   of the added `>`, a token that lacks only its last `>` is a token too.

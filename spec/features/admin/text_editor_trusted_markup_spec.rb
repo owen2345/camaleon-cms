@@ -440,6 +440,35 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
   end
 
+  # A browser reads a "/" directly after the name of the element as white space, unless the tag
+  # ends there. TinyMCE read such a tag as text.
+  it 'reads a start tag with a "/" directly after the name of its element as a browser reads it' do
+    open_editor_as
+
+    { '<div/class="k">t</div>' => '<div class="k">t</div>',
+      '<div/"a" @b=1>t</div>' => '<div "a"="" @b="1">t</div>',
+      '<p><a/href="/x">link</a></p>' => '<p><a href="/x">link</a></p>',
+      '<div/class="k" title="a>b" >t</div>' => '<div class="k" title="a&gt;b">t</div>' }.each do |written, stored|
+      expect(through_the_editor(written)).to eq(stored)
+      expect(through_the_editor(stored)).to eq(stored)
+    end
+  end
+
+  it 'still reads a start tag with a "/" directly after the name of its element as text for another role' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<div/class="k">t</div>')).to eq('<p>&lt;div/class="k"&gt;t</p>')
+  end
+
+  # A browser ignores a "/" before the end of the start tag of an element that is not void, and
+  # keeps the element open. TinyMCE reads an element with no content there, for each role.
+  it 'still reads a "/" before the end of a start tag as the end of an element with no content' do
+    open_editor_as
+
+    expect(through_the_editor('<p><i class="fa fa-check" /> Done</p>')).to eq('<p><i class="fa fa-check"></i> Done</p>')
+    expect(through_the_editor('<div class="a" />text</div>').delete("\n")).to eq('<div class="a"></div><p>text</p>')
+  end
+
   # TinyMCE removes an element of some kinds when it has no content, such as strong, sub or table.
   # The editor of a trusted role keeps such an element when it has an attribute.
   it 'keeps an element with no content that has an attribute' do

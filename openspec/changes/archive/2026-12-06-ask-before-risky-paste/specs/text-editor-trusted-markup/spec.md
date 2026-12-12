@@ -150,6 +150,15 @@ an exception.
 - **THEN** the editor returns the `div` element with the attribute `x="a&quot;b"`, and the `p`
   element after it
 
+#### Scenario: A start tag with a "/" directly after the name of its element
+
+- **GIVEN** a browser reads a `/` directly after the name of the element as white space, unless
+  the tag ends there
+- **WHEN** the editor of an administrator gets `<div/class="k">t</div>`, which TinyMCE read as
+  text
+- **THEN** the editor returns a `div` element with the `class` attribute and the text `t`
+- **AND** the editor of a role with no keep button returns that start tag as text, as before
+
 #### Scenario: A character after the value that is white space only for TinyMCE
 
 - **GIVEN** a start tag in which U+00A0 follows a quoted value that holds a `>`
@@ -949,6 +958,14 @@ that remove no element, no attribute and no script URL.
 
 - **WHEN** the editor of an administrator gets a `b` element
 - **THEN** the editor returns a `strong` element, as before
+
+#### Scenario: A "/" before the end of a start tag
+
+- **GIVEN** a browser ignores a `/` before the end of the start tag of an element that is not
+  void, and keeps the element open
+- **WHEN** the editor of an administrator gets `<p><i class="fa fa-check" /> Done</p>`
+- **THEN** the editor returns `<p><i class="fa fa-check"></i> Done</p>`, as TinyMCE reads it for
+  each role
 
 #### Scenario: White space before a block in a pre element
 

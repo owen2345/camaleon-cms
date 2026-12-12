@@ -1073,6 +1073,9 @@ function cama_get_tinymce_settings(settings){
                             }
                             if (!match[5]) continue;
                             var names = [], values = [], bare = [], holdsEnd = false, ofTinymce = false;
+                            // A browser reads a "/" directly after the name of the element as white
+                            // space, unless the tag ends there. TinyMCE reads such a tag as text.
+                            var slashAt = text.charAt(at) === '/' && text.charAt(at + 1) !== '>' ? at : -1;
                             for (;;) {
                                 while (at < text.length && (space.test(text.charAt(at)) || text.charAt(at) === '/')) at++;
                                 if (at >= text.length || text.charAt(at) === '>') break;
@@ -1105,7 +1108,7 @@ function cama_get_tinymce_settings(settings){
                             // A quote in a value with no quotes can also give TinyMCE another end.
                             var agrees = false, edits = [], stray = false;
                             for (var b = 0; b < bare.length && !stray; b++) stray = /["']/.test(text.slice(bare[b][0], bare[b][1]));
-                            if ((names.length || holdsEnd || stray) && at < text.length) {
+                            if ((names.length || holdsEnd || stray || slashAt >= 0) && at < text.length) {
                                 sameTag.lastIndex = match.index;
                                 var same = sameTag.exec(ended === null ? (ended = text + '>') : ended);
                                 agrees = !!same && same[1] !== undefined && sameTag.lastIndex === at + 1;
@@ -1147,8 +1150,9 @@ function cama_get_tinymce_settings(settings){
                                 // reference, and each name gets its new name. The tag then holds a
                                 // ">" only at its end and a quote only around a value, and TinyMCE
                                 // reads it to that end. A browser reads the same attributes.
+                                // A "/" directly after the name of the element becomes a space.
                                 if (!agrees) {
-                                    var escapes = [], c, k;
+                                    var escapes = slashAt >= 0 ? [[slashAt, slashAt + 1, ' ']] : [], c, k;
                                     for (k = 0; k < values.length; k++) {
                                         for (c = text.indexOf('>', values[k][0]); c >= 0 && c < values[k][1]; c = text.indexOf('>', c + 1)) escapes.push([c, c + 1, '&gt;']);
                                     }

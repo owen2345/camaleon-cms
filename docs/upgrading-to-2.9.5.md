@@ -1883,6 +1883,13 @@ What you must know:
 - A quote in an attribute name, or in a value with no quotes, also makes TinyMCE read a start
   tag with another end. An example is `<div a"b title="x>y" >`. The editor of a trusted role
   now reads such a tag as a browser reads it.
+- A browser reads a `/` directly after the name of an element as white space, for example in
+  `<div/class="k">`. TinyMCE reads such a tag as text. The editor of a trusted role now reads
+  it as a browser reads it.
+- TinyMCE reads a `/` directly before the end of a start tag as the end of an element with no
+  content, for each role. So `<i class="fa fa-check" /> Done` becomes
+  `<i class="fa fa-check"></i> Done`. A browser ignores that `/` and keeps the element open.
+  This rule of TinyMCE stays, because it is what the author of such a tag means.
 - TinyMCE removes the last `br` element of a block at each save. The editor of a trusted role
   now keeps such a `br` element when it has an attribute, for example
   `<br style="clear: both">`. The editor of another role still removes it. A `PreProcess` or
