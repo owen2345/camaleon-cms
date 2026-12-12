@@ -452,6 +452,33 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # TinyMCE removes an element that holds a block where its rules permit none, with the attributes
   # of the element. It splits an inline element around a block, and each part gets the attributes.
+  # TinyMCE moves a block out of a p element, and removes a part of that element that has no
+  # content. Such a part lost an element with an attribute and no content.
+  it 'keeps an element with an attribute and no content when TinyMCE splits a p element' do
+    open_editor_as
+
+    expect(through_the_editor('<p>text<div>a</div><div class="clearfix"></div></p>').delete("\n"))
+      .to eq('<p>text</p><div>a</div><div class="clearfix"></div>')
+    expect(through_the_editor('<p>text<div>a</div><span class="s"></span></p>').delete("\n"))
+      .to eq('<p>text</p><div>a</div><p><span class="s"></span></p>')
+    expect(insert_at_caret('<p>written</p>', '<p>x</p><div class="clearfix"></div>'))
+      .to eq('<p>written</p><p>x</p><div class="clearfix"></div>')
+  end
+
+  # TinyMCE tests a part that holds only a br element by the name of that element.
+  it 'still removes a part of a p element that holds only a br element with an attribute' do
+    open_editor_as
+
+    expect(through_the_editor('<p>text<div>a</div><br class="x"></p>').delete("\n")).to eq('<p>text</p><div>a</div>')
+  end
+
+  it 'still removes such an element with no content for a role without that permission' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p>text<div>a</div><div class="clearfix"></div></p>').delete("\n"))
+      .to eq('<p>text</p><div>a</div>')
+  end
+
   it 'keeps an element that holds a block where the rules of TinyMCE permit none' do
     open_editor_as
 

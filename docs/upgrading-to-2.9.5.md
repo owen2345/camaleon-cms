@@ -1860,6 +1860,10 @@ What you must know:
 - After an insert, TinyMCE empties the last block of the insert when it holds only elements with
   no content. The editor of a trusted role keeps that block when it holds an element with an
   attribute, for example `<p><i class="icon"></i></p>`.
+- TinyMCE moves a block out of a `p` element, and removes a part of that element that has no
+  content. The editor of a trusted role now keeps such a part when it holds an element with an
+  attribute, for example `<div class="clearfix"></div>` after a block. A part that holds only a
+  `br` element still goes.
 - The parser of TinyMCE reads only letters, digits, `_`, `:` and `-` in an attribute name. It
   made `click` of `@click`, and two attributes of `x-on:click.prevent`. The editor of a trusted
   role now keeps such a name, in content, in an insert and in a paste. The editor of another

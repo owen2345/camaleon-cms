@@ -353,6 +353,18 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   element and no parent. The wrapper gives a node with no parent the answer of TinyMCE. Else
   the editor stored the copy with no content beside the element (probe). An element with an
   attribute and no content before that block goes with the copy.
+- TinyMCE also moves a block out of an element that cannot hold it, such as a `p` element. It
+  then asks the method if the parts of that element have content, with a test, and removes a
+  part with none. A part lost an element with an attribute and no content. An example is
+  `<div class="clearfix"></div>` after a block in a `p` element (probe).
+- The maintainer decided on 2026-12-12 that such an element stays. So the wrapper answers a
+  caller with a test for an element of each kind, and not only for the two kinds above.
+  Outside an insert, it also answers for a node with no parent.
+- In an insert, a node with no parent keeps the answer of TinyMCE (above). A part of an element
+  of the other kinds then has content only when it holds an element of the insert with an
+  attribute. TinyMCE marks each element of an insert with a `data-mce-fragment` attribute.
+- TinyMCE also removes a part that holds only a `br` element, and tests that by the name of the
+  element. A `br` element with an attribute thus still goes there (Risks).
 - The wrapper is on a class, so each editor of the page calls it. It changes the answer only
   for the schema of a trusted editor. Each caller gives the method the map of the elements
   that are content. The schema of a trusted editor has a map of its own, as above, and the
@@ -810,6 +822,8 @@ was.
 - A browser reads a `<` character in a start tag as a part of an attribute name. The editor of a
   trusted role now keeps that attribute, for example `<=""` after `<div class="a"</p>` (D9,
   probe). Before, the parser of TinyMCE ignored the character.
+- A `br` element with an attribute goes when it is the only content of a part of a `p` element
+  that TinyMCE splits (D9). TinyMCE tests that case by the name of the element (probe).
 - A start tag with a `>` in a quoted value and a quote outside a value stays as TinyMCE reads it
   (D9). An example is `<div a"b title="x>y" >`. TinyMCE cuts the value there (probe).
 - A paste listener of a plugin that reads attribute names reads the `data-cama-name-` names in

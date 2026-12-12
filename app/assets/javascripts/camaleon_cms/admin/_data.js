@@ -682,10 +682,19 @@ function cama_get_tinymce_settings(settings){
                     //   That caller gives the method a test of its own. A filter of the editor puts
                     //   a br element into a heading with no text, for the caret. It gives no test
                     //   and gets the answer of TinyMCE.
-                    // - A node with no parent is a copy of an element. TinyMCE makes it when it
-                    //   moves a block out of an inline element, for the content before the block.
-                    //   The copy has the attributes of the element and gets the answer of TinyMCE.
-                    //   Else the editor stores the copy with no content beside the element.
+                    // - TinyMCE moves a block out of an element that cannot hold it, such as a p
+                    //   element. It then asks the method if the parts of that element have
+                    //   content, with a test, and removes a part with none. The wrapper tells
+                    //   that caller that a part has content when it holds an element with an
+                    //   attribute. Else <p>text<div>a</div><div class="clearfix"></div></p> lost
+                    //   its last div element. This applies to an element of each kind.
+                    // - A node with no parent is a copy of an element. TinyMCE makes it for the
+                    //   content before the block. In an insert at the caret, the copy has the
+                    //   attributes of an inline element around the caret, and gets the answer of
+                    //   TinyMCE. Else the editor stored the copy with no content beside the
+                    //   element. For the same reason, a part of an element of the other kinds
+                    //   then has content only when it holds an element of the insert with an
+                    //   attribute. TinyMCE marks each element of an insert.
                     // - After the Enter key, the editor copies a format element with its attributes.
                     //   That copy stays, as a span element with a style attribute does (intended).
                     // An attribute of the content is an attribute that the editor writes at a save.
@@ -741,17 +750,21 @@ function cama_get_tinymce_settings(settings){
                         }
                         return false;
                     };
-                    Object.defineProperty(editor.schema.getNonEmptyElements(), 'cama kept', { value: { schema: editor.schema, hasAttribute: hasAttribute } });
+                    Object.defineProperty(editor.schema.getNonEmptyElements(), 'cama kept', {
+                        value: { schema: editor.schema, hasAttribute: hasAttribute, inInsert: function () { return !!insert; } }
+                    });
                     var nodeClass = tinymce.html.Node.prototype;
                     if (!nodeClass.camaIsEmpty) {
                         nodeClass.camaIsEmpty = nodeClass.isEmpty;
                         nodeClass.isEmpty = function (nonEmpty, whitespace, predicate) {
-                            var kept = this.parent && nonEmpty && nonEmpty['cama kept'];
+                            var marked = nonEmpty && nonEmpty['cama kept'], inInsert = marked && marked.inInsert();
+                            var kept = (this.parent || !inInsert) && marked;
                             var rule = kept && kept.schema.getElementRule(this.name);
-                            var fills = rule && rule.paddEmpty && !!predicate;
-                            if (!rule || !(rule.removeEmpty || fills)) return this.camaIsEmpty(nonEmpty, whitespace, predicate);
-                            return !(rule.removeEmpty && kept.hasAttribute(this)) && this.camaIsEmpty(nonEmpty, whitespace, function (node) {
-                                return kept.hasAttribute(node) || !!(predicate && predicate(node));
+                            if (!rule || !(rule.removeEmpty || predicate)) return this.camaIsEmpty(nonEmpty, whitespace, predicate);
+                            // True for an element of the other kinds in an insert (above).
+                            var ofInsert = inInsert && !rule.removeEmpty && !rule.paddEmpty;
+                            return !(rule.removeEmpty && this.parent && kept.hasAttribute(this)) && this.camaIsEmpty(nonEmpty, whitespace, function (node) {
+                                return (kept.hasAttribute(node) && (!ofInsert || 'data-mce-fragment' in node.attributes.map)) || !!(predicate && predicate(node));
                             });
                         };
                     }

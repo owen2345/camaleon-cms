@@ -660,6 +660,29 @@ has no attribute. A block that TinyMCE fills, such as `td`, SHALL keep an elemen
   attribute is a mark of TinyMCE or of a plugin, with a name that starts with `data-mce-`
 - **THEN** the editor returns no `em` element
 
+#### Scenario: An element with an attribute and no content after a block in a p element
+
+- **GIVEN** TinyMCE moves a block out of a `p` element, and removes a part of that element that
+  has no content
+- **WHEN** the editor of an administrator gets a `p` element that holds text, a `div` element
+  and then `<div class="clearfix"></div>`
+- **THEN** the editor returns the `div` element with the `class` attribute after the other `div`
+  element
+
+#### Scenario: Such an element as the last block of an insert at the end of a paragraph
+
+- **WHEN** a script inserts `<p>x</p><div class="clearfix"></div>` at the end of a paragraph, in
+  the editor of an administrator
+- **THEN** the editor returns the `div` element with the `class` attribute after the new
+  paragraph
+
+#### Scenario: A br element with an attribute after a block in a p element (a known limit)
+
+- **GIVEN** TinyMCE removes a part of a `p` element that holds only a `br` element
+- **WHEN** the editor of an administrator gets a `p` element that holds text, a `div` element
+  and then a `br` element with a `class` attribute
+- **THEN** the editor returns no `br` element
+
 #### Scenario: An element with no content that has only an attribute that a save does not write
 
 - **GIVEN** a `table` element with no attribute that holds only a `p` element
