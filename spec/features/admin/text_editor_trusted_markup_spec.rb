@@ -516,7 +516,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<p>text<div>a</div><br class="x"></p>').delete("\n")).to eq('<p>text</p><div>a</div>')
   end
 
-  it 'still removes such an element with no content for a role without that permission' do
+  it 'still removes an element with an attribute and no content at the split of a p element for another role' do
     open_editor_as_writer
 
     expect(through_the_editor('<p>text<div>a</div><div class="clearfix"></div></p>').delete("\n"))
@@ -575,7 +575,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # In its document, TinyMCE shows an a element with an id or a name attribute and no href value
   # as a small box, which the author cannot edit.
-  it 'shows such an element as a box only when it has no content' do
+  it 'shows an a element with an id attribute as a box only when it has no content' do
     open_editor_as
 
     classes = page.evaluate_script(<<~JS)
@@ -591,7 +591,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # The paste plugin of TinyMCE parses a paste with a parser of its own, which has that rule. So
   # that parser gets another name for the id and name attributes of such an element.
-  it 'keeps the content of such an element in a paste' do
+  it 'keeps the content of an a element with an id attribute in a paste' do
     open_editor_as
 
     result = page.evaluate_script(<<~JS)
@@ -612,7 +612,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(result.last).to match(/<a data-cama-name-\w+-69-64="p1" data-cama-name-\w+-6e-61-6d-65="n1" class="c">/)
   end
 
-  it 'still moves that content out on a page that gives allow_html_in_named_anchor: false' do
+  it 'still empties an a element with an id attribute on a page that gives allow_html_in_named_anchor: false' do
     open_editor_as
     page.execute_script(<<~JS)
       $('<textarea id="anchor_editor"></textarea>').appendTo('body');
@@ -624,7 +624,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p><a id="open"></a>Open</p>')
   end
 
-  it 'still moves that content out for a role without that permission' do
+  it 'still empties an a element with an id attribute for a role without post_content_unfiltered_html' do
     open_editor_as_writer
 
     expect(through_the_editor('<p><a id="open">Open</a></p>')).to eq('<p><a id="open"></a>Open</p>')
@@ -672,7 +672,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p><a>link</a></p>')
   end
 
-  it 'still removes those attributes of such a start tag for a role without that permission' do
+  it 'still removes the URL attributes of a start tag with the text data-mce-type for another role' do
     open_editor_as_writer
 
     expect(through_the_editor('<p><a href="/x" title="the data-mce-type attribute" onclick="go()">link</a></p>'))
@@ -737,7 +737,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # TinyMCE joins a pasted list with the list of the caret, and reads only the li elements of the
   # pasted list. So a paste into a list item still gets the repair of TinyMCE.
-  it 'moves such a list into an li element only in a paste into a list item' do
+  it 'moves a list that is directly in a list into an li element only in a paste into a list item' do
     open_editor_as
 
     pasted = page.evaluate_script(<<~JS)
@@ -761,7 +761,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
                           '<p>one</p><ul><li>x</li><ul><li>y</li></ul></ul>'])
   end
 
-  it 'still moves such a list into the li element before it on a page that gives fix_list_elements' do
+  it 'still moves a list that is directly in a list into an li element on a page with fix_list_elements' do
     open_editor_as
     page.execute_script(<<~JS)
       $('<textarea id="list_editor"></textarea>').appendTo('body');
@@ -773,7 +773,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<ul><li>a<ul><li>b</li></ul></li></ul>')
   end
 
-  it 'still moves such a list into the li element before it for a role without that permission' do
+  it 'still moves a list that is directly in a list into an li element for another role' do
     open_editor_as_writer
 
     expect(through_the_editor('<ul><li>a</li><ul><li>b</li></ul></ul>').delete("\n"))

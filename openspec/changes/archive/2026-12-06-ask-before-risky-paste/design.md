@@ -353,16 +353,18 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   element and no parent. The wrapper gives a node with no parent the answer of TinyMCE. Else
   the editor stored the copy with no content beside the element (probe). An element with an
   attribute and no content before that block goes with the copy.
-- TinyMCE also moves a block out of an element that cannot hold it, such as a `p` element. It
-  then asks the method if the parts of that element have content, with a test, and removes a
-  part with none. A part lost an element with an attribute and no content. An example is
-  `<div class="clearfix"></div>` after a block in a `p` element (probe).
-- The maintainer decided on 2026-12-12 that such an element stays. So the wrapper answers a
-  caller with a test for an element of each kind, and not only for the two kinds above.
-  Outside an insert, it also answers for a node with no parent.
-- In an insert, a node with no parent keeps the answer of TinyMCE (above). A part of an element
-  of the other kinds then has content only when it holds an element of the insert with an
-  attribute. TinyMCE marks each element of an insert with a `data-mce-fragment` attribute.
+- TinyMCE also moves a block out of an element that cannot hold it, such as a `p` element, and
+  splits that element at the block. It then asks the method if each part has content, with a
+  test, and removes a part with none. A part lost an element with an attribute and no content.
+  An example is `<div class="clearfix"></div>` after a block in a `p` element (probe).
+- The maintainer decided on 2026-12-12 that an element with an attribute stays there. So the
+  wrapper answers a caller with a test for each element. Before, it answered only for an
+  element that TinyMCE removes or fills when it has no content. Outside an insert, the wrapper
+  also answers for a node with no parent.
+- In an insert, a node with no parent keeps the answer of TinyMCE (above). An element that
+  TinyMCE neither removes nor fills gets a narrower answer there. A part of it has content only
+  when it holds an element of the insert with an attribute. TinyMCE marks each element of an
+  insert with a `data-mce-fragment` attribute.
 - TinyMCE also removes a part that holds only a `br` element, and tests that by the name of the
   element. A `br` element with an attribute thus still goes there (Risks).
 - The wrapper is on a class, so each editor of the page calls it. It changes the answer only
@@ -472,8 +474,9 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   does the same for each quote of a value with no quotes. Each name gets its new name. The tag
   then holds a `>` only at its end, and a quote only around a value. So TinyMCE reads the tag
   to that end.
-- The function reads the same attributes as a browser in the changed tag. It tests that tag
-  alone against the pattern, so the cost is one pass over the tag.
+- A browser reads the same attributes in the changed tag as in the tag of the author. The
+  function tests the changed tag alone against the pattern, so the cost is one pass over the
+  tag.
 - The function reads a comment, a CDATA section, a doctype and a processing instruction as
   TinyMCE reads them. So it changes no start tag in the text of such a token (probe). Because
   of the added `>`, a token that lacks only its last `>` is a token too.
@@ -764,16 +767,19 @@ A list directly in a list:
 The line feeds of the serializer:
 
 - The serializer of TinyMCE writes a line feed before and after each element of its indent
-  lists, such as a `div` element. A `pre` and a `code` element keep each line feed. So each save
-  added lines to such an element that holds a block, and a browser shows those lines (probe).
+  lists, such as a `div` element. The parser of TinyMCE reads each line feed in a `pre` or
+  `code` element as content. So each save added line feeds to a `pre` or `code` element that
+  holds a block. A browser shows them as lines in a `pre` element (probe).
 - The maintainer decided on 2026-12-12 that the editor adds no line feed there.
-- A node filter of the serializer adds two `wbr` elements with the mark of the editor. One goes
-  before and one after each such element in a `pre` or `code` element. The line feed of the
-  serializer is then beside a mark. The wrapper of the serializer removes each mark with that
-  line feed.
-- The marks stand directly beside the tags of their element, so a line feed of the author stays.
-  The filter that removes a marked `div` element also removes the two marks of that element.
-- A result as a tree has no line feed of the serializer, and gets no mark.
+- A node filter of the serializer finds each element of those lists in a `pre` or `code`
+  element. For each one, it adds two `wbr` elements with the mark of the editor. One goes
+  before the element and one after it. Each line feed of the serializer is then beside such a
+  `wbr` element. The wrapper of the serializer removes each of those `wbr` elements with the
+  line feed beside it.
+- The `wbr` elements stand directly beside the tags of their element, so a line feed of the
+  author stays. The filter that removes a `div` element with the `data-cama-block` mark also
+  removes the two `wbr` elements beside it.
+- A result as a tree has no line feed of the serializer, and gets no such `wbr` element.
 - The parser of TinyMCE removes the white space directly before a block, also in a `pre`
   element, and has no setting for it. That rule stays.
 - Alternative: the rules of TinyMCE for a `pre` and a `code` element. The editor then moved the

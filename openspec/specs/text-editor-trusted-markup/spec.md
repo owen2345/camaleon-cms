@@ -123,7 +123,8 @@ an exception.
 - **GIVEN** the start tag `<div a"b title="x>y" >`, in which the name `a"b` holds a quote
 - **WHEN** the editor of an administrator gets an element with that start tag
 - **THEN** the editor returns the attribute `a"b`, and the `title` attribute with its whole value
-- **AND** the same applies to a quote in a value with no quotes, such as `x=a"b`
+- **AND** the editor also returns each attribute whole for a tag with a quote in a value with no
+  quotes, such as `x=a"b`
 
 #### Scenario: A start tag with a quote in a name and no ">" in a value
 
@@ -443,8 +444,8 @@ rules too.
 
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. The serializer of TinyMCE writes a line feed before and after a
-block. A `pre` and a `code` element keep each line feed. The editor of a trusted role SHALL add
-no line feed in such an element.
+block. It reads each line feed in a `pre` or `code` element as content. The editor of a trusted
+role SHALL add no line feed in a `pre` or `code` element.
 
 #### Scenario: A pre or code element that holds a block
 
@@ -454,7 +455,7 @@ no line feed in such an element.
 - **AND** a `code` element that holds two `div` elements gives the same result
 - **AND** a line feed that the author wrote after a `div` element in the `pre` element stays
 
-#### Scenario: A block outside such an element
+#### Scenario: A block outside a pre or code element
 
 - **WHEN** the editor of an administrator gets a `div` element that holds a `div` element
 - **THEN** the editor returns it with a line feed before and after the inner element, as before
@@ -605,7 +606,8 @@ with its content, from content, from an insert and from a paste. A page that giv
 
 #### Scenario: A paste of an a element with an id attribute, a name attribute and text
 
-- **WHEN** an administrator pastes that element
+- **WHEN** an administrator pastes an `a` element with an `id` attribute, a `name` attribute
+  and text
 - **THEN** the content holds the element with its two attributes and its text
 - **AND** a later paste listener reads a `data-cama-name-` name in the place of each of the two
   names
@@ -653,9 +655,10 @@ in a part of an `svg` or `math` element that holds HTML SHALL keep its placehold
 
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. The settings of Camaleon give `fix_list_elements`. TinyMCE then
-moves a `ul` or `ol` element that is directly in such an element into the `li` element before
-it. The editor of a trusted role SHALL return such a list in its place. A paste into a list
-item SHALL still get that repair. A page that gives `fix_list_elements` SHALL keep its value.
+moves a list, a `ul` or an `ol` element, that is directly in a list into the `li` element
+before it. The editor of a trusted role SHALL return such a list in its place. A paste into a
+list item SHALL still get that repair. A page that gives `fix_list_elements` SHALL keep its
+value.
 
 #### Scenario: A list directly in a list
 
@@ -663,24 +666,27 @@ item SHALL still get that repair. A page that gives `fix_list_elements` SHALL ke
   then a `ul` element
 - **THEN** the editor returns the inner `ul` element in its place, after the `li` element
 
-#### Scenario: A paste of such a list into a list item
+#### Scenario: A paste of a list that directly holds a list into a list item
 
 - **GIVEN** TinyMCE joins a pasted list with the list of the caret, and reads only the `li`
   elements of the pasted list
-- **WHEN** an administrator pastes such a list into a list item
+- **WHEN** an administrator pastes a `ul` element that directly holds a `ul` element into a list
+  item
 - **THEN** the content holds the inner list in the `li` element before it, as in each other
   editor
-- **AND** a paste of such a list into a paragraph keeps the inner list in its place
+- **AND** a paste of the same `ul` element into a paragraph keeps the inner list in its place
 
 #### Scenario: A page that gives fix_list_elements
 
 - **GIVEN** an editor with `fix_list_elements: true`
-- **WHEN** that editor of an administrator gets such a list
+- **WHEN** that editor of an administrator gets a `ul` element that directly holds a `ul`
+  element
 - **THEN** the editor moves the inner list into the `li` element before it, as TinyMCE does
 
 #### Scenario: Another role
 
-- **WHEN** the editor of a role with no keep button gets such a list
+- **WHEN** the editor of a role with no keep button gets a `ul` element that directly holds a
+  `ul` element
 - **THEN** the editor moves the inner list into the `li` element before it, as before
 
 ### Requirement: The text editor of a trusted role keeps an element with no content that has an attribute
@@ -711,14 +717,14 @@ has no attribute. A block that TinyMCE fills, such as `td`, SHALL keep an elemen
 
 #### Scenario: An element with an attribute and no content after a block in a p element
 
-- **GIVEN** TinyMCE moves a block out of a `p` element, and removes a part of that element that
-  has no content
+- **GIVEN** TinyMCE splits a `p` element at a block that it holds, and removes a part that has
+  no content
 - **WHEN** the editor of an administrator gets a `p` element that holds text, a `div` element
   and then `<div class="clearfix"></div>`
 - **THEN** the editor returns the `div` element with the `class` attribute after the other `div`
   element
 
-#### Scenario: Such an element as the last block of an insert at the end of a paragraph
+#### Scenario: An element with an attribute and no content as the last block of an insert
 
 - **WHEN** a script inserts `<p>x</p><div class="clearfix"></div>` at the end of a paragraph, in
   the editor of an administrator
@@ -727,7 +733,8 @@ has no attribute. A block that TinyMCE fills, such as `td`, SHALL keep an elemen
 
 #### Scenario: A br element with an attribute after a block in a p element (a known limit)
 
-- **GIVEN** TinyMCE removes a part of a `p` element that holds only a `br` element
+- **GIVEN** TinyMCE splits a `p` element at a block that it holds, and removes a part that holds
+  only a `br` element
 - **WHEN** the editor of an administrator gets a `p` element that holds text, a `div` element
   and then a `br` element with a `class` attribute
 - **THEN** the editor returns no `br` element

@@ -1860,10 +1860,10 @@ What you must know:
 - After an insert, TinyMCE empties the last block of the insert when it holds only elements with
   no content. The editor of a trusted role keeps that block when it holds an element with an
   attribute, for example `<p><i class="icon"></i></p>`.
-- TinyMCE moves a block out of a `p` element, and removes a part of that element that has no
-  content. The editor of a trusted role now keeps such a part when it holds an element with an
-  attribute, for example `<div class="clearfix"></div>` after a block. A part that holds only a
-  `br` element still goes.
+- TinyMCE splits a `p` element at a block that it holds, and moves the block out. It then
+  removes a part of the `p` element that has no content. The editor of a trusted role now keeps
+  a part that holds an element with an attribute, for example `<div class="clearfix"></div>`
+  after a block. A part that holds only a `br` element still goes.
 - The parser of TinyMCE reads only letters, digits, `_`, `:` and `-` in an attribute name. It
   made `click` of `@click`, and two attributes of `x-on:click.prevent`. The editor of a trusted
   role now keeps such a name, in content, in an insert and in a paste. The editor of another
@@ -1879,8 +1879,10 @@ What you must know:
   white-space character stands between that value and the end of the tag. An example is a
   closing `>` on its own line after `@click="items.filter(i => i.on)"`. It also does so when
   another character directly follows that value. The editor of a trusted role now reads such a
-  tag to its end, and the editor of another role still cuts it. This also applies to a tag
-  with a quote in a name, or in a value with no quotes.
+  tag to its end, and the editor of another role still cuts it.
+- A quote in an attribute name, or in a value with no quotes, also makes TinyMCE read a start
+  tag with another end. An example is `<div a"b title="x>y" >`. The editor of a trusted role
+  now reads such a tag as a browser reads it.
 - TinyMCE removes the last `br` element of a block at each save. The editor of a trusted role
   now keeps such a `br` element when it has an attribute, for example
   `<br style="clear: both">`. The editor of another role still removes it. A `PreProcess` or
@@ -1889,26 +1891,26 @@ What you must know:
 - TinyMCE removes an `href` or `src` attribute with an empty value at each save, for example
   from `<a href="" onclick="go()">go</a>`. The editor of a trusted role now keeps such an
   attribute. It still removes a `style` attribute that holds no declaration, because TinyMCE
-  writes each `style` value again. A `PostProcess` listener reads `data-cama-empty-` and a mark
-  as the value of such an attribute.
+  writes each `style` value again. A `PostProcess` listener reads a value that starts with
+  `data-cama-empty-` in the place of such an empty value.
 - The parser of TinyMCE removes the `href`, `src` and `on*` attributes of an element whose start
   tag holds the text `data-mce-type`, also in a value. An example is
   `title="the data-mce-type attribute"`. The editor of a trusted role now keeps those attributes.
   An element with a `data-mce-type` attribute is still an element of TinyMCE, and loses them. A
-  later paste listener, and a filter of `editor.parser` or `editor.serializer`, read
-  `data-cama-type-` and a mark in the place of that text.
+  later paste listener, and a filter of `editor.parser` or `editor.serializer`, read a text that
+  starts with `data-cama-type-` in the place of the text `data-mce-type`.
 - TinyMCE moves the content out of an `a` element that has an `id` or a `name` attribute and no
   `href` value. An example is `<a id="open" class="btn">Open</a>`. The editor of a trusted role
   now keeps the content in that element, and the author can edit it there. For this, Camaleon
   gives that editor `allow_html_in_named_anchor: true`, unless the page gives that setting. A
   paste listener after the listener of Camaleon reads a `data-cama-name-` name in the place of
   the `id` and `name` attributes of such an element.
-- TinyMCE writes a line feed before and after a block at each save. A `pre` and a `code` element
-  show each line feed, so each save added lines to such an element that holds a block. The
-  editor of a trusted role now adds no line feed there. TinyMCE still removes the white space
-  directly before a block in such an element. A `PostProcess` listener, and a filter of
-  `editor.serializer`, find a `wbr` element with a `data-cama-indent` attribute beside such a
-  block.
+- At each save, TinyMCE writes a line feed before and after a block. It reads each line feed
+  in a `pre` or `code` element as content. So each save added line feeds to a `pre` or `code`
+  element that holds a block. The editor of a trusted role now adds no line feed there. TinyMCE
+  still removes the white space directly before a block in a `pre` or `code` element. A
+  `PostProcess` listener, and a filter of `editor.serializer`, find a `wbr` element with a
+  `data-cama-indent` attribute beside a block in a `pre` or `code` element.
 - The media plugin shows a media element as a placeholder, and a browser moves that placeholder
   out of an `svg` or `math` element. The editor of a trusted role now keeps a `video`, `audio`,
   `iframe` or `object` element in such an element in its place, with no placeholder. A browser
