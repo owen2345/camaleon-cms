@@ -44,3 +44,12 @@ pt-BR:
           root: "raiz"
           replace_image: 'Substituir imagem'
           save_new_image: 'Salvar Nova Imagem'
+
+        paste:
+          title: 'Colar com código'
+          intro: 'O conteúdo colado inclui estes itens. Eles podem executar código ou ocultar outra marcação.'
+          keep_hint: 'O botão de manter cola toda a marcação como está. Use-o somente se você souber o que cada item faz.'
+          no_keep_hint: 'Sua função não pode mantê-los.'
+          remove: 'Colar sem eles'
+          keep: 'Mantê-los'
+          cancel: 'Cancelar'

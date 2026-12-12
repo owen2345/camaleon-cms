@@ -194,6 +194,30 @@ The pieces that implement the rule:
   They also remove `base` elements, `meta` elements with a refresh, and each raw text element, such
   as `style`, whose text holds `<`. An SVG `use` element and an SVG animation lose a `data:` URL
   (`text-editor-paste-filter`). Content that the author writes is not changed.
+- **A trusted role can keep a paste as it came.** Before the paste filter removes an item that can
+  run code or hide markup, the editor shows each such item as text in a dialog. The default button
+  pastes without the items. The keep button pastes the markup of the paste event, and no later
+  paste filter changes it. The code does not judge that markup: the list informs the author, and
+  it is no guarantee of what runs.
+- **The keep button of that dialog follows the save scan.** Only a role that the save scan lets
+  store such markup in the field gets the button. For another role, a kept handler runs in the
+  editor with the session of that role, before any save scan. The save scan still decides what a
+  role stores.
+  - The content of a post and the `editor` custom fields of a post: `post_content_unfiltered_html`
+    for the post type.
+  - An `editor` custom field of another record: the permissions that the save of its value trusts.
+    These are `settings` and `custom_fields`, and also `theme_settings` for a theme of the site.
+  - An administrator: each text editor.
+  - The page tells the editor with a `data-cama-paste-keep="true"` attribute on an element around
+    the field (`cama_paste_keep_attribute`). For an administrator, the admin layout sets
+    `tinymce_global_settings.paste_keep` to `true`. Without both, the dialog has no keep button.
+- **The text editor of a trusted role keeps all markup.** For the same roles and fields, the
+  editor keeps each element, each attribute and each script URL of its content
+  (`text-editor-trusted-markup`). Before, TinyMCE removed such markup at each save, for example
+  the `onerror` attribute of an `img` element and a `script` element. A handler that needs no
+  action, such as that `onerror` attribute, now runs in the editor when a trusted role opens the
+  content. The editor also keeps a `base` element and a `meta` refresh, and they act in its own
+  document. The editor of another role keeps the rules of TinyMCE.
 - **The post editor's metas and options** are refused the same way, though they are configuration
   rather than content (`post-editor-write-integrity`). The check sits in `PostsController`, which the
   drafts save shares, not on the model. The offered lists come from the theme and the

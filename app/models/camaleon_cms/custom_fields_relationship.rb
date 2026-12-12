@@ -25,7 +25,7 @@ module CamaleonCms
     URI_FIELD_KEYS = %w[url image audio video file].freeze
     # The settings and custom_fields permissions give a role the trust of an administrator
     # (docs/security/permissions.md). So a holder of one of them is trusted for the values of each
-    # owner except a post, another site and its themes (owner_trust_abilities).
+    # owner except a post, another site and its themes (trust_abilities_for).
     ADMIN_TRUST_ABILITIES = [%i[manage settings], %i[manage custom_fields]].freeze
     # An author can add a repeatable field group (is_repeat) to a post several times. For example, a
     # "Slide" group holds an image and a caption, and the author adds it one time for each slide.
@@ -227,6 +227,44 @@ module CamaleonCms
         end
       end
 
+      # True when the save scan trusts the user of the request for the values of the owner: an
+      # administrator, or a role with one of the abilities of trust_abilities_for. The admin forms
+      # ask the same question for the keep button of the paste dialog (cama_paste_keep?).
+      # Fails closed (false) without a request context: no user or no site.
+      def trusts_request_author?(owner)
+        user = CurrentRequest.user
+        site = CurrentRequest.site
+        return false if user.blank? || site.blank?
+        return true if user.admin?
+
+        abilities = trust_abilities_for(owner, site)
+        return false if abilities.empty?
+
+        ability = CamaleonCms::Ability.new(user, site)
+        abilities.any? { |args| ability.can?(*args) }
+      end
+
+      # The abilities that trust a role for the values of the owner. An empty list means that only an
+      # admin is trusted:
+      # - a post: post_content_unfiltered_html for its post type, the permission of the post body.
+      # - the current site: the abilities of ADMIN_TRUST_ABILITIES.
+      # - a theme of the current site: those abilities and theme_settings, the permission of the
+      #   theme settings save.
+      # - a site or a theme of another site, and a row with no owner: none.
+      # - each other owner, such as a category or a post type: the abilities of ADMIN_TRUST_ABILITIES.
+      def trust_abilities_for(owner, site)
+        case owner
+        when nil then []
+        when CamaleonCms::Post
+          owner.post_type.present? ? [[:post_content_unfiltered_html, owner.post_type]] : []
+        when CamaleonCms::Site
+          owner.id == site.id ? ADMIN_TRUST_ABILITIES : []
+        when CamaleonCms::Theme
+          owner.parent_id == site.id ? ADMIN_TRUST_ABILITIES + [%i[manage theme_settings]] : []
+        else ADMIN_TRUST_ABILITIES
+        end
+      end
+
       private
 
       # True for an Integer from 0 to MAX_GROUP_NUMBER, and for a String of 1 to MAX_GROUP_NUMBER_DIGITS
@@ -420,40 +458,10 @@ module CamaleonCms
     end
 
     # The trust of a non-admin: reject_untrusted_dangerous_value lets an admin pass before this check.
-    # A role is trusted through one of the abilities that owner_trust_abilities gives for the owner.
+    # A role is trusted through one of the abilities that trust_abilities_for gives for the owner.
     # Fails closed (the gate applies) without a request context — benign values still pass the scan.
     def author_trusted_for_unfiltered_value?
-      user = CurrentRequest.user
-      site = CurrentRequest.site
-      return false if user.blank? || site.blank?
-
-      abilities = owner_trust_abilities(site)
-      return false if abilities.empty?
-
-      ability = CamaleonCms::Ability.new(user, site)
-      abilities.any? { |args| ability.can?(*args) }
-    end
-
-    # The abilities that trust a role for the values of the owner. An empty list means that only an
-    # admin is trusted:
-    # - a post: post_content_unfiltered_html for its post type, the permission of the post body.
-    # - the current site: the abilities of ADMIN_TRUST_ABILITIES.
-    # - a theme of the current site: those abilities and theme_settings, the permission of the
-    #   theme settings save.
-    # - a site or a theme of another site, and a row with no owner: none.
-    # - each other owner, such as a category or a post type: the abilities of ADMIN_TRUST_ABILITIES.
-    def owner_trust_abilities(site)
-      parent = owner
-      case parent
-      when nil then []
-      when CamaleonCms::Post
-        parent.post_type.present? ? [[:post_content_unfiltered_html, parent.post_type]] : []
-      when CamaleonCms::Site
-        parent.id == site.id ? ADMIN_TRUST_ABILITIES : []
-      when CamaleonCms::Theme
-        parent.parent_id == site.id ? ADMIN_TRUST_ABILITIES + [%i[manage theme_settings]] : []
-      else ADMIN_TRUST_ABILITIES
-      end
+      self.class.trusts_request_author?(owner)
     end
 
     def set_parent_slug

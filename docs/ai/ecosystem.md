@@ -440,6 +440,82 @@ Changes that look free from inside this repository and are not:
   parser now keeps a script URL of such a paste. The paste filter of Camaleon and the paste
   plugin still remove it. No surveyed repository sets or reads `allow_script_urls` on its default
   branch.
+- **Asking the author before a paste loses an item that can run code** breaks three examples of
+  the suite of `camaleon_editor`. A grep of the local checkouts of plugins, themes and host apps
+  ran on 2026-12-06. The suite of `camaleon_editor` ran against the branch on that date.
+  - The editors of `cama_subscriber`, `camaleon-ecommerce`, `cama-ecommerce-theme`,
+    `camaleon-cms-efashion`, the `sky` and `e_shop` themes of `camaleon_website` and the grid
+    editor of `camaleon_editor` get the dialog. Their pages do not mark the field, so only an
+    administrator gets the keep button there.
+  - `data-cama-paste-keep="true"` on a field, or on an element around it, is a contract. It gives
+    each user of that page the keep button, which pastes the markup with no filter, and the
+    editor rules of the next item. A plugin sets it only when its save stores markup that can run
+    from that user. `tinymce_global_settings.paste_keep` is the value for an administrator.
+  - No surveyed repository calls `mceInsertClipboardContent`, which now returns before the insert
+    when the dialog opens. None sets `paste_preprocess` or `paste_postprocess`.
+  - `camaleon_editor` removes pasted scripts in a `PastePreProcess` listener after the listener of
+    Camaleon. After the default choice, that listener reads the filtered markup, as before. After
+    the keep choice, Camaleon inserts the paste as content, and that listener does not read it.
+  - Three examples of `text_editor_scripts_spec.rb` of `camaleon_editor` paste a script as an
+    administrator and read the content in the same call. The paste now waits for the dialog, so
+    they fail. The plugin must choose the default button in its paste helper. The examples are:
+    - "takes the scripts out of pasted markup"
+    - "takes out a pasted script that carries the id of a text editor, and leaves that editor in
+      place"
+    - "runs no handler of pasted markup"
+- **Wider rules for the text editor of a trusted role** break five examples of the suite of
+  `camaleon_editor`. The editor of an administrator, and of a role in a marked field, keeps each
+  element, each attribute and each script URL (`text-editor-trusted-markup`).
+  - The editors of the consumers of the item above get these rules for an administrator.
+  - Four examples of `text_editor_protect_spec.rb` give the editor of an administrator a tag that
+    TinyMCE does not know, such as `<my-tag>` or `<x-y>`. They expect that the editor drops the
+    tag. The editor now keeps it as an element and writes its end tag.
+  - One example of `text_editor_scripts_spec.rb` gives a page its own rule for the `script`
+    element. Its name starts with "leaves a rule that a page's own lists hold for the script".
+    The editor of an administrator now also keeps an attribute that the rule does not name.
+  - The plugin must run these examples as a role with no trust, or expect the new content. The
+    open PR #32 of `camaleon_editor` takes that change of its specs, and the change of its paste
+    helper, after this change is on `master`.
+  - The editor of a trusted role keeps an element with no content that has an attribute. An
+    attribute that the editor does not write at a save does not count. An example is an attribute
+    with a `data-mce-` name other than `data-mce-tabindex`. `camaleon_editor` tests
+    with a `data-mce-kept-tag` attribute if the editor removes an element.
+  - The editor of a trusted role keeps an attribute name with a character outside letters,
+    digits, `_`, `:` and `-`, such as `@click`. A paste listener after the listener of Camaleon
+    reads such an attribute under a name that starts with `data-cama-name-`. The paste listener
+    of `camaleon_editor` reads no attribute name, and keeps those names.
+  - The `PreProcess` and `PostProcess` events of that editor give those names too, in `e.node` and
+    in `e.content`. So do the filters of `editor.parser` and `editor.serializer`, and the
+    `BeforeSetContent` and `SetContent` events of the insert of a paste. The `GetContent` event
+    and the result of `getContent` hold the names of the author.
+  - An attribute filter that a plugin adds for such a name runs under the `data-cama-name-` name,
+    and gets that name as its name argument. `camaleon_editor` adds a serializer filter for the
+    name of each attribute that holds a protected part. Without this rule, it stored that part
+    as an escaped comment.
+  - In that editor, a `wbr` element with a `data-cama-br` attribute follows a `br` element that
+    has an attribute. The `PreProcess` and `PostProcess` events and the filters of
+    `editor.serializer` give that `wbr` element. The result of `getContent` does not hold it.
+  - The editor of a trusted role also puts other marks of its own into the markup that TinyMCE
+    reads. Each mark holds a random value. The text `data-cama-type-` stands for the text
+    `data-mce-type` in a start tag. The text `data-cama-empty-` is the value of an empty `href`
+    or `src` attribute at a save. A `wbr` element with a `data-cama-indent` attribute stands
+    beside a block in a `pre` or `code` element at a save. A text that starts with `cama-ws-`
+    stands for a group of white space in a `pre` element that holds a `code` element.
+  - Two of those marks are comments. A comment that starts with `cama-space-` stands between
+    white space and a block in a `pre` or `code` element. A comment that starts with `cama-br-`
+    stands after a `br` element with an attribute, before an end tag or a block.
+  - Plugin code can read such a mark in a paste listener after the listener of Camaleon, and in
+    the `PostProcess` event. Plugin code can also read such a mark in a filter of
+    `editor.parser` or `editor.serializer`. The result of `getContent` holds none of those
+    marks.
+  - For a paste that holds the text `<script`, the paste listener of `camaleon_editor` writes the
+    markup again with a parser of TinyMCE. That parser removes a last `br` element, also when it
+    has an attribute.
+  - The suite of `camaleon_editor` ran again on 2026-12-07, at commit `c0b021b` of its PR #32. The
+    same eight examples failed, and no other.
+  - Camaleon adds the rule `*[*]` to the schema of the editor, and not to the
+    `extended_valid_elements` setting. `camaleon_editor` reads that setting, and one of its
+    examples compares it.
 - **The `CamaleonCms::MultipartEncodingGuard` middleware** (#1319) changes no surveyed consumer. It
   goes directly after `ActionDispatch::Executor` in the stack of each host. It answers a multipart
   request with a 400 when the param parser of Rack raises an encoding error. No surveyed consumer

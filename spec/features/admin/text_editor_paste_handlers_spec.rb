@@ -7,6 +7,10 @@
 # page, when the mouse moved over the pasted text. An admin save also stored it, and the page showed
 # it. The editor runs in the browser, so a request spec cannot show this. This spec pastes into the
 # editor of a post.
+#
+# Before the filter removes an item that can run code or hide markup, the editor asks the author in
+# a dialog. The paste helper of this spec takes the default choice of that dialog, which pastes
+# without the items. A trusted role can also keep the paste as it came.
 RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   let(:post_type_id) { CamaleonCms::Site.first.post_types.where(slug: :post).pick(:id) }
   let(:handlers) do
@@ -45,11 +49,19 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     wait_for_content_editor
   end
 
-  # Pastes the markup at the end of the content with a paste event, as a browser sends it.
-  def paste(markup)
-    page.evaluate_script(<<~JS, markup)
-      (function (markup) {
-        var editor = tinymce.get('post_content');
+  # Pastes the markup at the end of the content with a paste event, as a browser sends it. When the
+  # dialog opens, the helper takes the given choice: :remove (the default button), :keep or :cancel.
+  def paste(markup, choice: :remove, editor: 'post_content')
+    start_paste(markup, editor: editor)
+    choose(choice) if dialog_open?
+    editor_content(editor)
+  end
+
+  # Sends the paste event and makes no choice.
+  def start_paste(markup, editor: 'post_content')
+    page.execute_script(<<~JS, markup, editor)
+      (function (markup, id) {
+        var editor = tinymce.get(id);
         editor.setContent('<p>written</p>');
         editor.focus();
         editor.selection.select(editor.getBody(), true);
@@ -57,8 +69,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
         var clipboard = new DataTransfer();
         clipboard.setData('text/html', markup);
         editor.getBody().dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
-        return editor.getContent();
-      })(arguments[0])
+      })(arguments[0], arguments[1])
     JS
   end
 
@@ -75,6 +86,48 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
         return editor.getContent();
       })(arguments[0])
     JS
+  end
+
+  def editor_content(editor = 'post_content')
+    page.evaluate_script('tinymce.get(arguments[0]).getContent()', editor)
+  end
+
+  def dialog_open?
+    page.evaluate_script("!!document.querySelector('.mce-window .cama-paste-dialog')")
+  end
+
+  # The text of each item that the dialog shows.
+  def dialog_items
+    page.evaluate_script(<<~JS)
+      [].map.call(document.querySelectorAll('.mce-window .cama-paste-item'), function (item) { return item.textContent; })
+    JS
+  end
+
+  # The choices that the dialog has, in the sequence of its buttons.
+  def dialog_choices
+    page.evaluate_script(<<~JS)
+      [].map.call(document.querySelectorAll('.mce-window .mce-foot .mce-btn'), function (button) {
+        return (/mce-cama-paste-(\\w+)/.exec(button.className) || [])[1];
+      })
+    JS
+  end
+
+  # Clicks a button of the dialog, and waits until the editor inserted the chosen markup.
+  def choose(choice)
+    page.execute_script("document.querySelector('.mce-window .mce-cama-paste-#{choice} button').click()")
+    wait_for_the_choice
+  end
+
+  def press_in_dialog(key)
+    page.driver.browser.action.send_keys(key).perform
+    wait_for_the_choice
+  end
+
+  # The editor inserts the chosen markup in a timer, after the dialog closes. A timer that starts
+  # later runs after it.
+  def wait_for_the_choice
+    wait_until { !page.evaluate_script("!!document.querySelector('.mce-window')") }
+    page.evaluate_async_script('setTimeout(arguments[0], 20)')
   end
 
   # Sends mouseover and click events to each element of the document of the editor.
@@ -109,10 +162,12 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   end
 
   # A tag that makes the editor leave a paste as it was before the paste plugin reads it. TinyMCE
-  # drops the href of a tag whose attributes hold the text data-mce-type. Without the second title,
-  # TinyMCE keeps that href, so the editor does not remove the later attributes of the paste.
+  # drops the href of a tag whose attributes hold the text data-mce-type, and it reads that text
+  # only in lower case. Without the second attribute, TinyMCE keeps that href, so the editor does
+  # not remove the later attributes of the paste. The editor of a trusted role hides that text from
+  # TinyMCE, but not in a tag whose first attribute with that name has the value bookmark.
   def tag_that_keeps_the_paste
-    '<a href="/safe" title="a" title="data-mce-type">kept</a>'
+    '<a href="/safe" DATA-MCE-TYPE="bookmark" data-mce-type="bookmark">kept</a>'
   end
 
   it 'takes the on* attributes out of pasted markup, and runs no pasted handler' do
@@ -342,6 +397,41 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
                                '<param name="movie" value="x.swf" />', '<embed src="x.swf" width="10" height="20"')
     expect(content).not_to match(/\son[a-z]|mce-object|mce-shim/i)
     expect(handler_ran).to be_nil
+  end
+
+  # The editor of a trusted role gives the parser of TinyMCE a name that starts with
+  # data-cama-name- for an attribute name with a special character. A page can put a name of that
+  # form on the clipboard, with the codes of "onclick". The editor made an onclick attribute of it,
+  # and no dialog opened.
+  it 'makes no on* attribute of a pasted attribute whose name starts with data-cama-name-' do
+    open_editor
+    name = "data-cama-name-zz-#{'onclick'.each_char.map { |char| char.ord.to_s(16) }.join('-')}"
+
+    content = paste(%(<div #{name}="window.top.camaPasteRan = 30">pasted</div>))
+    hover_and_click_everything
+
+    expect(content).to include(%(<div #{name}="window.top.camaPasteRan = 30">pasted</div>))
+    expect(content).not_to match(/\son[a-z]/i)
+    expect(handler_ran).to be_nil
+  end
+
+  # A media placeholder from another editor has the mark of that editor in the name that it keeps
+  # for such an attribute.
+  it 'keeps an attribute name with a special character of a pasted media placeholder from another editor' do
+    open_editor
+    markup = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p><video src="x.mp4" width="300" height="150" @play="p"></video></p>');
+        return editor.getBody().innerHTML.replace(/data-cama-name-[0-9a-z]+-/, 'data-cama-name-zz9-');
+      })()
+    JS
+
+    expect(markup).to include('data-mce-p-data-cama-name-zz9-40-70-6c-61-79="p"')
+    expect(paste(markup)).to include('<video src="x.mp4" width="300" height="150"', '@play="p"')
+    # The kept paste goes into the document as it came, and the save puts the name back.
+    expect(paste("#{markup}<p onclick=\"x()\">item</p>", choice: :keep))
+      .to include('<video src="x.mp4" width="300" height="150" @play="p">', '<p onclick="x()">item</p>')
   end
 
   # The DOM markup of an editor holds helper elements with a data-mce-bogus attribute. Examples are
@@ -758,11 +848,747 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       editor.selection.collapse(false);
     JS
     key_command('v', 'KeyV', 'paste')
+    wait_until { dialog_open? }
+    choose(:remove)
     wait_until { page.evaluate_script("tinymce.get('post_content').getContent()").include?('copied') }
     move_mouse_over_editor_text('text')
 
     expect(page.evaluate_script("tinymce.get('post_content').getContent()")).not_to include('onmouseover')
     expect(handler_ran).to be_nil
+  end
+
+  describe 'the dialog before a paste with an item that can run code' do
+    let(:div) { '<div class="box" onmouseover="window.top.camaPasteRan = 40">div</div>' }
+
+    it 'opens for an on* attribute that the editor keeps, and inserts nothing before the choice' do
+      open_editor
+
+      start_paste("<p>pasted</p>#{div}")
+
+      expect(dialog_open?).to be(true)
+      expect(dialog_items).to eq(['<div onmouseover="window.top.camaPasteRan = 40">'])
+      expect(dialog_choices).to eq(%w[remove keep cancel])
+      expect(editor_content).to eq('<p>written</p>')
+    end
+
+    it 'does not open for a paste with nothing to remove' do
+      open_editor
+
+      start_paste('<p class="a">pasted</p>')
+
+      expect(dialog_open?).to be(false)
+      expect(editor_content).to include('<p class="a">pasted</p>')
+    end
+
+    it 'shows each item that the default button removes' do
+      open_editor
+
+      start_paste("#{div}<img src=\"x.png\" alt=\"\" onerror=\"x()\"><p><a href=\"javascript:y()\">link</a></p>" \
+                  '<form action="javascript:z()"><button>go</button></form>')
+
+      expect(dialog_items).to eq(['<div onmouseover="window.top.camaPasteRan = 40">', '<img onerror="x()">',
+                                  '<a href="javascript:y()">', '<form action="javascript:z()">'])
+    end
+
+    it 'shows the items of one element in the sequence of its attributes' do
+      open_editor
+
+      start_paste('<p>pasted</p><div onclick="a()" title="t" onmouseover="b()">div</div>')
+
+      expect(dialog_items).to eq(['<div onclick="a()">', '<div onmouseover="b()">'])
+    end
+
+    # A comment, a raw text element and the helper element of an editor can hide markup from the
+    # editor. The dialog shows them with their text.
+    it 'shows a comment, a raw text element with markup and a helper element that holds an item' do
+      open_editor
+
+      start_paste('<p>pasted</p><!---><div onmouseover="b()">hidden</div>-->' \
+                  '<video controls><svg><style><div onmouseover="c()">x</div></style></svg></video>' \
+                  '<p a="b"><i id="x" data-mce-bogus="all"><b onclick="d()">x</b></i></p>')
+
+      expect(dialog_items).to eq(['<!---><div onmouseover="b()">hidden</div>-->',
+                                  '<style><div onmouseover="c()">x</div></style>',
+                                  '<i id="x" data-mce-bogus="all"><b onclick="d()">x</b></i>'])
+    end
+
+    # The filter removes the on* attribute of a raw text element before its text removes the element.
+    it 'shows a removed raw text element with its on* attribute' do
+      open_editor
+
+      start_paste('<p>pasted</p><style onload="a()">p{} a<b</style>')
+
+      expect(dialog_items).to eq(['<style onload="a()">p{} a<b</style>'])
+    end
+
+    # An attribute of an editor, such as data-mce-selected, and a helper element with no item are
+    # no items. The filter removes them with no question.
+    # The parser of TinyMCE removes the on* attributes of a tag that holds the text data-mce-type.
+    # The filter then found no item in such a tag. The editor of a trusted role hides that text
+    # from the parser.
+    it 'shows an on* attribute of a tag that holds the text data-mce-type, for a trusted role' do
+      open_editor
+      start_paste('<p><a href="/x" title="the data-mce-type attribute" onclick="go()">link</a></p>')
+
+      expect(dialog_items).to eq(['<a onclick="go()">'])
+      choose(:keep)
+      expect(editor_content).to include('<a href="/x" title="the data-mce-type attribute" onclick="go()">link</a>')
+    end
+
+    # TinyMCE read an element with a data-mce-type attribute as its own, and removed its on*
+    # attributes before the filter. The editor of a trusted role removes that attribute first.
+    it 'shows an on* attribute of an element with a data-mce-type attribute, for a trusted role' do
+      open_editor
+      start_paste('<p><a href="/x" data-mce-type="x" onclick="go()">pasted</a></p>')
+
+      expect(dialog_items).to eq(['<a onclick="go()">'])
+      choose(:keep)
+      expect(editor_content).to include('<a href="/x" onclick="go()">pasted</a>')
+    end
+
+    it 'does not open for a paste that holds only attributes and helper elements of an editor' do
+      open_editor
+
+      start_paste('<p data-mce-selected="1">pasted <span data-mce-bogus="1">mark</span></p>' \
+                  '<div id="mceResizeHandlenw" data-mce-bogus="all">gone</div>')
+
+      expect(dialog_open?).to be(false)
+      expect(editor_content).to include('<p>pasted mark</p>')
+      expect(editor_content).not_to match(/data-mce|gone/)
+    end
+
+    it 'shows the items of media content, and a script element with its text' do
+      open_editor
+
+      start_paste('<video controls><source src="x.mp4" onerror="a()"><script src="/x.js">track()</script>' \
+                  '<base href="https://other.example/"><meta http-equiv="refresh" content="0;url=/x">' \
+                  '<iframe srcdoc="&lt;b&gt;x&lt;/b&gt;"></iframe></video>')
+
+      expect(dialog_items).to eq(['<source onerror="a()">', '<script src="/x.js">track()</script>',
+                                  '<base href="https://other.example/">',
+                                  '<meta http-equiv="refresh" content="0;url=/x">', '<iframe srcdoc="<b>x</b>">'])
+    end
+
+    # The dialog is in the admin page. An item must not become markup there.
+    it 'shows an item that holds markup as text, and runs no handler of it' do
+      open_editor
+
+      start_paste(%(<div onclick="x('<img src=x.png onerror=window.top.camaPasteRan=43>')">div</div>))
+
+      expect(dialog_items).to eq([%(<div onclick="x('<img src=x.png onerror=window.top.camaPasteRan=43>')">)])
+      made = page.evaluate_script("document.querySelectorAll('.mce-window img, .mce-window [onerror]').length")
+      expect(made).to eq(0)
+      sleep 0.3
+      expect(handler_ran).to be_nil
+    end
+
+    it 'opens for a drop of dragged markup, and a cancel leaves the content as it was' do
+      open_editor
+      page.execute_script(<<~JS, "<p>dropped</p>#{div}")
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>written here</p>');
+        var box = editor.getBody().firstChild.getBoundingClientRect();
+        var data = new DataTransfer();
+        data.setData('text/html', arguments[0]);
+        editor.getBody().dispatchEvent(new DragEvent('drop', { dataTransfer: data, clientX: box.left + 20, clientY: box.top + 5, bubbles: true, cancelable: true }));
+      JS
+      wait_until { dialog_open? }
+
+      choose(:cancel)
+
+      expect(editor_content).to eq('<p>written here</p>')
+    end
+
+    it 'opens for the paste command, which returns before the insert' do
+      open_editor
+
+      content = page.evaluate_script(<<~JS, div)
+        (function (markup) {
+          var editor = tinymce.get('post_content');
+          editor.setContent('<p>written</p>');
+          editor.execCommand('mceInsertClipboardContent', false, { content: markup });
+          return editor.getContent();
+        })(arguments[0])
+      JS
+
+      expect(dialog_open?).to be(true)
+      expect(content).to eq('<p>written</p>')
+    end
+
+    it 'inserts no other paste while it is open' do
+      open_editor
+      start_paste(div)
+
+      page.execute_script(<<~JS)
+        tinymce.get('post_content').execCommand('mceInsertClipboardContent', false, { content: '<p>second</p>' });
+      JS
+
+      expect(page.evaluate_script("document.querySelectorAll('.mce-window').length")).to eq(1)
+      expect(editor_content).to eq('<p>written</p>')
+      choose(:cancel)
+      expect(editor_content).to eq('<p>written</p>')
+    end
+
+    # A paste filter of a page runs before the listener of Camaleon and can cancel a paste. The
+    # editor inserts nothing of that paste, so the dialog has nothing to ask.
+    it 'does not open for a paste that an earlier paste filter cancelled' do
+      open_editor
+      start_editor_again('settings.paste_preprocess = function (plugin, args) { args.preventDefault(); };')
+
+      start_paste(div)
+
+      expect(dialog_open?).to be(false)
+      expect(editor_content).to eq('<p>written</p>')
+    end
+
+    # A theme with no window manager cannot open the dialog box. The editor then kept its mark of
+    # an open dialog box, and inserted no later paste.
+    it 'inserts a later paste after a dialog box that could not open' do
+      open_editor
+      page.execute_script(<<~JS)
+        var manager = tinymce.get('post_content').windowManager, open = manager.open;
+        manager.open = function () { manager.open = open; throw new Error('no window manager'); };
+      JS
+      start_paste(div)
+
+      expect(dialog_open?).to be(false)
+      expect(paste('<p>second</p>')).to include('second')
+    end
+
+    # The paste plugin gives a paste with a mark of Word to its Word filter before the paste
+    # event. That filter removes each item, so the dialog box has nothing to ask.
+    it 'does not open for a paste that the paste plugin reads as content of Word' do
+      open_editor
+
+      start_paste('<p class="MsoNormal" onclick="window.top.camaPasteRan = 47">word</p><script>x()</script>')
+
+      expect(dialog_open?).to be(false)
+      expect(editor_content.delete("\n")).to eq('<p>written</p><p>word</p>')
+    end
+
+    it 'shows its strings in the admin language' do
+      keys = %w[title intro keep_hint no_keep_hint remove keep cancel]
+      Rails.root.glob('../../config/locales/camaleon_cms/admin/js/*.yml').each do |file|
+        strings = YAML.load_file(file).values.first.dig('camaleon_cms', 'admin', 'js', 'paste')
+        expect(strings&.keys).to match_array(keys), file.to_s
+      end
+      CamaleonCms::Site.first.set_admin_language('de')
+      open_editor
+
+      start_paste(div)
+
+      expect(page).to have_css('.mce-window .mce-title', text: 'Einfügen mit Code')
+      expect(page).to have_css('.mce-window .mce-cama-paste-remove', text: 'Ohne sie einfügen')
+    end
+  end
+
+  describe 'the default choice of the dialog' do
+    it 'pastes without the items at the place of the paste, as one undo step' do
+      open_editor
+      page.execute_script(<<~JS, '<div onclick="window.top.camaPasteRan = 44">pasted</div>')
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>one</p><p>two</p>');
+        editor.undoManager.clear();
+        editor.undoManager.add();
+        editor.focus();
+        editor.selection.select(editor.getBody().firstChild, true);
+        editor.selection.collapse(false);
+        editor.execCommand('mceInsertClipboardContent', false, { content: arguments[0] });
+      JS
+
+      choose(:remove)
+      hover_and_click_everything
+
+      expect(editor_content.delete("\n")).to eq('<p>one</p><div>pasted</div><p>two</p>')
+      expect(handler_ran).to be_nil
+      page.execute_script("tinymce.get('post_content').undoManager.undo()")
+      expect(editor_content.delete("\n")).to eq('<p>one</p><p>two</p>')
+    end
+
+    # A paste that opens no dialog replaces the selected text, also with nothing.
+    it 'inserts nothing and keeps a selected text when the filter leaves nothing of the paste' do
+      open_editor
+      page.execute_script(<<~JS)
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>one</p><p>two</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody().firstChild, true);
+        editor.execCommand('mceInsertClipboardContent', false, { content: '<script>x()</script>' });
+      JS
+
+      choose(:remove)
+
+      expect(editor_content.delete("\n")).to eq('<p>one</p><p>two</p>')
+    end
+
+    # Chrome puts a meta element with the charset before copied markup, and the paste plugin removes
+    # each meta element. With that element in the filtered paste, the default choice deleted the
+    # selected text.
+    it 'inserts nothing and keeps a selected text when the filter leaves only a meta element or white space' do
+      open_editor
+
+      ["<meta charset='utf-8'><script>x()</script>", "<!-- comment -->\n"].each do |markup|
+        page.execute_script(<<~JS, markup)
+          var editor = tinymce.get('post_content');
+          editor.setContent('<p>one</p><p>two</p>');
+          editor.focus();
+          editor.selection.select(editor.getBody().firstChild, true);
+          editor.execCommand('mceInsertClipboardContent', false, { content: arguments[0] });
+        JS
+
+        choose(:remove)
+
+        expect(editor_content.delete("\n")).to eq('<p>one</p><p>two</p>')
+      end
+    end
+
+    it 'is the choice of the Enter key' do
+      open_editor
+      start_paste('<div onclick="x()">pasted</div>')
+
+      press_in_dialog(:enter)
+
+      expect(editor_content).to include('<div>pasted</div>')
+    end
+
+    # The parser of TinyMCE stops with an error for an li element before a ul element with no
+    # content. That error left the dialog box open after the default choice.
+    it 'closes the dialog box when the parser of TinyMCE cannot read the filtered paste' do
+      open_editor
+      start_paste('<li>a</li><ul><script>x()</script></ul>')
+
+      choose(:remove)
+
+      expect(editor_content).to include('<li>a</li>')
+    end
+
+    # The editor of a trusted role keeps an element that holds a block. The default choice removes
+    # only the items of that element.
+    it 'keeps an element that holds a block, without its items, for a trusted role' do
+      open_editor
+
+      content = paste('<a href="/x" class="card" onclick="c()"><div class="body">card</div></a>')
+
+      expect(content.delete("\n")).to include('<a href="/x" class="card"><div class="body">card</div></a>')
+    end
+
+    # The parser of TinyMCE reads only letters, digits, "_", ":" and "-" in an attribute name. The
+    # editor of a trusted role keeps each other name, also in a paste.
+    it 'keeps an attribute name with other characters, without the items, for a trusted role' do
+      open_editor
+
+      content = paste('<div @click="go()" onclick="h()" x-on:a.b="c">pasted</div>')
+
+      expect(content.delete("\n")).to include('<div @click="go()" x-on:a.b="c">pasted</div>')
+      expect(paste('<div @click="go()" :k="1">no item</div>')).to include('<div @click="go()" :k="1">no item</div>')
+    end
+  end
+
+  # The start tag pattern of TinyMCE can end a quoted value at its first ">". It does so when only
+  # one white-space character stands between the value and the end of the tag. The editor of a
+  # trusted role reads such a tag as a browser reads it.
+  it 'keeps the attributes of a pasted start tag with a ">" in a quoted value, for a trusted role' do
+    open_editor
+    kept = '<div @click="go()" :class="{ open: n &gt; 0 }">pasted</div>'
+
+    expect(paste('<div @click="go()" :class="{ open: n > 0 }" >pasted</div>')).to include(kept)
+    expect(paste('<div @click="go()" onclick="h()" :class="{ open: n > 0 }" >pasted</div>')).to include(kept)
+    expect(paste('<div a"b title="x>y" >pasted</div>')).to include('<div a"b="" title="x&gt;y">pasted</div>')
+  end
+
+  # The editor removes the later attributes of a paste before the paste plugin reads it. For the
+  # parser of TinyMCE, "@click.outside" and "@click" are two attributes with the name "click". The
+  # editor of a trusted role keeps both names, so it must not remove the second one.
+  it 'keeps two attribute names that share a part in a paste, for a trusted role' do
+    open_editor
+    alpine = '<div @click.outside="open = false" @click="open = true">pasted</div>'
+    with_item = '<p onclick="h()" x-on:click.prevent="a()" x-on:click.away="b()">kept</p>'
+
+    expect(paste(alpine)).to include(alpine)
+    expect(paste(with_item, choice: :keep)).to include(with_item)
+    expect(paste('<div @a="1" @a="2" title="t">first</div>')).to include('<div @a="1" title="t">first</div>')
+  end
+
+  describe 'the cancel choice of the dialog' do
+    it 'inserts nothing' do
+      open_editor
+
+      expect(paste('<div onclick="x()">pasted</div>', choice: :cancel)).to eq('<p>written</p>')
+    end
+
+    it 'is the choice of the Escape key' do
+      open_editor
+      start_paste('<div onclick="x()">pasted</div>')
+
+      press_in_dialog(:escape)
+
+      expect(editor_content).to eq('<p>written</p>')
+    end
+  end
+
+  describe 'the keep choice of the dialog' do
+    it 'keeps an attribute name with other characters beside the items' do
+      open_editor
+
+      content = paste('<div @click="go()" onclick="h()">pasted</div>', choice: :keep)
+
+      expect(content).to include('<div @click="go()" onclick="h()">pasted</div>')
+    end
+
+    it 'keeps the on* attributes that the dialog showed' do
+      open_editor
+
+      content = paste('<div onclick="a()">div</div><p><a href="/x" onclick="b()">link</a></p>', choice: :keep)
+
+      expect(content).to include('<div onclick="a()">div</div>', '<a href="/x" onclick="b()">link</a>')
+    end
+
+    it 'keeps a script in media content' do
+      open_editor
+
+      content = paste('<video controls><source src="x.mp4" onerror="a()"><script>track()</script></video>',
+                      choice: :keep)
+
+      expect(content).to include('<source src="x.mp4" onerror="a()"><script>track()</script>')
+    end
+
+    # The keep button inserts the markup as it came to the filter. The code does not judge it: the
+    # choice is of the author. The editor of a trusted role keeps each element and each attribute.
+    it 'keeps the paste as it came, also what the paste plugin removes' do
+      open_editor
+
+      content = paste('<div onclick=a()>div</div><p><img src="/favicon.ico" alt="" onerror="b()">' \
+                      '<a href="javascript:c()">link</a></p><meta itemprop="name" content="x">', choice: :keep)
+
+      expect(content).to include('<div onclick="a()">div</div>', '<img src="/favicon.ico" alt="" onerror="b()" />',
+                                 '<a href="javascript:c()">link</a>', '<meta content="x" itemprop="name" />')
+    end
+
+    # The filters of the TinyMCE paste plugin run before the listener of Camaleon. In Chrome, one of
+    # them removes each style attribute of a paste. A kept paste is the markup of the paste event.
+    it 'keeps the style attributes, which a filter of the paste plugin removes' do
+      open_editor
+      markup = '<div onclick="a()" style="color: red;">div</div>'
+
+      expect(paste(markup, choice: :keep)).to include('<div onclick="a()" style="color: red;">div</div>')
+      expect(paste(markup)).to include('<div>div</div>')
+    end
+
+    # Chrome puts a meta element with the charset before copied markup. The keep button removes
+    # nothing, so a kept paste stores that element (intended).
+    it 'keeps the meta element that a browser puts before copied markup' do
+      open_editor
+      markup = '<meta charset="utf-8"><div onclick="a()">div</div>'
+
+      expect(paste(markup, choice: :keep)).to include('<meta charset="utf-8" />', '<div onclick="a()">div</div>')
+      expect(paste(markup)).not_to include('<meta')
+    end
+
+    # A page can turn the URL filter of TinyMCE on. That filter then also reads a kept paste.
+    it 'keeps no script URL of a kept paste on a page that gives allow_script_urls: false' do
+      open_editor
+      start_editor_again('settings.allow_script_urls = false;')
+
+      content = paste('<p onclick="a()"><a href="javascript:b()">link</a></p>', choice: :keep)
+
+      expect(content).to include('<p onclick="a()"><a>link</a></p>')
+    end
+
+    # The editor removes the later attributes of a paste before the paste event, so a kept paste
+    # holds only the first one.
+    it 'keeps only the first of two attributes with one name in a kept paste' do
+      open_editor
+
+      content = paste('<div onclick="a()" title="first" title="second">kept</div>', choice: :keep)
+
+      expect(content).to include('<div onclick="a()" title="first">kept</div>')
+    end
+
+    # The dialog box shows a value as the parser of TinyMCE reads it. A kept paste holds the value
+    # that a browser reads. The two differ for a character reference with no ";".
+    it 'shows a character reference as TinyMCE reads it, and keeps it as a browser reads it' do
+      open_editor
+      start_paste('<div onclick="&#97lert(1)">x</div>')
+
+      expect(dialog_items).to eq(['<div onclick="a(1)">'])
+      choose(:keep)
+      expect(editor_content).to include('<div onclick="alert(1)">x</div>')
+    end
+
+    it 'keeps the paste as the paste event gave it, before the paste_preprocess filter of a page' do
+      open_editor
+      start_editor_again(<<~JS)
+        settings.paste_preprocess = function (plugin, args) { args.content = args.content.replace('div<', 'changed<'); };
+      JS
+      markup = '<p>pasted</p><div onclick="a()">div</div>'
+
+      expect(paste(markup, choice: :keep)).to include('<div onclick="a()">div</div>')
+      expect(paste(markup)).to include('<div>changed</div>')
+    end
+
+    it 'inserts the kept paste at the place of the paste, as one undo step' do
+      open_editor
+      page.execute_script(<<~JS, '<div onclick="a()">pasted</div>')
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>one</p><p>two</p>');
+        editor.undoManager.clear();
+        editor.undoManager.add();
+        editor.focus();
+        editor.selection.select(editor.getBody().firstChild, true);
+        editor.selection.collapse(false);
+        editor.execCommand('mceInsertClipboardContent', false, { content: arguments[0] });
+      JS
+
+      choose(:keep)
+
+      expect(editor_content.delete("\n")).to eq('<p>one</p><div onclick="a()">pasted</div><p>two</p>')
+      page.execute_script("tinymce.get('post_content').undoManager.undo()")
+      expect(editor_content.delete("\n")).to eq('<p>one</p><p>two</p>')
+    end
+
+    it 'keeps a comment, which the dialog showed with its text' do
+      open_editor
+      # TinyMCE pastes markup with only p, div, br and span elements as plain text, without a comment.
+      markup = '<p>pasted <b>x</b></p><!-- a note -->'
+
+      start_paste(markup)
+
+      expect(dialog_items).to eq(['<!-- a note -->'])
+      choose(:keep)
+      expect(editor_content).to include('pasted', '<!-- a note -->')
+      expect(paste(markup)).not_to include('<!--')
+    end
+
+    # The editor reads the markup after "<!--->" as the text of a comment, and a browser reads it as
+    # markup. The dialog shows that markup as the text of the comment. After the keep choice, it is
+    # markup in the document of the editor (intended).
+    it 'shows the markup that a comment hides, and the keep choice pastes it as it came' do
+      open_editor
+      markup = '<div onclick="a()">shown</div><!---><div onmouseover="b()">hidden</div>-->'
+
+      start_paste(markup)
+
+      expect(dialog_items).to eq(['<div onclick="a()">', '<!---><div onmouseover="b()">hidden</div>-->'])
+      choose(:keep)
+      expect(editor_content).to include('<div onclick="a()">shown</div>', '<div onmouseover="b()">hidden</div>')
+      expect(paste(markup)).not_to match(/onclick|onmouseover|<!--/)
+    end
+
+    it 'keeps a script element whose text holds markup, which the dialog showed with its text' do
+      open_editor
+      markup = '<video controls><source src="x.mp4" onerror="a()"><script>if (a < b) track("<b>")</script></video>'
+
+      start_paste(markup)
+
+      expect(dialog_items).to eq(['<source onerror="a()">', '<script>if (a < b) track("<b>")</script>'])
+      choose(:keep)
+      expect(editor_content).to include('<source src="x.mp4" onerror="a()"><script>if (a < b) track("<b>")</script>')
+      expect(paste(markup)).not_to match(/script|onerror/)
+    end
+
+    it 'keeps a data: URL of a use element, which the dialog showed' do
+      open_editor
+      markup = '<video controls><svg><use href="data:image/svg+xml,x#x"></use></svg></video>'
+
+      start_paste(markup)
+
+      expect(dialog_items).to eq(['<use href="data:image/svg+xml,x#x">'])
+      choose(:keep)
+      expect(editor_content).to include('<use href="data:image/svg+xml,x#x">')
+      expect(paste(markup)).not_to include('data:')
+    end
+
+    # A kept paste goes in as content. No paste filter of TinyMCE, of the page or of a plugin reads
+    # it, also not the listener of camaleon_editor that removes pasted scripts.
+    it 'gives the kept paste to no later paste listener and to no paste_postprocess filter' do
+      open_editor
+      start_editor_again(<<~JS)
+        settings.paste_postprocess = function (plugin, args) { window.camaPostProcess = args.node.innerHTML; };
+        settings.init_instance_callback = function (editor) {
+          editor.on('PastePreProcess', function (e) { e.content = e.content.replace(/<script[^]*?<\\/script>/g, ''); });
+        };
+      JS
+
+      content = paste('<p>pasted</p><div onclick="a()">div</div><script>track()</script>', choice: :keep)
+
+      expect(content).to include('pasted', '<div onclick="a()">div</div>', '<script>track()</script>')
+      expect(page.evaluate_script('window.camaPostProcess')).to be_nil
+    end
+  end
+
+  describe 'the paste filters that run after the filter of Camaleon' do
+    # A plugin can add a paste listener after the listener of Camaleon, as camaleon_editor does to
+    # remove pasted scripts. That listener reads the filtered markup.
+    it 'gives the filtered markup to a later paste listener and to the paste_postprocess filter' do
+      open_editor
+      start_editor_again(<<~JS)
+        settings.paste_postprocess = function (plugin, args) { window.camaPostProcess = args.node.innerHTML; };
+        settings.init_instance_callback = function (editor) {
+          editor.on('PastePreProcess', function (e) { window.camaPasteAfter = e.content; e.content += '<p>later</p>'; });
+        };
+      JS
+
+      content = paste('<p>pasted</p><div onclick="a()">div</div>')
+
+      expect(page.evaluate_script('window.camaPasteAfter')).to eq('<p>pasted</p><div>div</div>')
+      expect(page.evaluate_script('window.camaPostProcess')).to include('<div>div</div>', 'later')
+      expect(content).to include('pasted', '<div>div</div>', 'later')
+    end
+
+    # The editor of a trusted role gives the parser of TinyMCE another name for an attribute name
+    # such as "@click". A later paste listener reads that name, also in a paste with nothing to
+    # remove. The content holds the name of the author.
+    it 'gives a later paste listener the data-cama-name- name of a paste with nothing to remove' do
+      open_editor
+      start_editor_again(<<~JS)
+        settings.init_instance_callback = function (editor) {
+          editor.on('PastePreProcess', function (e) { window.camaPasteAfter = e.content; });
+        };
+      JS
+
+      content = paste('<p class="a" @click="go()">pasted</p>')
+
+      expect(page.evaluate_script('window.camaPasteAfter'))
+        .to match(%r{\A<p class="a" data-cama-name-[0-9a-z]+-40-63-6c-69-63-6b="go\(\)">pasted</p>\z})
+      expect(content).to include('<p class="a" @click="go()">pasted</p>')
+    end
+
+    # While the dialog is open, the editor inserts no other paste. A later paste listener still
+    # reads that paste, so the filter must run first.
+    it 'gives the filtered markup of a paste that the open dialog refuses to a later paste listener' do
+      open_editor
+      start_editor_again(<<~JS)
+        settings.init_instance_callback = function (editor) {
+          editor.on('PastePreProcess', function (e) { window.camaPasteAfter = e.content; });
+        };
+      JS
+      start_paste('<div onclick="a()">div</div>')
+
+      page.execute_script(<<~JS)
+        tinymce.get('post_content').execCommand('mceInsertClipboardContent', false, { content: '<p>second <b onclick="z()">x</b></p>' });
+      JS
+
+      expect(page.evaluate_script('window.camaPasteAfter')).to eq('<p>second <b>x</b></p>')
+      choose(:cancel)
+      expect(editor_content).to eq('<p>written</p>')
+    end
+  end
+
+  # For a role that the save scan does not trust, a kept handler runs in the editor with the session
+  # of that role, before any save scan. So the dialog of that role has no keep button.
+  describe 'the keep button and the role of the user' do
+    let(:site) { CamaleonCms::Site.first }
+    let(:role) { site.user_roles.create!(name: 'Writer', slug: 'paste_writer') }
+    let(:writer) { create(:user, role: role.slug, site: site) }
+
+    def open_editor_as_writer(*permissions)
+      role.set_meta("_post_type_#{site.id}", %w[edit create].concat(permissions).index_with { [post_type_id] })
+      admin_sign_in(writer.username, '12345678')
+      visit "#{cama_root_relative_path}/admin/post_type/#{post_type_id}/posts/new"
+      wait_for_content_editor
+    end
+
+    # An editor on a page that does not tell if the role is trusted.
+    def add_editor_without_mark
+      page.execute_script(<<~JS)
+        $('<textarea id="unmarked_editor"></textarea>').appendTo('body');
+        tinymce.init(cama_get_tinymce_settings({ selector: '#unmarked_editor' }));
+      JS
+      wait_until do
+        page.evaluate_script("!!(tinymce.get('unmarked_editor') && tinymce.get('unmarked_editor').initialized)")
+      end
+    end
+
+    it 'gives no keep button to a role without post_content_unfiltered_html' do
+      open_editor_as_writer
+
+      start_paste('<p>pasted</p><div onclick="window.top.camaPasteRan = 46">div</div>')
+
+      expect(dialog_items).to eq(['<div onclick="window.top.camaPasteRan = 46">'])
+      expect(dialog_choices).to eq(%w[remove cancel])
+      choose(:remove)
+      hover_and_click_everything
+      expect(editor_content).to include('pasted', '<div>div</div>')
+      expect(handler_ran).to be_nil
+    end
+
+    # The editor of a role with no keep button removes the onerror attribute of an img element, and
+    # a script element outside media content. The dialog has nothing to ask about.
+    it 'does not open for a role with no keep button when the editor removes each item itself' do
+      open_editor_as_writer
+
+      start_paste('<p>pasted <img src="x.png" alt="" onerror="window.top.camaPasteRan = 41"></p>' \
+                  '<script>window.top.camaPasteRan = 42;</script>')
+
+      expect(dialog_open?).to be(false)
+      expect(editor_content).to include('pasted', '<img src="x.png" alt="" />')
+      expect(editor_content).not_to match(/onerror|script/)
+      expect(handler_ran).to be_nil
+    end
+
+    # One element can hold very many items. The filter gave all the items of an element to one
+    # function call, which stopped with an error for about 125,000 items.
+    it 'removes 150,000 on* attributes of one element' do
+      open_editor_as_writer
+
+      page.execute_script(<<~JS)
+        var editor = tinymce.get('post_content'), attributes = [];
+        for (var i = 0; i < 150000; i++) attributes.push('on' + i + '=1');
+        editor.setContent('<p>written</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        var clipboard = new DataTransfer();
+        clipboard.setData('text/html', '<em ' + attributes.join(' ') + '>pasted</em>');
+        editor.getBody().dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+      JS
+
+      expect(dialog_open?).to be(false)
+      expect(editor_content).to eq('<p>written<em>pasted</em></p>')
+    end
+
+    # The editor of a trusted role keeps an attribute name with a special character of a media
+    # element under a name that starts with data-cama-name-. The editor of another role cannot put
+    # that name back, so the paste filter reads the name of the author from a pasted placeholder.
+    it 'leaves no data-cama-name- name of a pasted media placeholder for a role with no keep button' do
+      open_editor_as_writer
+
+      content = paste('<p><img data-mce-object="video" data-mce-p-data-cama-name-zz9-40-70-6c-61-79="p" ' \
+                      'data-mce-p-src="x.mp4" src="/favicon.ico" width="300" height="150" /></p>')
+
+      expect(content).to include('<video src="x.mp4" width="300" height="150"')
+      expect(content).not_to include('data-cama-name-')
+    end
+
+    # The editor of a trusted role keeps such an item, so the dialog asks about it.
+    it 'opens for an administrator when the paste holds such an item' do
+      open_editor
+
+      start_paste('<p>pasted <img src="/favicon.ico" alt="" onerror="a()"></p>')
+
+      expect(dialog_items).to eq(['<img onerror="a()">'])
+    end
+
+    it 'gives the keep button to a role with post_content_unfiltered_html, only in a marked field' do
+      open_editor_as_writer('post_content_unfiltered_html')
+      add_editor_without_mark
+
+      start_paste('<div onclick="a()">div</div>')
+
+      expect(dialog_choices).to eq(%w[remove keep cancel])
+      choose(:cancel)
+      start_paste('<div onclick="a()">div</div>', editor: 'unmarked_editor')
+      expect(dialog_choices).to eq(%w[remove cancel])
+    end
+
+    it 'gives the keep button to an administrator in a field that is not marked' do
+      open_editor
+      add_editor_without_mark
+
+      content = paste('<div onclick="a()">div</div>', choice: :keep, editor: 'unmarked_editor')
+
+      expect(content).to include('<div onclick="a()">div</div>')
+    end
   end
 
   def key_command(key, code, command)

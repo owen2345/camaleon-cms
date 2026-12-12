@@ -1,0 +1,1819 @@
+# frozen_string_literal: true
+
+# TinyMCE removes from the content what its rules do not permit, and it does so at each save too.
+# Examples are an onerror attribute of an img element, a script element and a javascript: URL. The
+# save scan lets some roles store such markup, so the editor of such a role removed markup that the
+# role wrote or chose to keep in a paste. The editor of a trusted role now keeps each element, each
+# attribute and each script URL. The editor of another role keeps its rules. The editor runs in the
+# browser, so a request spec cannot show this.
+RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
+  let(:site) { CamaleonCms::Site.first }
+  let(:post_type_id) { site.post_types.where(slug: :post).pick(:id) }
+  let(:role) { site.user_roles.create!(name: 'Writer', slug: 'markup_writer') }
+  let(:writer) { create(:user, role: role.slug, site: site) }
+  let(:markup) do
+    '<p>text <b>bold</b> <img src="/favicon.ico" alt="" onerror="a()" /></p><script>b()</script>' \
+      '<p><a href="javascript:c()">link</a></p>' \
+      '<p><iframe src="about:blank" srcdoc="&lt;b&gt;d&lt;/b&gt;"></iframe></p>' \
+      '<style>.e { color: red; }</style><table><tbody><tr><td onclick="f()">cell</td></tr></tbody></table>' \
+      '<p><svg onload="g()"><use href="#h"></use></svg></p><p><custom-el data-x="1">i</custom-el></p>'
+  end
+  let(:kept) do
+    ['<strong>bold</strong>', '<img src="/favicon.ico" alt="" onerror="a()" />', '<script>b()</script>',
+     '<a href="javascript:c()">link</a>', 'srcdoc="&lt;b&gt;d&lt;/b&gt;"', '<style>.e { color: red; }</style>',
+     '<td onclick="f()">cell</td>', '<svg onload="g()"><use href="#h"></use></svg>',
+     '<custom-el data-x="1">i</custom-el>']
+  end
+  # Each text editor keeps a script URL of an attribute (text-editor-repeated-attributes), so the
+  # editor of another role keeps it too. The save scan refuses it from that role.
+  let(:removed) { /onerror|<script|srcdoc|<style|onclick|<svg|custom-el/ }
+
+  def wait_until(seconds = 10)
+    Timeout.timeout(seconds) { sleep(0.1) until yield }
+  end
+
+  def wait_for_editor(id = 'post_content')
+    wait_until do
+      page.evaluate_script('!!(window.tinymce && tinymce.get(arguments[0]) && tinymce.get(arguments[0]).initialized)',
+                           id)
+    end
+  end
+
+  def open_editor_as(username = 'admin', password = 'admin123')
+    admin_sign_in(username, password)
+    visit "#{cama_root_relative_path}/admin/post_type/#{post_type_id}/posts/new"
+    wait_for_editor
+  end
+
+  def open_editor_as_writer(*permissions)
+    role.set_meta("_post_type_#{site.id}", %w[edit create].concat(permissions).index_with { [post_type_id] })
+    open_editor_as(writer.username, '12345678')
+  end
+
+  # The content that the editor returns after it gets the markup: what a save stores.
+  def through_the_editor(content, editor: 'post_content')
+    page.evaluate_script(<<~JS, content, editor)
+      (function (markup, id) {
+        var editor = tinymce.get(id);
+        editor.setContent(markup);
+        return editor.getContent();
+      })(arguments[0], arguments[1])
+    JS
+  end
+
+  # The content after a script puts the markup in at the caret. The caret is at the end of the
+  # content, or after the first character of the element that the selector finds.
+  def insert_at_caret(content, markup, caret: nil)
+    page.evaluate_script(<<~JS, content, markup, caret)
+      (function (content, markup, caret) {
+        var editor = tinymce.get('post_content');
+        editor.setContent(content);
+        editor.focus();
+        if (caret) {
+          editor.selection.setCursorLocation(editor.getBody().querySelector(caret).firstChild, 1);
+        } else {
+          editor.selection.select(editor.getBody(), true);
+          editor.selection.collapse(false);
+        }
+        editor.insertContent(markup);
+        return editor.getContent().replace(/\\n/g, '');
+      })(arguments[0], arguments[1], arguments[2])
+    JS
+  end
+
+  it 'keeps each element, each attribute and each script URL for an administrator' do
+    open_editor_as
+
+    expect(through_the_editor(markup)).to include(*kept)
+  end
+
+  it 'keeps them for a role with post_content_unfiltered_html for the post type' do
+    open_editor_as_writer('post_content_unfiltered_html')
+
+    expect(through_the_editor(markup)).to include(*kept)
+  end
+
+  it 'removes those elements and attributes for a role without that permission, and keeps the script URL' do
+    open_editor_as_writer
+
+    content = through_the_editor(markup)
+
+    expect(content).to include('<strong>bold</strong>', '<img src="/favicon.ico" alt="" />',
+                               '<a href="javascript:c()">link</a>')
+    expect(content).not_to match(removed)
+  end
+
+  # An editor on a page that does not tell if the role is trusted, such as an editor of a plugin.
+  it 'removes those elements and attributes in a field that the page does not mark, for another role' do
+    open_editor_as_writer('post_content_unfiltered_html')
+    page.execute_script(<<~JS)
+      $('<textarea id="unmarked_editor"></textarea>').appendTo('body');
+      tinymce.init(cama_get_tinymce_settings({ selector: '#unmarked_editor' }));
+    JS
+    wait_for_editor('unmarked_editor')
+
+    expect(through_the_editor(markup, editor: 'unmarked_editor')).not_to match(removed)
+  end
+
+  # A plugin can add a custom element to the schema of the editor after the setup of Camaleon.
+  it 'keeps a custom element that a plugin adds to the schema after the setup of the editor' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      $('<textarea id="custom_editor"></textarea>').appendTo('body');
+      tinymce.init(cama_get_tinymce_settings({
+        selector: '#custom_editor',
+        init_instance_callback: function (editor) { editor.schema.addCustomElements('x-card'); }
+      }));
+    JS
+    wait_for_editor('custom_editor')
+    content = '<x-card class="a"><p>one</p></x-card>'
+
+    expect(through_the_editor(content, editor: 'custom_editor').delete("\n")).to eq(content)
+  end
+
+  # The parser of TinyMCE reads only letters, digits, "_", ":" and "-" in an attribute name. It made
+  # "click" of "@click", and two attributes of "x-on:click.prevent".
+  it 'keeps an attribute name with other characters, also after a second save' do
+    open_editor_as
+    written = '<div @click="go()" x-on:click.prevent="y" :class="k" [hidden]="h" #ref="">t</div>' \
+              '<script>var a = "<div @click=\\"a\\">";</script>' \
+              '<p>mail @home <strong title="a @b c">x</strong><br @x="1" /></p>'
+
+    content = through_the_editor(written).delete("\n")
+
+    expect(content).to eq(written)
+    expect(through_the_editor(content).delete("\n")).to eq(written)
+    # A browser writes the letters A to Z of a name in lower case.
+    expect(through_the_editor('<div @Click="A">t</div>')).to eq('<div @click="A">t</div>')
+    expect(page.evaluate_script("tinymce.get('post_content').getBody().firstChild.getAttribute('@click')")).to eq('A')
+  end
+
+  it 'keeps an attribute name with other characters in an insert at the caret, and on a media element' do
+    open_editor_as
+    video = '<p><video src="a.mp4" width="300" height="150" @play="p"></video></p>'
+
+    expect(insert_at_caret('<p>one</p>', '<span @click="i" x-on:a.b="c">in</span>'))
+      .to eq('<p>one<span @click="i" x-on:a.b="c">in</span></p>')
+    expect(through_the_editor(video).delete("\n")).to eq(video)
+    expect(through_the_editor(through_the_editor(video)).delete("\n")).to eq(video)
+  end
+
+  it 'still changes an attribute name with other characters for a role without that permission' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<div @click="go()">t</div>')).to eq('<div click="go()">t</div>')
+  end
+
+  # The editor gives the parser of TinyMCE a name that starts with data-cama-name- for such an
+  # attribute. Content of another role can hold a name of that form with the codes of any name, and
+  # the save scan permits it. The editor made an onerror attribute of the codes of "onerror", and
+  # a script element of codes with a ">".
+  describe 'an attribute whose name starts with data-cama-name-' do
+    let(:codes) { ->(name) { name.each_char.map { |char| char.ord.to_s(16) }.join('-') } }
+
+    # The content that the editor returns, and the number of onerror, onclick and script nodes in
+    # its document.
+    def through_the_editor_with_count(content, format: 'html')
+      page.evaluate_script(<<~JS, content, format)
+        (function (markup, format) {
+          var editor = tinymce.get('post_content');
+          editor.setContent(markup, { format: format });
+          return [editor.getContent(), editor.getBody().querySelectorAll('[onerror], [onclick], script').length];
+        })(arguments[0], arguments[1])
+      JS
+    end
+
+    it 'stays under the same name, in the document of the editor and at a save' do
+      open_editor_as
+      handler = %(<p><img src="/favicon.ico" alt="" data-cama-name-zz-#{codes.call('onerror')}="a()" /></p>)
+      markup = %(<p data-cama-name-zz-#{codes.call('x><script>b()</script><i y')}="1">text</p>)
+
+      [handler, markup].each do |written|
+        expect(through_the_editor_with_count(written)).to eq([written, 0])
+        # The document gets the markup with no read by the parser. The save reads it.
+        expect(through_the_editor_with_count(written, format: 'raw')).to eq([written, 0])
+      end
+    end
+
+    it 'stays under the same name on a media element that the save makes from a placeholder' do
+      open_editor_as
+      name = "data-cama-name-zz-#{codes.call('onclick')}"
+      placeholder = %(<p><img data-mce-object="video" data-mce-p-#{name}="c()" data-mce-p-src="a.mp4" ) \
+                    'src="/favicon.ico" width="300" height="150" /></p>'
+
+      expect(through_the_editor(placeholder))
+        .to eq(%(<p><video src="a.mp4" width="300" height="150" #{name}="c()"></video></p>))
+    end
+
+    # The document of the editor holds the mark of the editor in the name of a media placeholder.
+    it 'stays under the same name with the mark of the editor and the codes of another name' do
+      open_editor_as
+      through_the_editor('<p><video src="a.mp4" width="300" height="150" @play="p"></video></p>')
+      mark = page.evaluate_script(<<~JS)
+        /data-mce-p-data-cama-name-([0-9a-z]+)-/.exec(tinymce.get('post_content').getBody().innerHTML)[1]
+      JS
+      handler = %(<p data-cama-name-#{mark}-#{codes.call('onclick')}="a()">t</p>)
+      markup = %(<p data-cama-name-#{mark}-#{codes.call('x><b y')}="1">t</p>)
+      long = %(<p data-cama-name-#{mark}#{'-61' * 130_000}="1">t</p>)
+
+      expect(through_the_editor_with_count(handler)).to eq([handler, 0])
+      expect(through_the_editor(markup)).to eq(markup)
+      # A name of this length stopped the read of the content with a RangeError.
+      expect(through_the_editor(long) == long).to be(true)
+    end
+  end
+
+  # The tree format gives the content as nodes, with no markup text between.
+  it 'returns the names of the author and no mark of the editor in the tree format' do
+    open_editor_as
+    written = '<div @click="a">t<br class="x" /></div><![CDATA[ <b @x="1"> <i @y="2"> ]]>'
+
+    tree = page.evaluate_script(<<~JS, written)
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent(markup);
+        return new tinymce.html.Serializer({}, editor.schema).serialize(editor.getContent({ format: 'tree' }));
+      })(arguments[0])
+    JS
+
+    expect(tree).to eq(written)
+  end
+
+  # A plugin adds an attribute filter of the parser or of the serializer by the name of the
+  # attribute in the document. The editor of a trusted role gives its parser another name for such
+  # an attribute, so the filter of the plugin ran for no element.
+  it 'runs an attribute filter that a plugin adds for an attribute name with other characters' do
+    open_editor_as
+
+    result = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), seen = [];
+        editor.parser.addAttributeFilter('@click', function (nodes, name) {
+          for (var i = 0; i < nodes.length; i++) seen.push('parser ' + nodes[i].attr(name));
+        });
+        editor.serializer.addAttributeFilter(['*ngIf', 'title'], function (nodes, name) {
+          for (var i = 0; i < nodes.length; i++) nodes[i].attr(name, nodes[i].attr(name) + '!');
+        });
+        editor.setContent('<div @click="a" title="t">x</div><p *ngIf="n">y</p>');
+        return [seen, editor.getContent().replace(/\\n/g, '')];
+      })()
+    JS
+
+    expect(result).to eq([['parser a'], '<div @click="a" title="t!">x</div><p *ngif="n!">y</p>'])
+  end
+
+  # TinyMCE uses its start tag pattern on the markup with a ">" after it, and reads a start tag
+  # with no end as text. The editor of a trusted role used that pattern on the markup alone, and
+  # the time grew about three times with each word after the tag name.
+  it 'reads markup that ends with a start tag with no end in less than a second' do
+    open_editor_as
+    written = "<p>one</p><div @a#{' b' * 17}"
+
+    time, content = page.evaluate_script(<<~JS, written)
+      (function (markup) {
+        var editor = tinymce.get('post_content'), start = performance.now();
+        editor.setContent(markup);
+        return [performance.now() - start, editor.getContent()];
+      })(arguments[0])
+    JS
+
+    expect(time).to be < 1000
+    expect(content.delete("\n")).to eq("<p>one</p><p>&lt;div @a#{' b' * 17}</p>")
+  end
+
+  # The pattern of TinyMCE does not match a start tag with a quote in the name of its element.
+  it 'does not change a start tag that TinyMCE reads as text' do
+    open_editor_as
+
+    expect(through_the_editor('<p>x</p><a"b c @X=1>y').delete("\n")).to eq('<p>x</p><p>&lt;a"b c @X=1&gt;y</p>')
+  end
+
+  # The pattern of TinyMCE does not match a start tag such as <a"q" @b>. For each such tag, the
+  # editor of a trusted role then searched the rest of the markup for a match.
+  it 'reads markup with many start tags that TinyMCE reads as text in a short time' do
+    open_editor_as
+
+    time, tags = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), start = performance.now();
+        editor.setContent('<p>one</p>' + new Array(40001).join('<a"q" @b>'));
+        return [performance.now() - start, editor.getContent().split('@b').length - 1];
+      })()
+    JS
+
+    expect(time).to be < 10_000
+    expect(tags).to eq(40_000)
+  end
+
+  # TinyMCE ends a comment at "-->" and at "--!>", and reads a comment start with no end as text.
+  it 'keeps an attribute name with other characters after a comment that ends with --!>' do
+    open_editor_as
+
+    expect(through_the_editor('<!-- c --!><div @x="1">t</div>').delete("\n")).to eq('<!-- c --><div @x="1">t</div>')
+    expect(through_the_editor('<!--><p @y="1">t</p>').delete("\n")).to eq('<p>&lt;!--&gt;</p><p @y="1">t</p>')
+  end
+
+  # The start tag pattern of TinyMCE can end a quoted value at its first ">". It does so when only
+  # one white-space character stands between the value and the end of the tag. It also does so
+  # when another character directly follows the value. The editor then cut the value and changed
+  # the attribute names of the tag. A browser reads such a tag to its end.
+  describe 'a start tag with a ">" in a quoted value' do
+    let(:kept) { '<div @click="go()" :class="{ open: n &gt; 0 }">text</div>' }
+
+    it 'keeps its attributes with one white-space character before its end' do
+      open_editor_as
+
+      expect(through_the_editor('<div @click="go()" :class="{ open: n > 0 }" >text</div>')).to eq(kept)
+      expect(through_the_editor(%(<div\n  @click="go()"\n  :class="{ open: n > 0 }"\n>text</div>))).to eq(kept)
+      expect(through_the_editor(%(<p><a href="/x" title='a > b'\t>link</a></p>)))
+        .to eq('<p><a href="/x" title="a &gt; b">link</a></p>')
+      expect(through_the_editor(kept)).to eq(kept)
+    end
+
+    it 'keeps its attributes with another character directly after the value' do
+      open_editor_as
+
+      expect(through_the_editor('<div title="a>b"@k="1" id="i">t</div>'))
+        .to eq('<div title="a&gt;b" @k="1" id="i">t</div>')
+      expect(through_the_editor('<p><img src="/favicon.ico" alt="a>b"/></p>'))
+        .to eq('<p><img src="/favicon.ico" alt="a&gt;b" /></p>')
+    end
+
+    it 'keeps its attributes in an insert at the caret' do
+      open_editor_as
+
+      expect(insert_at_caret('<p>one</p>', '<span @click="i => i" >in</span>'))
+        .to eq('<p>one<span @click="i =&gt; i">in</span></p>')
+    end
+
+    it 'does not change such a tag in a comment or in a CDATA section' do
+      open_editor_as
+
+      ['<!-- <b @k="a>b" > --><p>t</p>', '<p>t</p><![CDATA[ <i>x</i> <b title="a>b" > ]]>'].each do |written|
+        expect(through_the_editor(written).delete("\n")).to eq(written)
+      end
+    end
+
+    # TinyMCE reads the markup with a ">" after it. So a comment or a CDATA section that lacks only
+    # its last ">" is still a comment or a CDATA section, and its text stays as written.
+    it 'does not change such a tag in a comment or a CDATA section that lacks only its last ">"' do
+      open_editor_as
+
+      expect(through_the_editor('<p>t</p><!-- <b @K="a>b" > --').delete("\n")).to eq('<p>t</p><!-- <b @K="a>b" > -->')
+      expect(through_the_editor('<p>t</p><![CDATA[ <b title="a>b" > ]]').delete("\n"))
+        .to eq('<p>t</p><![CDATA[ <b title="a>b" > ]]>')
+    end
+
+    # The editor of another role reads a doctype and a processing instruction as TinyMCE reads them.
+    # The editor of a trusted role must return the same text for such a tag in those tokens.
+    it 'does not change such a tag in a doctype or in a processing instruction' do
+      open_editor_as_writer('post_content_unfiltered_html')
+      page.execute_script(<<~JS)
+        $('<textarea id="unmarked_editor"></textarea>').appendTo('body');
+        tinymce.init(cama_get_tinymce_settings({ selector: '#unmarked_editor' }));
+      JS
+      wait_for_editor('unmarked_editor')
+
+      ['<?x a>b <i title="p>q" > ?><p>t</p>', '<!DOCTYPE a <i title="p>q" >r<p>t</p>'].each do |written|
+        expect(through_the_editor(written)).to eq(through_the_editor(written, editor: 'unmarked_editor'))
+      end
+    end
+
+    # U+00A0 is white space for the pattern of TinyMCE, and the start of an attribute name for a
+    # browser. With the new name directly after the value, TinyMCE cut the tag.
+    it 'keeps its attributes with a character after the value that is white space only for TinyMCE' do
+      open_editor_as
+
+      expect(through_the_editor(%(<div title="a>b" class="k">t</div>)))
+        .to eq(%(<div title="a&gt;b"  class="k">t</div>))
+    end
+
+    # A quote in a name, or in a value with no quotes, can start a value for TinyMCE. TinyMCE then
+    # read the tag with another end.
+    it 'keeps its attributes with a quote outside a quoted value' do
+      open_editor_as
+
+      { '<div a"b title="x>y" >t</div>' => '<div a"b="" title="x&gt;y">t</div>',
+        '<div x=a"b @click="n > 0" >t</div>' => '<div x="a&quot;b" @click="n &gt; 0">t</div>',
+        '<div title="a>b"x"y >t</div>' => '<div title="a&gt;b" x"y="">t</div>',
+        '<div "x" title="a>b" >t</div>' => '<div "x"="" title="a&gt;b">t</div>' }.each do |written, stored|
+        expect(through_the_editor(written)).to eq(stored)
+        expect(through_the_editor(stored)).to eq(stored)
+      end
+      expect(through_the_editor('<div a"b title="x>y" >t</div><p title="z">u "v" w</p>').delete("\n"))
+        .to eq('<div a"b="" title="x&gt;y">t</div><p title="z">u "v" w</p>')
+    end
+
+    # TinyMCE read a quoted value from a quote in a value with no quotes to the next quote, also
+    # after the end of the tag.
+    it 'reads a tag with a quote in a value with no quotes to its end' do
+      open_editor_as
+
+      expect(through_the_editor('<div x=a"b>t</div><p>u "v" w > z</p>').delete("\n"))
+        .to eq('<div x="a&quot;b">t</div><p>u "v" w &gt; z</p>')
+      expect(through_the_editor('<p>x</p><a c c @X=1"<br>y" text').delete("\n"))
+        .to eq('<p>x</p><p><a c="" @x="1&quot;&lt;br">y" text</a></p>')
+    end
+
+    # TinyMCE read a start tag whose first attribute name starts with a quote as text.
+    it 'reads many tags with a quote in a name as a browser reads them, in a short time' do
+      open_editor_as
+
+      expect(through_the_editor('<i "q" @b>x</i>')).to eq('<p><i "q"="" @b="">x</i></p>')
+      time, tags = page.evaluate_script(<<~JS)
+        (function () {
+          var editor = tinymce.get('post_content'), start = performance.now();
+          editor.setContent('<p>one</p>' + new Array(5001).join('<i "q" @b>x</i>'));
+          return [performance.now() - start, editor.getContent().split('<i "q"="" @b="">x</i>').length - 1];
+        })()
+      JS
+
+      expect(time).to be < 10_000
+      expect(tags).to eq(5000)
+    end
+
+    it 'is still cut for a role without post_content_unfiltered_html' do
+      open_editor_as_writer
+
+      expect(through_the_editor('<p><a href="/x" title="a > b" >link</a></p>'))
+        .to eq('<p><a href="/x" title="&quot;a"> b" &gt;link</a></p>')
+    end
+  end
+
+  # A browser reads a "/" directly after the name of the element as white space, unless the tag
+  # ends there. TinyMCE read such a tag as text.
+  it 'reads a start tag with a "/" directly after the name of its element as a browser reads it' do
+    open_editor_as
+
+    { '<div/class="k">t</div>' => '<div class="k">t</div>',
+      '<div/"a" @b=1>t</div>' => '<div "a"="" @b="1">t</div>',
+      '<p><a/href="/x">link</a></p>' => '<p><a href="/x">link</a></p>',
+      '<div/class="k" title="a>b" >t</div>' => '<div class="k" title="a&gt;b">t</div>' }.each do |written, stored|
+      expect(through_the_editor(written)).to eq(stored)
+      expect(through_the_editor(stored)).to eq(stored)
+    end
+  end
+
+  it 'still reads a start tag with a "/" directly after the name of its element as text for another role' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<div/class="k">t</div>')).to eq('<p>&lt;div/class="k"&gt;t</p>')
+  end
+
+  # A browser ignores a "/" before the end of the start tag of an element that is not void, and
+  # keeps the element open. TinyMCE reads an element with no content there, for each role.
+  it 'still reads a "/" before the end of a start tag as the end of an element with no content' do
+    open_editor_as
+
+    expect(through_the_editor('<p><i class="fa fa-check" /> Done</p>')).to eq('<p><i class="fa fa-check"></i> Done</p>')
+    expect(through_the_editor('<div class="a" />text</div>').delete("\n")).to eq('<div class="a"></div><p>text</p>')
+  end
+
+  # TinyMCE removes an element of some kinds when it has no content, such as strong, sub or table.
+  # The editor of a trusted role keeps such an element when it has an attribute.
+  it 'keeps an element with no content that has an attribute' do
+    open_editor_as
+    content = '<p>x<strong onclick="a()"></strong><b class="caret"></b><sub data-x="1"></sub>y</p>' \
+              '<table class="t"></table><blockquote class="q"></blockquote>'
+
+    expect(through_the_editor(content)).to include(
+      '<strong onclick="a()"></strong>', '<strong class="caret"></strong>', '<sub data-x="1"></sub>',
+      '<table class="t"></table>', '<blockquote class="q"></blockquote>'
+    )
+  end
+
+  # TinyMCE and its plugins add attributes with a name that starts with data-mce- for their own
+  # use. A plugin can test with such an attribute if the editor removes an element.
+  it 'removes an element with no content that has only an attribute of TinyMCE' do
+    open_editor_as
+
+    content = through_the_editor('<p>x<em data-mce-kept="1"></em><strong class="k" data-mce-kept="1"></strong>y</p>')
+
+    expect(content).to eq('<p>x<strong class="k" data-mce-kept="1"></strong>y</p>')
+  end
+
+  # An attribute is content only when the editor writes it at a save. TinyMCE gives a table in its
+  # document a class of its own, and writes no href attribute with no value. It keeps a tabindex
+  # attribute under a data-mce- name in its document, and writes it at a save.
+  it 'reads an attribute as content only when a save writes it' do
+    open_editor_as
+    focus = '<p>a<strong tabindex="0"></strong>b</p>'
+
+    expect(through_the_editor('<p>a</p><table><p>x</p></table>').delete("\n")).to eq('<p>a</p><p>x</p>')
+    expect(through_the_editor('<p>a<sub style=""></sub>b</p>')).to eq('<p>ab</p>')
+    expect(through_the_editor(focus)).to eq(focus)
+    expect(insert_at_caret('<p>written</p>', '<p>t</p><p><strong tabindex="0"></strong></p>'))
+      .to eq('<p>written</p><p>t</p><p><strong tabindex="0"></strong></p>')
+  end
+
+  it 'still removes an element with no content and no attribute' do
+    open_editor_as
+
+    expect(through_the_editor('<p>x<strong></strong><sub></sub>y</p><table></table>')).to eq('<p>xy</p>')
+  end
+
+  # TinyMCE fills a block of some kinds that has no content with a space, such as td or h2, and
+  # removes what the block holds. For a trusted role, an element with an attribute is content.
+  it 'keeps an element with no content that has an attribute in a block that TinyMCE fills' do
+    open_editor_as
+    content = '<table><tbody><tr><td><strong class="k"></strong></td><th><i class="fa fa-check"></i></th></tr>' \
+              '</tbody></table><h2><em id="anchor"></em></h2>'
+
+    expect(through_the_editor(content).delete("\n")).to eq(content)
+    expect(through_the_editor('<h2><em></em></h2>')).to eq('<h2>&nbsp;</h2>')
+  end
+
+  # TinyMCE removes an element that holds a block where its rules permit none, with the attributes
+  # of the element. It splits an inline element around a block, and each part gets the attributes.
+  # TinyMCE moves a block out of a p element, and removes a part of that element that has no
+  # content. Such a part lost an element with an attribute and no content.
+  it 'keeps an element with an attribute and no content when TinyMCE splits a p element' do
+    open_editor_as
+
+    expect(through_the_editor('<p>text<div>a</div><div class="clearfix"></div></p>').delete("\n"))
+      .to eq('<p>text</p><div>a</div><div class="clearfix"></div>')
+    expect(through_the_editor('<p>text<div>a</div><span class="s"></span></p>').delete("\n"))
+      .to eq('<p>text</p><div>a</div><p><span class="s"></span></p>')
+    expect(insert_at_caret('<p>written</p>', '<p>x</p><div class="clearfix"></div>'))
+      .to eq('<p>written</p><p>x</p><div class="clearfix"></div>')
+  end
+
+  # TinyMCE removes a part of a split p element that holds only a br element. It tests that part
+  # by the name of its one child, so a br element with an attribute went too.
+  it 'keeps a br element with an attribute when TinyMCE splits a p element' do
+    open_editor_as
+    floated = '<p>intro<div style="float:left">a</div><br style="clear:both"></p><p>next</p>'
+
+    expect(through_the_editor('<p>text<div>a</div><br class="x"></p>').delete("\n"))
+      .to eq('<p>text</p><div>a</div><p><br class="x" /></p>')
+    expect(through_the_editor(floated).delete("\n"))
+      .to eq('<p>intro</p><div style="float: left;">a</div><p><br style="clear: both;" /></p><p>next</p>')
+    # A br element with no attribute goes there, as in each other editor.
+    expect(through_the_editor('<p>t<div>a</div><br></p>').delete("\n")).to eq('<p>t</p><div>a</div>')
+  end
+
+  it 'keeps a br element with an attribute after a block in a pasted p element' do
+    open_editor_as
+
+    pasted = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>one</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.execCommand('mceInsertClipboardContent', false, { content: '<p>t<div>a</div><br class="x"></p>' });
+        return editor.getContent().replace(/\\n/g, '');
+      })()
+    JS
+
+    expect(pasted).to eq('<p>one</p><p>t</p><div>a</div><p><br class="x" /></p>')
+  end
+
+  it 'still removes a br element with an attribute after a block in a p element for another role' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p>text<div>a</div><br class="x"></p>').delete("\n")).to eq('<p>text</p><div>a</div>')
+  end
+
+  it 'still removes an element with an attribute and no content at the split of a p element for another role' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p>text<div>a</div><div class="clearfix"></div></p>').delete("\n"))
+      .to eq('<p>text</p><div>a</div>')
+  end
+
+  it 'keeps an element that holds a block where the rules of TinyMCE permit none' do
+    open_editor_as
+
+    ['<a href="/x" class="card" onclick="c()"><div class="body">text</div></a>',
+     '<a href="/x"><h2>Title</h2><p>t</p></a>', '<p>a</p><span class="s"><div>block</div></span>',
+     '<ul class="u"><p>x</p></ul>', '<ol class="o"><div>x</div></ol>', '<h2 class="t"><div>x</div></h2>',
+     '<strong class="x"><p>text</p></strong>', '<label class="l"><div>x</div></label>',
+     '<select class="s"><option value="1"><div class="d">x</div></option></select>',
+     '<p><select class="s"><option><div>x</div></option></select></p>',
+     '<em onclick="a()">a<h3>b</h3>c</em>', '<a href="/1"><div>one</div></a><a href="/2"><div>two</div></a>',
+     '<div class="row"><a href="/x" class="card"><div>in a block</div></a></div>'].each do |content|
+      expect(through_the_editor(content).delete("\n")).to eq(content)
+    end
+  end
+
+  # The serializer of TinyMCE writes a line feed before and after a block. A pre and a code element
+  # keep each line feed, so each save added lines to such an element that holds a block.
+  it 'adds no line feed to a pre or code element that holds a block, also after a third save' do
+    open_editor_as
+
+    ['<pre><div>a</div><div>b</div></pre>', '<code><div>a</div><div>b</div></code>',
+     "<pre>x<div>a</div>\ny</pre>", '<pre><ul><li>a</li><li>b</li></ul></pre>',
+     '<pre><script>var a;</script><style>b{}</style><h2>t</h2></pre>'].each do |content|
+      stored = content
+      3.times { stored = through_the_editor(stored) }
+
+      expect(stored).to eq(content)
+    end
+    # The editor writes no p element around an inline element that holds only a block.
+    expect(through_the_editor('<pre><p><a href="/x"><div>k</div></a></p></pre>'))
+      .to eq('<pre><a href="/x"><div>k</div></a></pre>')
+    # A block outside such an element gets its line feeds, as before.
+    expect(through_the_editor('<div><div>a</div></div><pre>x</pre>')).to eq("<div>\n<div>a</div>\n</div>\n<pre>x</pre>")
+  end
+
+  # The parser of TinyMCE removes the white space directly before a block. A pre and a code element
+  # show each space and each line feed.
+  it 'keeps the white space before a block in a pre or code element, also after a second save' do
+    open_editor_as
+
+    ["<pre>a\n\n<div>b</div></pre>", "<pre><div>a</div>\n<div>b</div></pre>", '<pre>  <div>a</div></pre>',
+     "<pre><code><div class=\"line\">a</div>\n<div class=\"line\">b</div></code></pre>",
+     "<pre><ul>\n<li>a</li>\n<li>b</li>\n</ul></pre>"].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored).to eq(content)
+      expect(through_the_editor(stored)).to eq(content)
+    end
+    # The helper removes each line feed from its result, so this text has spaces.
+    expect(insert_at_caret('<p>written</p>', '<pre>a  <div>b</div></pre>'))
+      .to eq('<p>written</p><pre>a  <div>b</div></pre>')
+  end
+
+  it 'keeps that white space in a paste' do
+    open_editor_as
+
+    pasted = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>one</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.execCommand('mceInsertClipboardContent', false, { content: '<pre>a\\n\\n<div>b</div>\\n<div>c</div></pre>' });
+        return editor.getContent();
+      })()
+    JS
+
+    expect(pasted).to include("<pre>a\n\n<div>b</div>\n<div>c</div></pre>")
+    expect(pasted).not_to include('cama-space')
+  end
+
+  # The editor counts the pre and code tags in the text, and TinyMCE can read broken markup in
+  # another way. The tree of TinyMCE then decides where the white space stays.
+  it 'leaves no mark of its own in broken markup, and removes the white space outside a pre element' do
+    open_editor_as
+
+    { "<pre>a\n<div>b</div><p>after</p>\n<p>more</p>" => "<pre>a\n<div>b</div><p>after</p>\n<p>more</p></pre>",
+      "<pre/>t\n<div>b</div>" => "<pre>&nbsp;</pre>\n<p>t</p>\n<div>b</div>",
+      "</pre><div>a</div>\n<div>b</div>" => "<div>a</div>\n<div>b</div>",
+      "<pre title=\"x\n<div>\">a\n<div>b</div></pre>" =>
+        "<pre title=\"x\n&lt;div&gt;\">a\n<div>b</div></pre>" }.each do |written, stored|
+      expect(through_the_editor(written)).to eq(stored)
+    end
+  end
+
+  it 'still removes the white space before a block in a pre element for a role without that permission' do
+    open_editor_as_writer
+
+    expect(through_the_editor("<pre>a\n\n<span>b</span>\n<div>c</div></pre>"))
+      .to eq("<pre>a\n\n<span>b</span></pre>\n<div>c</div>")
+  end
+
+  # The parser of TinyMCE has one state for the white space of a pre element. The end tag of a code
+  # element in that pre element set the state off. The rest of the pre element then lost its line
+  # feeds and its indents, and the pre element lost the indent of its first line.
+  it 'keeps the white space of a pre element that holds a code element, also after a second save' do
+    open_editor_as
+
+    ["<pre>  a\n<code>b</code>\nc\n  d\n</pre>", "<pre><code>a\n  b</code>\n<code>c\n  d</code>\n</pre>",
+     "<pre>a\n<span><code>b</code> c\n  d</span>\n  e</pre>", "<pre>a\t<code>b</code>\t\tc</pre>",
+     "<pre>a\n<pre>b</pre>\n  c\n<div>k</div>\n  z</pre>", "<pre>a <script>var x;</script>\n  b</pre>",
+     "<pre><code>a</code>\n<div>  b  </div>\n</pre>", "<pre>\n\n  a<code>b</code>\n c</pre>"].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored).to eq(content)
+      expect(through_the_editor(stored)).to eq(content)
+    end
+  end
+
+  it 'keeps that white space in an insert and in a paste' do
+    open_editor_as
+    block = "<pre>  a\n<code>b</code>\nc\n  d\n</pre>"
+
+    # The helper removes each line feed from its result, so this text has spaces.
+    expect(insert_at_caret('<p>written</p>', '<pre>  a <code>b</code>  c   d</pre>'))
+      .to eq('<p>written</p><pre>  a <code>b</code>  c   d</pre>')
+
+    pasted = page.evaluate_script(<<~JS, block)
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>one</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.execCommand('mceInsertClipboardContent', false, { content: markup });
+        return editor.getContent();
+      })(arguments[0])
+    JS
+
+    expect(pasted).to include(block)
+    expect(pasted).not_to include('cama-ws')
+  end
+
+  # The editor counts the tags in the text, and TinyMCE can read broken markup in another way. The
+  # editor then parses the markup again with the rules of TinyMCE.
+  it 'leaves no text of its own in the place of white space in broken markup' do
+    open_editor_as
+
+    { "<pre/>t <code>x</code>\n  y\n<div>b</div>" => "<pre>&nbsp;</pre>\n<p>t <code>x</code> y</p>\n<div>b</div>",
+      "</pre>a <code>b</code>\n c" => '<p>a <code>b</code> c</p>',
+      "<pre>a <code>b</code>\n c" => "<pre>a <code>b</code>\n c</pre>" }.each do |written, stored|
+      expect(through_the_editor(written)).to eq(stored)
+    end
+  end
+
+  it 'still makes one space of that white space for a role without that permission' do
+    open_editor_as_writer
+
+    expect(through_the_editor("<pre>  a\n<code>b</code>\nc\n  d\n</pre>")).to eq("<pre>a\n<code>b</code> c d</pre>")
+  end
+
+  # TinyMCE moves the content out of an a element that has an id or a name attribute and no href
+  # value. The editor of a trusted role keeps the content in that element.
+  it 'keeps the content of an a element that has an id or a name attribute and no href value' do
+    open_editor_as
+
+    ['<p><a id="open" class="btn" onclick="go()">Open</a></p>', '<p><a name="top">Top</a> text</p>',
+     '<a id="x" class="anchor"><h2>Heading</h2></a>', '<p><a id="e"></a>empty</p>'].each do |content|
+      expect(through_the_editor(content).delete("\n")).to eq(content)
+    end
+    expect(insert_at_caret('<p>written</p>', '<a id="i" class="k">ins <b>b</b></a>'))
+      .to eq('<p>written<a id="i" class="k">ins <strong>b</strong></a></p>')
+  end
+
+  # In its document, TinyMCE shows an a element with an id or a name attribute and no href value
+  # as a small box, which the author cannot edit.
+  it 'shows an a element with an id attribute as a box only when it has no content' do
+    open_editor_as
+
+    classes = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p><a id="open">Open</a> <a id="e"></a></p>');
+        return [].map.call(editor.getBody().querySelectorAll('a'), function (a) { return a.className; });
+      })()
+    JS
+
+    expect(classes).to eq(['', 'mce-item-anchor'])
+  end
+
+  # The paste plugin of TinyMCE parses a paste with a parser of its own, which has that rule. So
+  # that parser gets another name for the id and name attributes of such an element.
+  it 'keeps the content of an a element with an id attribute in a paste' do
+    open_editor_as
+
+    result = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), seen = [];
+        editor.on('PastePostProcess', function (e) { seen.push(e.node.innerHTML); });
+        editor.setContent('<p>one</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.execCommand('mceInsertClipboardContent', false,
+                           { content: '<p><a id="p1" name="n1" class="c">pasted <b>text</b></a></p>' });
+        return [editor.getContent().replace(/\\n/g, ''), seen.join('')];
+      })()
+    JS
+
+    expect(result.first).to eq('<p>one</p><p><a id="p1" name="n1" class="c">pasted <strong>text</strong></a></p>')
+    expect(result.last).to match(/<a data-cama-name-\w+-69-64="p1" data-cama-name-\w+-6e-61-6d-65="n1" class="c">/)
+  end
+
+  it 'still empties an a element with an id attribute on a page that gives allow_html_in_named_anchor: false' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      $('<textarea id="anchor_editor"></textarea>').appendTo('body');
+      tinymce.init(cama_get_tinymce_settings({ selector: '#anchor_editor', allow_html_in_named_anchor: false }));
+    JS
+    wait_for_editor('anchor_editor')
+
+    expect(through_the_editor('<p><a id="open">Open</a></p>', editor: 'anchor_editor'))
+      .to eq('<p><a id="open"></a>Open</p>')
+  end
+
+  it 'still empties an a element with an id attribute for a role without post_content_unfiltered_html' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p><a id="open">Open</a></p>')).to eq('<p><a id="open"></a>Open</p>')
+  end
+
+  # TinyMCE gives its own elements a data-mce-type attribute, and its parser searches the text of
+  # each start tag for that name. When it finds the text, also in a value, it removes each URL
+  # attribute and each on* attribute of the element.
+  it 'keeps each attribute of an element whose start tag holds the text data-mce-type' do
+    open_editor_as
+
+    ['<p><a href="/x" title="the data-mce-type attribute" onclick="go()">link</a></p>',
+     '<p><img src="/favicon.ico" alt="data-mce-type" onerror="a()" /></p>',
+     '<div data-mce-typeahead="1" onclick="x()">y</div>',
+     '<p><a href="/x" @data-mce-type.x="1" onclick="go()">link</a></p>'].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored).to eq(content)
+      expect(through_the_editor(stored)).to eq(content)
+    end
+    expect(insert_at_caret('<p>written</p>', '<a href="/i" title="data-mce-type" onclick="i()">ins</a>'))
+      .to eq('<p>written<a href="/i" title="data-mce-type" onclick="i()">ins</a></p>')
+  end
+
+  it 'returns the text data-mce-type and no mark of the editor in the tree format' do
+    open_editor_as
+    content = '<p><a href="/x" title="the data-mce-type attribute" onclick="go()">link</a></p>'
+
+    tree = page.evaluate_script(<<~JS, content)
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent(markup);
+        return new tinymce.html.Serializer({}, editor.schema).serialize(editor.getContent({ format: 'tree' }));
+      })(arguments[0])
+    JS
+
+    expect(tree).to eq(content)
+  end
+
+  # TinyMCE gives its own elements a data-mce-type attribute with the value bookmark or
+  # format-caret. It read each element with that attribute as its own, and removes the attribute
+  # at each save.
+  it 'removes a data-mce-type attribute of the content and keeps the other attributes of its element' do
+    open_editor_as
+
+    expect(through_the_editor('<p><a href="/x" data-mce-type="foo" onclick="go()">link</a></p>'))
+      .to eq('<p><a href="/x" onclick="go()">link</a></p>')
+    expect(through_the_editor('<p><img src="/favicon.ico" DATA-MCE-TYPE="x" alt="" onerror="a()" /></p>'))
+      .to eq('<p><img src="/favicon.ico" alt="" onerror="a()" /></p>')
+    expect(insert_at_caret('<p>written</p>', '<a href="/i" data-mce-type="x" onclick="i()">ins</a>'))
+      .to eq('<p>written<a href="/i" onclick="i()">ins</a></p>')
+  end
+
+  it 'still reads an element with the data-mce-type value of a selection mark as an element of TinyMCE' do
+    open_editor_as
+
+    expect(through_the_editor('<p>a<span data-mce-type="bookmark" id="mce_1_start"></span>b</p>')).to eq('<p>ab</p>')
+    expect(through_the_editor('<p><a href="/x" data-mce-type="bookmark" onclick="go()">link</a></p>'))
+      .to eq('<p>link</p>')
+  end
+
+  it 'still removes the URL attributes of a start tag with the text data-mce-type for another role' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p><a href="/x" title="the data-mce-type attribute" onclick="go()">link</a></p>'))
+      .to eq('<p><a title="the data-mce-type attribute">link</a></p>')
+  end
+
+  # A filter of the serializer of TinyMCE removes an href or src attribute with an empty value at
+  # each save. A browser reads such a value as the URL of the page.
+  it 'keeps an href or src attribute with an empty value, also after a second save' do
+    open_editor_as
+
+    ['<p><a href="" onclick="go()">go</a></p>', '<p><img src="" alt="" data-src="/lazy.png" /></p>',
+     '<p><a href=""></a>text</p>', '<p>a<sub href=""></sub>b</p>'].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored).to eq(content)
+      expect(through_the_editor(stored)).to eq(content)
+    end
+    expect(insert_at_caret('<p>written</p>', '<a href="" class="k">ins</a>'))
+      .to eq('<p>written<a href="" class="k">ins</a></p>')
+  end
+
+  # TinyMCE writes each style attribute again, and writes no style attribute with no declaration.
+  it 'still removes a style attribute that holds no declaration' do
+    open_editor_as
+
+    expect(through_the_editor('<p style="">a</p><p style="bogus">b</p>').delete("\n")).to eq('<p>a</p><p>b</p>')
+  end
+
+  it 'still removes an href attribute with an empty value for a role without that permission' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p><a href="" class="k">go</a></p>')).to eq('<p><a class="k">go</a></p>')
+  end
+
+  # TinyMCE also removes or moves an element that is no block, where its rules do not permit the
+  # element in its parent. A browser keeps these elements in their place.
+  it 'keeps an element in a parent where the rules of TinyMCE do not permit it' do
+    open_editor_as
+
+    ['<div><dt class="t">x</dt><dd>y</dd></div>', '<dl><div class="row"><dt>t</dt><dd>d</dd></div></dl>',
+     '<ul class="u"><span class="s">x</span><li>y</li></ul>',
+     '<select class="s"><option value="1"><span class="flag">x</span> one</option></select>',
+     '<li class="i">x</li>', '<div><figcaption class="f">x</figcaption></div>', '<p><rt class="r">x</rt></p>',
+     '<p><option class="o">x</option></p>', '<div><legend class="l">x</legend></div>'].each do |content|
+      expect(through_the_editor(content).delete("\n")).to eq(content)
+    end
+  end
+
+  # With the fix_list_elements setting of Camaleon, TinyMCE moves a list that is directly in a list
+  # into the li element before it. A browser keeps such a list in its place.
+  it 'keeps a list that is directly in a list in its place' do
+    open_editor_as
+
+    ['<ul><li>a</li><ul><li>b</li></ul></ul>', '<ul><ul><li>b</li></ul></ul>',
+     '<ol class="o"><li>1</li><ul class="u"><li>2</li></ul><li>3</li></ol>'].each do |content|
+      expect(through_the_editor(content).delete("\n")).to eq(content)
+    end
+    expect(insert_at_caret('<p>written</p>', '<ul><li>x</li><ul><li>y</li></ul></ul>'))
+      .to eq('<p>written</p><ul><li>x</li><ul><li>y</li></ul></ul>')
+  end
+
+  # TinyMCE joins a pasted list with the list of the caret, and reads only the li elements of the
+  # pasted list. So a paste into a list item still gets the repair of TinyMCE.
+  it 'moves a list that is directly in a list into an li element only in a paste into a list item' do
+    open_editor_as
+
+    pasted = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        var paste = function (content, selector, markup) {
+          editor.setContent(content);
+          editor.focus();
+          editor.selection.setCursorLocation(editor.getBody().querySelector(selector).firstChild, 3);
+          editor.execCommand('mceInsertClipboardContent', false, { content: markup });
+          return editor.getContent().replace(/\\n/g, '');
+        };
+        return [paste('<ul><li>one</li></ul>', 'li', '<ul><li>x</li><ul><li>y</li></ul></ul>'),
+                paste('<ul><li>one</li></ul>', 'li', '<ul><ul><li>y</li></ul></ul>'),
+                paste('<p>one</p>', 'p', '<ul><li>x</li><ul><li>y</li></ul></ul>')];
+      })()
+    JS
+
+    expect(pasted).to eq(['<ul><li>one</li><li>x<ul><li>y</li></ul></li></ul>',
+                          '<ul><li>one</li><li style="list-style-type: none;"><ul><li>y</li></ul></li></ul>',
+                          '<p>one</p><ul><li>x</li><ul><li>y</li></ul></ul>'])
+  end
+
+  it 'still moves a list that is directly in a list into an li element on a page with fix_list_elements' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      $('<textarea id="list_editor"></textarea>').appendTo('body');
+      tinymce.init(cama_get_tinymce_settings({ selector: '#list_editor', fix_list_elements: true }));
+    JS
+    wait_for_editor('list_editor')
+
+    expect(through_the_editor('<ul><li>a</li><ul><li>b</li></ul></ul>', editor: 'list_editor').delete("\n"))
+      .to eq('<ul><li>a<ul><li>b</li></ul></li></ul>')
+  end
+
+  it 'still moves a list that is directly in a list into an li element for another role' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<ul><li>a</li><ul><li>b</li></ul></ul>').delete("\n"))
+      .to eq('<ul><li>a<ul><li>b</li></ul></li></ul>')
+  end
+
+  # The media plugin shows a media element as a placeholder, and a browser moves that placeholder
+  # out of an svg or math element. There, a browser reads a video element as an SVG element.
+  it 'keeps a media element in an svg or math element in its place' do
+    open_editor_as
+
+    ['<p><svg class="p"><video class="c">x</video></svg></p>',
+     '<p><math><mrow><iframe src="about:blank"></iframe></mrow></math></p>',
+     '<p><svg><g><object class="o" data="/o.swf"></object></g></svg></p>',
+     '<p><svg class="s"><audio src="/a.mp3" onplay="p()"></audio><circle r="1"></circle></svg></p>'].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored).to eq(content)
+      expect(through_the_editor(stored)).to eq(content)
+    end
+    expect(insert_at_caret('<p>written</p>', '<svg class="i"><video class="c">x</video></svg>'))
+      .to eq('<p>written<svg class="i"><video class="c">x</video></svg></p>')
+  end
+
+  # A part of an svg or math element can hold HTML, such as a foreignObject element. A media
+  # element there is a media element.
+  it 'still shows a media element in a part of an svg element that holds HTML as a placeholder' do
+    open_editor_as
+
+    result = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p><svg><foreignObject><video src="/v.mp4"></video></foreignObject></svg></p>');
+        return [editor.getBody().querySelectorAll('svg img.mce-object-video').length, editor.getContent()];
+      })()
+    JS
+
+    expect(result).to eq([1, '<p><svg><foreignobject><video src="/v.mp4" width="300" height="150"></video>' \
+                             '</foreignobject></svg></p>'])
+  end
+
+  # The HTML parser of a browser moves some elements out of their parent. The rules of TinyMCE stay
+  # for those elements.
+  it 'still applies the rules of TinyMCE to an element that a browser moves' do
+    open_editor_as
+
+    expect(through_the_editor('<p><a href="/1">one <a href="/2">two</a></a></p>'))
+      .to eq('<p><a href="/1">one </a><a href="/2">two</a></p>')
+    expect(through_the_editor('<ul><li class="a">a<li class="b">b</li></li></ul>').delete("\n"))
+      .to eq('<ul><li class="a">a</li><li class="b">b</li></ul>')
+  end
+
+  # A browser ends a p element before a block. TinyMCE puts a p element around an inline element
+  # at the top level, so the editor makes a div element of a p element that holds a block.
+  it 'writes a p element that holds a block in an inline element as a div element' do
+    open_editor_as
+    link = '<a href="/x"><div>block</div></a>'
+    stored = ->(content) { through_the_editor(content).delete("\n") }
+
+    expect(stored.call("<p class=\"lead\">#{link}</p>")).to eq("<div class=\"lead\">#{link}</div>")
+    expect(stored.call("lead #{link} tail")).to eq("<div>lead #{link} tail</div>")
+    expect(stored.call("<p>#{link}</p>")).to eq(link)
+    expect(stored.call("<div>#{link}</div>")).to eq("<div>#{link}</div>")
+    button = '<p><button class="b"><div>x</div></button></p>'
+    expect(stored.call(button)).to eq(button)
+  end
+
+  # The schema of TinyMCE does not know a search element, and a browser ends a p element before it.
+  # TinyMCE puts a p element around such an element at the top level, and each save then added br
+  # elements. For the editor of a trusted role, a search element is a block.
+  it 'returns a search element as written, also after a second save' do
+    open_editor_as
+    form = '<p>a</p><search><label>q</label> <input name="q" type="text" /></search>'
+
+    ['<search>text</search>', form].each do |content|
+      stored = through_the_editor(content).delete("\n")
+
+      expect(stored).to eq(content)
+      expect(through_the_editor(stored).delete("\n")).to eq(content)
+    end
+    expect(through_the_editor('<p>a<search>b</search>c</p>')).to eq('<div>a<search>b</search>c</div>')
+  end
+
+  # The mark that the editor gives such a div element is in the document of the editor only.
+  it 'stores no mark of the editor on such a div element' do
+    open_editor_as
+
+    result = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<a href="/x"><div>block</div></a>');
+        return [editor.getBody().innerHTML, editor.getContent()];
+      })()
+    JS
+
+    expect(result[0]).to include('data-cama-block')
+    expect(result[1].delete("\n")).to eq('<a href="/x"><div>block</div></a>')
+  end
+
+  # The HTML parser of a browser moves a block out of some elements. The rules of TinyMCE stay for
+  # those elements.
+  it 'still moves a block out of a p element and out of a table element' do
+    open_editor_as
+
+    expect(through_the_editor('<p class="lead"><span class="s">a</span><div>x</div></p>').delete("\n"))
+      .to eq('<p class="lead"><span class="s">a</span></p><div>x</div>')
+    expect(through_the_editor('<table class="t"><p>x</p></table>').delete("\n"))
+      .to eq('<p>x</p><table class="t"></table>')
+  end
+
+  it 'still removes an element that holds such a block for a role without that permission' do
+    open_editor_as_writer
+
+    content = through_the_editor('<a href="/x" class="card"><div class="body">text</div></a>')
+
+    expect(content).to eq('<div class="body">text</div>')
+    expect(through_the_editor('<div><dt class="t">x</dt><dd>y</dd></div>')).to eq('<div>xy</div>')
+  end
+
+  # An insert at the caret is what the keep choice of the paste dialog does.
+  it 'keeps such an element in the markup that a script puts in at the caret' do
+    open_editor_as
+    card = '<a href="/x" class="card" onclick="c()"><div class="body">card</div></a>'
+
+    expect(insert_at_caret('<p>one</p><p></p>', card)).to eq("<p>one</p>#{card}")
+    expect(insert_at_caret('<p>ab</p>', card, caret: 'p')).to eq("<div>a#{card}b</div>")
+    expect(insert_at_caret('<h2>ab</h2>', card, caret: 'h2')).to eq("<h2>a#{card}b</h2>")
+  end
+
+  # For an insert, TinyMCE parses the top block of the caret again. The elements of that block
+  # must stay, and TinyMCE must still split the inline elements around the caret.
+  it 'still splits the inline elements around the caret for an insert of a block' do
+    open_editor_as
+    card = '<a href="/x" class="card"><div class="body">card</div></a>'
+
+    expect(insert_at_caret('<p><strong>ab</strong></p>', '<div>x</div>', caret: 'strong'))
+      .to eq('<p><strong>a</strong></p><div>x</div><p><strong>b</strong></p>')
+    expect(insert_at_caret("<div class=\"row\">#{card}<p><strong>ab</strong></p></div>", '<p>x</p>', caret: 'strong'))
+      .to eq("<div class=\"row\">#{card}<p><strong>a</strong></p><p>x</p><p><strong>b</strong></p></div>")
+  end
+
+  # A heading and a pre element take text and no block in the rules of TinyMCE. An insert of a block
+  # must split such an element around the caret, as in each other editor. The paste plugin of
+  # TinyMCE inserts a paste the same way. A heading that holds a block already keeps the insert.
+  it 'still splits a heading or a pre element around the caret for an insert of a block' do
+    open_editor_as
+    card = '<a href="/x" class="card"><div class="body">card</div></a>'
+
+    expect(insert_at_caret('<h2>ab</h2>', '<p>x</p>', caret: 'h2')).to eq('<h2>a</h2><p>x</p><h2>b</h2>')
+    expect(insert_at_caret('<h2><strong>ab</strong></h2>', '<p>x</p>', caret: 'strong'))
+      .to eq('<h2><strong>a</strong></h2><p>x</p><h2><strong>b</strong></h2>')
+    expect(insert_at_caret('<pre>ab</pre>', '<hr />', caret: 'pre')).to eq('<pre>a</pre><hr /><pre>b</pre>')
+    expect(insert_at_caret("<h2>#{card}ab</h2>", '<p>x</p>')).to eq("<h2>#{card}ab<p>x</p></h2>")
+
+    pasted = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<h2>ab</h2>');
+        editor.focus();
+        editor.selection.setCursorLocation(editor.getBody().querySelector('h2').firstChild, 1);
+        editor.execCommand('mceInsertClipboardContent', false, { content: '<p>one</p><p>two</p>' });
+        return editor.getContent().replace(/\\n/g, '');
+      })()
+    JS
+    expect(pasted).to eq('<h2>a</h2><p>one</p><p>two</p><h2>b</h2>')
+  end
+
+  # The paste plugin of TinyMCE parses each paste with a parser of its own, before the insert.
+  # After the paste, the rules of TinyMCE apply again.
+  it 'keeps such an element in a paste' do
+    open_editor_as
+    card = '<a href="/x" class="card"><div class="body">card</div></a>'
+
+    result = page.evaluate_script(<<~JS, card)
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>one</p><p></p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.execCommand('mceInsertClipboardContent', false, { content: markup });
+        return [editor.getContent().replace(/\\n/g, ''), editor.schema.isValidChild('a', 'div')];
+      })(arguments[0])
+    JS
+
+    expect(result).to eq(["<p>one</p>#{card}", false])
+  end
+
+  # TinyMCE joins a pasted list with the list of the caret, and reads only the li elements of the
+  # pasted list. So a pasted list keeps the rules of TinyMCE in a paste into a list item.
+  it 'pastes a list with a child that is no li element into a list item, as each other editor does' do
+    open_editor_as
+    paste = lambda do |content, caret, markup|
+      page.evaluate_script(<<~JS, content, caret, markup)
+        (function (content, caret, markup) {
+          var editor = tinymce.get('post_content');
+          editor.setContent(content);
+          editor.focus();
+          editor.selection.setCursorLocation(editor.getBody().querySelector(caret).firstChild, 1);
+          editor.execCommand('mceInsertClipboardContent', false, { content: markup });
+          return editor.getContent().replace(/\\n/g, '');
+        })(arguments[0], arguments[1], arguments[2])
+      JS
+    end
+    list = '<ul><span class="x">t</span><li>new</li></ul>'
+
+    expect(paste.call('<ul><li>ab</li><li>cd</li></ul>', 'li', '<ul><a href="/x">item</a></ul>'))
+      .to eq('<ul><li>a<a href="/x">item</a>b</li><li>cd</li></ul>')
+    expect(paste.call('<ul><li>ab</li><li>cd</li></ul>', 'li', list))
+      .to eq('<ul><li>a<span class="x">t</span><ul><li>new</li></ul>b</li><li>cd</li></ul>')
+    expect(paste.call('<p>ab</p>', 'p', list)).to eq("<p>a</p>#{list}<p>b</p>")
+  end
+
+  # No insert follows a paste that a later paste listener cancels. A timer then ends the time of
+  # the paste.
+  it 'applies the rules of TinyMCE again after a paste that a later paste listener cancels' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      var editor = tinymce.get('post_content');
+      editor.on('PastePreProcess', function (e) { e.preventDefault(); });
+      editor.execCommand('mceInsertClipboardContent', false, { content: '<p>pasted <b>x</b></p>' });
+    JS
+    page.evaluate_async_script('setTimeout(arguments[0], 20)')
+
+    expect(page.evaluate_script("tinymce.get('post_content').schema.isValidChild('a', 'div')")).to be(false)
+  end
+
+  # A paste listener that a plugin adds after the listener of Camaleon can run a command. That
+  # command gets the rules of TinyMCE. The paste plugin must still parse the paste with the rules
+  # of a trusted role.
+  it 'keeps such an element in a paste when a later paste listener runs a command' do
+    open_editor_as
+    content = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.on('PastePreProcess', function () { editor.execCommand('mceAddUndoLevel'); });
+        editor.setContent('<p>one</p><p></p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.execCommand('mceInsertClipboardContent', false, { content: '<a href="/x" class="card"><div class="body">card</div></a>' });
+        return editor.getContent().replace(/\\n/g, '');
+      })()
+    JS
+
+    expect(content).to eq('<p>one</p><a href="/x" class="card"><div class="body">card</div></a>')
+  end
+
+  # A listener of an insert can start another insert. It can also call the parser before TinyMCE
+  # removes the selected content. The first insert must keep its own rules in both cases.
+  it 'keeps the rules of an insert when a listener of that insert inserts or parses markup' do
+    open_editor_as
+    nested, parsed = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), once = true, results = [];
+        var inserts = function (e) { if (once && e.selection) { once = false; editor.insertContent('<em>n</em>'); } };
+        var parses = function (e) { if (e.selection) editor.parser.parse('<p>x</p>', { isRootContent: true, insert: true }); };
+        editor.setContent('<p>start</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.on('BeforeSetContent', inserts);
+        editor.insertContent('<a href="/x" class="k"><div>block</div></a>');
+        editor.off('BeforeSetContent', inserts);
+        results.push(editor.getContent().replace(/\\n/g, ''));
+        editor.setContent('<p><em>aaaa</em></p><p><em>bbbb</em></p>');
+        var parts = editor.getBody().querySelectorAll('em'), range = editor.dom.createRng();
+        range.setStart(parts[0].firstChild, 1);
+        range.setEnd(parts[1].firstChild, 2);
+        editor.selection.setRng(range);
+        editor.on('BeforeSetContent', parses);
+        editor.insertContent('<div class="blk">BLOCK</div>');
+        editor.off('BeforeSetContent', parses);
+        results.push(editor.getContent().replace(/\\n/g, ''));
+        return results;
+      })()
+    JS
+
+    expect(nested).to eq('<div>start<em>n</em><a href="/x" class="k"><div>block</div></a></div>')
+    expect(parsed).to eq('<p><em>a</em></p><div class="blk">BLOCK</div><p><em>bb</em></p>')
+  end
+
+  # After an insert, TinyMCE empties the block of the caret when it holds no content.
+  it 'keeps the last block of an insert when it holds only an element with an attribute' do
+    open_editor_as
+
+    expect(insert_at_caret('<p>written</p>', '<p>t</p><p><i class="fa fa-check"></i></p>'))
+      .to eq('<p>written</p><p>t</p><p><i class="fa fa-check"></i></p>')
+    expect(insert_at_caret('<p>written</p>', '<p>t</p><p><em></em></p>')).to eq('<p>written</p><p>t</p>')
+    expect(insert_at_caret('<p>written</p>', '<p>t</p><p>last</p>')).to eq('<p>written</p><p>t</p><p>last</p>')
+  end
+
+  it 'still empties such a last block of an insert for a role without that permission' do
+    open_editor_as_writer
+
+    expect(insert_at_caret('<p>written</p>', '<p>t</p><p><i class="fa fa-check"></i></p>')).not_to include('fa-check')
+  end
+
+  # The keys go to the document of the editor, as the keys of an author do.
+  it 'keeps such an element after the Enter key, a letter and an undo' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      var editor = tinymce.get('post_content');
+      editor.setContent('<a href="/x" class="card" onclick="c()"><div class="body">text</div></a>');
+      editor.focus();
+      editor.selection.setCursorLocation(editor.getBody().querySelector('.body').firstChild, 2);
+      editor.nodeChanged();
+    JS
+    content = -> { page.evaluate_script("tinymce.get('post_content').getContent().replace(/\\n/g, '')") }
+
+    [:enter, 'X'].each { |key| page.driver.browser.action.send_keys(key).perform }
+    expect(content.call)
+      .to eq('<a href="/x" class="card" onclick="c()"><div class="body">te</div><div class="body">Xxt</div></a>')
+
+    page.execute_script("var manager = tinymce.get('post_content').undoManager; manager.undo(); manager.undo();")
+    expect(content.call).to eq('<a href="/x" class="card" onclick="c()"><div class="body">text</div></a>')
+  end
+
+  # After the Enter key, TinyMCE puts the caret before an element that is content, such as an img
+  # element. An svg element is content for the editor of a trusted role.
+  it 'puts the caret before an svg element after the Enter key, as before an img element' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      var editor = tinymce.get('post_content');
+      editor.setContent('<p>ab<svg width="10" height="10"><circle r="4"></circle></svg></p>');
+      editor.focus();
+      editor.selection.setCursorLocation(editor.getBody().firstChild.firstChild, 2);
+      editor.nodeChanged();
+    JS
+
+    page.driver.browser.action.send_keys(:enter).perform
+
+    caret = page.evaluate_script(<<~JS)
+      (function () {
+        var range = tinymce.get('post_content').selection.getRng();
+        return [range.startContainer.nodeName, range.startOffset];
+      })()
+    JS
+    expect(caret).to eq(['P', 0])
+  end
+
+  # TinyMCE cannot take a format off a format element that holds a block, when the selection ends
+  # at the end of that block. The command cut the paragraph and then stopped with an error.
+  it 'changes nothing when a format command cannot take the format off an element that holds a block' do
+    open_editor_as
+    run = lambda do |markup, selector, command, value = nil|
+      page.evaluate_script(<<~JS, markup, selector, command, value)
+        (function (markup, selector, command, value) {
+          var editor = tinymce.get('post_content'), error = null;
+          editor.setContent(markup);
+          editor.focus();
+          var text = editor.getBody().querySelector(selector).firstChild, range = editor.dom.createRng();
+          range.setStart(text, 2);
+          range.setEnd(text, text.nodeValue.length);
+          editor.selection.setRng(range);
+          try { editor.execCommand(command, false, value); } catch (thrown) { error = String(thrown); }
+          return [error, editor.getContent().replace(/\\n/g, ''), editor.selection.getContent({ format: 'text' })];
+        })(arguments[0], arguments[1], arguments[2], arguments[3])
+      JS
+    end
+    strong = '<p>before</p><strong class="x" onclick="a()"><p>block in strong</p></strong><p>after</p>'
+    two = '<strong class="x"><p>block one</p><p>block two</p></strong>'
+    code = '<code class="x"><p>block in code</p></code>'
+    span = '<span class="x" style="font-weight: bold;"><p>block in span</p></span>'
+
+    expect(run.call(strong, 'strong p', 'Bold')).to eq([nil, strong, 'ock in strong'])
+    expect(run.call(two, 'strong p', 'RemoveFormat')).to eq([nil, two, 'ock one'])
+    expect(run.call(code, 'code p', 'mceToggleFormat', 'code')).to eq([nil, code, 'ock in code'])
+    expect(run.call(span, 'span p', 'Bold')).to eq([nil, span, 'ock in span'])
+    # A command that TinyMCE can do still changes the content.
+    expect(run.call(strong, 'strong p', 'Italic')[1]).to include('<p>bl<em>ock in strong</em></p>')
+  end
+
+  # TinyMCE fires the NodeChange event in its format methods after the format is done. An error of
+  # a listener of that event is no error of the format. The editor of a trusted role took the
+  # format off again and showed the error only in the console.
+  it 'keeps a format that worked when a listener of the NodeChange event stops with an error' do
+    open_editor_as
+
+    result = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), error = null;
+        var listener = function (e) { if (e.element && e.element.nodeName === 'STRONG') throw new Error('listener'); };
+        editor.setContent('<p>one two</p>');
+        editor.focus();
+        var text = editor.getBody().firstChild.firstChild, range = editor.dom.createRng();
+        range.setStart(text, 0);
+        range.setEnd(text, 3);
+        editor.selection.setRng(range);
+        editor.on('NodeChange', listener);
+        try { editor.execCommand('Bold'); } catch (thrown) { error = String(thrown); }
+        editor.off('NodeChange', listener);
+        return [error, editor.getContent()];
+      })()
+    JS
+
+    expect(result).to eq(['Error: listener', '<p><strong>one</strong> two</p>'])
+  end
+
+  # A script can give the editor a selection that holds the html element. The format methods
+  # stopped with an error for it, before they called TinyMCE.
+  it 'runs a format command for a selection that starts outside the body' do
+    open_editor_as
+
+    content = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), doc = editor.getDoc();
+        editor.setContent('<p>one</p><p>two</p>');
+        editor.focus();
+        doc.getSelection().selectAllChildren(doc.documentElement);
+        editor.execCommand('Bold');
+        return editor.getContent().replace(/\\n/g, '');
+      })()
+    JS
+
+    expect(content).to eq('<p><strong>one</strong></p><p><strong>two</strong></p>')
+  end
+
+  # An error of a format call that changed no content is no failed format. It goes to the caller,
+  # as for another role.
+  it 'gives an error of a format call that changed no content to the caller' do
+    open_editor_as
+    message, content = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), message = null;
+        editor.setContent('<p>one</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody().firstChild, true);
+        try { editor.formatter.toggle('no_such_format'); } catch (error) { message = String(error); }
+        return [message, editor.getContent()];
+      })()
+    JS
+
+    expect(message).to start_with('TypeError')
+    expect(content).to eq('<p>one</p>')
+  end
+
+  # After a format command that failed, the editor puts back only the blocks that the command
+  # changed. Each other block keeps its nodes, for example the frame of a media preview.
+  it 'keeps the nodes of the other blocks when it puts the content back after a format command' do
+    open_editor_as
+    written = '<p id="before">before</p><strong class="x"><p id="in">text</p></strong><p id="after">after</p>'
+    same, content, selected = page.evaluate_script(<<~JS, written)
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent(markup);
+        editor.focus();
+        var body = editor.getBody(), before = body.querySelector('#before'), after = body.querySelector('#after');
+        var text = body.querySelector('#in').firstChild, range = editor.dom.createRng();
+        range.setStart(text, 2);
+        range.setEnd(text, 4);
+        editor.selection.setRng(range);
+        editor.execCommand('Bold');
+        var kept = before === body.querySelector('#before') && after === body.querySelector('#after');
+        return [kept, editor.getContent().replace(/\\n/g, ''), editor.selection.getRng().toString()];
+      })(arguments[0])
+    JS
+
+    expect(same).to be(true)
+    expect(content).to eq(written)
+    expect(selected).to eq('xt')
+  end
+
+  # The editor reads the child nodes of the elements around the selection, to put the selection
+  # back. A form control with the name "childNodes" stood for that property of its form.
+  it 'puts the selection back after a failed format command in a form with a control named childNodes' do
+    open_editor_as
+    message, selected = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), message = null;
+        editor.setContent('<strong><form><input name="childNodes" />text</form></strong>');
+        editor.focus();
+        var text = editor.getBody().querySelector('form').lastChild, range = editor.dom.createRng();
+        range.setStart(text, 0);
+        range.setEnd(text, 4);
+        editor.selection.setRng(range);
+        try { editor.execCommand('Bold'); } catch (error) { message = String(error); }
+        return [message, editor.selection.getRng().toString()];
+      })()
+    JS
+
+    expect(message).to be_nil
+    expect(selected).to eq('text')
+  end
+
+  # TinyMCE applies its rule before the other filters of the editor. One of those filters puts a br
+  # element into a paragraph with no content, and one gives a font element a style attribute.
+  it 'removes an element with no content before another filter of the editor changes it' do
+    open_editor_as
+
+    content = through_the_editor('<p>a</p><blockquote><p></p></blockquote><p>x<font></font>y</p>')
+
+    expect(content.delete("\n")).to eq('<p>a</p><p>xy</p>')
+  end
+
+  # A filter of TinyMCE reads the parent of each list. It must not get a list that the editor
+  # removed with its blockquote.
+  it 'removes a blockquote that holds only a list with no content, after another list' do
+    open_editor_as
+
+    content = through_the_editor('<ul><li>x</li></ul><blockquote><ul></ul></blockquote>')
+
+    expect(content.delete("\n")).to eq('<ul><li>x</li></ul>')
+  end
+
+  # TinyMCE gives each element of an insert an attribute of its own, which is no attribute of the
+  # content.
+  it 'removes an element with no content from the markup that a script puts in at the caret' do
+    open_editor_as
+
+    content = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>written</p>');
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.insertContent('<blockquote><p></p></blockquote><p>put in<strong class="k"></strong><em></em></p>');
+        return editor.getContent();
+      })()
+    JS
+
+    expect(content.delete("\n")).to eq('<p>written</p><p>put in<strong class="k"></strong></p>')
+  end
+
+  # The serializer of the editor removes the last br element of a block. A paragraph that the author
+  # emptied holds a br element of the editor.
+  it 'removes a block that holds only a br element, or only a paragraph that the author emptied' do
+    open_editor_as
+
+    ['<blockquote><br></blockquote>', '<blockquote><p><br data-mce-bogus="1"></p></blockquote>'].each do |block|
+      content = page.evaluate_script(<<~JS, "<p>a</p>#{block}")
+        (function (html) {
+          var editor = tinymce.get('post_content');
+          editor.getBody().innerHTML = html;
+          return editor.getContent();
+        })(arguments[0])
+      JS
+
+      expect(content).to eq('<p>a</p>'), block
+    end
+  end
+
+  # TinyMCE keeps a blockquote whose paragraph holds only a br element. The editor then returns
+  # that paragraph as a br element.
+  it 'keeps a blockquote that holds a paragraph with only a br element, after another br element' do
+    open_editor_as
+
+    content = through_the_editor('<p>a<br>b</p><blockquote><p><br></p></blockquote>')
+
+    expect(content.delete("\n")).to eq('<p>a<br />b</p><blockquote><br /></blockquote>')
+  end
+
+  # TinyMCE marks the selection with a span element of its own, which is no content.
+  it 'removes an element that holds only a selection mark of the editor' do
+    open_editor_as
+
+    content = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.getBody().innerHTML = '<p>a<strong><span data-mce-type="bookmark" id="mce_1_start"></span></strong>b</p>';
+        return editor.getContent();
+      })()
+    JS
+
+    expect(content).to eq('<p>ab</p>')
+  end
+
+  # A page can tell TinyMCE to keep the last br element of a block. TinyMCE then returns a block
+  # that holds only a br element.
+  it 'keeps a block that holds only a br element when the page keeps the last br element' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      $('<textarea id="br_editor"></textarea>').appendTo('body');
+      tinymce.init(cama_get_tinymce_settings({ selector: '#br_editor', remove_trailing_brs: false }));
+    JS
+    wait_for_editor('br_editor')
+
+    content = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('br_editor');
+        editor.getBody().innerHTML = '<p>a</p><blockquote><br></blockquote>';
+        return editor.getContent();
+      })()
+    JS
+
+    expect(content.delete("\n")).to eq('<p>a</p><blockquote><br /></blockquote>')
+  end
+
+  # TinyMCE removes the last br element of a block at each save, and does not read its attributes.
+  it 'keeps a last br element that has an attribute, also after a second save' do
+    open_editor_as
+
+    ['<div>text<br style="clear: both;" /></div>', '<ul><li>item<br class="x" /></li></ul>',
+     '<p><br class="x" /></p>', '<p><strong><br class="x" /></strong></p>', '<div>a<br class="x" /><br /></div>',
+     '<span class="s"><div>d</div><br class="x" /></span>'].each do |written|
+      content = through_the_editor(written).delete("\n")
+
+      expect(content).to eq(written)
+      expect(through_the_editor(content).delete("\n")).to eq(written)
+    end
+    expect(through_the_editor('<div>text<br></div>')).to eq('<div>text</div>')
+    expect(through_the_editor('<p>a<br class="x"><br data-mce-bogus="1"></p>')).to eq('<p>a<br class="x" /></p>')
+  end
+
+  it 'still removes a last br element that has an attribute for a role without that permission' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<div>text<br style="clear: both;"></div>')).to eq('<div>text</div>')
+  end
+
+  # TinyMCE keeps two br elements at the end of a block, and does not count a selection mark
+  # between them.
+  it 'keeps a br element after a br element that has an attribute and a selection mark of TinyMCE' do
+    open_editor_as
+    mark = '<span data-mce-type="bookmark" id="mce_1_start"></span>'
+
+    expect(through_the_editor(%(<div>a<br class="x">#{mark}<br></div>))).to eq('<div>a<br class="x" /><br /></div>')
+  end
+
+  # A template element keeps its children in a fragment of its own. The markup of the document
+  # holds them, so a save reads them too.
+  it 'keeps an attribute name with other characters and a last br element in a template element' do
+    open_editor_as
+
+    ['<div x-data="{ open: false }"><template x-if="open"><p @click.away="open = false">hi</p></template></div>',
+     '<ul><template x-for="i in items"><li :key="i" @click="a(i)">x</li></template></ul>',
+     '<div><template x-if="a"><template x-if="b"><i @a="1">n</i></template><u @c="2">m</u></template></div>',
+     '<div><template><div>text<br style="clear: both;" /></div></template></div>'].each do |written|
+      content = through_the_editor(written).delete("\n")
+
+      expect(content).to eq(written)
+      expect(through_the_editor(content).delete("\n")).to eq(written)
+    end
+  end
+
+  # An img element with a name stands for a property of the document of the editor, and a form
+  # control for a property of its form. With the names "implementation" and "attributes", a save
+  # and each format command stopped with an error.
+  it 'saves, and runs a format command, with an element that has the name of a property' do
+    open_editor_as
+    written = '<p>text<br class="x" /></p><p><img src="/favicon.ico" alt="" name="implementation" /></p>'
+    form = '<form @submit.prevent="send"><select name="attributes"><option>a</option></select><br class="x" /></form>'
+
+    expect(through_the_editor(written).delete("\n")).to eq(written)
+    expect(through_the_editor(form).delete("\n")).to eq(form)
+    bold = page.evaluate_script(<<~JS, written)
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent(markup);
+        editor.focus();
+        editor.selection.select(editor.getBody().firstChild.firstChild);
+        editor.execCommand('Bold');
+        return editor.getContent();
+      })(arguments[0])
+    JS
+    expect(bold).to include('<p><strong>text</strong><br class="x" /></p>')
+  end
+
+  # An insert reads the elements around the caret, and the elements of the last block of the
+  # insert. With a form control that has the name "getElementsByTagName", it stopped with an error.
+  it 'inserts markup into a form, and a form, with a control that has the name of a method' do
+    open_editor_as
+    control = '<input name="getElementsByTagName" type="text" />'
+
+    expect(insert_at_caret("<form>text#{control}</form>", '<b>x</b>', caret: 'form'))
+      .to eq("<form>t<strong>x</strong>ext#{control}</form>")
+    expect(insert_at_caret('<p>one</p>', "<form>#{control}two</form>"))
+      .to eq("<p>one</p><form>#{control}two</form>")
+  end
+
+  # After the Enter key at the end of bold text, TinyMCE puts a strong element with no content into
+  # the new paragraph. The editor must not store that element.
+  it 'stores no format element with no content after the Enter key' do
+    open_editor_as
+
+    content = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p><strong>bold</strong></p>');
+        editor.focus();
+        editor.selection.setCursorLocation(editor.dom.select('strong')[0].firstChild, 4);
+        editor.fire('keydown', { keyCode: 13 });
+        return [editor.getBody().querySelectorAll('p').length, editor.getContent()];
+      })()
+    JS
+
+    expect(content.first).to eq(2)
+    expect(content.last.scan('<strong').size).to eq(1)
+  end
+
+  it 'still removes an element with no content for a role without that permission' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p>x<strong class="k"></strong>y</p>')).to eq('<p>xy</p>')
+  end
+
+  # The editor of a trusted role changes a method of a TinyMCE class, which each editor of the page
+  # calls. An editor that the page does not mark keeps the rule of TinyMCE.
+  it 'still removes such an element in an unmarked field on the page of a trusted editor' do
+    open_editor_as_writer('post_content_unfiltered_html')
+    page.execute_script(<<~JS)
+      $('<textarea id="unmarked_editor"></textarea>').appendTo('body');
+      tinymce.init(cama_get_tinymce_settings({ selector: '#unmarked_editor' }));
+    JS
+    wait_for_editor('unmarked_editor')
+    content = '<p>x<strong class="k"></strong>y</p><blockquote class="q"><br></blockquote><h2><em class="e"></em></h2>'
+
+    expect(through_the_editor(content, editor: 'unmarked_editor').delete("\n")).to eq('<p>xy</p><h2>&nbsp;</h2>')
+    expect(through_the_editor(content).delete("\n")).to eq(
+      '<p>x<strong class="k"></strong>y</p><blockquote class="q"></blockquote><h2><em class="e"></em></h2>'
+    )
+  end
+
+  # The style parser of TinyMCE removes a script URL and an SVG data: URL from a style attribute. It
+  # cuts a URL with no quotes at ";". It also makes a span element of a font element, with a parser
+  # of its own that removes those URLs. The editor of a trusted role keeps each of them.
+  it 'keeps each URL of a style attribute, and writes a URL with no quotes in quotes' do
+    open_editor_as
+    content = [%q(<div style="background-image: url('data:image/svg+xml,a');">a</div>),
+               '<div style="background: url(data:image/png;base64,AAAA) no-repeat;">b</div>',
+               %q(<div style="background: url('javascript:c()');">c</div>),
+               %q(<p><font style="background: url('data:image/svg+xml,d');" color="red">d</font></p>)].join
+
+    returned = through_the_editor(content)
+
+    expect(returned).to include("background-image: url('data:image/svg+xml,a');",
+                                "background: url('data:image/png;base64,AAAA') no-repeat;",
+                                "background: url('javascript:c()');", "background: url('data:image/svg+xml,d');")
+    expect(through_the_editor(returned)).to eq(returned)
+  end
+
+  # TinyMCE removes such a declaration from a font or strike element, and the editor puts it back.
+  # After a longhand such as background-color, the background shorthand resets that longhand.
+  it 'keeps the sequence of the declarations of a font or strike element' do
+    open_editor_as
+    font = %q(<font style="background: url('data:image/svg+xml,d'); background-color: red;" color="blue">d</font>)
+    content = "<p>#{font}<strike style=\"background: url('javascript:e()'); color: red;\">e</strike></p>"
+
+    expect(through_the_editor(content)).to include(
+      %q(<span style="background: url('data:image/svg+xml,d'); background-color: red; color: blue;">d</span>),
+      %q(<span style="background: url('javascript:e()'); color: red; text-decoration: line-through;">e</span>)
+    )
+  end
+
+  # A CSS string can hold a quote after a backslash, and then the text "url(". That text is no URL.
+  it 'returns a CSS string that holds an escaped quote and the text of a URL as written' do
+    open_editor_as
+    content = %q(<p style="font-family: 'A\'s url(y) font';">text</p>)
+
+    expect(through_the_editor(content)).to eq(content)
+  end
+
+  # A URL with no quotes can hold an apostrophe after a backslash, and a comment can hold the text
+  # of a URL. The editor put a second backslash before that apostrophe, and it put quotes into the
+  # comment. TinyMCE then removed the declaration after the comment.
+  it 'keeps an apostrophe after a backslash in a URL with no quotes, and a comment that holds a URL' do
+    open_editor_as
+    comment = '<p style="color: red; /* url(a;b) */ background: url(data:image/png;base64,AAAA);">b</p>'
+
+    expect(through_the_editor(%q(<p style="background: url(O\'Brien.png);">a</p>)))
+      .to eq(%q(<p style="background: url('O\'Brien.png');">a</p>))
+    expect(through_the_editor(comment))
+      .to eq(%q(<p style="color: red; /* url(a;b) */ background: url('data:image/png;base64,AAAA');">b</p>))
+  end
+
+  # A regular expression needed seconds to read such a value. The editor now reads each character
+  # of a style value one time.
+  it 'reads a long style value with many URL starts and no end in a short time' do
+    open_editor_as
+
+    millis = page.evaluate_script(<<~JS)
+      (function () {
+        var styles = tinymce.get('post_content').dom.styles, start = Date.now();
+        styles.parse('background: ' + new Array(32001).join('url(a '));
+        styles.parse('font-family: "' + new Array(32001).join('\\\\"'));
+        return Date.now() - start;
+      })()
+    JS
+
+    expect(millis).to be < 2000
+  end
+
+  it 'keeps such a URL when the author changes the style of the element' do
+    open_editor_as
+
+    content = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent("<p style=\\"background-image: url('data:image/svg+xml,a');\\">text</p>");
+        editor.focus();
+        editor.selection.select(editor.getBody().firstChild, true);
+        editor.execCommand('JustifyCenter');
+        return editor.getContent();
+      })()
+    JS
+
+    expect(content).to include("background-image: url('data:image/svg+xml,a');", 'text-align: center;')
+  end
+
+  it 'still removes such a URL for a role without that permission' do
+    open_editor_as_writer
+
+    content = through_the_editor(%q(<div style="background-image: url('data:image/svg+xml,a'); color: red;">a</div>))
+
+    expect(content).to eq('<div style="color: red;">a</div>')
+  end
+
+  it 'keeps the markup that a script puts in at the caret' do
+    open_editor_as
+
+    content = page.evaluate_script(<<~JS, markup)
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>written</p>');
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.insertContent(markup);
+        return editor.getContent();
+      })(arguments[0])
+    JS
+
+    expect(content).to include('written', *kept)
+  end
+
+  # The editor of a trusted role keeps a base element and a meta refresh, and they act in the
+  # document of the editor (intended). A base element changes the URLs of that document. A refresh
+  # loads another page into the frame of the editor, and the editor still returns its content.
+  it 'keeps a base element and a meta refresh, which act on the document of the editor' do
+    open_editor_as
+    content = '<p>text</p><base href="/other-path/" target="_top" />' \
+              '<meta http-equiv="Refresh" content="1;url=/favicon.ico" /><meta content="x" itemprop="name" />'
+    kept_elements = ['<base href="/other-path/" target="_top" />',
+                     '<meta http-equiv="Refresh" content="1;url=/favicon.ico" />',
+                     '<meta content="x" itemprop="name" />']
+    frame_path = "document.getElementById('post_content_ifr').contentWindow.location.pathname"
+
+    returned = through_the_editor(content)
+
+    expect(returned).to include(*kept_elements)
+    expect(page.evaluate_script("tinymce.get('post_content').getDoc().baseURI")).to end_with('/other-path/')
+    wait_until { page.evaluate_script(frame_path) == '/favicon.ico' }
+    expect(page.evaluate_script("tinymce.get('post_content').getContent()")).to include(*kept_elements)
+  end
+
+  it 'still removes a base element and a meta refresh for a role without that permission' do
+    open_editor_as_writer
+
+    content = through_the_editor('<p>text</p><base href="https://other.example/" />' \
+                                 '<meta http-equiv="Refresh" content="1;url=/favicon.ico" />')
+
+    expect(content).to include('<p>text</p>')
+    expect(content).not_to match(/<base|<meta/i)
+  end
+end

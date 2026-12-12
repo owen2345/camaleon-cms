@@ -1,7 +1,7 @@
 <%# A new record shows the default options of its fields. A form that renders again from the submitted values shows those values. %>
-<% field_name = (defined?(fields_name) ? fields_name : "field_options").to_sym; default_use = record.new_record? && !cama_form_submitted_values?(field_name); obj_class = record.class.name.parseCamaClass.downcase %>
+<% field_name = (defined?(fields_name) ? fields_name : "field_options").to_sym; default_use = record.new_record? && !cama_form_submitted_values?(field_name); obj_class = record.class.name.parseCamaClass.downcase; paste_keep = cama_paste_keep_attribute(record) %>
 <% field_groups.each do |group| fields = group.fields.where.not(slug: record.get_option("skip_fields", [])).eager_load(:metas); next if fields.size == 0; group_field_data = {} %>
-    <div class="panel panel-default panel-lite c-field-group" id="custom_field_group_<%= group.id %>">
+    <div class="panel panel-default panel-lite c-field-group" id="custom_field_group_<%= group.id %>"<%= paste_keep %>>
         <div class="panel-heading <%= 'hidden' if defined?(skip_panel) || group.slug == "_default" %>">
             <h3 class="panel-title"><%= group.name %></h3>
             <ul class="panel-controls"><li><a class="panel-collapse" href='#'><span class='fa fa-angle-down'></span></a></li></ul>

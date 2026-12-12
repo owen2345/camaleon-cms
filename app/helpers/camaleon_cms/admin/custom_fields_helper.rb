@@ -88,6 +88,23 @@ module CamaleonCms
         CurrentRequest.custom_field_elements = r[:fields]
       end
 
+      # Before a paste with markup that can run, a text editor asks the author. The dialog has a keep
+      # button only for a user that the save scan trusts for the content of a post, or for the
+      # custom field values of another record (docs/security/permissions.md). This method gives the
+      # data-cama-paste-keep attribute for the element around the text editors of the record, or an
+      # empty String.
+      def cama_paste_keep_attribute(record)
+        cama_paste_keep?(record) ? ' data-cama-paste-keep="true"'.html_safe : ''
+      end
+
+      # True when the save scan trusts the user of the request for the record. False after an error.
+      def cama_paste_keep?(record)
+        record = record.object if record.is_a?(Draper::Decorator)
+        CamaleonCms::CustomFieldsRelationship.trusts_request_author?(record)
+      rescue StandardError
+        false
+      end
+
       # add your model class into custom fields editor
       # Note: to use custom fields on your model, you need the following:
       # - add: belongs_to :site (in your model)

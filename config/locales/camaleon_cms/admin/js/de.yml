@@ -51,3 +51,12 @@ de:
           root: "Hauptverzeichnis"
           replace_image: 'Bild ersetzen'
           save_new_image: 'Neues Bild speichern'
+
+        paste:
+          title: 'Einfügen mit Code'
+          intro: 'Der eingefügte Inhalt enthält diese Elemente. Sie können Code ausführen oder anderes Markup verbergen.'
+          keep_hint: 'Die Schaltfläche zum Behalten fügt das gesamte Markup unverändert ein. Verwenden Sie sie nur, wenn Sie wissen, was jedes Element tut.'
+          no_keep_hint: 'Ihre Rolle darf sie nicht behalten.'
+          remove: 'Ohne sie einfügen'
+          keep: 'Behalten'
+          cancel: 'Abbrechen'

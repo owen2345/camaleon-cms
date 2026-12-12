@@ -44,3 +44,12 @@ it:
           settings: 'Impostazioni'
           save: "Salvare"
           submit: "Presentare"
+
+        paste:
+          title: 'Incolla con codice'
+          intro: 'Il contenuto incollato include questi elementi. Possono eseguire codice o nascondere altro markup.'
+          keep_hint: 'Il pulsante per conservare incolla tutto il markup così com''è. Usalo solo se sai cosa fa ogni elemento.'
+          no_keep_hint: 'Il tuo ruolo non può conservarli.'
+          remove: 'Incolla senza di essi'
+          keep: 'Conservali'
+          cancel: 'Annulla'

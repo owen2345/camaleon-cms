@@ -69,6 +69,20 @@ function cama_get_tinymce_settings(settings){
                         if (!('data-cama-paragraph' in nodes[i].attributes.map)) nodes[i].attr('data-cama-paragraph', paragraph_mark);
                     }
                 });
+                // The mark that the editor of a trusted role gives a div element (below).
+                editor.serializer.addAttributeFilter('data-cama-block', function (nodes, name) {
+                    for (var i = 0; i < nodes.length; i++) nodes[i].attr(name, null);
+                });
+                // A browser ignores one line feed directly after the start tag of a pre, textarea
+                // or listing element. The serializer wrote the text of such an element as the
+                // document holds it, so each save removed one line feed from the start of that
+                // text. The serializer now writes one more line feed before such a text.
+                editor.serializer.addNodeFilter('pre,textarea,listing', function (nodes) {
+                    for (var i = 0; i < nodes.length; i++) {
+                        var first = nodes[i].firstChild;
+                        if (first && first.type === 3 && startsWithLineFeed(first.value)) first.value = '\n' + first.value;
+                    }
+                });
             });
             editor.on('PostProcess', function (e) {
                 e.content = e.content.split('<p' + paragraph_mark_text + '></p>').join('<br />').split(paragraph_mark_text).join('');
@@ -106,12 +120,12 @@ function cama_get_tinymce_settings(settings){
                 }
                 attrs.length = kept;
             };
+            var keepFirstOfEach = function (nodes) {
+                for (var i = 0; i < nodes.length; i++) keepFirstAttributes(nodes[i]);
+            };
             editor.on('PreInit', function () {
                 var parser = editor.parser, parse = parser.parse;
                 var filtered = Object.create(null), added = null, tagStart = /<([A-Za-z][A-Za-z0-9\-_:.]*)/g;
-                var keepFirstOfEach = function (nodes) {
-                    for (var i = 0; i < nodes.length; i++) keepFirstAttributes(nodes[i]);
-                };
                 // Gives the filter to a name one time. TinyMCE raises an error when a name that each
                 // object has, such as "constructor", gets a filter.
                 var filterName = function (name) {
@@ -196,6 +210,15 @@ function cama_get_tinymce_settings(settings){
             //   gets. The listener below runs first, and gives the plugin a clipboard with the new
             //   markup.
             // - The paste command and a drop call the pasteHtml function of the paste plugin.
+            // - The editor of a trusted role keeps an attribute name such as "@click.outside" whole
+            //   (carryNames, below). For that editor, keepFirstInMarkup reads each name in the form
+            //   that carryNames gives, and returns the names of the author. Else it read "@click"
+            //   beside "@click.outside" as a second attribute with the name "click".
+            // - The Word filter reads each name as TinyMCE reads it, and keeps no such name. So a
+            //   paste with a mark of Word gets the rule as in the editor of another role.
+            //   wordContent is the test of the paste plugin of TinyMCE 4.9.11 for that mark.
+            // - When carryNames does not read the changed text of a paste in the same way, the
+            //   paste stays as it was. The paste filter below then keeps the first attribute.
             var markupToken = /<(?:!--[\s\S]*?--!?>|!\[CDATA\[[\s\S]*?\]\]>|!DOCTYPE[\s\S]*?>|\?[^\s\/<>]+ ?[\s\S]*?[?\/]>|\/[A-Za-z][A-Za-z0-9\-_:.]*>|([A-Za-z][A-Za-z0-9\-_:.]*)((?:\s+[^"'>]+(?:"[^"]*"|'[^']*'|[^>]*))*|\/|\s+)>)/g;
             var attributeOfTag = /([\w:\-]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^>\s]+))?/g;
             // What the parser of TinyMCE reads in the markup, with only the first attribute of each name
@@ -225,9 +248,7 @@ function cama_get_tinymce_settings(settings){
             // True when the attributes of a tag hold the mark of an empty element. For the parser of
             // TinyMCE, the first "/" of the attributes is then their last character.
             var emptyMark = function (attributes) { return attributes.indexOf('/') === attributes.length - 1; };
-            var keepFirstInMarkup = function (markup) {
-                if (!markup) return markup;
-                markup = String(markup);
+            var firstInMarkup = function (markup) {
                 try {
                     var rawText = new tinymce.html.Schema(editor.settings).getSpecialElements();
                     var source = markup + '>';
@@ -293,6 +314,18 @@ function cama_get_tinymce_settings(settings){
                     // "constructor". The paste plugin then gets the paste as it was.
                     return markup;
                 }
+            };
+            var wordContent = function (markup) {
+                return /<font face="Times New Roman"|class="?Mso|style="[^"]*\bmso-|style='[^'']*\bmso-|w:WordDocument/i.test(markup) ||
+                    /class="OutlineElement/.test(markup) || /id="?docs\-internal\-guid\-/.test(markup);
+            };
+            var keepFirstInMarkup = function (written) {
+                if (!written) return written;
+                written = String(written);
+                var markup = carryNames(written);
+                if (markup === written || wordContent(written)) return firstInMarkup(written);
+                var first = firstInMarkup(markup), restored = restoreNames(first);
+                return first !== markup && carryNames(restored) === first ? restored : written;
             };
             editor.on('paste', function (e) {
                 var data = e.clipboardData;
@@ -459,10 +492,1409 @@ function cama_get_tinymce_settings(settings){
                 }
             };
 
+            // The save scan lets some roles store markup that can run. The page says so with a
+            // data-cama-paste-keep attribute around the field, and the admin layout says so for
+            // an administrator (docs/security/permissions.md).
+            var trusted = (window.tinymce_global_settings && tinymce_global_settings.paste_keep === true) ||
+                $(editor.getElement()).closest('[data-cama-paste-keep="true"]').length > 0;
+
+            // The paste listener calls this function before the paste plugin of TinyMCE parses a
+            // paste. The editor of a trusted role gives it a body (below).
+            var beforePasteParse = function () {};
+
+            // The parser of TinyMCE reads only letters, digits, "_", ":" and "-" in an attribute
+            // name. It made "click" of "@click", and two attributes of "x-on:click.prevent". The
+            // editor of a trusted role gives that parser another name for such an attribute.
+            // That name is this start, the mark of the editor and the code of each character.
+            // carryNames puts those names into markup, and restoreNames puts the names of the
+            // author back into text. For another role, the two functions change nothing.
+            var nameStart = 'data-cama-name-', carriedName = /^data-cama-name-[0-9a-z]+((?:-[0-9a-f]+)+)$/;
+            // Content of another role, and a paste, can hold a name of that form with any codes.
+            // Examples are the codes of "onerror" and of ">". The save scan permits a data- name
+            // of that form. So the codes give a name only when it is one attribute name that
+            // the parser of TinyMCE cannot read. Each other name of that form stays as it is.
+            var plainName = /^[\w:\-]+$/, oneName = /^[^\t\n\f\r \/>][^\t\n\f\r \/>=]*$/;
+            var writtenName = function (codes) {
+                var name = '';
+                codes = codes.slice(1).split('-');
+                for (var i = 0; i < codes.length; i++) name += String.fromCharCode(parseInt(codes[i], 16));
+                return oneName.test(name) && !plainName.test(name) ? name : null;
+            };
+            // The name of the author for a whole name of that form, from each editor. Only the
+            // paste filter calls it, for a media placeholder. It then reads the name as each
+            // pasted name.
+            var nameOf = function (name) {
+                var match = carriedName.exec(name);
+                return (match && writtenName(match[1])) || name;
+            };
+            var carryNames = function (markup) { return markup; }, restoreNames = function (text) { return text; };
+            // True for a text that starts with a line feed. The editor of a trusted role can write
+            // a line feed as a text with its mark (below).
+            var startsWithLineFeed = function (value) { return value.charAt(0) === '\n'; };
+            // The paste filter calls this function for an a element of a paste that has content
+            // and no href value. The editor of a trusted role gives it a body (below).
+            var carryAnchor = function () { return false; };
+
+            // The editor of a trusted role keeps each element, each attribute and each script URL.
+            // Else the editor removes markup that the role wrote or chose to keep, also at each
+            // save: an onerror attribute of an img element, a script element, a javascript: URL.
+            // - The other rules of the editor stay, for example b becomes strong.
+            // - The editor also keeps a base element and a meta refresh, and they act in its
+            //   document (intended). A base element changes the URLs of that document, and a
+            //   refresh loads another page into the frame of the editor. The editor still
+            //   returns the content that it had before that page.
+            // - A script URL of an attribute stays through the allow_script_urls setting above, which
+            //   each editor gets. A page that gives allow_script_urls: false thus gets the URL filter
+            //   of TinyMCE also for a trusted role.
+            if (trusted) {
+                // TinyMCE moves the content out of an a element that has an id or a name attribute
+                // and no href value: <a id="x"><h2>Title</h2></a> became <a id="x"></a><h2>Title</h2>.
+                // The editor of a trusted role keeps the content in that element.
+                // - The settings of the page win: allow_html_in_named_anchor: false gives that
+                //   rule of TinyMCE.
+                // - In its document, TinyMCE gives such an element a class that shows it as a
+                //   small box, which the author cannot edit. An element with content now gets
+                //   no such class. An element with no content keeps the class.
+                // - The paste plugin parses a paste with a parser of its own, which has that rule.
+                //   So the paste filter gives the id and name attributes of such an element another
+                //   name (carryAnchor), and the parse function of the editor puts the names back.
+                if (!('allow_html_in_named_anchor' in editor.settings)) editor.settings.allow_html_in_named_anchor = true;
+                // With the fix_list_elements setting of Camaleon, TinyMCE moves a ul or ol element
+                // that is directly in a ul or ol element into the li element before it. A browser
+                // keeps such a list in its place, so the editor of a trusted role keeps it too.
+                // - The settings of the page win: a page that gives fix_list_elements gets its value.
+                // - TinyMCE joins a pasted list with the list of the caret, and reads only the li
+                //   elements of the pasted list. So a paste into a list item still gets that
+                //   repair (below).
+                if (!settings || !('fix_list_elements' in settings)) editor.settings.fix_list_elements = false;
+                editor.on('VisualAid', function (e) {
+                    var anchorClass = editor.settings.visual_anchor_class || 'mce-item-anchor';
+                    if (!editor.settings.allow_html_in_named_anchor || !e.element || e.element.nodeType !== 1) return;
+                    var marked = Element.prototype.querySelectorAll.call(e.element, 'a');
+                    for (var i = 0; i < marked.length; i++) {
+                        if (marked[i].firstChild && editor.dom.hasClass(marked[i], anchorClass)) editor.dom.removeClass(marked[i], anchorClass);
+                    }
+                });
+                // TinyMCE gives all the schemas of the page one map of the elements that are
+                // content, unless the settings name those elements. So the settings of this
+                // editor name them, and its schema gets a map of its own. An svg or a math
+                // element is content there: else the editor empties a paragraph that holds only
+                // such an element.
+                // After the Enter key, TinyMCE puts the caret before an element of a second map,
+                // such as an img element. The settings name svg and math in that map too. Else
+                // the caret went into the svg or math element.
+                var defaultSchema = new tinymce.html.Schema(editor.settings);
+                var withSvgAndMath = function (map) {
+                    var names = [];
+                    for (var name in map) if (name === name.toLowerCase()) names.push(name);
+                    return names.concat('svg', 'math').join(',');
+                };
+                editor.settings.move_caret_before_on_enter_elements = withSvgAndMath(defaultSchema.getMoveCaretBeforeOnEnterElements());
+                editor.settings.non_empty_elements = withSvgAndMath(defaultSchema.getNonEmptyElements());
+                editor.on('PreInit', function () {
+                    // Each element that the schema does not know, such as script, svg or a custom
+                    // element. Then each attribute of the elements that the schema knows.
+                    editor.schema.addValidElements('*[*]');
+                    var elements = editor.schema.elements, children = editor.schema.children;
+                    var anywhere = ['base', 'meta', 'link', 'title', 'style', 'script'];
+                    for (var known in elements) (elements[known].attributePatterns = elements[known].attributePatterns || []).push({ pattern: /^/ });
+                    for (var parent in children) for (var c = 0; c < anywhere.length; c++) children[parent][anywhere[c]] = {};
+                    // The style parser of the editor removes a script URL and an SVG data: URL
+                    // from a style attribute, and cuts a URL with no quotes at ";". For a trusted
+                    // role, the parser keeps each URL and reads a URL with no quotes as a quoted
+                    // URL. The text of a CSS string is no URL, also after a quote with a backslash.
+                    // A URL with no quotes that holds a bracket is not valid CSS, and the parser
+                    // still cuts it (intended).
+                    var styles = editor.dom.styles;
+                    var styleParser = new tinymce.html.Styles({ allow_script_urls: true, url_converter: editor.convertURL, url_converter_scope: editor }, editor.schema);
+                    // Puts each URL with no quotes in quotes. The loop reads each character one time:
+                    // a regular expression needed seconds for a long value with many URL starts and
+                    // no end. A CSS string ends at its quote, and a backslash takes the next
+                    // character. A CSS string or a URL with no end stays as it is. A comment stays
+                    // as it is too: with quotes in a comment, TinyMCE removed the next declaration.
+                    // In a URL, a backslash and the character after it stay as they are.
+                    var quoteUrls = function (css) {
+                        var text = String(css), out = '', i = 0, from = 0, open = {}, noEnd = false, space = /\s/;
+                        while (i < text.length) {
+                            var ch = text.charAt(i), j;
+                            if ((ch === '"' || ch === "'") && !open[ch]) {
+                                for (j = i + 1; j < text.length && text.charAt(j) !== ch; j++) if (text.charAt(j) === '\\') j++;
+                                if (j < text.length) { i = j + 1; continue; }
+                                open[ch] = true;
+                            } else if (ch === '/' && text.charAt(i + 1) === '*') {
+                                j = text.indexOf('*/', i + 2);
+                                i = j < 0 ? text.length : j + 2;
+                                continue;
+                            } else if ((ch === 'u' || ch === 'U') && !noEnd && text.charAt(i + 3) === '(' && text.substr(i, 3).toLowerCase() === 'url') {
+                                for (j = i + 4; j < text.length && space.test(text.charAt(j)); j++);
+                                var first = text.charAt(j);
+                                if (first !== '' && first !== '"' && first !== "'" && first !== ')') {
+                                    var end = text.indexOf(')', j);
+                                    if (end < 0) {
+                                        noEnd = true;
+                                    } else {
+                                        var last = end;
+                                        while (space.test(text.charAt(last - 1))) last--;
+                                        var url = text.slice(j, last).replace(/\\[\s\S]|'/g, function (part) { return part === "'" ? "\\'" : part; });
+                                        out += text.slice(from, i) + "url('" + url + "')";
+                                        i = from = end + 1;
+                                        continue;
+                                    }
+                                }
+                            }
+                            i++;
+                        }
+                        return out + text.slice(from);
+                    };
+                    styles.parse = function (css) { return styleParser.parse(css && quoteUrls(css)); };
+                    // TinyMCE makes a span element of a font or strike element, with a style parser
+                    // of its own that removes those URLs. Each of its filters now puts back the
+                    // declarations that it removed, in the sequence of the style before the filter.
+                    // After a longhand such as background-color, a shorthand resets that longhand.
+                    var keepDeclarations = function (filter) {
+                        return function (nodes, name, args) {
+                            var before = [], d;
+                            // The first style attribute is the one that the filters keep (keepFirstAttributes).
+                            for (d = 0; d < nodes.length; d++) {
+                                keepFirstAttributes(nodes[d]);
+                                before.push(styles.parse(nodes[d].attr('style')));
+                            }
+                            filter(nodes, name, args);
+                            for (d = 0; d < nodes.length; d++) {
+                                var after = styles.parse(nodes[d].attr('style')), kept = {}, lost = false, property;
+                                for (property in before[d]) {
+                                    var written = before[d][property];
+                                    var stays = property in after && (after[property] === written || !/url\(/i.test(written));
+                                    kept[property] = stays ? after[property] : written;
+                                    if (!stays) lost = true;
+                                }
+                                for (property in after) if (!(property in kept)) kept[property] = after[property];
+                                if (lost) nodes[d].attr('style', styles.serialize(kept));
+                            }
+                        };
+                    };
+                    // An old TinyMCE 4, such as 4.7.4, cannot give its lists of node filters. The
+                    // font and strike filters then remove the URLs of a style attribute.
+                    var nodeFilters = editor.parser.getNodeFilters ? editor.parser.getNodeFilters() : [];
+                    for (var f = 0; f < nodeFilters.length; f++) {
+                        if (nodeFilters[f].name !== 'font' && nodeFilters[f].name !== 'strike') continue;
+                        for (var w = 0; w < nodeFilters[f].callbacks.length; w++) nodeFilters[f].callbacks[w] = keepDeclarations(nodeFilters[f].callbacks[w]);
+                    }
+                    // The editor removes an element of some kinds when it has no content, such as
+                    // strong or table. An element of those kinds with an attribute now stays.
+                    // - TinyMCE asks the isEmpty method of its node class if an element has content:
+                    //   at the end of each element of those kinds, and after it removes the last br
+                    //   element of a block. The rule of TinyMCE stays on, and a wrapper of that
+                    //   method tells it that an element with an attribute has content.
+                    // - The wrapper is on the class, so each editor of the page calls it. It changes
+                    //   the result only for the schema of a trusted editor, which has a mark on its
+                    //   map of the elements that are content. Each caller gives the method that map.
+                    // - TinyMCE also fills a block of some kinds that has no content with a space,
+                    //   such as td or h2, and removes what the block holds. The wrapper tells that
+                    //   caller that a block has content when it holds an element with an attribute.
+                    //   That caller gives the method a test of its own. A filter of the editor puts
+                    //   a br element into a heading with no text, for the caret. It gives no test
+                    //   and gets the answer of TinyMCE.
+                    // - TinyMCE moves a block out of an element that cannot hold it, such as a p
+                    //   element. It then asks the method if the parts of that element have
+                    //   content, with a test, and removes a part with none. The wrapper tells
+                    //   that caller that a part has content when it holds an element with an
+                    //   attribute. Else <p>text<div>a</div><div class="clearfix"></div></p> lost
+                    //   its last div element. This applies to an element of each kind.
+                    // - A node with no parent is a copy of an element. TinyMCE makes it for the
+                    //   content before the block. In an insert at the caret, the copy has the
+                    //   attributes of an inline element around the caret, and gets the answer of
+                    //   TinyMCE. Else the editor stored the copy with no content beside the
+                    //   element. For the same reason, a part of an element of the other kinds
+                    //   then has content only when it holds an element of the insert with an
+                    //   attribute. TinyMCE marks each element of an insert.
+                    // - After the Enter key, the editor copies a format element with its attributes.
+                    //   That copy stays, as a span element with a style attribute does (intended).
+                    // An attribute of the content is an attribute that the editor writes at a save.
+                    // These are no attributes of the content:
+                    // - The mark of the paragraph filter above, and the mark of a div element below.
+                    // - An attribute with a name that starts with data-mce-. TinyMCE and its plugins
+                    //   add those for their own use, such as the mark of each element of an insert.
+                    //   A plugin can test with such an attribute if the editor removes an element.
+                    //   The data-mce-tabindex attribute is content: TinyMCE keeps the tabindex
+                    //   attribute of the content under that name in its document.
+                    // - A class attribute with only the mce-item- names that TinyMCE gives a table
+                    //   or an anchor in its document.
+                    // - A style attribute with no value to write. The copy is the value of the
+                    //   data-mce-style attribute in which TinyMCE keeps that attribute.
+                    var ofContent = function (name, value, copy, element) {
+                        if (name === 'data-mce-tabindex') return true;
+                        if (name.indexOf('data-mce-') === 0 || name === 'data-cama-block') return false;
+                        if (name === 'data-cama-paragraph') return value !== paragraph_mark;
+                        if (name === 'class') return !value || value.replace(/(?:^|\s)mce-item-\w+(?!\S)/g, '').length > 0;
+                        return name !== 'style' || !!(copy || styles.serialize(styles.parse(value), element));
+                    };
+                    // An element with a data-mce-type attribute is an element of TinyMCE, such as a
+                    // selection mark.
+                    var hasAttribute = function (node) {
+                        if (node.type !== 1 || 'data-mce-type' in node.attributes.map) return false;
+                        for (var i = 0; i < node.attributes.length; i++) {
+                            var name = node.attributes[i].name;
+                            if (ofContent(name, node.attributes[i].value, node.attributes.map['data-mce-' + name], node.name)) return true;
+                        }
+                        return false;
+                    };
+                    // The same test for an element of the document of the editor.
+                    // A form element gives each of its controls as a property under the name of the
+                    // control, also under the name "attributes". So this code reads and writes the
+                    // attributes of an element of the document with the methods of the class. It
+                    // calls the querySelector and getElementsByTagName methods of the class too.
+                    var readAttributes = Object.getOwnPropertyDescriptor(Element.prototype, 'attributes') ||
+                        Object.getOwnPropertyDescriptor(Node.prototype, 'attributes');
+                    var attributesOf = function (element) {
+                        return readAttributes && readAttributes.get ? readAttributes.get.call(element) : element.attributes;
+                    };
+                    // The same for the child nodes of a node: a control can have the name "childNodes".
+                    var readChildren = Object.getOwnPropertyDescriptor(Node.prototype, 'childNodes');
+                    var childrenOf = function (node) {
+                        return readChildren && readChildren.get ? readChildren.get.call(node) : node.childNodes;
+                    };
+                    var domHasAttribute = function (element) {
+                        var attributes = attributesOf(element);
+                        if (attributes.getNamedItem('data-mce-type')) return false;
+                        for (var i = 0; i < attributes.length; i++) {
+                            var name = attributes[i].name, kept = attributes.getNamedItem('data-mce-' + name);
+                            if (ofContent(name, attributes[i].value, kept && kept.value, String(element.nodeName).toLowerCase())) return true;
+                        }
+                        return false;
+                    };
+                    Object.defineProperty(editor.schema.getNonEmptyElements(), 'cama kept', {
+                        value: { schema: editor.schema, hasAttribute: hasAttribute, inInsert: function () { return !!insert; } }
+                    });
+                    var nodeClass = tinymce.html.Node.prototype;
+                    if (!nodeClass.camaIsEmpty) {
+                        nodeClass.camaIsEmpty = nodeClass.isEmpty;
+                        nodeClass.isEmpty = function (nonEmpty, whitespace, predicate) {
+                            var marked = nonEmpty && nonEmpty['cama kept'], inInsert = marked && marked.inInsert();
+                            var kept = (this.parent || !inInsert) && marked;
+                            var rule = kept && kept.schema.getElementRule(this.name);
+                            if (!rule || !(rule.removeEmpty || predicate)) return this.camaIsEmpty(nonEmpty, whitespace, predicate);
+                            // True for an element of the other kinds in an insert (above).
+                            var ofInsert = inInsert && !rule.removeEmpty && !rule.paddEmpty;
+                            return !(rule.removeEmpty && this.parent && kept.hasAttribute(this)) && this.camaIsEmpty(nonEmpty, whitespace, function (node) {
+                                return (kept.hasAttribute(node) && (!ofInsert || 'data-mce-fragment' in node.attributes.map)) || !!(predicate && predicate(node));
+                            });
+                        };
+                    }
+                    // TinyMCE removes or moves an element where its rules do not permit it, such as an
+                    // a element around a div element, or a dt element in a div element. The
+                    // attributes of a removed element go with it. The editor of a trusted role keeps
+                    // such an element in its place.
+                    // - While the editor reads content, writes content, pastes or inserts at the caret,
+                    //   each element can also hold each element that the HTML parser of a browser
+                    //   keeps there (browserKeeps). At other times the rules of TinyMCE apply, so the
+                    //   commands of the editor do not change.
+                    // - That parser moves or ignores some elements, and TinyMCE cannot change that. The
+                    //   rules of TinyMCE stay for them: each child of a part of a table, a part of a
+                    //   table outside a table, an element that ends a p element in a p element, and
+                    //   the other pairs of browserKeeps. A probe of each pair of element names in
+                    //   Chrome 158 gave these pairs.
+                    // - An insert of a block at the caret must still split the inline elements
+                    //   around the caret, up to the first element that is a block or holds one.
+                    //   The elements with those names keep the rules of TinyMCE for that insert. So
+                    //   does that first block when it holds no block and limitsBlocks is true for
+                    //   it, as for a heading. Else a pasted paragraph went into the heading. An
+                    //   element with such a name that holds a block in the same top block then
+                    //   loses that block.
+                    // The HTML parser of a browser ends a p element before each of these elements. The
+                    // schema of TinyMCE does not know listing, plaintext, search and xmp.
+                    var closesParagraph = /^(address|article|aside|blockquote|center|details|dialog|dir|div|dl|dd|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hgroup|hr|li|listing|main|menu|nav|ol|p|plaintext|pre|search|section|summary|table|ul|xmp)$/;
+                    var parserMoves = /^(table|thead|tbody|tfoot|tr|colgroup|keygen)$/, heading = /^h[1-6]$/;
+                    var parserIgnores = /^(caption|col|colgroup|tbody|td|tfoot|th|thead|tr|html|head|body)$/;
+                    var term = /^d[dt]$/, inSelect = /^(select|optgroup|option)$/;
+                    // True when the HTML parser of a browser keeps the child in the parent. The two names
+                    // decide. So a pair that the parser moves only in some places is false, such as an
+                    // input element in an option element.
+                    var browserKeeps = function (parent, child) {
+                        if (parserIgnores.test(child)) return false;
+                        if (parent === 'p') return !closesParagraph.test(child);
+                        if (parent === child && /^(a|form|li)$/.test(child)) return false;
+                        if ((heading.test(parent) && heading.test(child)) || (term.test(parent) && term.test(child))) return false;
+                        if (!inSelect.test(parent)) return true;
+                        if (/^(select|input)$/.test(child) || (parent === 'option' && child === 'option')) return false;
+                        return parent === 'select' || !/^(hr|optgroup)$/.test(child);
+                    };
+                    var strictRules = {}, looseRules = {}, ruleSizes = {}, anyBlock = [], rulesNow = null;
+                    // A plugin can change the child rules of the schema after this setup, for example
+                    // with addCustomElements. So before each use, the two sets are made again when
+                    // the rules of TinyMCE changed: another object for a name, or another number
+                    // of children.
+                    var readRules = function () {
+                        var ruleName, childName, changed = false;
+                        for (ruleName in children) {
+                            if (children[ruleName] !== strictRules[ruleName] || Object.keys(children[ruleName]).length !== ruleSizes[ruleName]) changed = true;
+                        }
+                        if (!changed) return;
+                        strictRules = {}; looseRules = {}; ruleSizes = {}; anyBlock = [];
+                        for (ruleName in children.div) if (closesParagraph.test(ruleName)) anyBlock.push(ruleName);
+                        for (ruleName in children) {
+                            strictRules[ruleName] = looseRules[ruleName] = children[ruleName];
+                            ruleSizes[ruleName] = Object.keys(children[ruleName]).length;
+                            if (parserMoves.test(ruleName)) continue;
+                            looseRules[ruleName] = tinymce.extend({}, children[ruleName]);
+                            for (childName in children) {
+                                if (browserKeeps(ruleName, childName)) looseRules[ruleName][childName] = {};
+                            }
+                        }
+                    };
+                    readRules();
+                    // strictNames: null for the rules of TinyMCE, else the names that keep them.
+                    var setRules = function (strictNames) {
+                        if (rulesNow === null) readRules();
+                        rulesNow = strictNames;
+                        for (var n in strictRules) children[n] = !strictNames || strictNames[n] === true ? strictRules[n] : looseRules[n];
+                    };
+                    var withRules = function (strictNames, call) {
+                        var before = rulesNow;
+                        setRules(strictNames);
+                        try { return call(); } finally { setRules(before); }
+                    };
+                    // The paste plugin of TinyMCE parses each paste with a parser of its own, after
+                    // the paste listeners. Its rules removed an element that holds a block from a
+                    // paste. So the second set of rules applies from the paste listener of Camaleon
+                    // to the insert of the paste. The timer ends that time when no insert follows.
+                    // - A later paste listener can run another command before that insert. That
+                    //   command gets the rules of TinyMCE, and the second set applies again after
+                    //   its ExecCommand event.
+                    var pasteParse = null;
+                    var endPasteParse = function () {
+                        if (!pasteParse) return;
+                        pasteParse = null;
+                        setRules(null);
+                    };
+                    var suspendPasteParse = function () {
+                        if (!pasteParse) return;
+                        pasteParse.commands++;
+                        setRules(null);
+                    };
+                    var resumePasteParse = function () {
+                        if (pasteParse && pasteParse.commands && --pasteParse.commands === 0) setRules(pasteParse.names);
+                    };
+                    // TinyMCE joins a pasted list with the list of the caret, and reads only the li
+                    // elements of the pasted list. With another child in that list, it lost the
+                    // child, or stopped with an error. So for a paste into a list item, a ul and
+                    // an ol element keep the rules of TinyMCE, which move such a child out.
+                    beforePasteParse = function () {
+                        var block = editor.dom.getParent(editor.selection.getStart(), editor.dom.isBlock);
+                        var started = pasteParse = { names: block && block.nodeName === 'LI' ? { ul: true, ol: true } : {}, commands: 0 };
+                        setRules(started.names);
+                        tinymce.util.Delay.setEditorTimeout(editor, function () { if (pasteParse === started) endPasteParse(); }, 0);
+                    };
+                    // A browser does not move a block out of these elements, also in a p element. An
+                    // svg or math element keeps a block only in a part that holds HTML, such as
+                    // foreignObject.
+                    var keepsBlock = /^(button|select|object|marquee|applet|template|svg|math)$/;
+                    var holdsBlock = function (node) {
+                        for (var child = node.firstChild; child; child = child.next) {
+                            if (child.type !== 1 || keepsBlock.test(child.name)) continue;
+                            if (closesParagraph.test(child.name) || holdsBlock(child)) return true;
+                        }
+                        return false;
+                    };
+                    // A p element cannot hold a block: a browser ends the p element before the block
+                    // and makes copies of the elements between them. TinyMCE puts a p element around
+                    // an inline element at the top level, also when that element holds a block.
+                    // - The editor thus makes a div element of a p element that holds a block in an
+                    //   inline element, with a mark. A p element of the content gets the same change.
+                    // - At a save, a div element with the mark and no other attribute goes when
+                    //   each of its children holds a block. The content then is as it was stored.
+                    //   Else the div element stays, and only the mark goes.
+                    // - Each editor removes the mark at a save, because a copy can bring it there.
+                    // - In an insert, only a p element that held no content before the insert gets
+                    //   the mark. TinyMCE marks each element of an insert.
+                    var ofTinymce = function (node) {
+                        return node.type === 1 && ('data-mce-type' in node.attributes.map || 'data-mce-bogus' in node.attributes.map);
+                    };
+                    // A comment with a mark of the editor (spaceMark and breakComment, below) is no
+                    // content either.
+                    var blank = function (node) {
+                        return (node.type === 3 && !/\S/.test(unshield(node.value))) || (node.type === 8 && (node.value === spaceMark || node.value === breakComment));
+                    };
+                    var onlyTheInsert = function (node) {
+                        for (var child = node.firstChild; child; child = child.next) {
+                            if (blank(child) || ofTinymce(child) || child.name === 'br') continue;
+                            if (child.type !== 1 || !('data-mce-fragment' in child.attributes.map)) return false;
+                        }
+                        return true;
+                    };
+                    var blockParagraphs = function (mark) {
+                        return function (nodes) {
+                            if (rulesNow === null) return;
+                            for (var i = 0; i < nodes.length; i++) {
+                                if (!holdsBlock(nodes[i])) continue;
+                                nodes[i].name = 'div';
+                                if (mark && (!insert || onlyTheInsert(nodes[i]))) nodes[i].attr('data-cama-block', paragraph_mark);
+                            }
+                        };
+                    };
+                    editor.parser.addNodeFilter('p', blockParagraphs(true));
+                    editor.serializer.addNodeFilter('p', blockParagraphs(false));
+                    editor.serializer.addNodeFilter('div', function (nodes) {
+                        nextBlock: for (var i = 0; i < nodes.length; i++) {
+                            var block = nodes[i], a, child;
+                            if (!block.parent || block.attr('data-cama-block') !== paragraph_mark) continue;
+                            for (a = 0; a < block.attributes.length; a++) {
+                                if (!/^data-(cama-block$|mce-)/.test(block.attributes[a].name)) continue nextBlock;
+                            }
+                            // TinyMCE removes the last br element of a block that has no attribute
+                            // of the content.
+                            var last = block.lastChild && block.lastChild.name === 'br' && !hasAttribute(block.lastChild) ? block.lastChild : null;
+                            for (child = block.firstChild; child; child = child.next) {
+                                if (blank(child) || ofTinymce(child) || child === last) continue;
+                                if (child.type !== 1 || !(closesParagraph.test(child.name) || holdsBlock(child))) continue nextBlock;
+                            }
+                            if (last) last.remove();
+                            // The indent marks of an element that the save does not write (below).
+                            if (indentMarkOf(block.prev) === indentStart) block.prev.remove();
+                            if (indentMarkOf(block.next) === indentEnd) block.next.remove();
+                            block.unwrap();
+                        }
+                    });
+                    // True for an element that takes text in the rules of TinyMCE, and not each block
+                    // that the second set permits there. Examples are a heading, a pre element and
+                    // a caption element.
+                    var limitsBlocks = function (name) {
+                        var strict = strictRules[name], loose = looseRules[name];
+                        if (!strict || !strict['#text']) return false;
+                        for (var b = 0; b < anyBlock.length; b++) if (loose[anyBlock[b]] && !strict[anyBlock[b]]) return true;
+                        return false;
+                    };
+                    // The names that keep the rules of TinyMCE for an insert: the inline elements
+                    // around the caret, and the first block around it when limitsBlocks is true
+                    // for that block. An element that holds a block ends the names.
+                    var aroundTheCaret = function () {
+                        var names = {}, body = editor.getBody(), node = editor.selection.getNode();
+                        for (; node && node !== body && node.nodeType === 1; node = node.parentNode) {
+                            var name = node.nodeName.toLowerCase();
+                            if (anyBlock.length && Element.prototype.querySelector.call(node, anyBlock.join(','))) break;
+                            if (editor.dom.isBlock(node)) {
+                                if (limitsBlocks(name)) names[name] = true;
+                                break;
+                            }
+                            names[name] = true;
+                        }
+                        return names;
+                    };
+                    // The code below handles the names of the attributes (above). The parser of
+                    // TinyMCE reads markup in three places: the content that the editor gets, a
+                    // paste, and the document at a save.
+                    // - carryNames reads the start tags as the HTML parser of a browser reads them.
+                    //   A comment and the raw text of an element such as script hold no start tag.
+                    //   A browser writes the letters A to Z of a name in lower case.
+                    // - A start tag gets the new names only when the parser of TinyMCE reads that
+                    //   tag with the same end. sameTag is the pattern of TinyMCE 4.9.11 for a start
+                    //   tag. Else the two parsers do not agree, and the start tag stays as it is.
+                    // - That pattern can end a quoted value at its first ">". It does so when only
+                    //   one white-space character stands between the value and the end of the tag.
+                    //   It also does so when another character directly follows the value.
+                    //   carryNames then removes that white-space character, or puts a space after
+                    //   the value. TinyMCE thus reads the tag to its end, and a browser reads the
+                    //   same attributes.
+                    // - A character such as U+00A0 is white space for that pattern, and the start
+                    //   of a name for a browser. carryNames also puts a space after a quoted value
+                    //   before such a name. Else the new name followed the value directly.
+                    // - The editor writes its markup from a tree, so a name of the author is one
+                    //   whole attribute name there. Such a name is no on* name.
+                    // - When the parser of TinyMCE reads a start tag as text, the new name is in
+                    //   that text. restoreTree thus also puts the names back into each value.
+                    // - The media plugin keeps an attribute of a media element under a name that
+                    //   ends with the new name. That name stays in the document, and the save
+                    //   puts the name of the author back.
+                    // - The editor puts back only a name with its own mark. The mark is a new random
+                    //   value for each editor, so markup from another role or page does not hold it.
+                    // The parser of TinyMCE removes the white space directly before a block. A pre
+                    // and a code element show each space and each line feed, and the second set
+                    // of rules keeps a block there. So that white space stays in such an element.
+                    // - carryNames puts a comment with the mark of the editor between that white
+                    //   space and the start tag of the block, when the caller asks for it. The
+                    //   parser then finds no white space directly before the block. The copy
+                    //   for the serializer gets the same comment.
+                    // - A comment is valid in each element, and TinyMCE puts no paragraph around
+                    //   it. The editor removes each such comment from the tree and from the
+                    //   markup that the serializer returns.
+                    // - carryNames counts the pre and code tags in the text, and TinyMCE can read
+                    //   broken markup in another way. So the tree decides: a comment with no
+                    //   pre or code element around it goes with the white space before it, as
+                    //   TinyMCE removes that white space.
+                    // - The paste filter gets no such comment: it shows a comment as an item.
+                    var spaceMark = 'cama-space-' + paragraph_mark, spaceComment = '<!--' + spaceMark + '-->';
+                    // True for an element before which the parser of TinyMCE removes white space.
+                    var tinymceBlock = function (name) {
+                        return Object.prototype.hasOwnProperty.call(editor.schema.getBlockElements(), name) ||
+                            /^(script|style|head|html|body|title|meta|param)$/.test(name);
+                    };
+                    // TinyMCE moves a block out of a p element, and removes a part of that p element
+                    // that holds only a br element. It tests that part by the name of its one
+                    // child, so the isEmpty wrapper cannot answer. A br element with an attribute
+                    // went that way, such as <br style="clear: both"> after a block.
+                    // - carryNames puts a comment with the mark of the editor after such a br
+                    //   element when an end tag, a block or the end of the markup follows it.
+                    //   The part then holds two nodes, and stays.
+                    // - An attribute with a data-mce- name is no attribute of the content.
+                    var breakComment = 'cama-br-' + paragraph_mark;
+                    // The parser of TinyMCE keeps the white space in a pre element, a code element
+                    // and the other white-space elements of the schema. It has one state for
+                    // that, and the end of each such element sets the state off, also in another
+                    // such element. After an inner element, the parser thus made one space of
+                    // each group of white space in the outer element. It also removed the white
+                    // space at the start and at the end of each block there.
+                    // - carryNames finds each outer element that holds an inner one, when the
+                    //   caller asks for the comments. There, it writes each group of white space
+                    //   of the text as a text with the mark of the editor and one letter for
+                    //   each character. The parser finds no white space in that text. The copy
+                    //   for the serializer gets the same texts.
+                    // - restoreNames puts the white space back, in the tree and in the markup
+                    //   that the serializer returns.
+                    // - carryNames counts the tags in the text, and TinyMCE can read broken markup
+                    //   in another way. So the tree decides: when a text with the mark is in no
+                    //   white-space element, the editor parses the markup again without them.
+                    // - The paste filter gets no such text.
+                    var shieldStart = 'cama-ws-' + paragraph_mark + '-';
+                    var shielded = new RegExp(shieldStart + '([sntr]+)-', 'g'), whiteSpaceRun = /[ \t\r\n]+/g;
+                    var shieldLetters = { ' ': 's', '\n': 'n', '\t': 't', '\r': 'r' }, shieldCharacters = { s: ' ', n: '\n', t: '\t', r: '\r' };
+                    var shield = function (run) {
+                        var letters = '';
+                        for (var c = 0; c < run.length; c++) letters += shieldLetters[run.charAt(c)];
+                        return shieldStart + letters + '-';
+                    };
+                    var unshield = function (text) {
+                        if (text.indexOf(shieldStart) < 0) return text;
+                        return text.replace(shielded, function (all, letters) {
+                            var run = '';
+                            for (var c = 0; c < letters.length; c++) run += shieldCharacters[letters.charAt(c)];
+                            return run;
+                        });
+                    };
+                    startsWithLineFeed = function (value) { return value.charAt(0) === '\n' || value.indexOf(shieldStart + 'n') === 0; };
+                    var hasOwn = function (map, name) { return Object.prototype.hasOwnProperty.call(map, name); };
+                    // True when TinyMCE read a text with the mark outside each white-space element.
+                    var shieldOutside = function (root) {
+                        var whiteSpace = editor.schema.getWhiteSpaceElements();
+                        for (var node = root; node; node = node.walk()) {
+                            if (node.type !== 3 || node.value.indexOf(shieldStart) < 0) continue;
+                            var inside = false;
+                            for (var up = node.parent; up && !inside; up = up.parent) inside = hasOwn(whiteSpace, up.name);
+                            if (!inside) return true;
+                        }
+                        return false;
+                    };
+                    var dropMarks = function (root) {
+                        var marks = [], node, m;
+                        for (node = root; node; node = node.walk()) {
+                            if (node.type === 8 && (node.value === spaceMark || node.value === breakComment)) marks.push(node);
+                        }
+                        for (m = 0; m < marks.length; m++) {
+                            var inside = marks[m].value === breakComment;
+                            for (node = marks[m].parent; node && !inside; node = node.parent) inside = node.name === 'pre' || node.name === 'code';
+                            for (var text = marks[m].prev; !inside && text && text.type === 3;) {
+                                var kept = text.value.replace(/[ \t\r\n]+$/, '');
+                                if (kept.length > 0) { text.value = kept; break; }
+                                var before = text.prev;
+                                text.remove();
+                                text = before;
+                            }
+                            marks[m].remove();
+                        }
+                    };
+                    var ownStart = nameStart + paragraph_mark + '-';
+                    var ownName = new RegExp(nameStart + paragraph_mark + '((?:-[0-9a-f]+)+)', 'g');
+                    var ownWholeName = new RegExp('^' + nameStart + paragraph_mark + '((?:-[0-9a-f]+)+)$');
+                    var lowerCase = function (name) {
+                        return name.replace(/[A-Z]+/g, function (upper) { return upper.toLowerCase(); });
+                    };
+                    var carried = function (name) {
+                        var codes = [];
+                        for (var i = 0; i < name.length; i++) codes.push(name.charCodeAt(i).toString(16));
+                        return ownStart + codes.join('-');
+                    };
+                    // The id and name attributes of an a element with the names that the paste
+                    // plugin gets for them (above). Only this editor makes these two names.
+                    var anchorNames = {};
+                    anchorNames[carried('id')] = 'id';
+                    anchorNames[carried('name')] = 'name';
+                    var carriedAnchorName = new RegExp('(?:' + carried('id') + '|' + carried('name') + ')(?!-?[0-9a-f])', 'g');
+                    var restoreAnchors = function (markup) {
+                        markup = String(markup);
+                        return markup.indexOf(ownStart) < 0 ? markup : markup.replace(carriedAnchorName, function (name) { return anchorNames[name]; });
+                    };
+                    carryAnchor = function (node) {
+                        var changed = false;
+                        if (!editor.settings.allow_html_in_named_anchor) return false;
+                        for (var i = 0; i < node.attributes.length; i++) {
+                            var attribute = node.attributes[i];
+                            if (attribute.name !== 'id' && attribute.name !== 'name') continue;
+                            delete node.attributes.map[attribute.name];
+                            attribute.name = carried(attribute.name);
+                            node.attributes.map[attribute.name] = attribute.value;
+                            changed = true;
+                        }
+                        return changed;
+                    };
+                    // The parser of TinyMCE searches the text of a start tag for "data-mce-type",
+                    // the name of the attribute that TinyMCE gives its own elements, such as a
+                    // selection mark. When it finds that text, also in a value, it removes each
+                    // URL attribute and each on* attribute of the element.
+                    // - carryNames gives that parser another text in its place (typeMask), and
+                    //   the editor puts the text of the author back, as for a name.
+                    // - An element of TinyMCE has an attribute with that name and the value
+                    //   "bookmark" or "format-caret". A start tag with such an attribute stays
+                    //   as it is.
+                    // - carryNames removes an attribute with that name and another value, and the
+                    //   element keeps its other attributes. TinyMCE removes that attribute at
+                    //   each save. The editor does not store it: in the editor of another role,
+                    //   an element with that attribute skips the attribute rules of TinyMCE.
+                    var typeText = 'data-mce-type', typeMask = 'data-cama-type-' + paragraph_mark;
+                    var ownType = /^(bookmark|format-caret)$/;
+                    // A filter of the serializer of TinyMCE removes an href or src attribute with
+                    // an empty value at each save, and no setting stops it. So the copy for the
+                    // serializer holds this text as the value of such an attribute, and the
+                    // editor removes the text from the result.
+                    var emptyUrl = 'data-cama-empty-' + paragraph_mark;
+                    var unmasked = function (text) { return text.split(typeMask).join(typeText).split(emptyUrl).join(''); };
+                    restoreNames = function (text) {
+                        if (text.indexOf(paragraph_mark) < 0) return text;
+                        return unshield(unmasked(text.replace(ownName, function (all, codes) { return writtenName(codes) || anchorNames[all] || all; })));
+                    };
+                    // spaces: true for the comments and for the texts in the place of white space.
+                    // plain: true for the comments only.
+                    carryNames = function (markup, special, spaces, plain) {
+                        var text = String(markup), out = '', from = 0, match, end, ended = null, e;
+                        // The number of open pre and code elements, for the comments before a block.
+                        var depth = 0;
+                        // The white-space elements of the schema, and the number of them that are
+                        // open. An outer one starts a group of white-space texts, and the group
+                        // counts when the element holds an inner one (shield).
+                        var whiteSpace = spaces && !plain ? editor.schema.getWhiteSpaceElements() : null;
+                        var open = 0, region = null;
+                        // The place after the last tag, the edits of the tags and the texts of
+                        // the groups that count.
+                        var gapFrom = 0, tagEdits = [], kept = [];
+                        var readGap = function (to) {
+                            if (!region || gapFrom >= to) return;
+                            var gap = text.slice(gapFrom, to), run;
+                            whiteSpaceRun.lastIndex = 0;
+                            while ((run = whiteSpaceRun.exec(gap))) {
+                                region.runs.push([gapFrom + run.index, gapFrom + run.index + run[0].length, shield(run[0])]);
+                            }
+                        };
+                        var endRegion = function () {
+                            for (var r = 0; region.inner && r < region.runs.length; r++) kept.push(region.runs[r]);
+                            region = null;
+                        };
+                        // The place of the next "data-mce-type" text. The search goes through
+                        // the markup one time.
+                        var typeAt = text.indexOf(typeText);
+                        // The tokens of TinyMCE that can hold a "<" in their text: a comment, a CDATA
+                        // section, a doctype and a processing instruction. Then a start tag. Each
+                        // other "<" is text, or the start of an end tag. An end tag counts for
+                        // the number of open elements, and no white space of it is text.
+                        var tagStart = /<(?:(!--)|(!\[CDATA\[)|(!DOCTYPE)|(\?[^\s\/<>])|([A-Za-z][^\t\n\f\r \/>]*)|(\/[A-Za-z][^\t\n\f\r \/>]*(?=[\t\n\f\r \/>])))/g;
+                        var tokenEnds = [null, /--!?>/g, /\]\]>/g, />/g, /[?\/]>/g];
+                        var space = /[\t\n\f\r ]/, nameEnd = /[\t\n\f\r \/>=]/;
+                        // The second alternative of sameTag takes one character. So a start tag
+                        // that the pattern does not match starts no search in the rest of the
+                        // text, which took very long for many such tags.
+                        var sameTag = /(<[A-Za-z][A-Za-z0-9\-_\:\.]*(?:(?:\s+[^"'>]+(?:(?:"[^"]*")|(?:'[^']*')|[^>]*))*|\/|\s+)>)|[\s\S]/g;
+                        special = special || editor.schema.getSpecialElements();
+                        while ((match = tagStart.exec(text))) {
+                            var at = tagStart.lastIndex, kind = 1;
+                            readGap(match.index);
+                            while (kind < 5 && !match[kind]) kind++;
+                            if (kind < 5) {
+                                // TinyMCE reads the markup with a ">" after it. So a token that
+                                // lacks only its last ">" is a token, and each other token with
+                                // no end is text.
+                                if (ended === null) ended = text + '>';
+                                tokenEnds[kind].lastIndex = at;
+                                tagStart.lastIndex = tokenEnds[kind].exec(ended) ? Math.min(tokenEnds[kind].lastIndex, text.length) : at;
+                                gapFrom = tagStart.lastIndex;
+                                continue;
+                            }
+                            if (match[6]) {
+                                var closed = match[6].slice(1).toLowerCase(), closedAt = text.indexOf('>', at);
+                                gapFrom = closedAt < 0 ? text.length : closedAt + 1;
+                                if ((closed === 'pre' || closed === 'code') && depth > 0) depth--;
+                                if (open > 0 && hasOwn(whiteSpace, closed) && !hasOwn(special, closed)) {
+                                    if (--open > 0) region.inner = true;
+                                    else endRegion();
+                                }
+                                continue;
+                            }
+                            if (!match[5]) continue;
+                            var names = [], values = [], bare = [], holdsEnd = false, ofTinymce = false;
+                            // Each attribute with the name data-mce-type: its start, its end and its value.
+                            var types = [];
+                            // True for a br element with an attribute of the content (breakComment).
+                            var lineBreak = spaces && /^br$/i.test(match[5]), ofContent = false;
+                            // A browser reads a "/" directly after the name of the element as white
+                            // space, unless the tag ends there. TinyMCE reads such a tag as text.
+                            var slashAt = text.charAt(at) === '/' && text.charAt(at + 1) !== '>' ? at : -1;
+                            for (;;) {
+                                while (at < text.length && (space.test(text.charAt(at)) || text.charAt(at) === '/')) at++;
+                                if (at >= text.length || text.charAt(at) === '>') break;
+                                // The first character is in the name, also "=".
+                                var start = at++;
+                                while (at < text.length && !nameEnd.test(text.charAt(at))) at++;
+                                var typeName = at - start === typeText.length && lowerCase(text.slice(start, at)) === typeText, nameAt = at;
+                                if (!plainName.test(text.slice(start, at))) names.push([start, at]);
+                                if (lineBreak && !/^data-mce-/i.test(text.slice(start, at))) ofContent = true;
+                                while (at < text.length && space.test(text.charAt(at))) at++;
+                                if (text.charAt(at) !== '=') {
+                                    if (typeName) types.push([start, nameAt, '']);
+                                    continue;
+                                }
+                                for (at++; at < text.length && space.test(text.charAt(at)); at++);
+                                var quote = text.charAt(at), valueText = '';
+                                if (quote === '"' || quote === "'") {
+                                    end = text.indexOf(quote, at + 1);
+                                    if (end >= 0) {
+                                        values.push([at, end + 1]);
+                                        valueText = text.slice(at + 1, end);
+                                        var inside = text.indexOf('>', at + 1);
+                                        if (inside >= 0 && inside < end) holdsEnd = true;
+                                    }
+                                    at = end < 0 ? text.length : end + 1;
+                                } else {
+                                    var valueStart = at;
+                                    while (at < text.length && !space.test(text.charAt(at)) && text.charAt(at) !== '>') at++;
+                                    bare.push([valueStart, at]);
+                                    valueText = text.slice(valueStart, at);
+                                }
+                                if (typeName) types.push([start, at, valueText]);
+                            }
+                            // A browser reads the first of two attributes with one name.
+                            if (types.length && ownType.test(types[0][2])) {
+                                ofTinymce = true;
+                                types = [];
+                            }
+                            // TinyMCE uses its pattern on the markup with a ">" after it, and reads
+                            // a start tag with no end as text. On the markup alone, the pattern
+                            // needed hours for a start tag with no end and many words.
+                            // A quote in a value with no quotes can also give TinyMCE another end.
+                            var agrees = false, edits = [], stray = false;
+                            for (var b = 0; b < bare.length && !stray; b++) stray = /["']/.test(text.slice(bare[b][0], bare[b][1]));
+                            if ((names.length || holdsEnd || stray || slashAt >= 0) && at < text.length) {
+                                sameTag.lastIndex = match.index;
+                                var same = sameTag.exec(ended === null ? (ended = text + '>') : ended);
+                                agrees = !!same && same[1] !== undefined && sameTag.lastIndex === at + 1;
+                                var agreed = agrees;
+                                if (holdsEnd && (!agrees || names.length)) {
+                                    // The tag goes to TinyMCE with no white-space character before
+                                    // its end, and with a space after each quoted value that
+                                    // another character follows (above).
+                                    var tag = '', outside = '', read = match.index;
+                                    for (var v = 0; v < values.length; v++) {
+                                        var after = values[v][1], next = text.charAt(after);
+                                        outside += text.slice(read, values[v][0]);
+                                        tag += text.slice(read, after);
+                                        read = after;
+                                        if (after === at) continue;
+                                        if (!space.test(next)) {
+                                            edits.push([after, after, ' ']);
+                                            tag += ' ';
+                                        } else if (after + 1 === at) {
+                                            edits.push([after, after + 1, '']);
+                                            read = after + 1;
+                                        }
+                                    }
+                                    outside += text.slice(read, at);
+                                    tag += text.slice(read, at + 1);
+                                    // A quote outside a value can start a value for TinyMCE that ends
+                                    // after the tag. Such a tag gets the references below.
+                                    var repairs = edits.length;
+                                    sameTag.lastIndex = 0;
+                                    same = !/["']/.test(outside) && edits.length && sameTag.exec(tag);
+                                    agrees = !!same && same[1] !== undefined && same[0].length === tag.length;
+                                    // A tag that needs no change keeps the answer of the first test.
+                                    if (!agrees) { edits = []; if (!repairs) agrees = agreed; }
+                                }
+                                // A quote outside a quoted value can start a value for TinyMCE, which
+                                // then reads the tag with another end: a quote in a name, or in a
+                                // value with no quotes. For such a tag, each ">" of a quoted value
+                                // and each quote of a value with no quotes becomes a character
+                                // reference, and each name gets its new name. The tag then holds a
+                                // ">" only at its end and a quote only around a value, and TinyMCE
+                                // reads it to that end. A browser reads the same attributes.
+                                // A "/" directly after the name of the element becomes a space.
+                                if (!agrees) {
+                                    var escapes = slashAt >= 0 ? [[slashAt, slashAt + 1, ' ']] : [], c, k;
+                                    for (k = 0; k < values.length; k++) {
+                                        for (c = text.indexOf('>', values[k][0]); c >= 0 && c < values[k][1]; c = text.indexOf('>', c + 1)) escapes.push([c, c + 1, '&gt;']);
+                                    }
+                                    for (k = 0; k < bare.length; k++) {
+                                        for (c = bare[k][0]; c < bare[k][1]; c++) {
+                                            if (text.charAt(c) === '"') escapes.push([c, c + 1, '&quot;']);
+                                            else if (text.charAt(c) === "'") escapes.push([c, c + 1, '&#39;']);
+                                        }
+                                    }
+                                    var changes = escapes.slice(), written = '', readAt = match.index;
+                                    for (k = 0; k < types.length; k++) changes.push([types[k][0], types[k][1], '']);
+                                    for (k = 0; k < names.length; k++) changes.push([names[k][0], names[k][1], carried(lowerCase(text.slice(names[k][0], names[k][1])))]);
+                                    changes.sort(function (a, b) { return a[0] - b[0]; });
+                                    for (k = 0; k < changes.length; k++) {
+                                        written += text.slice(readAt, changes[k][0]) + changes[k][2];
+                                        readAt = changes[k][1];
+                                    }
+                                    written += text.slice(readAt, at + 1);
+                                    sameTag.lastIndex = 0;
+                                    same = changes.length && sameTag.exec(written);
+                                    if (same && same[1] !== undefined && same[0].length === written.length) {
+                                        agrees = true;
+                                        edits = escapes;
+                                    }
+                                }
+                            }
+                            for (var n = 0; agrees && n < names.length; n++) {
+                                edits.push([names[n][0], names[n][1], carried(lowerCase(text.slice(names[n][0], names[n][1])))]);
+                            }
+                            // The mask for each "data-mce-type" text of the tag, but not in a
+                            // name that gets a new name.
+                            while (typeAt >= 0 && typeAt < match.index) typeAt = text.indexOf(typeText, typeAt + 1);
+                            for (n = 0; at < text.length && n < types.length; n++) edits.push([types[n][0], types[n][1], '']);
+                            for (; typeAt >= 0 && typeAt < at; typeAt = text.indexOf(typeText, typeAt + typeText.length)) {
+                                var inName = false;
+                                for (n = 0; agrees && n < names.length; n++) if (typeAt >= names[n][0] && typeAt < names[n][1]) inName = true;
+                                for (n = 0; n < types.length; n++) if (typeAt >= types[n][0] && typeAt < types[n][1]) inName = true;
+                                if (!ofTinymce && !inName && at < text.length) edits.push([typeAt, typeAt + typeText.length, typeMask]);
+                            }
+                            // The comment before a block in a pre or code element (spaceMark).
+                            var element = match[5].toLowerCase();
+                            if (spaces && at < text.length) {
+                                if (depth > 0 && match.index > 0 && /[ \t\r\n]/.test(text.charAt(match.index - 1)) && tinymceBlock(element)) {
+                                    edits.push([match.index, match.index, spaceComment]);
+                                }
+                                if (element === 'pre' || element === 'code') depth++;
+                            }
+                            // An element with raw text starts and ends here (shield).
+                            if (whiteSpace && at < text.length && hasOwn(whiteSpace, element)) {
+                                if (hasOwn(special, element)) {
+                                    if (region) region.inner = true;
+                                } else {
+                                    if (!open) region = { runs: [], inner: false };
+                                    open++;
+                                }
+                            }
+                            // The comment after a br element with an attribute (breakComment).
+                            if (lineBreak && ofContent && at < text.length) {
+                                var next = at + 1;
+                                while (next < text.length && space.test(text.charAt(next))) next++;
+                                var follows = /^<([A-Za-z][A-Za-z0-9]*)/.exec(text.substr(next, 16));
+                                if (next >= text.length || text.substr(next, 2) === '</' || (follows && closesParagraph.test(follows[1].toLowerCase()))) {
+                                    edits.push([at + 1, at + 1, '<!--' + breakComment + '-->']);
+                                }
+                            }
+                            edits.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+                            for (e = 0; e < edits.length; e++) tagEdits.push(edits[e]);
+                            at = Math.min(at + 1, text.length);
+                            // The raw text of the element, to its end tag. TinyMCE has an end
+                            // pattern for each such element.
+                            var raw = match[5].toLowerCase();
+                            if (Object.prototype.hasOwnProperty.call(special, raw)) {
+                                special[raw].lastIndex = at;
+                                var close = special[raw].exec(text);
+                                at = close ? close.index + close[0].length : text.length;
+                            }
+                            tagStart.lastIndex = gapFrom = at;
+                        }
+                        // TinyMCE ends an element with no end tag at the end of the markup.
+                        readGap(text.length);
+                        if (region) endRegion();
+                        // The edits of the tags and the texts of the groups, in the sequence of
+                        // the markup.
+                        for (var t = 0, g = 0; t < tagEdits.length || g < kept.length;) {
+                            var first = g >= kept.length || (t < tagEdits.length && (tagEdits[t][0] - kept[g][0] || tagEdits[t][1] - kept[g][1]) <= 0);
+                            var step = first ? tagEdits[t++] : kept[g++];
+                            out += text.slice(from, step[0]) + step[2];
+                            from = step[1];
+                        }
+                        return from ? out + text.slice(from) : text;
+                    };
+                    var restoreTree = function (root) {
+                        for (var node = root.firstChild; node; node = node.walk()) {
+                            if (typeof node.value === 'string') node.value = restoreNames(node.value);
+                            for (var i = 0; node.attributes && i < node.attributes.length; i++) {
+                                var attribute = node.attributes[i], own = ownWholeName.exec(attribute.name);
+                                var name = unmasked((own && (writtenName(own[1]) || anchorNames[attribute.name])) || attribute.name);
+                                var value = typeof attribute.value === 'string' ? restoreNames(attribute.value) : attribute.value;
+                                if (name === attribute.name && value === attribute.value) continue;
+                                delete node.attributes.map[attribute.name];
+                                attribute.name = name;
+                                node.attributes.map[name] = attribute.value = value;
+                            }
+                        }
+                    };
+                    // A plugin adds an attribute filter of the parser or of the serializer by the name
+                    // of the attribute in the document. Such a filter runs while the attribute has its
+                    // new name. So a filter for a name that the parser of TinyMCE cannot read is added
+                    // under the new name, and gets that name as its name argument.
+                    var filtersByNewName = function (owner) {
+                        var add = owner.addAttributeFilter;
+                        owner.addAttributeFilter = function (names, callback) {
+                            var list = [].concat(tinymce.explode(names) || []);
+                            for (var i = 0; i < list.length; i++) if (!plainName.test(list[i])) list[i] = carried(lowerCase(list[i]));
+                            return add.call(this, list, callback);
+                        };
+                    };
+                    filtersByNewName(editor.parser);
+                    filtersByNewName(editor.serializer);
+                    // The media plugin shows a video, audio, iframe or object element as a
+                    // placeholder: an img element, or a span element for an iframe. A browser
+                    // moves an img or a span element out of an svg or math element, so the editor
+                    // moved such a media element out. There, a browser reads the element as an SVG
+                    // or a MathML element, which is no media element. So a node filter of another
+                    // script for one of those four names does not get such an element, and the
+                    // element stays in its place.
+                    // - The first-attribute filter of this setup still gets each element.
+                    // - A part of an svg or math element can hold HTML, such as foreignObject. A
+                    //   media element there is a media element, and gets its placeholder.
+                    // - A browser moves an element with one of the breaksOut names out of an svg
+                    //   or math element, so the content of such an element is HTML.
+                    var mediaNames = /^(video|audio|iframe|object)$/, svgHoldsHtml = /^(foreignobject|desc|title)$/;
+                    var mathHoldsHtml = /^(mi|mo|mn|ms|mtext)$/, htmlEncoding = /^(text\/html|application\/xhtml\+xml)$/i;
+                    var breaksOut = /^(b|big|blockquote|body|br|center|code|dd|div|dl|dt|em|embed|h[1-6]|head|hr|i|img|li|listing|menu|meta|nobr|ol|p|pre|ruby|s|small|span|strong|strike|sub|sup|table|tt|u|ul|var)$/;
+                    // True when a browser reads the element as an SVG or a MathML element.
+                    var notHtml = function (node) {
+                        var chain = [], space = 'html', n;
+                        for (n = node; n && n.type === 1; n = n.parent) chain.push(n);
+                        for (var i = chain.length - 1; i >= 0; i--) {
+                            var name = chain[i].name, parent = chain[i + 1];
+                            if (name === 'svg' || name === 'math') space = name;
+                            else if (space === 'html') continue;
+                            else if (breaksOut.test(name)) space = 'html';
+                            else if (space === 'svg' ? svgHoldsHtml.test(parent.name) : mathHoldsHtml.test(parent.name) ||
+                                     (parent.name === 'annotation-xml' && htmlEncoding.test(parent.attr('encoding') || ''))) space = 'html';
+                        }
+                        return space !== 'html';
+                    };
+                    var onlyHtml = function (filter) {
+                        return function (nodes, name, args) {
+                            if (!mediaNames.test(name)) return filter.apply(this, arguments);
+                            var html = [];
+                            for (var i = 0; i < nodes.length; i++) if (!notHtml(nodes[i])) html.push(nodes[i]);
+                            if (html.length) filter.call(this, html, name, args);
+                        };
+                    };
+                    // A plugin adds its node filters before or after this setup. An old TinyMCE 4,
+                    // such as 4.7.4, cannot give the filters that it has.
+                    for (f = 0; f < nodeFilters.length; f++) {
+                        if (!mediaNames.test(nodeFilters[f].name)) continue;
+                        for (w = 0; w < nodeFilters[f].callbacks.length; w++) {
+                            if (nodeFilters[f].callbacks[w] !== keepFirstOfEach) nodeFilters[f].callbacks[w] = onlyHtml(nodeFilters[f].callbacks[w]);
+                        }
+                    }
+                    var addNodeFilter = editor.parser.addNodeFilter;
+                    editor.parser.addNodeFilter = function (names, callback) {
+                        return addNodeFilter.call(this, names, callback === keepFirstOfEach ? callback : onlyHtml(callback));
+                    };
+                    // The repair of TinyMCE for a list directly in a list (fix_list_elements), for
+                    // the markup of a paste into a list item. TinyMCE reads that markup with the
+                    // element of the caret as its context.
+                    editor.parser.addNodeFilter('ul,ol', function (nodes, name, args) {
+                        if (!insert || !insert.paste || !insert.inListItem || !args || !args.context) return;
+                        for (var i = nodes.length - 1; i >= 0; i--) {
+                            var list = nodes[i], parent = list.parent;
+                            if (!parent || (parent.name !== 'ul' && parent.name !== 'ol')) continue;
+                            if (list.prev && list.prev.name === 'li') {
+                                list.prev.append(list);
+                            } else {
+                                var item = new tinymce.html.Node('li', 1);
+                                item.attr('style', 'list-style-type: none');
+                                list.wrap(item);
+                            }
+                        }
+                    });
+                    // TinyMCE parses an insert two times when the caret element cannot hold it: the
+                    // markup, and then the top block of the caret with that markup. The rules are
+                    // the same for the two. A block in an inline element must not go into a p
+                    // element, so the editor then tells TinyMCE that the caret element cannot hold
+                    // the insert. The filter above makes a div element of the p element.
+                    var insert = null, parseAsTinymce = editor.parser.parse, serializeAsTinymce = editor.serializer.serialize;
+                    editor.parser.parse = function (markup, args) {
+                        var parser = this, given = [].slice.call(arguments), strictNames = null;
+                        var parse = function () { return parseAsTinymce.apply(parser, given); };
+                        given[0] = carryNames(restoreAnchors(markup), null, true);
+                        // The names come from the parse that TinyMCE makes for the insert, which
+                        // has a context. A listener of the insert can call the parser before it,
+                        // and before TinyMCE removes the selected content.
+                        if (insert && (insert.strictNames || (args && args.context))) {
+                            if (!insert.strictNames) {
+                                insert.strictNames = aroundTheCaret();
+                                insert.inParagraph = !!editor.dom.getParent(editor.selection.getNode(), 'p');
+                                var caretBlock = editor.dom.getParent(editor.selection.getNode(), editor.dom.isBlock);
+                                insert.inListItem = !!caretBlock && caretBlock.nodeName === 'LI';
+                            }
+                            strictNames = insert.strictNames;
+                        } else if (args && args.selection) {
+                            strictNames = aroundTheCaret();
+                        } else if (args && args.isRootContent && !args.context) {
+                            strictNames = {};
+                        }
+                        var root = strictNames ? withRules(strictNames, parse) : parse();
+                        // TinyMCE read a white-space text outside each white-space element (shield).
+                        if (given[0].indexOf(shieldStart) >= 0 && shieldOutside(root)) {
+                            given[0] = carryNames(unshield(restoreAnchors(markup)), null, true, true);
+                            root = strictNames ? withRules(strictNames, parse) : parse();
+                        }
+                        if (given[0].indexOf(spaceMark) >= 0 || given[0].indexOf(breakComment) >= 0) dropMarks(root);
+                        if (given[0].indexOf(nameStart) >= 0 || given[0].indexOf(typeMask) >= 0 || given[0].indexOf(shieldStart) >= 0) restoreTree(root);
+                        if (insert && insert.inParagraph && args && args.context && !args.invalid && holdsBlock(root)) args.invalid = true;
+                        return root;
+                    };
+                    // TinyMCE removes the last br element of a block at each save, and does not read
+                    // its attributes. A br element with an attribute of the content now stays, such
+                    // as <br style="clear: both">.
+                    // - The serializer of TinyMCE reads the markup of the document. For that read, it
+                    //   gets a copy of the content. There, a wbr element with the mark of the editor
+                    //   follows such a br element and the br elements directly after it. The rule
+                    //   of TinyMCE then finds no last br element there.
+                    // - The copy is in a document with no window. Such a copy loads no image and
+                    //   runs no handler of the content.
+                    // - The wbr elements go from the markup or the tree that the serializer returns.
+                    var breakMark = new RegExp('<wbr data-cama-br="' + paragraph_mark + '" ?/?>', 'g');
+                    // The serializer of TinyMCE writes a line feed before and after some elements,
+                    // such as a div element (the indent_before and indent_after settings). A pre
+                    // and a code element keep each line feed, and the second set of rules keeps
+                    // such an element there. So each save added lines to that element.
+                    // - Before the serializer writes the markup, a wbr element with the mark of the
+                    //   editor goes before and after each such element in a pre or code element.
+                    //   The line feed of the serializer is then beside a mark, and each mark goes
+                    //   from the markup with that line feed.
+                    // - The marks stand directly beside the tags of their element. So a line feed
+                    //   that the author wrote there stays.
+                    // - A result as a tree has no line feed of the serializer, and gets no mark.
+                    var indentStart = paragraph_mark, indentEnd = paragraph_mark + '-end';
+                    var indentMarks = new RegExp('<wbr data-cama-indent="' + indentStart + '" ?/?>\\n?|\\n?<wbr data-cama-indent="' + indentEnd + '" ?/?>', 'g');
+                    var indentMarkOf = function (node) {
+                        return node && node.name === 'wbr' ? node.attr('data-cama-indent') : undefined;
+                    };
+                    var indentMark = function (value) {
+                        var mark = new tinymce.html.Node('wbr', 1);
+                        mark.shortEnded = true;
+                        mark.attr('data-cama-indent', value);
+                        return mark;
+                    };
+                    editor.serializer.addNodeFilter('pre,code', function (nodes, name, args) {
+                        if (args.format === 'tree' || !editor.settings.indent) return;
+                        var before = tinymce.makeMap(editor.settings.indent_before || ''), after = tinymce.makeMap(editor.settings.indent_after || '');
+                        for (var i = 0; i < nodes.length; i++) {
+                            var root = nodes[i], node = root.firstChild;
+                            while (node) {
+                                if (node.type === 1 && !node.camaIndent) {
+                                    node.camaIndent = true;
+                                    if (before[node.name]) node.parent.insert(indentMark(indentStart), node, true);
+                                    if (after[node.name]) node.parent.insert(indentMark(indentEnd), node);
+                                }
+                                if (node.firstChild) { node = node.firstChild; continue; }
+                                while (node !== root && !node.next) node = node.parent;
+                                if (node === root) break;
+                                node = node.next;
+                            }
+                        }
+                    });
+                    // The name that the serializer gets for an attribute of the document, or null
+                    // for the same name. A media placeholder from another editor has the mark of
+                    // that editor in a data-mce-p- name. TinyMCE makes an attribute of each such
+                    // name, so there the name gets the mark of this editor. A name of that form
+                    // in another place stays as it is.
+                    var placeholderName = /^data-mce-p-data-cama-name-[0-9a-z]+((?:-[0-9a-f]+)+)$/;
+                    var nameForSerializer = function (name, placeholder) {
+                        if (!plainName.test(name)) return carried(name);
+                        if (name !== typeText && name.indexOf(typeText) >= 0) return name.split(typeText).join(typeMask);
+                        var other = placeholder && name.indexOf('data-mce-p-' + ownStart) !== 0 && placeholderName.exec(name);
+                        return other && writtenName(other[1]) ? 'data-mce-p-' + nameStart + paragraph_mark + other[1] : null;
+                    };
+                    var lastBreak = function (element) { return element.nodeName === 'BR' && domHasAttribute(element); };
+                    // True when the serializer must get another name or another value for an
+                    // attribute of the element. An element with a data-mce-type attribute is an
+                    // element of TinyMCE, and keeps each "data-mce-type" text.
+                    var otherNames = function (element) {
+                        var attributes = attributesOf(element), placeholder = !!attributes.getNamedItem('data-mce-object');
+                        var masks = !attributes.getNamedItem(typeText);
+                        for (var a = 0; a < attributes.length; a++) {
+                            if (nameForSerializer(attributes[a].name, placeholder) !== null) return true;
+                            if (masks && attributes[a].value.indexOf(typeText) >= 0) return true;
+                        }
+                        return false;
+                    };
+                    // The href and src attributes of the element that the serializer writes with
+                    // an empty value. TinyMCE keeps the value to write in a data-mce- attribute.
+                    var emptyUrls = function (element) {
+                        var attributes = attributesOf(element), found = [];
+                        if (attributes.getNamedItem(typeText)) return found;
+                        for (var u = 0; u < 2; u++) {
+                            var name = u ? 'src' : 'href', written = attributes.getNamedItem(name), kept = attributes.getNamedItem('data-mce-' + name);
+                            if (written && (kept || written).value === '') found.push(name);
+                        }
+                        return found;
+                    };
+                    // A span element of this type is a selection mark of TinyMCE.
+                    var selectionMark = function (element) {
+                        return element.nodeName === 'SPAN' && element.getAttribute('data-mce-type') === 'bookmark';
+                    };
+                    // The node and each element in it. A template element keeps its children in a
+                    // fragment of its own, and the markup of the document holds them.
+                    var elementsOf = function (node) {
+                        var found = [];
+                        var add = function (element) {
+                            found.push(element);
+                            if (element.nodeName !== 'TEMPLATE' || !element.content) return;
+                            var kept = element.content.querySelectorAll('*');
+                            for (var k = 0; k < kept.length; k++) add(kept[k]);
+                        };
+                        add(node);
+                        var inside = node.querySelectorAll('*');
+                        for (var e = 0; e < inside.length; e++) add(inside[e]);
+                        return found;
+                    };
+                    // The same for the previous sibling and the parent of a node.
+                    var readPrevious = Object.getOwnPropertyDescriptor(Node.prototype, 'previousSibling');
+                    var readParent = Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode');
+                    var previousOf = function (node) {
+                        return readPrevious && readPrevious.get ? readPrevious.get.call(node) : node.previousSibling;
+                    };
+                    var parentOf = function (node) {
+                        return readParent && readParent.get ? readParent.get.call(node) : node.parentNode;
+                    };
+                    // True for a block in a pre or code element that has white space directly
+                    // before it (spaceMark). The search for the pre or code element ends at root.
+                    var afterSpace = function (element, root) {
+                        var before = previousOf(element);
+                        if (!before || before.nodeType !== 3 || !/[ \t\r\n]$/.test(before.nodeValue)) return false;
+                        if (!tinymceBlock(String(element.nodeName).toLowerCase())) return false;
+                        for (var up = parentOf(element); up && up.nodeType === 1; up = up === root ? null : parentOf(up)) {
+                            if (up.nodeName === 'PRE' || up.nodeName === 'CODE') return true;
+                        }
+                        return false;
+                    };
+                    // The names of the white-space elements of the schema, as a selector.
+                    var whiteSpaceSelector = function () {
+                        var names = [], map = editor.schema.getWhiteSpaceElements();
+                        for (var name in map) if (hasOwn(map, name) && /^[a-z][a-z0-9-]*$/.test(name)) names.push(name);
+                        return names.join(',');
+                    };
+                    // True for an outer white-space element that holds an inner one (shield). The
+                    // search for an outer element ends at root. An element with raw text holds
+                    // no element.
+                    var outerWhiteSpace = function (element, root, selector) {
+                        var whiteSpace = editor.schema.getWhiteSpaceElements(), special = editor.schema.getSpecialElements();
+                        var holds = function (candidate) {
+                            var name = String(candidate.nodeName).toLowerCase();
+                            return hasOwn(whiteSpace, name) && !hasOwn(special, name);
+                        };
+                        if (!selector || !holds(element)) return false;
+                        for (var up = element === root ? null : parentOf(element); up && up.nodeType === 1; up = up === root ? null : parentOf(up)) {
+                            if (holds(up)) return false;
+                        }
+                        return !!Element.prototype.querySelector.call(element, selector);
+                    };
+                    // Writes each group of white space in the text of the element as a text with
+                    // the mark. The text of an element with raw text stays as it is.
+                    var shieldTexts = function (element) {
+                        var special = editor.schema.getSpecialElements(), open = [element];
+                        while (open.length) {
+                            var nodes = childrenOf(open.pop());
+                            for (var c = 0; c < nodes.length; c++) {
+                                var child = nodes[c];
+                                if (child.nodeType === 3) {
+                                    if (/[ \t\r\n]/.test(child.nodeValue)) child.nodeValue = child.nodeValue.replace(whiteSpaceRun, shield);
+                                } else if (child.nodeType === 1 && !hasOwn(special, String(child.nodeName).toLowerCase())) {
+                                    open.push(child);
+                                }
+                            }
+                        }
+                    };
+                    var forTheSerializer = function (node) {
+                        if (!node || node.nodeType !== 1) return node;
+                        var all = elementsOf(node), changed = [], i, a;
+                        // No selector when the node holds no white-space element.
+                        var selector = whiteSpaceSelector();
+                        if (!selector || !Element.prototype.querySelector.call(node, selector)) selector = '';
+                        for (i = 0; i < all.length; i++) {
+                            if (lastBreak(all[i]) || otherNames(all[i]) || emptyUrls(all[i]).length || (i > 0 && afterSpace(all[i], node)) ||
+                                outerWhiteSpace(all[i], node, selector)) changed.push(i);
+                        }
+                        if (!changed.length) return node;
+                        // The page gives the document for the copy, as for TinyMCE. An img element
+                        // with the name "implementation" in the content stands for that property
+                        // of the document of the editor.
+                        var inert = document.implementation.createHTMLDocument('');
+                        var copy = inert.importNode(node, true), copies = elementsOf(copy);
+                        for (i = 0; i < changed.length; i++) {
+                            var written = all[changed[i]], copied = copies[changed[i]];
+                            if (otherNames(written)) {
+                                // The code puts each attribute in again, so that the sequence stays.
+                                var map = attributesOf(copied), attributes = [].slice.call(map);
+                                var placeholder = !!map.getNamedItem('data-mce-object'), masks = !map.getNamedItem(typeText);
+                                for (a = 0; a < attributes.length; a++) map.removeNamedItem(attributes[a].name);
+                                for (a = 0; a < attributes.length; a++) {
+                                    var name = masks || !plainName.test(attributes[a].name) ? nameForSerializer(attributes[a].name, placeholder) : null;
+                                    var renamed = attributes[a];
+                                    if (name !== null) {
+                                        renamed = inert.createAttribute(name);
+                                        renamed.value = attributes[a].value;
+                                    }
+                                    if (masks && renamed.value.indexOf(typeText) >= 0) renamed.value = renamed.value.split(typeText).join(typeMask);
+                                    map.setNamedItem(renamed);
+                                }
+                            }
+                            var urls = emptyUrls(written);
+                            for (a = 0; a < urls.length; a++) {
+                                Element.prototype.setAttribute.call(copied, urls[a], emptyUrl);
+                                Element.prototype.setAttribute.call(copied, 'data-mce-' + urls[a], emptyUrl);
+                            }
+                            if (changed[i] > 0 && afterSpace(written, node)) {
+                                Node.prototype.insertBefore.call(parentOf(copied), inert.createComment(spaceMark), copied);
+                            }
+                            if (outerWhiteSpace(written, node, selector)) shieldTexts(copied);
+                            if (changed[i] === 0 || !lastBreak(written)) continue;
+                            // The mark goes after the br elements that follow directly. As for
+                            // TinyMCE, a selection mark between two br elements does not count.
+                            var last = copied, mark = inert.createElement('wbr'), next = copied.nextSibling;
+                            for (; next && (next.nodeName === 'BR' || selectionMark(next)); next = next.nextSibling) {
+                                if (next.nodeName === 'BR') last = next;
+                            }
+                            mark.setAttribute('data-cama-br', paragraph_mark);
+                            Node.prototype.insertBefore.call(last.parentNode, mark, last.nextSibling);
+                        }
+                        return copy;
+                    };
+                    var asWritten = function (result) {
+                        if (typeof result === 'string') {
+                            return restoreNames(result.replace(breakMark, '').replace(indentMarks, '').split(spaceComment).join(''));
+                        }
+                        dropMarks(result);
+                        var marks = [];
+                        for (var node = result; node; node = node.walk()) {
+                            if (node.name === 'wbr' && node.attr('data-cama-br') === paragraph_mark) marks.push(node);
+                        }
+                        for (var m = 0; m < marks.length; m++) marks[m].remove();
+                        restoreTree(result);
+                        return result;
+                    };
+                    editor.serializer.serialize = function (node) {
+                        var serializer = this, given = [].slice.call(arguments);
+                        given[0] = forTheSerializer(node);
+                        return asWritten(withRules({}, function () { return serializeAsTinymce.apply(serializer, given); }));
+                    };
+                    // The time of an insert at the caret. Each insert has a time of its own: a
+                    // listener of an insert can start another insert. The timer ends the time
+                    // when the command stops with an error and gives no ExecCommand event.
+                    editor.on('BeforeExecCommand', function (e) {
+                        if (String(e.command).toLowerCase() !== 'mceinsertcontent') { suspendPasteParse(); return; }
+                        endPasteParse();
+                        var started = insert = { outer: insert, paste: !!(e.value && e.value.paste === true) };
+                        tinymce.util.Delay.setEditorTimeout(editor, function () { if (insert === started) insert = started.outer; }, 0);
+                    });
+                    editor.on('ExecCommand', function (e) {
+                        if (String(e.command).toLowerCase() !== 'mceinsertcontent') resumePasteParse();
+                        else if (insert) insert = insert.outer;
+                    });
+                    // After an insert, TinyMCE empties the block of the caret when that block has no
+                    // content, and removes the block when the caret can go to a later place. For
+                    // the time of an insert, a block that holds an element with an attribute of the
+                    // content has content (ofContent).
+                    var domIsEmpty = editor.dom.isEmpty;
+                    editor.dom.isEmpty = function (node) {
+                        if (insert && node && node.nodeType === 1) {
+                            var inside = Element.prototype.getElementsByTagName.call(node, '*');
+                            for (var e = 0; e < inside.length; e++) if (domHasAttribute(inside[e])) return false;
+                        }
+                        return domIsEmpty.apply(this, arguments);
+                    };
+                    // TinyMCE cannot take a format off a format element that holds a block, such as
+                    // a strong element around a p element. With the end of the selection at the end
+                    // of that block, the command stopped with an error. Before the error, it cut
+                    // the paragraph and removed the element, and an undo did not put them back.
+                    // - When the remove or the toggle method of the formatter stops with an error,
+                    //   the editor puts the content and the selection back. The command then
+                    //   changes nothing, and the console shows the error.
+                    // - The editor keeps the content before the command as a copy in a document with
+                    //   no window. Such a copy loads no image and runs no handler of the content.
+                    // - TinyMCE fires the NodeChange event in those methods after the format is
+                    //   done. An error after the start of that event is an error of a listener. The
+                    //   content then stays, and the error goes to the caller as before.
+                    // - An error of a call that changed no content goes to the caller too, for
+                    //   example for a format name that the editor does not know.
+                    // - The editor puts back only the top-level blocks that the command changed.
+                    //   Each other block keeps its nodes, for example the frame of a media preview.
+                    var putsBackAfterAnError = function (method) {
+                        var act = editor.formatter[method];
+                        editor.formatter[method] = function () {
+                            var body = editor.getBody(), range = editor.selection.getRng();
+                            // The indexes of the node from the body, or null for a node outside the
+                            // body. They are the same in the copy.
+                            var placeOf = function (node) {
+                                var place = [];
+                                for (; node !== body; node = node.parentNode) {
+                                    if (!node || !node.parentNode) return null;
+                                    place.unshift([].indexOf.call(childrenOf(node.parentNode), node));
+                                }
+                                return place;
+                            };
+                            var nodeAt = function (place) {
+                                var node = body;
+                                for (var i = 0; i < place.length; i++) node = childrenOf(node)[place[i]];
+                                return node;
+                            };
+                            var copy = document.implementation.createHTMLDocument('').importNode(body, true);
+                            var startNode = range.startContainer, start = placeOf(startNode), startOffset = range.startOffset;
+                            var endNode = range.endContainer, end = placeOf(endNode), endOffset = range.endOffset;
+                            var own = Object.prototype.hasOwnProperty.call(editor, 'nodeChanged'), fire = editor.nodeChanged;
+                            var fired = false;
+                            editor.nodeChanged = function () {
+                                fired = true;
+                                return fire.apply(this, arguments);
+                            };
+                            try {
+                                return act.apply(this, arguments);
+                            } catch (error) {
+                                if (fired || copy.innerHTML === body.innerHTML) throw error;
+                                var live = [].slice.call(childrenOf(body)), saved = [].slice.call(childrenOf(copy)), head = 0, tail = 0;
+                                var same = function (a, b) { return Node.prototype.isEqualNode.call(a, b); };
+                                while (head < live.length && head < saved.length && same(live[head], saved[head])) head++;
+                                while (tail < live.length - head && tail < saved.length - head &&
+                                       same(live[live.length - 1 - tail], saved[saved.length - 1 - tail])) tail++;
+                                var next = live[live.length - tail] || null;
+                                for (var l = head; l < live.length - tail; l++) body.removeChild(live[l]);
+                                for (var s = head; s < saved.length - tail; s++) body.insertBefore(saved[s], next);
+                                // A node outside the body is the same node as before the command.
+                                var before = editor.dom.createRng();
+                                before.setStart(start ? nodeAt(start) : startNode, startOffset);
+                                before.setEnd(end ? nodeAt(end) : endNode, endOffset);
+                                editor.selection.setRng(before);
+                                if (window.console) console.error(error);
+                                editor.nodeChanged();
+                            } finally {
+                                if (own) editor.nodeChanged = fire; else delete editor.nodeChanged;
+                            }
+                        };
+                    };
+                    putsBackAfterAnError('remove');
+                    putsBackAfterAnError('toggle');
+                });
+            }
+
+            // The markup of a paste as the PastePreProcess event gives it. This listener runs first,
+            // before the other listeners of that event: those of TinyMCE, of the page and of a plugin.
+            // In Chrome, such a listener of the paste plugin removes each style attribute of a paste
+            // from another page. The keep choice of the dialog inserts this markup. Chrome puts a
+            // meta element with the charset before copied markup, and a kept paste stores that
+            // element (intended).
+            // - Two steps run before that event, so they also change a kept paste. The rule above
+            //   removes the later attributes of a repeated name. The Word filter of the paste plugin
+            //   removes each item of a paste with a mark of Word, and such a paste opens no dialog box.
+            var pasteAsGiven = null;
+            editor.on('PastePreProcess', function (e) { pasteAsGiven = e.content; }, true);
+
             // A paste brings markup from another page. The author did not write it and does not see it.
             // A pasted on* attribute ran in the document of the editor, which has the origin of the
             // admin page, and an admin save stored it. So a paste loses what can run a script. The
-            // text-editor-paste-filter spec of OpenSpec lists these items. Content that the author
+            // text-editor-paste-filter spec of OpenSpec lists the rules. Content that the author
             // writes does not change (the remedy rule in docs/security/permissions.md).
             // - The listener is added at PreInit, after the plugins add theirs. The filters of the paste
             //   plugin and the paste_preprocess setting of the page thus run first.
@@ -471,8 +1903,14 @@ function cama_get_tinymce_settings(settings){
             // - In media content, a paste keeps a link, a plaintext and a style element (intended).
             // - With a PastePostProcess listener of a page, an old browser writes "<" in an attribute
             //   value as it is. The filter does not guard against that (intended).
+            // - Before the filter removes an item that can run code or hide markup, a dialog shows
+            //   each such item as text. The author pastes without the items, or cancels. A trusted
+            //   role can also keep the paste as it came, with no paste filter (intended).
             editor.on('PreInit', function () {
-                editor.on('PastePreProcess', function (e) {
+                // Filters the markup of a paste. The result holds the new markup, or null when the
+                // filter changed nothing. It also holds the text of each removed item that can run
+                // code or hide markup, for the dialog.
+                var filterPaste = function (content) {
                     var schema = new tinymce.html.Schema(editor.settings);
                     // The elements whose content is raw text for the editor and markup for a browser.
                     var special = schema.getSpecialElements(), editorSpecial = editor.schema.getSpecialElements();
@@ -480,10 +1918,15 @@ function cama_get_tinymce_settings(settings){
                     for (var tag in editorSpecial) if (!special[tag]) rawInEditor.push(tag);
                     // allow_script_urls: the parser keeps a script URL, so that the walk sees it and
                     // the markup is written again. Else the parser drops it, and the paste stays as it was.
-                    var parser = new tinymce.html.DomParser({ validate: false, allow_script_urls: true }, schema);
+                    // For a trusted role, an a element with an id or a name attribute keeps its
+                    // content, as in the editor of that role.
+                    var parser = new tinymce.html.DomParser({
+                        validate: false, allow_script_urls: true,
+                        allow_html_in_named_anchor: trusted && !!editor.settings.allow_html_in_named_anchor
+                    }, schema);
                     var serializer = new tinymce.html.Serializer({ validate: false }, schema);
                     var parse = function (markup) { return parser.parse(markup, { forced_root_block: false, isRootContent: true }); };
-                    var root = parse(e.content);
+                    var root = parse(carryNames(content, special));
                     var urlAttribute = /^(src|href|data|background|formaction|poster|xlink:href|action)$/i;
                     // An SVG set or animate element puts the value of these attributes into another
                     // attribute, such as href.
@@ -492,7 +1935,16 @@ function cama_get_tinymce_settings(settings){
                     // its content, and the walk then does not see that content. The parser of the editor
                     // does not always skip the same element. So a paste with the text data-mce-bogus, in
                     // any form, is always written again.
-                    var removed = [], unwrapped = [], changed = /data-mce-bogus/i.test(e.content);
+                    var removed = [], unwrapped = [], changed = /data-mce-bogus/i.test(content);
+                    // found: the removed items for the dialog. Each one has the node from which the
+                    // search for a removed element around it starts.
+                    var found = [];
+                    var remove = function (node, text, helperElement) {
+                        if (node.camaRemoved) return;
+                        node.camaRemoved = true;
+                        removed.push(node);
+                        found.push({ within: node.parent, text: text, helper: helperElement && node });
+                    };
                     var scriptUrl = function (value) {
                         // As the parser of the editor reads a URL.
                         var url = String(value).replace(/[\s\x00-\x1F]+/g, '');
@@ -523,6 +1975,21 @@ function cama_get_tinymce_settings(settings){
                         }
                         return marked;
                     };
+                    var rawText = function (node) {
+                        var text = '';
+                        for (var child = node.firstChild; child; child = child.next) text += child.value || '';
+                        return text;
+                    };
+                    // The start tag of an element, for the dialog. Each value is the value that the
+                    // parser of TinyMCE reads, with its character references decoded. A browser reads
+                    // some references in another way (sameReferences). The walk keeps the start tag of
+                    // an element before it removes an attribute, so that a removed element shows it.
+                    var startTag = function (node) {
+                        if (node.camaStartTag) return node.camaStartTag;
+                        var text = '<' + node.name;
+                        for (var k = 0; k < node.attributes.length; k++) text += ' ' + node.attributes[k].name + '="' + node.attributes[k].value + '"';
+                        return text + '>';
+                    };
                     // A placeholder of the media plugin holds most attributes of its media element in
                     // data-mce-p- attributes, and the content in data-mce-html. The markup of the
                     // element is parsed again, so the walk below reads all of it. The media element
@@ -534,8 +2001,8 @@ function cama_get_tinymce_settings(settings){
                             if (node.attributes[k].name === 'data-mce-object') return node.attributes[k].value;
                         }
                     };
-                    for (var found = root.firstChild; found; found = found.walk()) {
-                        if (found.type === 1 && /^(video|audio|object|embed|iframe)$/.test(firstObject(found))) placeholders.push(found);
+                    for (var placed = root.firstChild; placed; placed = placed.walk()) {
+                        if (placed.type === 1 && /^(video|audio|object|embed|iframe)$/.test(firstObject(placed))) placeholders.push(placed);
                     }
                     for (var p = 0; p < placeholders.length; p++) {
                         var placeholder = placeholders[p];
@@ -549,31 +2016,38 @@ function cama_get_tinymce_settings(settings){
                         media.attr('style', placeholder.attr('style'));
                         for (var a = 0; a < placeholder.attributes.length; a++) {
                             var stored = placeholder.attributes[a];
-                            if (stored.name.indexOf('data-mce-p-') === 0 && stored.name.length > 11) media.attr(stored.name.substr(11), stored.value);
+                            if (stored.name.indexOf('data-mce-p-') === 0 && stored.name.length > 11) media.attr(nameOf(stored.name.substr(11)), stored.value);
                         }
                         var markup = serializer.serialize(media);
                         if (placeholder.attr('data-mce-html') && mediaName !== 'embed') {
                             markup = markup.slice(0, -endTag.length) + unescape(placeholder.attr('data-mce-html')) + endTag;
                         }
-                        var rebuilt = parse(markup);
+                        var rebuilt = parse(carryNames(markup, special));
                         while (rebuilt.firstChild) placeholder.parent.insert(rebuilt.firstChild, placeholder, true);
                         placeholder.remove();
                         changed = true;
                     }
                     for (var node = root.firstChild; node; node = node.walk()) {
                         var marked = node.type === 1 && node.attributes && helper(node);
-                        if (node.name === 'script' || node.name === 'base' || metaRefresh(node) ||
-                            node.type === 4 || node.type === 7 || node.type === 8) {
-                            removed.push(node);
+                        if (node.type === 4) {
+                            remove(node, '<![CDATA[' + node.value + ']]>');
+                        } else if (node.type === 7) {
+                            remove(node, '<?' + node.name + (node.value ? ' ' + node.value : '') + '?>');
+                        } else if (node.type === 8) {
+                            remove(node, '<!--' + node.value + '-->');
+                        } else if (node.name === 'script') {
+                            remove(node, startTag(node) + rawText(node) + '</script>');
+                        } else if (node.name === 'base' || metaRefresh(node)) {
+                            remove(node, startTag(node));
                         } else if (node.type === 3 && node.parent.name !== 'script' &&
                                    special[node.parent.name] && node.value.indexOf('<') >= 0) {
                             // The serializer writes raw text as it is.
-                            removed.push(node.parent);
+                            remove(node.parent, startTag(node.parent) + rawText(node.parent) + '</' + node.parent.name + '>');
                         } else if (marked === 'all' ||
                                    (marked && (special[node.name] || rawInEditor.indexOf(node.name) >= 0))) {
                             // As the parser of the editor: it removes this helper element with its
                             // content. An unwrap would write the raw text as markup.
-                            removed.push(node);
+                            remove(node, serializer.serialize(node), true);
                         } else if (marked) {
                             // As the parser of the editor: it keeps only the content.
                             unwrapped.push(node);
@@ -584,24 +2058,157 @@ function cama_get_tinymce_settings(settings){
                             var count = node.attributes.length;
                             keepFirstAttributes(node);
                             if (node.attributes.length !== count) changed = true;
+                            node.camaStartTag = startTag(node);
+                            // The loop goes from the last attribute to the first, and the dialog
+                            // lists the items of an element in the sequence of its attributes. So
+                            // the items of the element go to the list from the last one that the
+                            // loop found. One call with each item as an argument stopped with an
+                            // error for an element with more than 120,000 items.
+                            var ofNode = [];
                             for (var i = node.attributes.length - 1; i >= 0; i--) {
                                 var name = node.attributes[i].name, value = node.attributes[i].value;
                                 var useTarget = node.name === 'use' && /^(xlink:)?href$/i.test(name);
-                                if (/^(on|data-mce-|srcdoc$)/i.test(name) ||
-                                    ((urlAttribute.test(name) || animationAttribute.test(name)) && scriptUrl(value)) ||
-                                    ((useTarget || animationAttribute.test(name)) && dataUrl(value))) {
-                                    node.attributes.splice(i, 1);
-                                    delete node.attributes.map[name];
-                                    changed = true;
-                                }
+                                // An attribute of an editor. The editor writes some of them back
+                                // under another name, such as data-mce-href as href.
+                                var ofEditor = /^data-mce-/i.test(name);
+                                var canRun = /^(on|srcdoc$)/i.test(name) ||
+                                    ((ofEditor || urlAttribute.test(name) || animationAttribute.test(name)) && scriptUrl(value)) ||
+                                    ((useTarget || animationAttribute.test(name)) && dataUrl(value));
+                                if (!canRun && !ofEditor) continue;
+                                node.attributes.splice(i, 1);
+                                delete node.attributes.map[name];
+                                changed = true;
+                                if (canRun) ofNode.push({ within: node, text: '<' + node.name + ' ' + name + '="' + value + '">' });
                             }
+                            for (var o = ofNode.length - 1; o >= 0; o--) found.push(ofNode[o]);
+                            // The parser of the paste plugin moves the content out of this element.
+                            if (node.name === 'a' && node.firstChild && !node.attr('href') && carryAnchor(node)) changed = true;
                         }
                     }
-                    if (!changed && removed.length === 0 && unwrapped.length === 0) return;
+                    // The text of a removed element shows the items inside it. A helper element of
+                    // an editor is an item only when it holds an item.
+                    var items = [];
+                    for (var s = 0; s < found.length; s++) {
+                        for (var around = found[s].within; around; around = around.parent) {
+                            if (around.camaRemoved) around.camaHoldsItem = found[s].inside = true;
+                        }
+                    }
+                    for (var t = 0; t < found.length; t++) {
+                        if (!found[t].inside && (!found[t].helper || found[t].helper.camaHoldsItem)) items.push(restoreNames(found[t].text));
+                    }
+                    if (!changed && removed.length === 0 && unwrapped.length === 0) return { content: null, items: items };
                     // Collect first: remove() unlinks a node, and a walk from an unlinked node stops.
                     for (var u = 0; u < unwrapped.length; u++) unwrapped[u].unwrap();
                     for (var j = 0; j < removed.length; j++) removed[j].remove();
-                    e.content = serializer.serialize(root);
+                    return { content: serializer.serialize(root), items: items };
+                };
+
+                // The markup as the editor reads it at the insert. The paste plugin parses a paste
+                // with the schema of the editor and removes each meta element.
+                var asTheEditorReads = function (markup) {
+                    var parser = new tinymce.html.DomParser({}, editor.schema);
+                    parser.addNodeFilter('meta', function (nodes) { for (var i = 0; i < nodes.length; i++) nodes[i].remove(); });
+                    return new tinymce.html.Serializer({ validate: editor.settings.validate }, editor.schema)
+                        .serialize(parser.parse(markup, { forced_root_block: false, isRootContent: true }));
+                };
+
+                var label = function (key, english) { return typeof I18n === 'function' ? I18n('paste.' + key, english) : english; };
+                var asking = false, chosen = null;
+
+                // Pastes the filtered markup with the paste command, at the place of the first
+                // paste. The listener below gives the markup to the second event of that command.
+                // The paste plugin and each later paste listener then read it as any paste.
+                var pasteChosen = function (markup, internal, range) {
+                    editor.focus();
+                    editor.selection.setRng(range);
+                    chosen = markup;
+                    try {
+                        editor.execCommand('mceInsertClipboardContent', false, { content: markup, internal: internal });
+                    } finally {
+                        chosen = null;
+                    }
+                };
+
+                // Inserts the paste as the PastePreProcess event gave it (pasteAsGiven), as content
+                // at the place of the paste. No later filter of the paste plugin, of the page or of
+                // a plugin changes it: the paste plugin removes each script URL, each meta element
+                // and, in Chrome, each style attribute. Only a trusted role gets the keep button:
+                // a kept handler can run in the editor, with the session of the user, before any
+                // save scan. The code does not judge the kept markup: the choice is of the author
+                // (intended).
+                var insertAsItCame = function (markup, range) {
+                    editor.focus();
+                    editor.selection.setRng(range);
+                    editor.insertContent(markup, { merge: editor.getParam('paste_merge_formats', true) });
+                };
+
+                // Shows each removed item as text, and asks the author what to paste.
+                var ask = function (items, without, asItCame, internal) {
+                    var range = editor.selection.getRng().cloneRange(), choice = null, canKeep = trusted;
+                    var choose = function (name) { return function () { choice = name; dialog.close(); }; };
+                    var html = '<p style="margin:0 0 10px;white-space:normal">' +
+                        editor.dom.encode(label('intro', 'The paste holds these items. They can run code or hide other markup.') + ' ' +
+                            (canKeep ? label('keep_hint', 'The keep button pastes all the markup as it is. Use it only if you know what each item does.') : label('no_keep_hint', 'Your role cannot keep them.'))) + '</p>';
+                    for (var i = 0; i < items.length; i++) {
+                        html += '<pre class="cama-paste-item" style="margin:0 0 6px;font-family:monospace;white-space:pre-wrap;overflow-wrap:anywhere">' + editor.dom.encode(items[i]) + '</pre>';
+                    }
+                    var buttons = [{ text: label('remove', 'Paste without them'), subtype: 'primary', classes: 'cama-paste-remove', onclick: choose('remove') }];
+                    if (canKeep) buttons.push({ text: label('keep', 'Keep them'), classes: 'cama-paste-keep', onclick: choose('keep') });
+                    buttons.push({ text: label('cancel', 'Cancel'), classes: 'cama-paste-cancel', onclick: choose('cancel') });
+                    // The box of the items has a fixed size and scrolls. Else the window takes the
+                    // width of the longest item.
+                    var width = Math.min(640, Math.max(280, window.innerWidth - 40));
+                    var height = Math.min(320, Math.max(160, window.innerHeight - 200));
+                    // True when the editor inserts something of the filtered paste. The parser of
+                    // TinyMCE stops with an error for some markup. The paste command then gets
+                    // that markup, as for a paste with no dialog box.
+                    var inserts = function () {
+                        try { return /[^\t\n\f\r ]/.test(asTheEditorReads(without)); } catch (error) { return true; }
+                    };
+                    var dialog = editor.windowManager.open({
+                        title: label('title', 'Paste with code'),
+                        width: width,
+                        height: height,
+                        html: '<div class="cama-paste-dialog" style="width:' + width + 'px;height:' + height + 'px;overflow:auto;padding:12px;box-sizing:border-box">' + html + '</div>',
+                        buttons: buttons,
+                        onclose: function () {
+                            asking = false;
+                            // The timer does not run for an editor that the page removed. When the
+                            // filtered paste holds nothing that the editor inserts, the default choice
+                            // runs no paste, and a selected text stays (intended). The paste plugin
+                            // removes each meta element, and Chrome puts one before copied markup.
+                            if (choice === 'keep') {
+                                tinymce.util.Delay.setEditorTimeout(editor, function () { insertAsItCame(asItCame, range); }, 0);
+                            } else if (choice === 'remove' && without && inserts()) {
+                                tinymce.util.Delay.setEditorTimeout(editor, function () { pasteChosen(without, internal, range); }, 0);
+                            }
+                        }
+                    });
+                    // The flag says that a dialog box is open. A dialog box that cannot open sets
+                    // no flag, for example with a theme that has no window manager. Else the
+                    // editor refused each later paste.
+                    asking = true;
+                };
+
+                editor.on('PastePreProcess', function (e) {
+                    if (chosen !== null) { e.content = carryNames(chosen, null, true); beforePasteParse(); return; }
+                    // TinyMCE calls each later paste listener, also for a paste that the editor
+                    // does not insert. So each paste is filtered first.
+                    var asItCame = e.content, without = filterPaste(asItCame);
+                    // The paste plugin parses the paste after this listener (carryNames).
+                    e.content = carryNames(without.content !== null ? without.content : asItCame, null, true);
+                    // A second insert moves the content under the place of the first paste.
+                    if (asking) { e.preventDefault(); return; }
+                    // No question about a paste that an earlier listener cancelled, such as the
+                    // paste_preprocess filter of a page. The editor inserts nothing of it.
+                    if (e.isDefaultPrevented()) return;
+                    if (without.items.length === 0) { beforePasteParse(); return; }
+                    // For a role with no keep button, no question when the filter changes nothing
+                    // that the editor inserts: the editor then removes each item itself. The
+                    // editor of a trusted role keeps the items.
+                    if (!trusted && asTheEditorReads(asItCame) === asTheEditorReads(without.content)) return;
+                    e.preventDefault();
+                    ask(without.items, without.content, pasteAsGiven, e.internal);
                 });
             });
 
