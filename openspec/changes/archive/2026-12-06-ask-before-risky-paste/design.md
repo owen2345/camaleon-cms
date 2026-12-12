@@ -858,7 +858,8 @@ The line feeds of the serializer:
   TinyMCE moves such an element out, with the cells after it.
 - One rule of TinyMCE for a `pre` element stays (probe). TinyMCE parses an insert at a caret in
   a `pre` element with no `pre` element around it. So that insert gets one space for each
-  group of white space, with or without an inner element.
+  group of white space, with or without an inner element. A paste of plain text is the
+  exception (D12).
 - Alternative: the rules of TinyMCE for a `pre` and a `code` element. The editor then moved the
   block out of the element.
 - Alternative: no indent for the editor of a trusted role. The editor then wrote all its content
@@ -922,6 +923,29 @@ was.
   browser shows the element in the same way with that line feed and without it.
 - Alternative: a line feed after the start tag of each `pre` element. That changes the markup
   of each `pre` element at its first save.
+
+### D12: A paste of plain text into a pre element goes in as text
+
+- The paste plugin writes a paste of plain text as markup: a `br` element for each line feed and
+  a block for each empty line. TinyMCE then parses that markup two times, and removes the
+  indent of each line. With an empty line in the text, TinyMCE also split the `pre` element
+  (probe).
+- The maintainer decided on 2026-12-12 that plain text pasted into a `pre` element keeps its
+  lines and indents as text, for each role.
+- The paste plugin gives no sign of a paste of plain text. So the paste listener of Camaleon
+  reads the form that the plugin gives a paste of plain text. That form is text, `br` elements
+  and the blocks of `forced_root_block`, with no other tag. The plugin writes each `<` of the
+  text as a character reference, so that form holds no markup of the author.
+- The paste listener cancels a paste of that form. The listener puts the text into the
+  document with `editor.selection.setContent` in the `raw` format, in one undo level. No
+  parser reads that text.
+- The paste goes in as text only when the selection is in one `pre` element that the author
+  can edit. A paste of markup into a `pre` element keeps the rules of TinyMCE. So does a paste
+  that TinyMCE marks as internal.
+- The `smart_paste` setting of the paste plugin does not apply to a paste of plain text into a
+  `pre` element. A URL in the pasted text stays text.
+- Alternative: each insert into a `pre` element keeps its white space. Pasted markup often
+  holds line feeds between its tags, and those line feeds then show as empty lines.
 
 ## Risks / Trade-offs
 

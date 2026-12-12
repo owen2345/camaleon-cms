@@ -1,0 +1,120 @@
+# frozen_string_literal: true
+
+# The paste plugin of TinyMCE writes a paste of plain text as markup: a br element for each line
+# feed, and a block for each empty line. The parser of TinyMCE then removes the indent of each line.
+# In a pre element, each line feed and each indent is content. So a paste of plain text with the
+# caret in a pre element now goes in as text. The editor runs in the browser, so a request spec
+# cannot show this.
+RSpec.describe 'A paste of plain text into a pre element in the text editor of a post', :js do
+  let(:site) { CamaleonCms::Site.first }
+  let(:post_type_id) { site.post_types.where(slug: :post).pick(:id) }
+  let(:role) { site.user_roles.create!(name: 'Writer', slug: 'text_paste_writer') }
+  let(:writer) { create(:user, role: role.slug, site: site) }
+  let(:lines) { "l1\n  l2\n\n\tl3" }
+
+  def wait_until(seconds = 10)
+    Timeout.timeout(seconds) { sleep(0.1) until yield }
+  end
+
+  def open_editor_as(username = 'admin', password = 'admin123')
+    admin_sign_in(username, password)
+    visit "#{cama_root_relative_path}/admin/post_type/#{post_type_id}/posts/new"
+    wait_until do
+      page.evaluate_script(<<~JS)
+        (function () {
+          var editor = window.tinymce && tinymce.get('post_content');
+          return !!(editor && editor.initialized);
+        })()
+      JS
+    end
+  end
+
+  def open_editor_as_writer
+    role.set_meta("_post_type_#{site.id}", %w[edit create].index_with { [post_type_id] })
+    open_editor_as(writer.username, '12345678')
+  end
+
+  # Puts the caret after the first character of the element, and sends a paste event with the data.
+  # The paste plugin inserts a paste with no markup in a timer, so the content comes from a later
+  # timer.
+  def paste_at_caret(content, selector, type, data)
+    page.evaluate_async_script(<<~JS, content, selector, type, data)
+      var done = arguments[4], editor = tinymce.get('post_content');
+      editor.setContent(arguments[0]);
+      editor.undoManager.clear();
+      editor.undoManager.add();
+      editor.focus();
+      editor.selection.setCursorLocation(editor.getBody().querySelector(arguments[1]).firstChild, 1);
+      var clipboard = new DataTransfer();
+      clipboard.setData(arguments[2], arguments[3]);
+      editor.getBody().dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+      setTimeout(function () { done(editor.getContent()); }, 100);
+    JS
+  end
+
+  def editor_content
+    page.evaluate_script("tinymce.get('post_content').getContent()")
+  end
+
+  it 'keeps each line feed, each indent and an empty line of the text' do
+    open_editor_as
+
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/plain', lines)).to eq("<pre>al1\n  l2\n\n\tl3b</pre>")
+  end
+
+  it 'keeps them for a role with no permission for markup that can run' do
+    open_editor_as_writer
+
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/plain', lines)).to eq("<pre>al1\n  l2\n\n\tl3b</pre>")
+  end
+
+  it 'writes each markup character of the text as text' do
+    open_editor_as
+    pasted = paste_at_caret('<pre>ab</pre>', 'pre', 'text/plain', "<b>x</b> &\n</pre><script>a()</script>")
+
+    expect(pasted).to eq("<pre>a&lt;b&gt;x&lt;/b&gt; &amp;\n&lt;/pre&gt;&lt;script&gt;a()&lt;/script&gt;b</pre>")
+    elements = "tinymce.get('post_content').getBody().querySelectorAll('pre *, script').length"
+    expect(page.evaluate_script(elements)).to eq(0)
+  end
+
+  it 'removes the pasted text in one undo step' do
+    open_editor_as
+    paste_at_caret('<pre>ab</pre>', 'pre', 'text/plain', lines)
+    page.execute_script("tinymce.get('post_content').undoManager.undo()")
+
+    expect(editor_content).to eq('<pre>ab</pre>')
+  end
+
+  it 'pastes the text into a code element in a pre element' do
+    open_editor_as
+
+    expect(paste_at_caret('<pre>a<code>bc</code>d</pre>', 'code', 'text/plain', "X\n  Y"))
+      .to eq("<pre>a<code>bX\n  Yc</code>d</pre>")
+  end
+
+  it 'does the same for the paste command with a text' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      var editor = tinymce.get('post_content');
+      editor.setContent('<pre>ab</pre>');
+      editor.focus();
+      editor.selection.setCursorLocation(editor.getBody().firstChild.firstChild, 1);
+      editor.execCommand('mceInsertClipboardContent', false, { text: 'c1\\n  c2' });
+    JS
+
+    expect(editor_content).to eq("<pre>ac1\n  c2b</pre>")
+  end
+
+  it 'keeps the rule of TinyMCE for plain text outside a pre element' do
+    open_editor_as
+
+    expect(paste_at_caret('<p>ab</p>', 'p', 'text/plain', "l1\n  l2\nl3")).to eq('<p>al1<br />l2<br />l3b</p>')
+  end
+
+  it 'keeps the rules of TinyMCE for pasted markup in a pre element' do
+    open_editor_as
+    pasted = paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', "<span class=\"k\">l1\n  l2</span>")
+
+    expect(pasted).to include('l1 l2')
+  end
+end

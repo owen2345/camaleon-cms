@@ -52,6 +52,7 @@ Non-goals:
   attribute and each script URL of its content.
 - `text-editor-pre-line-feed`: a text editor keeps a line feed at the start of a `pre` element at
   a save.
+- `text-editor-pre-text-paste`: a text editor pastes plain text into a `pre` element as text.
 
 ### Modified Capabilities
 

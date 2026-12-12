@@ -2199,8 +2199,62 @@ function cama_get_tinymce_settings(settings){
                     asking = true;
                 };
 
+                // The paste plugin writes a paste of plain text as markup: a br element for each
+                // line feed, and a block for each empty line. The parser of TinyMCE then removes
+                // the indent of each line. In a pre element, each line feed and each indent is
+                // content. So a paste of plain text with the caret in a pre element goes in as
+                // text.
+                // - The paste plugin gives no sign of a paste of plain text. So the listener reads
+                //   the form that the plugin gives such a paste: text, br elements and the blocks
+                //   of forced_root_block, with no other tag. The plugin writes each "<" of the
+                //   text as a character reference.
+                // - The text goes into the document with no parser, in one undo level.
+                // The text of a paste that has that form, with its line feeds. Else null.
+                var plainTextOf = function (content) {
+                    var block = editor.settings.forced_root_block, attributes = editor.settings.forced_root_block_attrs;
+                    var text = String(content), lineBreak = '<br>';
+                    if (block) {
+                        var open = '<' + block, close = '</' + block + '>', pairs = [];
+                        if (attributes && typeof attributes === 'object') {
+                            for (var name in attributes) {
+                                if (Object.prototype.hasOwnProperty.call(attributes, name)) {
+                                    pairs.push(name + '="' + tinymce.html.Entities.encodeAllRaw(attributes[name]) + '"');
+                                }
+                            }
+                        }
+                        open += (pairs.length ? ' ' + pairs.join(' ') : '') + '>';
+                        if (text.indexOf(open) === 0 && text.slice(-close.length) === close) {
+                            text = text.slice(open.length, text.length - close.length).split(close + open).join('\n\n');
+                        }
+                        lineBreak = '<br />';
+                    }
+                    text = text.split(lineBreak).join('\n');
+                    return text.indexOf('<') < 0 ? text : null;
+                };
+                // The pre element that holds the selection, when the author can edit it. Else null.
+                var preOfSelection = function () {
+                    var range = editor.selection.getRng(), body = editor.getBody();
+                    var pre = editor.dom.getParent(range.startContainer, 'pre', body);
+                    if (!pre || pre !== editor.dom.getParent(range.endContainer, 'pre', body)) return null;
+                    return pre.isContentEditable ? pre : null;
+                };
+                var pasteTextInPre = function (text) {
+                    editor.undoManager.transact(function () {
+                        editor.selection.setContent(text, { format: 'raw' });
+                    });
+                    editor.nodeChanged();
+                };
+
                 editor.on('PastePreProcess', function (e) {
                     if (chosen !== null) { e.content = carryNames(chosen, null, true); beforePasteParse(); return; }
+                    if (!asking && !e.internal && !e.isDefaultPrevented() && preOfSelection()) {
+                        var lines = plainTextOf(e.content);
+                        if (lines !== null) {
+                            e.preventDefault();
+                            pasteTextInPre(lines);
+                            return;
+                        }
+                    }
                     // TinyMCE calls each later paste listener, also for a paste that the editor
                     // does not insert. So each paste is filtered first.
                     var asItCame = e.content, without = filterPaste(asItCame);

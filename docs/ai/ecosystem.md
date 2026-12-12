@@ -453,6 +453,10 @@ Changes that look free from inside this repository and are not:
     from that user. `tinymce_global_settings.paste_keep` is the value for an administrator.
   - No surveyed repository calls `mceInsertClipboardContent`, which now returns before the insert
     when the dialog opens. None sets `paste_preprocess` or `paste_postprocess`.
+  - A paste of plain text with the caret in a `pre` element goes in as text. The listener of
+    Camaleon cancels that `PastePreProcess` event and inserts the text. A later paste listener
+    gets the cancelled event, and the paste plugin sends no `PastePostProcess` event for that
+    paste.
   - `camaleon_editor` removes pasted scripts in a `PastePreProcess` listener after the listener of
     Camaleon. After the default choice, that listener reads the filtered markup, as before. After
     the keep choice, Camaleon inserts the paste as content, and that listener does not read it.

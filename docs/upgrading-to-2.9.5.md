@@ -1993,6 +1993,21 @@ applies to a `textarea` element. A `pre` element with only one line feed directl
 tag still loses that line feed at a save. A browser shows that element in the same way with the
 line feed and without it.
 
+### A paste of plain text into a `pre` element keeps its lines
+
+TinyMCE wrote a paste of plain text as markup, with a `br` element for each line feed. In a `pre`
+element, each line then lost its indent, and an empty line of the text split the `pre` element.
+
+Now a paste of plain text with the caret in a `pre` element goes in as text, for each role. The
+text keeps each line feed, each indent and each empty line. A character such as `<` stays text. A
+paste of markup into a `pre` element keeps the rules of TinyMCE.
+
+- The `smart_paste` setting of the paste plugin does not apply to a paste of plain text into a
+  `pre` element. A URL in the pasted text stays text.
+- A paste listener after the listener of Camaleon gets a paste of plain text into a `pre`
+  element as a cancelled `PastePreProcess` event. The paste plugin sends no `PastePostProcess`
+  event for that paste.
+
 ### A `data-mce-` attribute, a name with a dot or a value that the editor splits is refused at save
 
 The save scan admits each `data-*` attribute by the form of its name. TinyMCE keeps its own state in
