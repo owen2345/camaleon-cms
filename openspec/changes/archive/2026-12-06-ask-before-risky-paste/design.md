@@ -183,6 +183,15 @@ second time, and a filter that is not made for its own output can damage it.
 - When the editor is removed while the dialog is open, the listener inserts nothing.
 - `mceInsertClipboardContent` returns before the insert when the dialog opens. A script that reads
   the content directly after the command reads the content before the paste.
+- The parser of TinyMCE stops with an error for some markup, for example an `li` element before
+  a `ul` element with no content. The test of D3 for the filtered paste then counts that paste
+  as content, and the paste command gets it. Without this, the error left the dialog box open
+  after the default choice (probe).
+- The listener marks the dialog box as open only after the window manager opened it. A theme
+  with no window manager stops with an error there. With the mark set before, the editor then
+  refused each later paste (probe).
+- The filter adds the items of one element to the list one by one. One call with each item as
+  an argument stopped with a `RangeError` for about 125,000 items of one element (probe).
 
 ### D5: A dialog of the TinyMCE window manager
 

@@ -1016,6 +1016,20 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(editor_content).to eq('<p>written</p>')
     end
 
+    # A theme with no window manager cannot open the dialog box. The editor then kept its mark of
+    # an open dialog box, and inserted no later paste.
+    it 'inserts a later paste after a dialog box that could not open' do
+      open_editor
+      page.execute_script(<<~JS)
+        var manager = tinymce.get('post_content').windowManager, open = manager.open;
+        manager.open = function () { manager.open = open; throw new Error('no window manager'); };
+      JS
+      start_paste(div)
+
+      expect(dialog_open?).to be(false)
+      expect(paste('<p>second</p>')).to include('second')
+    end
+
     it 'shows its strings in the admin language' do
       keys = %w[title intro keep_hint no_keep_hint remove keep cancel]
       Rails.root.glob('../../config/locales/camaleon_cms/admin/js/*.yml').each do |file|
@@ -1099,6 +1113,17 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       press_in_dialog(:enter)
 
       expect(editor_content).to include('<div>pasted</div>')
+    end
+
+    # The parser of TinyMCE stops with an error for an li element before a ul element with no
+    # content. That error left the dialog box open after the default choice.
+    it 'closes the dialog box when the parser of TinyMCE cannot read the filtered paste' do
+      open_editor
+      start_paste('<li>a</li><ul><script>x()</script></ul>')
+
+      choose(:remove)
+
+      expect(editor_content).to include('<li>a</li>')
     end
 
     # The editor of a trusted role keeps an element that holds a block. The default choice removes
@@ -1412,6 +1437,27 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(editor_content).to include('pasted', '<img src="x.png" alt="" />')
       expect(editor_content).not_to match(/onerror|script/)
       expect(handler_ran).to be_nil
+    end
+
+    # One element can hold very many items. The filter gave all the items of an element to one
+    # function call, which stopped with an error for about 125,000 items.
+    it 'removes 150,000 on* attributes of one element' do
+      open_editor_as_writer
+
+      page.execute_script(<<~JS)
+        var editor = tinymce.get('post_content'), attributes = [];
+        for (var i = 0; i < 150000; i++) attributes.push('on' + i + '=1');
+        editor.setContent('<p>written</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        var clipboard = new DataTransfer();
+        clipboard.setData('text/html', '<em ' + attributes.join(' ') + '>pasted</em>');
+        editor.getBody().dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+      JS
+
+      expect(dialog_open?).to be(false)
+      expect(editor_content).to eq('<p>written<em>pasted</em></p>')
     end
 
     # The editor of a trusted role keeps an attribute name with a special character of a media

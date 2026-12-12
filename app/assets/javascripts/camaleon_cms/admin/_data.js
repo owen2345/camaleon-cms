@@ -1452,7 +1452,10 @@ function cama_get_tinymce_settings(settings){
                             if (node.attributes.length !== count) changed = true;
                             node.camaStartTag = startTag(node);
                             // The loop goes from the last attribute to the first, and the dialog
-                            // lists the items of an element in the sequence of its attributes.
+                            // lists the items of an element in the sequence of its attributes. So
+                            // the items of the element go to the list from the last one that the
+                            // loop found. One call with each item as an argument stopped with an
+                            // error for an element with more than 120,000 items.
                             var ofNode = [];
                             for (var i = node.attributes.length - 1; i >= 0; i--) {
                                 var name = node.attributes[i].name, value = node.attributes[i].value;
@@ -1467,9 +1470,9 @@ function cama_get_tinymce_settings(settings){
                                 node.attributes.splice(i, 1);
                                 delete node.attributes.map[name];
                                 changed = true;
-                                if (canRun) ofNode.unshift({ within: node, text: '<' + node.name + ' ' + name + '="' + value + '">' });
+                                if (canRun) ofNode.push({ within: node, text: '<' + node.name + ' ' + name + '="' + value + '">' });
                             }
-                            found.push.apply(found, ofNode);
+                            for (var o = ofNode.length - 1; o >= 0; o--) found.push(ofNode[o]);
                         }
                     }
                     // The text of a removed element shows the items inside it. A helper element of
@@ -1546,7 +1549,12 @@ function cama_get_tinymce_settings(settings){
                     // width of the longest item.
                     var width = Math.min(640, Math.max(280, window.innerWidth - 40));
                     var height = Math.min(320, Math.max(160, window.innerHeight - 200));
-                    asking = true;
+                    // True when the editor inserts something of the filtered paste. The parser of
+                    // TinyMCE stops with an error for some markup. The paste command then gets
+                    // that markup, as for a paste with no dialog box.
+                    var inserts = function () {
+                        try { return /[^\t\n\f\r ]/.test(asTheEditorReads(without)); } catch (error) { return true; }
+                    };
                     var dialog = editor.windowManager.open({
                         title: label('title', 'Paste with code'),
                         width: width,
@@ -1561,11 +1569,15 @@ function cama_get_tinymce_settings(settings){
                             // removes each meta element, and Chrome puts one before copied markup.
                             if (choice === 'keep') {
                                 tinymce.util.Delay.setEditorTimeout(editor, function () { insertAsItCame(asItCame, range); }, 0);
-                            } else if (choice === 'remove' && without && /[^\t\n\f\r ]/.test(asTheEditorReads(without))) {
+                            } else if (choice === 'remove' && without && inserts()) {
                                 tinymce.util.Delay.setEditorTimeout(editor, function () { pasteChosen(without, internal, range); }, 0);
                             }
                         }
                     });
+                    // The flag says that a dialog box is open. A dialog box that cannot open sets
+                    // no flag, for example with a theme that has no window manager. Else the
+                    // editor refused each later paste.
+                    asking = true;
                 };
 
                 editor.on('PastePreProcess', function (e) {

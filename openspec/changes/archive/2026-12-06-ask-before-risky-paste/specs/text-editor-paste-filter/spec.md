@@ -62,6 +62,18 @@ nothing that the editor inserts.
 - **WHEN** an administrator pastes a `div` element with an `onclick` attribute
 - **THEN** no dialog opens, and the editor inserts nothing
 
+#### Scenario: An element with very many items
+
+- **WHEN** a role with no keep button pastes an `em` element with 150,000 `on*` attributes
+- **THEN** the editor inserts the `em` element with no `on*` attribute, and no error stops the
+  paste
+
+#### Scenario: A dialog box that cannot open
+
+- **GIVEN** an editor whose window manager stops with an error when it opens a window
+- **WHEN** the author pastes markup with an item, and then pastes markup with no item
+- **THEN** the editor inserts the second paste
+
 ### Requirement: The dialog shows each item as plain text
 
 This requirement applies to each TinyMCE text editor with the settings of
@@ -141,6 +153,13 @@ and a selected text SHALL stay.
 
 - **WHEN** the dialog opens, and the author presses the Enter key
 - **THEN** the content holds the pasted elements without the items
+
+#### Scenario: A filtered paste that the parser of TinyMCE cannot read
+
+- **GIVEN** a paste of which the filter leaves an `li` element, and then a `ul` element with no
+  content
+- **WHEN** an administrator chooses the default button
+- **THEN** the dialog box closes, and the content holds the `li` element
 
 #### Scenario: One undo step
 
