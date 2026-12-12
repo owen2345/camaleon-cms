@@ -339,6 +339,21 @@ rules too.
 - **THEN** the editor returns the `a` element with its `div` element, without the `onclick`
   attribute
 
+#### Scenario: A paste when a later paste listener runs a command
+
+- **GIVEN** a paste listener of a plugin that runs after the listener of Camaleon, and that runs
+  a command of the editor
+- **WHEN** an administrator pastes an `a` element that holds a `div` element
+- **THEN** the editor returns the `a` element with its `div` element
+
+#### Scenario: An insert when a listener of that insert inserts or parses markup
+
+- **GIVEN** a listener of the `BeforeSetContent` event that inserts markup at the caret, or that
+  calls the parser of the editor
+- **WHEN** a script inserts an `a` element that holds a `div` element
+- **THEN** the editor returns the `a` element with its `div` element
+- **AND** an insert of a block over a selection still splits the inline elements around it
+
 #### Scenario: A block that a script inserts into bold text beside such an element
 
 - **GIVEN** a `div` element that holds an `a` element around a `div` element, and a paragraph

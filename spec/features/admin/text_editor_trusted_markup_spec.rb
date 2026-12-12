@@ -667,6 +667,61 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(page.evaluate_script("tinymce.get('post_content').schema.isValidChild('a', 'div')")).to be(false)
   end
 
+  # A paste listener that a plugin adds after the listener of Camaleon can run a command. That
+  # command gets the rules of TinyMCE. The paste plugin must still parse the paste with the rules
+  # of a trusted role.
+  it 'keeps such an element in a paste when a later paste listener runs a command' do
+    open_editor_as
+    content = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.on('PastePreProcess', function () { editor.execCommand('mceAddUndoLevel'); });
+        editor.setContent('<p>one</p><p></p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.execCommand('mceInsertClipboardContent', false, { content: '<a href="/x" class="card"><div class="body">card</div></a>' });
+        return editor.getContent().replace(/\\n/g, '');
+      })()
+    JS
+
+    expect(content).to eq('<p>one</p><a href="/x" class="card"><div class="body">card</div></a>')
+  end
+
+  # A listener of an insert can start another insert. It can also call the parser before TinyMCE
+  # removes the selected content. The first insert must keep its own rules in both cases.
+  it 'keeps the rules of an insert when a listener of that insert inserts or parses markup' do
+    open_editor_as
+    nested, parsed = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), once = true, results = [];
+        var inserts = function (e) { if (once && e.selection) { once = false; editor.insertContent('<em>n</em>'); } };
+        var parses = function (e) { if (e.selection) editor.parser.parse('<p>x</p>', { isRootContent: true, insert: true }); };
+        editor.setContent('<p>start</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.on('BeforeSetContent', inserts);
+        editor.insertContent('<a href="/x" class="k"><div>block</div></a>');
+        editor.off('BeforeSetContent', inserts);
+        results.push(editor.getContent().replace(/\\n/g, ''));
+        editor.setContent('<p><em>aaaa</em></p><p><em>bbbb</em></p>');
+        var parts = editor.getBody().querySelectorAll('em'), range = editor.dom.createRng();
+        range.setStart(parts[0].firstChild, 1);
+        range.setEnd(parts[1].firstChild, 2);
+        editor.selection.setRng(range);
+        editor.on('BeforeSetContent', parses);
+        editor.insertContent('<div class="blk">BLOCK</div>');
+        editor.off('BeforeSetContent', parses);
+        results.push(editor.getContent().replace(/\\n/g, ''));
+        return results;
+      })()
+    JS
+
+    expect(nested).to eq('<div>start<em>n</em><a href="/x" class="k"><div>block</div></a></div>')
+    expect(parsed).to eq('<p><em>a</em></p><div class="blk">BLOCK</div><p><em>bb</em></p>')
+  end
+
   # After an insert, TinyMCE empties the block of the caret when it holds no content.
   it 'keeps the last block of an insert when it holds only an element with an attribute' do
     open_editor_as

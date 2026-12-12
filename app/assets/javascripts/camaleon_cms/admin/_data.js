@@ -796,22 +796,32 @@ function cama_get_tinymce_settings(settings){
                     // The paste plugin of TinyMCE parses each paste with a parser of its own, after
                     // the paste listeners. Its rules removed an element that holds a block from a
                     // paste. So the second set of rules applies from the paste listener of Camaleon
-                    // to the next command of the editor, which is the insert of the paste. The
-                    // timer ends that time when no command follows.
+                    // to the insert of the paste. The timer ends that time when no insert follows.
+                    // - A later paste listener can run another command before that insert. That
+                    //   command gets the rules of TinyMCE, and the second set applies again after
+                    //   its ExecCommand event.
                     var pasteParse = null;
                     var endPasteParse = function () {
                         if (!pasteParse) return;
                         pasteParse = null;
                         setRules(null);
                     };
+                    var suspendPasteParse = function () {
+                        if (!pasteParse) return;
+                        pasteParse.commands++;
+                        setRules(null);
+                    };
+                    var resumePasteParse = function () {
+                        if (pasteParse && pasteParse.commands && --pasteParse.commands === 0) setRules(pasteParse.names);
+                    };
                     // TinyMCE joins a pasted list with the list of the caret, and reads only the li
                     // elements of the pasted list. With another child in that list, it lost the
                     // child, or stopped with an error. So for a paste into a list item, a ul and
                     // an ol element keep the rules of TinyMCE, which move such a child out.
                     beforePasteParse = function () {
-                        var started = pasteParse = {};
                         var block = editor.dom.getParent(editor.selection.getStart(), editor.dom.isBlock);
-                        setRules(block && block.nodeName === 'LI' ? { ul: true, ol: true } : {});
+                        var started = pasteParse = { names: block && block.nodeName === 'LI' ? { ul: true, ol: true } : {}, commands: 0 };
+                        setRules(started.names);
                         tinymce.util.Delay.setEditorTimeout(editor, function () { if (pasteParse === started) endPasteParse(); }, 0);
                     };
                     // A browser does not move a block out of these elements, also in a p element. An
@@ -1092,7 +1102,10 @@ function cama_get_tinymce_settings(settings){
                         var parser = this, given = [].slice.call(arguments), strictNames = null;
                         var parse = function () { return parseAsTinymce.apply(parser, given); };
                         given[0] = carryNames(markup);
-                        if (insert) {
+                        // The names come from the parse that TinyMCE makes for the insert, which
+                        // has a context. A listener of the insert can call the parser before it,
+                        // and before TinyMCE removes the selected content.
+                        if (insert && (insert.strictNames || (args && args.context))) {
                             if (!insert.strictNames) {
                                 insert.strictNames = aroundTheCaret();
                                 insert.inParagraph = !!editor.dom.getParent(editor.selection.getNode(), 'p');
@@ -1210,16 +1223,18 @@ function cama_get_tinymce_settings(settings){
                         given[0] = forTheSerializer(node);
                         return asWritten(withRules({}, function () { return serializeAsTinymce.apply(serializer, given); }));
                     };
-                    // The time of an insert at the caret. The timer ends it when the command stops
-                    // with an error and gives no ExecCommand event.
+                    // The time of an insert at the caret. Each insert has a time of its own: a
+                    // listener of an insert can start another insert. The timer ends the time
+                    // when the command stops with an error and gives no ExecCommand event.
                     editor.on('BeforeExecCommand', function (e) {
+                        if (String(e.command).toLowerCase() !== 'mceinsertcontent') { suspendPasteParse(); return; }
                         endPasteParse();
-                        if (String(e.command).toLowerCase() !== 'mceinsertcontent') return;
-                        var started = insert = {};
-                        tinymce.util.Delay.setEditorTimeout(editor, function () { if (insert === started) insert = null; }, 0);
+                        var started = insert = { outer: insert };
+                        tinymce.util.Delay.setEditorTimeout(editor, function () { if (insert === started) insert = started.outer; }, 0);
                     });
                     editor.on('ExecCommand', function (e) {
-                        if (String(e.command).toLowerCase() === 'mceinsertcontent') insert = null;
+                        if (String(e.command).toLowerCase() !== 'mceinsertcontent') resumePasteParse();
+                        else if (insert) insert = insert.outer;
                     });
                     // After an insert, TinyMCE empties the block of the caret when that block has no
                     // content, and removes the block when the caret can go to a later place. For

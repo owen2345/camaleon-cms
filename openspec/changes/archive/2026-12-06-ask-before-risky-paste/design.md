@@ -583,9 +583,12 @@ The rules:
   editor. At other times the rules of TinyMCE apply, so the commands of the editor do not change.
 - The paste plugin parses each paste with a parser of its own, after the paste listeners
   (Context). With the rules of TinyMCE, that parser removed such an element from a paste
-  (probe). So the paste listener of Camaleon starts the second set, and the next command of the
-  editor ends it. That command is the insert of the paste. A timer ends it when a later
-  listener cancels the paste.
+  (probe). So the paste listener of Camaleon starts the second set, and the insert of the paste
+  ends it. A timer ends it when a later listener cancels the paste.
+- A later paste listener can run another command before that insert. In the first version, each
+  command ended the second set, and the paste then lost such an element (probe). Now that
+  command gets the rules of TinyMCE, and the second set applies again after its `ExecCommand`
+  event. After a command with no such event, the paste gets the rules of TinyMCE.
 - TinyMCE joins a pasted list with the list of the caret, and takes only the `li` elements of
   the pasted list. With the second set, a pasted list kept a child that is no `li` element.
   TinyMCE then lost that child, or stopped with an error and split the list item (probe). So
@@ -637,6 +640,13 @@ An insert at the caret:
   that holds an element with an attribute.
 - The time of an insert is from the `BeforeExecCommand` event of `mceInsertContent` to its
   `ExecCommand` event. A timer ends it when the command stops with an error.
+- A listener of an insert can start another insert, so each insert has a time of its own. In
+  the first version, the inner insert ended the time of the outer insert (probe).
+- The names that keep the rules of TinyMCE come from the parse that TinyMCE makes for the
+  insert, which has a `context` argument. A listener of the `BeforeSetContent` event can call
+  the parser before that parse, and before TinyMCE removes the selected content.
+  `camaleon_editor` has such a listener. The names then came from the selection as it was
+  before that removal, and a block went into an inline element (probe).
 
 The format commands:
 
