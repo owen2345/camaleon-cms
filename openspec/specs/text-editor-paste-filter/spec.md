@@ -481,6 +481,12 @@ SHALL show an attribute with the start tag of its element and the full value. It
 `script` element, a comment and a raw text element with their whole text. It SHALL show each item
 as plain text, and SHALL NOT put pasted markup into the admin page.
 
+#### Scenario: A value with a character reference that TinyMCE reads in another way
+
+- **WHEN** an administrator pastes a `div` element with the attribute `onclick="&#97lert(1)"`
+- **THEN** the dialog box shows `<div onclick="a(1)">`, as the parser of TinyMCE reads the value
+- **AND** after the keep choice, the content holds `onclick="alert(1)"`, as a browser reads it
+
 #### Scenario: An on* attribute
 
 - **WHEN** the author pastes `<div class="box" onmouseover="track()">text</div>`
@@ -583,8 +589,9 @@ and a selected text SHALL stay.
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. For a role that the save scan lets store unfiltered markup in the
 field of the editor, the dialog SHALL have a keep button. When the author chooses it, the editor
-SHALL insert the paste as the paste event gave it, as content at the place of the paste. No rule
-of this spec, and no paste filter of TinyMCE, of the page or of a plugin, SHALL change it.
+SHALL insert the paste as the `PastePreProcess` event gave it, as content at the place of the
+paste. No later rule of this spec, and no later paste filter of TinyMCE, of the page or of a
+plugin, SHALL change it.
 
 #### Scenario: An administrator keeps on* attributes
 
@@ -612,6 +619,22 @@ of this spec, and no paste filter of TinyMCE, of the page or of a plugin, SHALL 
 - **WHEN** an administrator keeps a paste with an `a` element that has a `javascript:` URL, in
   a `p` element with an `onclick` attribute
 - **THEN** the content holds the `onclick` attribute, and the `a` element without the URL
+
+#### Scenario: A kept paste with two attributes of one name
+
+- **GIVEN** the editor removes the later attributes of a paste before the `PastePreProcess` event
+- **WHEN** an administrator keeps a paste with a `div` element that has an `onclick` attribute
+  and two `title` attributes
+- **THEN** the content holds the `div` element with the `onclick` attribute and the first `title`
+  attribute
+
+#### Scenario: A paste that the paste plugin reads as content of Word
+
+- **GIVEN** the Word filter of the paste plugin runs before the `PastePreProcess` event
+- **WHEN** an administrator pastes a `p` element with the class `MsoNormal` and an `onclick`
+  attribute, and a `script` element
+- **THEN** no dialog box opens, and the content holds the `p` element with no attribute and no
+  `script` element
 
 #### Scenario: An administrator keeps a comment and a data: URL
 

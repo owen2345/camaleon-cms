@@ -196,8 +196,9 @@ The pieces that implement the rule:
   (`text-editor-paste-filter`). Content that the author writes is not changed.
 - **A trusted role can keep a paste as it came.** Before the paste filter removes an item that can
   run code or hide markup, the editor shows each such item as text in a dialog. The default button
-  pastes without the items. The keep button pastes the markup as it came, with no filter. The code
-  does not judge that markup: the list informs the author, and it is no guarantee of what runs.
+  pastes without the items. The keep button pastes the markup of the paste event, and no later
+  paste filter changes it. The code does not judge that markup: the list informs the author, and
+  it is no guarantee of what runs.
 - **The keep button of that dialog follows the save scan.** Only a role that the save scan lets
   store such markup in the field gets the button. For another role, a kept handler runs in the
   editor with the session of that role, before any save scan. The save scan still decides what a

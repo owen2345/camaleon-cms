@@ -76,11 +76,23 @@ what the default button removes, so the marks have no use.
 
 ### D2: The keep choice pastes the markup as it came
 
-After the keep choice, the listener inserts the markup as the paste event gave it, with
-`insertContent`. A first listener of Camaleon records that markup, before the paste filters of
-TinyMCE, of the page and of a plugin. No rule of the filter applies. The paste plugin removes each
-script URL and each `meta` element from a paste, and in Chrome each `style` attribute (probe). The
-editor of a trusted role keeps the markup (D9).
+After the keep choice, the listener inserts the markup as the `PastePreProcess` event gave it,
+with `insertContent`. A first listener of Camaleon records that markup, before the other
+listeners of that event: those of TinyMCE, of the page and of a plugin. No rule of the filter
+applies. The paste plugin removes each script URL and each `meta` element from a paste, and in
+Chrome each `style` attribute (probe). The editor of a trusted role keeps the markup (D9).
+
+Two steps run before that event, so they also change a kept paste (probe):
+
+- The editor removes the later attributes of a repeated name from the text of a paste
+  (`text-editor-paste-filter`). A browser reads only the first one.
+- The paste plugin gives a paste with a mark of Word to its Word filter. An example of such a
+  mark is a `class` attribute that starts with `Mso`. That filter keeps only the elements and the
+  attributes of a list of its own, so it removes each item. Such a paste thus opens no dialog
+  box, and the keep choice cannot keep its items. `master` filtered such a paste the same way.
+
+A scan of the clipboard text before the Word filter was not chosen. Markup from Word holds
+conditional comments, so each paste from Word then opened the dialog box (probe).
 
 The first version of this decision inserted the markup as it came to the main listener of
 Camaleon, after the earlier paste filters. A kept paste then lost its `style` attributes in
@@ -117,6 +129,9 @@ filter found. The editor and a browser can read the kept markup in another way t
 - The document of a `data:` URL holds handlers, and the dialog shows only the URL.
 - The parser of the filter can skip an element whose first attribute is `data-mce-bogus="all"`
   (F-D7). The list does not show an item inside such an element.
+- The filter reads a character reference as the parser of TinyMCE reads it. The insert of a kept
+  paste reads it as a browser reads it (`text-editor-character-references`). For
+  `onclick="&#97lert(1)"`, the list shows `a(1)`, and the kept paste holds `alert(1)` (probe).
 
 For this reason, the list shows each comment and each raw text element with its whole text. An
 author who reads the list sees the markup that such a node hides.
@@ -203,8 +218,9 @@ the buttons.
   text element also show their text and end tag.
 - A comment, a CDATA section and a processing instruction show their whole text. A helper element
   shows its markup, as the serializer writes it.
-- The text shows a value as the browser reads it, with its character references decoded. The
-  text is thus the code that runs.
+- The text shows a value as the parser of TinyMCE reads it, with its character references
+  decoded. A browser reads some references with no `;` in another way, so the text can differ
+  from the code that runs (D2).
 - The listener writes each item with `editor.dom.encode`, in a `pre` element. The probe confirmed
   that an item with the text `<img src=x onerror=…>` makes no element in the admin page.
 - The list shows each value in full, in a box of a fixed size that scrolls. A cut value hides code
@@ -747,6 +763,8 @@ was.
   before this change gave no sign.
 - TinyMCE pastes markup with only `p`, `div`, `br` and `span` elements as plain text. Such a paste
   loses its comments before the filter, and opens no dialog.
+- The paste plugin filters a paste with a mark of Word before the paste event (D2). Such a paste
+  loses its items with no dialog box, also for a trusted role, as before this change.
 - The paste filters before the listener of Camaleon run two times for a paste with a dialog (D3).
   A `paste_preprocess` filter of a page with an effect outside the markup has that effect two
   times.

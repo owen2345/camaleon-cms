@@ -18,8 +18,9 @@ ships the silent removal as the safe default. This change must land before the 2
 - The dialog shows each item as plain text, for example `<div onmouseover="track()">`. It does not
   show the other pasted markup.
 - The dialog has three choices: paste without the items (the default button), keep them, or cancel.
-- The keep button pastes the markup as it came, with no filter. The code does not judge what that
-  markup holds: the choice is of the author. A trusted role thus loses nothing of a paste.
+- The keep button pastes the markup of the paste event, and no later paste filter changes it. The
+  code does not judge what that markup holds: the choice is of the author. A trusted role thus
+  keeps each item that the dialog box shows.
 - The editor of a trusted role keeps each element, each attribute and each script URL of its
   content. Before, TinyMCE removed such markup at the paste and at each save. Examples are the
   `onerror` attribute of an `img` element, a `script` element and a `javascript:` URL. This also

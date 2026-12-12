@@ -1734,8 +1734,9 @@ these buttons:
 - **Paste without them** pastes without the items, as the section above says. It is the default
   button, and the Enter key chooses it. When nothing stays of the paste, the editor inserts nothing,
   and a selected text stays.
-- **Keep them** inserts the markup as it came, with no filter of Camaleon or of the TinyMCE paste
-  plugin. Only a trusted role gets this button, and the editor of that role keeps the markup
+- **Keep them** inserts the markup of the paste event. The paste filter of Camaleon and the later
+  paste filters of TinyMCE do not change it. Only a trusted role gets this button, and the editor
+  of that role keeps the markup
   ([next section](#the-text-editor-of-a-trusted-role-keeps-all-markup)).
 - **Cancel** pastes nothing. The Escape key and the close button do the same.
 
@@ -1745,10 +1746,23 @@ the `onerror` attribute of a pasted `img` element itself. With an attribute of a
 paste, such as `data-mce-selected`, that role can still get the dialog. The filter removes an
 attribute with a `data-mce-` name, and the editor keeps it at the insert.
 
-After **Keep them**, Camaleon removes nothing from the paste and does not judge it. The list tells
-the author what the filter found, and it is no guarantee of what runs. For example, a browser reads
-the markup after `<!--->` as markup, and the dialog shows it as the text of a comment. Read the list
-before you keep a paste from a page that you do not trust.
+After **Keep them**, Camaleon does not judge the paste. The list tells the author what the filter
+found, and it is no guarantee of what runs. For example, a browser reads the markup after `<!--->`
+as markup, and the dialog shows it as the text of a comment. Read the list before you keep a paste
+from a page that you do not trust.
+
+Two steps run before the dialog box, so they also apply to a kept paste:
+
+- The editor keeps only the first of two attributes with one name
+  ([below](#a-text-editor-keeps-the-first-of-two-attributes-with-one-name)).
+- TinyMCE filters a paste that it reads as content of Microsoft Word, for example a paste with a
+  `class` attribute that starts with `Mso`. That filter removes each item, so such a paste opens
+  no dialog box.
+
+The dialog box shows each value as TinyMCE reads it. A kept paste holds each character reference
+as a browser reads it
+([below](#a-text-editor-reads-a-character-reference-as-a-browser-reads-it)). The two can differ
+for a reference with no `;`, such as `&#97lert(1)`.
 
 A kept paste holds each `style` attribute of the copied markup. Chrome adds such attributes to
 copied markup. In Chrome, TinyMCE removes them from each other paste of markup from another page.
@@ -2035,8 +2049,9 @@ These limits stay:
 
 - An editor of a page that gives its own `setup` to `cama_get_tinymce_settings`, or that starts
   TinyMCE without that function, reads a reference as TinyMCE does.
-- A paste keeps the reading of TinyMCE. A browser writes each reference of a text that it copies
-  with its `;`, so a paste from a browser holds no such reference.
+- A paste keeps the reading of TinyMCE, except a paste that the author keeps in the paste dialog
+  box. A browser writes each reference of a text that it copies with its `;`, so a paste from a
+  browser holds no such reference.
 - The content of a `video`, `audio` or `object` element stays as written.
 - TinyMCE still removes each U+FEFF at a save.
 - A save stores the carriage return of a reference such as `&#13;` as a line feed, in an attribute

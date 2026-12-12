@@ -1030,6 +1030,17 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(paste('<p>second</p>')).to include('second')
     end
 
+    # The paste plugin gives a paste with a mark of Word to its Word filter before the paste
+    # event. That filter removes each item, so the dialog box has nothing to ask.
+    it 'does not open for a paste that the paste plugin reads as content of Word' do
+      open_editor
+
+      start_paste('<p class="MsoNormal" onclick="window.top.camaPasteRan = 47">word</p><script>x()</script>')
+
+      expect(dialog_open?).to be(false)
+      expect(editor_content.delete("\n")).to eq('<p>written</p><p>word</p>')
+    end
+
     it 'shows its strings in the admin language' do
       keys = %w[title intro keep_hint no_keep_hint remove keep cancel]
       Rails.root.glob('../../config/locales/camaleon_cms/admin/js/*.yml').each do |file|
@@ -1255,6 +1266,27 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       content = paste('<p onclick="a()"><a href="javascript:b()">link</a></p>', choice: :keep)
 
       expect(content).to include('<p onclick="a()"><a>link</a></p>')
+    end
+
+    # The editor removes the later attributes of a paste before the paste event, so a kept paste
+    # holds only the first one.
+    it 'keeps only the first of two attributes with one name in a kept paste' do
+      open_editor
+
+      content = paste('<div onclick="a()" title="first" title="second">kept</div>', choice: :keep)
+
+      expect(content).to include('<div onclick="a()" title="first">kept</div>')
+    end
+
+    # The dialog box shows a value as the parser of TinyMCE reads it. A kept paste holds the value
+    # that a browser reads. The two differ for a character reference with no ";".
+    it 'shows a character reference as TinyMCE reads it, and keeps it as a browser reads it' do
+      open_editor
+      start_paste('<div onclick="&#97lert(1)">x</div>')
+
+      expect(dialog_items).to eq(['<div onclick="a(1)">'])
+      choose(:keep)
+      expect(editor_content).to include('<div onclick="alert(1)">x</div>')
     end
 
     it 'keeps the paste as the paste event gave it, before the paste_preprocess filter of a page' do

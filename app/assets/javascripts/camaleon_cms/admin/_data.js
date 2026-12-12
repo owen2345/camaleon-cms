@@ -1326,11 +1326,15 @@ function cama_get_tinymce_settings(settings){
                 });
             }
 
-            // The markup of a paste as the paste event gives it. This listener runs first, before
-            // the paste filters of TinyMCE, of the page and of a plugin. In Chrome, a filter of the
-            // paste plugin removes each style attribute of a paste from another page. The keep
-            // choice of the dialog inserts this markup. Chrome puts a meta element with the
-            // charset before copied markup, and a kept paste stores that element (intended).
+            // The markup of a paste as the PastePreProcess event gives it. This listener runs first,
+            // before the other listeners of that event: those of TinyMCE, of the page and of a plugin.
+            // In Chrome, such a listener of the paste plugin removes each style attribute of a paste
+            // from another page. The keep choice of the dialog inserts this markup. Chrome puts a
+            // meta element with the charset before copied markup, and a kept paste stores that
+            // element (intended).
+            // - Two steps run before that event, so they also change a kept paste. The rule above
+            //   removes the later attributes of a repeated name. The Word filter of the paste plugin
+            //   removes each item of a paste with a mark of Word, and such a paste opens no dialog box.
             var pasteAsGiven = null;
             editor.on('PastePreProcess', function (e) { pasteAsGiven = e.content; }, true);
 
@@ -1418,9 +1422,10 @@ function cama_get_tinymce_settings(settings){
                         for (var child = node.firstChild; child; child = child.next) text += child.value || '';
                         return text;
                     };
-                    // The start tag of an element, for the dialog. Each value is the value that a
-                    // browser reads, with its character references decoded. The walk keeps the start tag
-                    // of an element before it removes an attribute, so that a removed element shows it.
+                    // The start tag of an element, for the dialog. Each value is the value that the
+                    // parser of TinyMCE reads, with its character references decoded. A browser reads
+                    // some references in another way (sameReferences). The walk keeps the start tag of
+                    // an element before it removes an attribute, so that a removed element shows it.
                     var startTag = function (node) {
                         if (node.camaStartTag) return node.camaStartTag;
                         var text = '<' + node.name;
@@ -1564,10 +1569,10 @@ function cama_get_tinymce_settings(settings){
                     }
                 };
 
-                // Inserts the paste as the paste event gave it, as content at the place of the
-                // paste. No filter of the paste plugin, of the page or of a plugin changes it: the
-                // paste plugin removes each script URL, each meta element and, in Chrome, each
-                // style attribute. Only a trusted role gets the keep button:
+                // Inserts the paste as the PastePreProcess event gave it (pasteAsGiven), as content
+                // at the place of the paste. No later filter of the paste plugin, of the page or of
+                // a plugin changes it: the paste plugin removes each script URL, each meta element
+                // and, in Chrome, each style attribute. Only a trusted role gets the keep button:
                 // a kept handler can run in the editor, with the session of the user, before any
                 // save scan. The code does not judge the kept markup: the choice is of the author
                 // (intended).
