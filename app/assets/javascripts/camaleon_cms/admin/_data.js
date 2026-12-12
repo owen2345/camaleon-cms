@@ -1004,11 +1004,25 @@ function cama_get_tinymce_settings(settings){
                         }
                         return changed;
                     };
+                    // The parser of TinyMCE searches the text of a start tag for "data-mce-type",
+                    // the name of the attribute that TinyMCE gives its own elements, such as a
+                    // selection mark. When it finds that text, also in a value, it removes each
+                    // URL attribute and each on* attribute of the element.
+                    // - carryNames gives that parser another text in its place (typeMask), and
+                    //   the editor puts the text of the author back, as for a name.
+                    // - A start tag with an attribute of that name stays as it is. Such an
+                    //   element is an element of TinyMCE.
+                    var typeText = 'data-mce-type', typeMask = 'data-cama-type-' + paragraph_mark;
+                    var unmasked = function (text) { return text.split(typeMask).join(typeText); };
                     restoreNames = function (text) {
-                        return text.indexOf(ownStart) < 0 ? text : text.replace(ownName, function (all, codes) { return writtenName(codes) || anchorNames[all] || all; });
+                        if (text.indexOf(paragraph_mark) < 0) return text;
+                        return unmasked(text.replace(ownName, function (all, codes) { return writtenName(codes) || anchorNames[all] || all; }));
                     };
                     carryNames = function (markup, special) {
                         var text = String(markup), out = '', from = 0, match, end, ended = null, e;
+                        // The place of the next "data-mce-type" text. The search goes through
+                        // the markup one time.
+                        var typeAt = text.indexOf(typeText);
                         // The tokens of TinyMCE that can hold a "<" in their text: a comment, a CDATA
                         // section, a doctype and a processing instruction. Then a start tag. Each
                         // other "<" is text, or the start of an end tag.
@@ -1033,7 +1047,7 @@ function cama_get_tinymce_settings(settings){
                                 continue;
                             }
                             if (!match[5]) continue;
-                            var names = [], values = [], holdsEnd = false;
+                            var names = [], values = [], holdsEnd = false, ofTinymce = false;
                             for (;;) {
                                 while (at < text.length && (space.test(text.charAt(at)) || text.charAt(at) === '/')) at++;
                                 if (at >= text.length || text.charAt(at) === '>') break;
@@ -1041,6 +1055,7 @@ function cama_get_tinymce_settings(settings){
                                 var start = at++;
                                 while (at < text.length && !nameEnd.test(text.charAt(at))) at++;
                                 if (!plainName.test(text.slice(start, at))) names.push([start, at]);
+                                else if (at - start === typeText.length && lowerCase(text.slice(start, at)) === typeText) ofTinymce = true;
                                 while (at < text.length && space.test(text.charAt(at))) at++;
                                 if (text.charAt(at) !== '=') continue;
                                 for (at++; at < text.length && space.test(text.charAt(at)); at++);
@@ -1100,6 +1115,14 @@ function cama_get_tinymce_settings(settings){
                             for (var n = 0; agrees && n < names.length; n++) {
                                 edits.push([names[n][0], names[n][1], carried(lowerCase(text.slice(names[n][0], names[n][1])))]);
                             }
+                            // The mask for each "data-mce-type" text of the tag, but not in a
+                            // name that gets a new name.
+                            while (typeAt >= 0 && typeAt < match.index) typeAt = text.indexOf(typeText, typeAt + 1);
+                            for (; typeAt >= 0 && typeAt < at; typeAt = text.indexOf(typeText, typeAt + typeText.length)) {
+                                var inName = false;
+                                for (n = 0; agrees && n < names.length; n++) if (typeAt >= names[n][0] && typeAt < names[n][1]) inName = true;
+                                if (!ofTinymce && !inName && at < text.length) edits.push([typeAt, typeAt + typeText.length, typeMask]);
+                            }
                             edits.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
                             for (e = 0; e < edits.length; e++) {
                                 out += text.slice(from, edits[e][0]) + edits[e][2];
@@ -1123,7 +1146,7 @@ function cama_get_tinymce_settings(settings){
                             if (typeof node.value === 'string') node.value = restoreNames(node.value);
                             for (var i = 0; node.attributes && i < node.attributes.length; i++) {
                                 var attribute = node.attributes[i], own = ownWholeName.exec(attribute.name);
-                                var name = (own && (writtenName(own[1]) || anchorNames[attribute.name])) || attribute.name;
+                                var name = unmasked((own && (writtenName(own[1]) || anchorNames[attribute.name])) || attribute.name);
                                 var value = typeof attribute.value === 'string' ? restoreNames(attribute.value) : attribute.value;
                                 if (name === attribute.name && value === attribute.value) continue;
                                 delete node.attributes.map[attribute.name];
@@ -1171,7 +1194,7 @@ function cama_get_tinymce_settings(settings){
                             strictNames = {};
                         }
                         var root = strictNames ? withRules(strictNames, parse) : parse();
-                        if (given[0].indexOf(nameStart) >= 0) restoreTree(root);
+                        if (given[0].indexOf(nameStart) >= 0 || given[0].indexOf(typeMask) >= 0) restoreTree(root);
                         if (insert && insert.inParagraph && args && args.context && !args.invalid && holdsBlock(root)) args.invalid = true;
                         return root;
                     };
@@ -1234,14 +1257,20 @@ function cama_get_tinymce_settings(settings){
                     var placeholderName = /^data-mce-p-data-cama-name-[0-9a-z]+((?:-[0-9a-f]+)+)$/;
                     var nameForSerializer = function (name, placeholder) {
                         if (!plainName.test(name)) return carried(name);
+                        if (name !== typeText && name.indexOf(typeText) >= 0) return name.split(typeText).join(typeMask);
                         var other = placeholder && name.indexOf('data-mce-p-' + ownStart) !== 0 && placeholderName.exec(name);
                         return other && writtenName(other[1]) ? 'data-mce-p-' + nameStart + paragraph_mark + other[1] : null;
                     };
                     var lastBreak = function (element) { return element.nodeName === 'BR' && domHasAttribute(element); };
+                    // True when the serializer must get another name or another value for an
+                    // attribute of the element. An element with a data-mce-type attribute is an
+                    // element of TinyMCE, and keeps each "data-mce-type" text.
                     var otherNames = function (element) {
                         var attributes = attributesOf(element), placeholder = !!attributes.getNamedItem('data-mce-object');
+                        var masks = !attributes.getNamedItem(typeText);
                         for (var a = 0; a < attributes.length; a++) {
                             if (nameForSerializer(attributes[a].name, placeholder) !== null) return true;
+                            if (masks && attributes[a].value.indexOf(typeText) >= 0) return true;
                         }
                         return false;
                     };
@@ -1279,14 +1308,16 @@ function cama_get_tinymce_settings(settings){
                             if (otherNames(written)) {
                                 // The code puts each attribute in again, so that the sequence stays.
                                 var map = attributesOf(copied), attributes = [].slice.call(map);
-                                var placeholder = !!map.getNamedItem('data-mce-object');
+                                var placeholder = !!map.getNamedItem('data-mce-object'), masks = !map.getNamedItem(typeText);
                                 for (a = 0; a < attributes.length; a++) map.removeNamedItem(attributes[a].name);
                                 for (a = 0; a < attributes.length; a++) {
-                                    var name = nameForSerializer(attributes[a].name, placeholder), renamed = attributes[a];
+                                    var name = masks || !plainName.test(attributes[a].name) ? nameForSerializer(attributes[a].name, placeholder) : null;
+                                    var renamed = attributes[a];
                                     if (name !== null) {
                                         renamed = inert.createAttribute(name);
                                         renamed.value = attributes[a].value;
                                     }
+                                    if (masks && renamed.value.indexOf(typeText) >= 0) renamed.value = renamed.value.split(typeText).join(typeMask);
                                     map.setNamedItem(renamed);
                                 }
                             }

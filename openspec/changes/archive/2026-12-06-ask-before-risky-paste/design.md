@@ -526,6 +526,21 @@ some elements with no attribute. It removed a `blockquote` element that holds on
 with a `br` element, after a `br` element earlier in the content. It kept a `strong` element
 that holds only a selection mark (probe).
 
+The text `data-mce-type` in a start tag:
+
+- TinyMCE gives its own elements a `data-mce-type` attribute, such as a selection mark. Its
+  parser searches the text of each start tag for that name. When it finds the text, also in a
+  value, it removes each URL attribute and each `on*` attribute of the element (probe).
+- The parser does this at the read, at each save and in the paste filter. The paste filter then
+  found no item, and the dialog box did not open (probe).
+- The maintainer decided on 2026-12-12 that the editor of a trusted role keeps those attributes.
+- So the function that puts the names in also gives the parser another text in that place.
+  The text is `data-cama-type-` and the mark of the editor. The copy for the serializer gets
+  that text too. The editor puts the text of the author back where it puts the names back.
+- A start tag with an attribute of that name stays as it is. Such an element is an element of
+  TinyMCE, also in the content of the author.
+- Alternative: a stated exception of the requirement. The maintainer refused it on 2026-12-12.
+
 An `a` element with an `id` or a `name` attribute and no `href` value:
 
 - TinyMCE moves the content out of such an element, for each role. An example is

@@ -29,6 +29,22 @@ an exception.
 - **WHEN** the editor of an administrator gets that content
 - **THEN** the editor returns each of them
 
+#### Scenario: The text data-mce-type in a start tag
+
+- **GIVEN** TinyMCE removes the URL attributes and the `on*` attributes of an element whose
+  start tag holds the text `data-mce-type`
+- **WHEN** the editor of an administrator gets an `a` element with an `href` attribute, an
+  `onclick` attribute and `title="the data-mce-type attribute"`
+- **THEN** the editor returns each attribute, also after a second save
+- **AND** a paste of that element shows the `onclick` attribute in the dialog box
+
+#### Scenario: An element with a data-mce-type attribute
+
+- **WHEN** the editor of an administrator gets an `a` element with an `href` attribute, an
+  `onclick` attribute and a `data-mce-type` attribute
+- **THEN** the editor reads it as an element of TinyMCE, and returns it without those three
+  attributes
+
 #### Scenario: A custom element that a plugin adds to the schema
 
 - **GIVEN** a plugin that adds a custom element to the schema of the editor after the setup of

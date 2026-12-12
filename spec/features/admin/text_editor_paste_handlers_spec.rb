@@ -162,10 +162,12 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   end
 
   # A tag that makes the editor leave a paste as it was before the paste plugin reads it. TinyMCE
-  # drops the href of a tag whose attributes hold the text data-mce-type. Without the second title,
-  # TinyMCE keeps that href, so the editor does not remove the later attributes of the paste.
+  # drops the href of a tag whose attributes hold the text data-mce-type, and it reads that text
+  # only in lower case. Without the second attribute, TinyMCE keeps that href, so the editor does
+  # not remove the later attributes of the paste. The editor of a trusted role hides that text from
+  # TinyMCE, but not in a tag that has an attribute with that name.
   def tag_that_keeps_the_paste
-    '<a href="/safe" title="a" title="data-mce-type">kept</a>'
+    '<a href="/safe" DATA-MCE-TYPE="a" data-mce-type="b">kept</a>'
   end
 
   it 'takes the on* attributes out of pasted markup, and runs no pasted handler' do
@@ -921,6 +923,18 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
     # An attribute of an editor, such as data-mce-selected, and a helper element with no item are
     # no items. The filter removes them with no question.
+    # The parser of TinyMCE removes the on* attributes of a tag that holds the text data-mce-type.
+    # The filter then found no item in such a tag. The editor of a trusted role hides that text
+    # from the parser.
+    it 'shows an on* attribute of a tag that holds the text data-mce-type, for a trusted role' do
+      open_editor
+      start_paste('<p><a href="/x" title="the data-mce-type attribute" onclick="go()">link</a></p>')
+
+      expect(dialog_items).to eq(['<a onclick="go()">'])
+      choose(:keep)
+      expect(editor_content).to include('<a href="/x" title="the data-mce-type attribute" onclick="go()">link</a>')
+    end
+
     it 'does not open for a paste that holds only attributes and helper elements of an editor' do
       open_editor
 

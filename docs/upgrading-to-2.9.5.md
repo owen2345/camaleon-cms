@@ -1876,6 +1876,12 @@ What you must know:
   `<br style="clear: both">`. The editor of another role still removes it. A `PreProcess` or
   `PostProcess` listener, and a filter of `editor.serializer`, find a `wbr` element with a
   `data-cama-br` attribute after such a `br` element.
+- The parser of TinyMCE removes the `href`, `src` and `on*` attributes of an element whose start
+  tag holds the text `data-mce-type`, also in a value. An example is
+  `title="the data-mce-type attribute"`. The editor of a trusted role now keeps those attributes.
+  An element with a `data-mce-type` attribute is still an element of TinyMCE, and loses them. A
+  later paste listener, and a filter of `editor.parser` or `editor.serializer`, read
+  `data-cama-type-` and a mark in the place of that text.
 - TinyMCE moves the content out of an `a` element that has an `id` or a `name` attribute and no
   `href` value. An example is `<a id="open" class="btn">Open</a>`. The editor of a trusted role
   now keeps the content in that element, and the author can edit it there. For this, Camaleon

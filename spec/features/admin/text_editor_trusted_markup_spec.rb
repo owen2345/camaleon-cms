@@ -559,6 +559,55 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<p><a id="open">Open</a></p>')).to eq('<p><a id="open"></a>Open</p>')
   end
 
+  # TinyMCE gives its own elements a data-mce-type attribute, and its parser searches the text of
+  # each start tag for that name. When it finds the text, also in a value, it removes each URL
+  # attribute and each on* attribute of the element.
+  it 'keeps each attribute of an element whose start tag holds the text data-mce-type' do
+    open_editor_as
+
+    ['<p><a href="/x" title="the data-mce-type attribute" onclick="go()">link</a></p>',
+     '<p><img src="/favicon.ico" alt="data-mce-type" onerror="a()" /></p>',
+     '<div data-mce-typeahead="1" onclick="x()">y</div>',
+     '<p><a href="/x" @data-mce-type.x="1" onclick="go()">link</a></p>'].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored).to eq(content)
+      expect(through_the_editor(stored)).to eq(content)
+    end
+    expect(insert_at_caret('<p>written</p>', '<a href="/i" title="data-mce-type" onclick="i()">ins</a>'))
+      .to eq('<p>written<a href="/i" title="data-mce-type" onclick="i()">ins</a></p>')
+  end
+
+  it 'returns the text data-mce-type and no mark of the editor in the tree format' do
+    open_editor_as
+    content = '<p><a href="/x" title="the data-mce-type attribute" onclick="go()">link</a></p>'
+
+    tree = page.evaluate_script(<<~JS, content)
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent(markup);
+        return new tinymce.html.Serializer({}, editor.schema).serialize(editor.getContent({ format: 'tree' }));
+      })(arguments[0])
+    JS
+
+    expect(tree).to eq(content)
+  end
+
+  # An element with a data-mce-type attribute is an element of TinyMCE, such as a selection mark.
+  it 'still reads an element with a data-mce-type attribute as an element of TinyMCE' do
+    open_editor_as
+
+    expect(through_the_editor('<p><a href="/x" data-mce-type="foo" onclick="go()">link</a></p>'))
+      .to eq('<p><a>link</a></p>')
+  end
+
+  it 'still removes those attributes of such a start tag for a role without that permission' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p><a href="/x" title="the data-mce-type attribute" onclick="go()">link</a></p>'))
+      .to eq('<p><a title="the data-mce-type attribute">link</a></p>')
+  end
+
   # TinyMCE also removes or moves an element that is no block, where its rules do not permit the
   # element in its parent. A browser keeps these elements in their place.
   it 'keeps an element in a parent where the rules of TinyMCE do not permit it' do
