@@ -79,11 +79,29 @@ an exception.
 - **WHEN** the editor of an administrator gets an element with that start tag and an `@click`
   attribute
 - **THEN** the editor returns each attribute with its name and its whole value
-- **AND** the editor does the same when another character directly follows a quoted value
+- **AND** the editor returns each attribute whole also when another character directly follows a
+  quoted value that holds a `>`
 
-#### Scenario: The same start tag for another role
+#### Scenario: A character after the value that is white space only for TinyMCE
 
-- **WHEN** the editor of a role with no keep button gets an `a` element with such a start tag
+- **GIVEN** a start tag in which U+00A0 follows a quoted value that holds a `>`
+- **AND** an attribute after that character
+- **WHEN** the editor of an administrator gets an element with that start tag
+- **THEN** the editor returns each attribute with its whole value
+- **AND** the name of the second attribute starts with U+00A0, as a browser reads it
+
+#### Scenario: A start tag with a ">" in a quoted value in the text of a token
+
+- **GIVEN** a comment, a CDATA section, a doctype or a processing instruction whose text holds a
+  start tag with a `>` in a quoted value
+- **WHEN** the editor of an administrator gets that token
+- **THEN** the editor returns the text of the token as the editor of another role returns it
+- **AND** the text of a comment or a CDATA section that lacks only its last `>` stays as written
+
+#### Scenario: A start tag with a ">" in a quoted value for another role
+
+- **WHEN** the editor of a role with no keep button gets an `a` element with the start tag
+  `<a href="/x" title="a > b" >`
 - **THEN** the editor cuts the value at the `>`, as before
 
 ### Requirement: The text editor of a trusted role keeps each attribute name
@@ -171,6 +189,12 @@ browser reads, such as `@click`. This SHALL apply to content, to an insert and t
 - **WHEN** the editor of an administrator gets markup that ends with a start tag with no `>`,
   an `@a` attribute and many words
 - **THEN** the editor returns that start tag as text, in less than a second
+
+#### Scenario: Markup with many start tags that TinyMCE reads as text
+
+- **WHEN** the editor of an administrator gets markup with 40,000 start tags of the form
+  `<a "q" @b>`
+- **THEN** the editor returns each of them as text, in a few seconds
 
 ### Requirement: The text editor of a trusted role makes an attribute name only of its own codes
 

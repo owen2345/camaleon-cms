@@ -911,10 +911,15 @@ function cama_get_tinymce_settings(settings){
                     // - A start tag gets the new names only when the parser of TinyMCE reads that
                     //   tag with the same end. sameTag is the pattern of TinyMCE 4.9.11 for a start
                     //   tag. Else the two parsers do not agree, and the start tag stays as it is.
-                    // - That pattern ends a quoted value at its first ">" when one white-space
-                    //   character, or another character, follows the value. carryNames then removes
-                    //   that white-space character, or puts a space after the value. TinyMCE thus
-                    //   reads the tag to its end, and a browser reads the same attributes.
+                    // - That pattern can end a quoted value at its first ">". It does so when only
+                    //   one white-space character stands between the value and the end of the tag.
+                    //   It also does so when another character directly follows the value.
+                    //   carryNames then removes that white-space character, or puts a space after
+                    //   the value. TinyMCE thus reads the tag to its end, and a browser reads the
+                    //   same attributes.
+                    // - A character such as U+00A0 is white space for that pattern, and the start
+                    //   of a name for a browser. carryNames also puts a space after a quoted value
+                    //   before such a name. Else the new name followed the value directly.
                     // - The editor writes its markup from a tree, so a name of the author is one
                     //   whole attribute name there. Such a name is no on* name.
                     // - When the parser of TinyMCE reads a start tag as text, the new name is in
@@ -940,20 +945,27 @@ function cama_get_tinymce_settings(settings){
                     };
                     carryNames = function (markup, special) {
                         var text = String(markup), out = '', from = 0, match, end, ended = null, e;
-                        // The tokens of TinyMCE: a comment, a CDATA section, a doctype, a processing
-                        // instruction, an end tag and a start tag. Each other "<" is text.
-                        var tagStart = /<(?:(!--)|(!\[CDATA\[)|(!DOCTYPE)|(\?[^\s\/<>])|\/[A-Za-z][A-Za-z0-9\-_\:\.]*>|([A-Za-z][^\t\n\f\r \/>]*))/g;
+                        // The tokens of TinyMCE that can hold a "<" in their text: a comment, a CDATA
+                        // section, a doctype and a processing instruction. Then a start tag. Each
+                        // other "<" is text, or the start of an end tag.
+                        var tagStart = /<(?:(!--)|(!\[CDATA\[)|(!DOCTYPE)|(\?[^\s\/<>])|([A-Za-z][^\t\n\f\r \/>]*))/g;
                         var tokenEnds = [null, /--!?>/g, /\]\]>/g, />/g, /[?\/]>/g];
                         var space = /[\t\n\f\r ]/, nameEnd = /[\t\n\f\r \/>=]/;
-                        var sameTag = /<[A-Za-z][A-Za-z0-9\-_\:\.]*(?:(?:\s+[^"'>]+(?:(?:"[^"]*")|(?:'[^']*')|[^>]*))*|\/|\s+)>/g;
+                        // The second alternative of sameTag takes one character. So a start tag
+                        // that the pattern does not match starts no search in the rest of the
+                        // text, which took very long for many such tags.
+                        var sameTag = /(<[A-Za-z][A-Za-z0-9\-_\:\.]*(?:(?:\s+[^"'>]+(?:(?:"[^"]*")|(?:'[^']*')|[^>]*))*|\/|\s+)>)|[\s\S]/g;
                         special = special || editor.schema.getSpecialElements();
                         while ((match = tagStart.exec(text))) {
                             var at = tagStart.lastIndex, kind = 1;
                             while (kind < 5 && !match[kind]) kind++;
                             if (kind < 5) {
-                                // As for TinyMCE: such a token with no end is text.
+                                // TinyMCE reads the markup with a ">" after it. So a token that
+                                // lacks only its last ">" is a token, and each other token with
+                                // no end is text.
+                                if (ended === null) ended = text + '>';
                                 tokenEnds[kind].lastIndex = at;
-                                tagStart.lastIndex = tokenEnds[kind].exec(text) ? tokenEnds[kind].lastIndex : at;
+                                tagStart.lastIndex = tokenEnds[kind].exec(ended) ? Math.min(tokenEnds[kind].lastIndex, text.length) : at;
                                 continue;
                             }
                             if (!match[5]) continue;
@@ -988,12 +1000,12 @@ function cama_get_tinymce_settings(settings){
                             if ((names.length || holdsEnd) && at < text.length) {
                                 sameTag.lastIndex = match.index;
                                 var same = sameTag.exec(ended === null ? (ended = text + '>') : ended);
-                                agrees = !!same && same.index === match.index && sameTag.lastIndex === at + 1;
-                                if (!agrees && holdsEnd) {
-                                    // The pattern of TinyMCE ends a quoted value at its first ">" when
-                                    // one white-space character, or another character, follows the
-                                    // value. So the tag goes to TinyMCE with no such character, or
-                                    // with a space before it. A browser reads the same attributes.
+                                agrees = !!same && same[1] !== undefined && sameTag.lastIndex === at + 1;
+                                var agreed = agrees;
+                                if (holdsEnd && (!agrees || names.length)) {
+                                    // The tag goes to TinyMCE with no white-space character before
+                                    // its end, and with a space after each quoted value that
+                                    // another character follows (above).
                                     var tag = '', outside = '', read = match.index;
                                     for (var v = 0; v < values.length; v++) {
                                         var after = values[v][1], next = text.charAt(after);
@@ -1013,10 +1025,12 @@ function cama_get_tinymce_settings(settings){
                                     tag += text.slice(read, at + 1);
                                     // A quote outside a value can start a value for TinyMCE that ends
                                     // after the tag. Such a tag stays as it is.
+                                    var repairs = edits.length;
                                     sameTag.lastIndex = 0;
                                     same = !/["']/.test(outside) && edits.length && sameTag.exec(tag);
-                                    agrees = !!same && same.index === 0 && same[0].length === tag.length;
-                                    if (!agrees) edits = [];
+                                    agrees = !!same && same[1] !== undefined && same[0].length === tag.length;
+                                    // A tag that needs no change keeps the answer of the first test.
+                                    if (!agrees) { edits = []; if (!repairs) agrees = agreed; }
                                 }
                             }
                             for (var n = 0; agrees && n < names.length; n++) {

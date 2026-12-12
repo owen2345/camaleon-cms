@@ -288,6 +288,23 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p>x</p><p>&lt;a c c @X=1"&lt;br&gt;y" text</p>')
   end
 
+  # The pattern of TinyMCE does not match a start tag such as <a "q" @b>. For each such tag, the
+  # editor of a trusted role then searched the rest of the markup for a match.
+  it 'reads markup with many start tags that TinyMCE reads as text in a short time' do
+    open_editor_as
+
+    time, tags = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), start = performance.now();
+        editor.setContent('<p>one</p>' + new Array(40001).join('<a "q" @b>'));
+        return [performance.now() - start, editor.getContent().split('@b').length - 1];
+      })()
+    JS
+
+    expect(time).to be < 10_000
+    expect(tags).to eq(40_000)
+  end
+
   # TinyMCE ends a comment at "-->" and at "--!>", and reads a comment start with no end as text.
   it 'keeps an attribute name with other characters after a comment that ends with --!>' do
     open_editor_as
@@ -296,8 +313,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<!--><p @y="1">t</p>').delete("\n")).to eq('<p>&lt;!--&gt;</p><p @y="1">t</p>')
   end
 
-  # The start tag pattern of TinyMCE ends a quoted value at its first ">" when one white-space
-  # character, or another character, follows the value. The editor then cut the value and changed
+  # The start tag pattern of TinyMCE can end a quoted value at its first ">". It does so when only
+  # one white-space character stands between the value and the end of the tag. It also does so
+  # when another character directly follows the value. The editor then cut the value and changed
   # the attribute names of the tag. A browser reads such a tag to its end.
   describe 'a start tag with a ">" in a quoted value' do
     let(:kept) { '<div @click="go()" :class="{ open: n &gt; 0 }">text</div>' }
@@ -336,7 +354,41 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       end
     end
 
-    it 'is still cut for a role without that permission' do
+    # TinyMCE reads the markup with a ">" after it. So a comment or a CDATA section that lacks only
+    # its last ">" is still a comment or a CDATA section, and its text stays as written.
+    it 'does not change such a tag in a comment or a CDATA section that lacks only its last ">"' do
+      open_editor_as
+
+      expect(through_the_editor('<p>t</p><!-- <b @K="a>b" > --').delete("\n")).to eq('<p>t</p><!-- <b @K="a>b" > -->')
+      expect(through_the_editor('<p>t</p><![CDATA[ <b title="a>b" > ]]').delete("\n"))
+        .to eq('<p>t</p><![CDATA[ <b title="a>b" > ]]>')
+    end
+
+    # The editor of another role reads a doctype and a processing instruction as TinyMCE reads them.
+    # The editor of a trusted role must return the same text for such a tag in those tokens.
+    it 'does not change such a tag in a doctype or in a processing instruction' do
+      open_editor_as_writer('post_content_unfiltered_html')
+      page.execute_script(<<~JS)
+        $('<textarea id="unmarked_editor"></textarea>').appendTo('body');
+        tinymce.init(cama_get_tinymce_settings({ selector: '#unmarked_editor' }));
+      JS
+      wait_for_editor('unmarked_editor')
+
+      ['<?x a>b <i title="p>q" > ?><p>t</p>', '<!DOCTYPE a <i title="p>q" >r<p>t</p>'].each do |written|
+        expect(through_the_editor(written)).to eq(through_the_editor(written, editor: 'unmarked_editor'))
+      end
+    end
+
+    # U+00A0 is white space for the pattern of TinyMCE, and the start of an attribute name for a
+    # browser. With the new name directly after the value, TinyMCE cut the tag.
+    it 'keeps its attributes with a character after the value that is white space only for TinyMCE' do
+      open_editor_as
+
+      expect(through_the_editor(%(<div title="a>b" class="k">t</div>)))
+        .to eq(%(<div title="a&gt;b"  class="k">t</div>))
+    end
+
+    it 'is still cut for a role without post_content_unfiltered_html' do
       open_editor_as_writer
 
       expect(through_the_editor('<p><a href="/x" title="a > b" >link</a></p>'))

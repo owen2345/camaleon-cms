@@ -1847,14 +1847,15 @@ What you must know:
 - For that rule, the editor of a trusted role gives the parser of TinyMCE a name that starts with
   `data-cama-name-`. A paste listener that runs after the listener of Camaleon reads that name
   in the markup of the paste. The stored content holds the name of the author.
-- TinyMCE cuts a start tag at the first `>` of a quoted value when one white-space character
-  follows that value. An example is a closing `>` on its own line after
-  `@click="items.filter(i => i.on)"`. The editor of a trusted role now reads such a tag to its
-  end, and the editor of another role still cuts it.
 - The `PreProcess` and `PostProcess` events of that editor, and the filters of `editor.parser`
   and `editor.serializer`, give that name too. An attribute filter that a plugin adds for a name
   such as `@click` runs for that attribute. It gets the `data-cama-name-` name as its name
   argument.
+- TinyMCE can cut a start tag at the first `>` of a quoted value. It does so when only one
+  white-space character stands between that value and the end of the tag. An example is a
+  closing `>` on its own line after `@click="items.filter(i => i.on)"`. It also does so when
+  another character directly follows that value. The editor of a trusted role now reads such a
+  tag to its end, and the editor of another role still cuts it.
 - TinyMCE removes the last `br` element of a block at each save. The editor of a trusted role
   now keeps such a `br` element when it has an attribute, for example
   `<br style="clear: both">`. The editor of another role still removes it. A `PreProcess` or

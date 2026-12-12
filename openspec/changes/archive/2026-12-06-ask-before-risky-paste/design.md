@@ -419,20 +419,29 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   as text. The function does the same. On the markup alone, the pattern needed hours for a start
   tag with no end and many words (probe). As for TinyMCE, a comment ends at `-->` or at `--!>`,
   and a comment start with no end is text.
-- That pattern ends a quoted value at its first `>` when one white-space character, or another
-  character, follows the value. TinyMCE then cut the value and changed the attribute names of
-  the tag, for each role (probe). The maintainer decided on 2026-12-08 that the editor of a
-  trusted role reads such a tag to its end.
+- The parser of TinyMCE can read such a start tag as text. The new name is then in a text or in
+  a value. So the wrapper also puts the names back into each text and each value of the tree.
+- The function tests the pattern only at the index of each start tag. A pattern with the `g`
+  flag searches the rest of the markup after a failed match. With 20,000 start tags of the form
+  `<a "q" @b>`, the editor then needed many seconds (probe). So the pattern has a second
+  alternative, which takes one character at that index.
+- That pattern can end a quoted value at its first `>`. It does so when only one white-space
+  character stands between the value and the end of the tag. It also does so when another
+  character directly follows the value. TinyMCE then cut the value and changed the attribute
+  names of the tag, for each role (probe). The maintainer decided on 2026-12-08 that the editor
+  of a trusted role reads such a tag to its end.
 - So the function removes that white-space character, or puts a space after the value. A browser
   reads the same attributes from the changed tag. The function does this only when the pattern
   then gives the same end, and not for a tag with a quote outside a value (probe).
-- The function reads a comment, a CDATA section, a doctype, a processing instruction and an end
-  tag as TinyMCE reads them. So it changes no start tag in the text of such a token (probe).
+- A character such as U+00A0 is white space for that pattern, and the start of an attribute name
+  for a browser. So the function also puts a space after a quoted value before such a name. Else
+  the new name followed the value directly, and TinyMCE cut the tag (probe).
+- The function reads a comment, a CDATA section, a doctype and a processing instruction as
+  TinyMCE reads them. So it changes no start tag in the text of such a token (probe). Because
+  of the added `>`, a token that lacks only its last `>` is a token too.
 - Alternative: `&gt;` for each `>` of a quoted value. It changes each tag with such a value, and
   not only the tags that TinyMCE cuts.
 - Alternative: a stated limit of the requirement. The maintainer refused it on 2026-12-08.
-- The parser of TinyMCE can read such a start tag as text. The new name is then in a text or in
-  a value. So the wrapper also puts the names back into each text and each value of the tree.
 - At each of those places, the editor writes the markup from a tree. A name of the author is
   thus one whole attribute name in the markup that a browser gets. Such a name is no `on*` name,
   so the paste filter does not read it. In the probe, a paste with the name `a"onmouseover` kept

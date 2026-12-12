@@ -1148,8 +1148,9 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
   end
 
-  # The start tag pattern of TinyMCE ends a quoted value at its first ">" when one white-space
-  # character follows the value. The editor of a trusted role reads such a tag as a browser reads it.
+  # The start tag pattern of TinyMCE can end a quoted value at its first ">". It does so when only
+  # one white-space character stands between the value and the end of the tag. The editor of a
+  # trusted role reads such a tag as a browser reads it.
   it 'keeps the attributes of a pasted start tag with a ">" in a quoted value, for a trusted role' do
     open_editor
     kept = '<div @click="go()" :class="{ open: n &gt; 0 }">pasted</div>'
