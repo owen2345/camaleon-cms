@@ -1893,6 +1893,10 @@ What you must know:
   attribute. It still removes a `style` attribute that holds no declaration, because TinyMCE
   writes each `style` value again. A `PostProcess` listener reads a value that starts with
   `data-cama-empty-` in the place of such an empty value.
+- An empty `class` attribute stays, with one exception. TinyMCE removes it from a `table`
+  element and from an `a` element with no `href` value, for each role. In its document,
+  TinyMCE keeps a class of its own on each `table` element and on each `a` element with no
+  `href` value.
 - The parser of TinyMCE removes the `href`, `src` and `on*` attributes of an element whose start
   tag holds the text `data-mce-type`, also in a value. An example is
   `title="the data-mce-type attribute"`. The editor of a trusted role now keeps those attributes.

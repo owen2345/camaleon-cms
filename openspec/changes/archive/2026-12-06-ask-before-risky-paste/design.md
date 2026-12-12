@@ -567,6 +567,15 @@ An `href` or `src` attribute with an empty value:
   reads. A `style` attribute with no declaration thus goes. This exception stays: the editor
   also writes each other `style` value again.
 
+An empty `class` attribute:
+
+- An empty `class` attribute stays, except on a `table` element and on an `a` element with no
+  `href` value (probe). In its document, TinyMCE keeps a class of its own on those two
+  elements, for example `mce-item-table`. Each time it sets or clears that class, it removes a
+  `class` attribute that is then empty. It does this for each role.
+- The maintainer decided on 2026-12-12 that this exception stays. An empty `class` attribute
+  has no effect on the page, and a rule that puts it back needs more code in the editor.
+
 The text `data-mce-type` in a start tag:
 
 - TinyMCE gives its own elements a `data-mce-type` attribute, such as a selection mark. Its
