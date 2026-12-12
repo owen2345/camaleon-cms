@@ -697,6 +697,11 @@ function cama_get_tinymce_settings(settings){
                     var attributesOf = function (element) {
                         return readAttributes && readAttributes.get ? readAttributes.get.call(element) : element.attributes;
                     };
+                    // The same for the child nodes of a node: a control can have the name "childNodes".
+                    var readChildren = Object.getOwnPropertyDescriptor(Node.prototype, 'childNodes');
+                    var childrenOf = function (node) {
+                        return readChildren && readChildren.get ? readChildren.get.call(node) : node.childNodes;
+                    };
                     var domHasAttribute = function (element) {
                         var attributes = attributesOf(element);
                         if (attributes.getNamedItem('data-mce-type')) return false;
@@ -1260,6 +1265,10 @@ function cama_get_tinymce_settings(settings){
                     // - TinyMCE fires the NodeChange event in those methods after the format is
                     //   done. An error after the start of that event is an error of a listener. The
                     //   content then stays, and the error goes to the caller as before.
+                    // - An error of a call that changed no content goes to the caller too, for
+                    //   example for a format name that the editor does not know.
+                    // - The editor puts back only the top-level blocks that the command changed.
+                    //   Each other block keeps its nodes, for example the frame of a media preview.
                     var putsBackAfterAnError = function (method) {
                         var act = editor.formatter[method];
                         editor.formatter[method] = function () {
@@ -1270,13 +1279,13 @@ function cama_get_tinymce_settings(settings){
                                 var place = [];
                                 for (; node !== body; node = node.parentNode) {
                                     if (!node || !node.parentNode) return null;
-                                    place.unshift([].indexOf.call(node.parentNode.childNodes, node));
+                                    place.unshift([].indexOf.call(childrenOf(node.parentNode), node));
                                 }
                                 return place;
                             };
                             var nodeAt = function (place) {
                                 var node = body;
-                                for (var i = 0; i < place.length; i++) node = node.childNodes[place[i]];
+                                for (var i = 0; i < place.length; i++) node = childrenOf(node)[place[i]];
                                 return node;
                             };
                             var copy = document.implementation.createHTMLDocument('').importNode(body, true);
@@ -1291,9 +1300,15 @@ function cama_get_tinymce_settings(settings){
                             try {
                                 return act.apply(this, arguments);
                             } catch (error) {
-                                if (fired) throw error;
-                                while (body.firstChild) body.removeChild(body.firstChild);
-                                while (copy.firstChild) body.appendChild(copy.firstChild);
+                                if (fired || copy.innerHTML === body.innerHTML) throw error;
+                                var live = [].slice.call(childrenOf(body)), saved = [].slice.call(childrenOf(copy)), head = 0, tail = 0;
+                                var same = function (a, b) { return Node.prototype.isEqualNode.call(a, b); };
+                                while (head < live.length && head < saved.length && same(live[head], saved[head])) head++;
+                                while (tail < live.length - head && tail < saved.length - head &&
+                                       same(live[live.length - 1 - tail], saved[saved.length - 1 - tail])) tail++;
+                                var next = live[live.length - tail] || null;
+                                for (var l = head; l < live.length - tail; l++) body.removeChild(live[l]);
+                                for (var s = head; s < saved.length - tail; s++) body.insertBefore(saved[s], next);
                                 // A node outside the body is the same node as before the command.
                                 var before = editor.dom.createRng();
                                 before.setStart(start ? nodeAt(start) : startNode, startOffset);

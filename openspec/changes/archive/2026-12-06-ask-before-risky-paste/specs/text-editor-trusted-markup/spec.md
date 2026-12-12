@@ -423,6 +423,26 @@ before.
 - **WHEN** the administrator selects the text of the paragraph and runs the Bold command
 - **THEN** the selected text is in a `strong` element
 
+#### Scenario: A format name that the editor does not know
+
+- **WHEN** a script calls the `toggle` method of the formatter with a name that is no format
+- **THEN** the content does not change, and the error goes to the caller, as for another role
+
+#### Scenario: The blocks that the command did not change
+
+- **GIVEN** the `strong` element of the first scenario between two paragraphs
+- **WHEN** an administrator selects the end of the text in the `strong` element and runs the Bold
+  command
+- **THEN** the editor returns the markup as it was
+- **AND** the two paragraphs are the same nodes of the document as before the command
+
+#### Scenario: A form control with the name childNodes
+
+- **GIVEN** a `strong` element that holds a `form` element with text and a control with the
+  name `childNodes`
+- **WHEN** an administrator selects that text and runs the Bold command
+- **THEN** the content does not change, and the selection is the same
+
 ### Requirement: The text editor of a trusted role keeps an element where a browser keeps it
 
 This requirement applies to each TinyMCE text editor with the settings of

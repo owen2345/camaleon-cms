@@ -858,6 +858,73 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(content).to eq('<p><strong>one</strong></p><p><strong>two</strong></p>')
   end
 
+  # An error of a format call that changed no content is no failed format. It goes to the caller,
+  # as for another role.
+  it 'gives an error of a format call that changed no content to the caller' do
+    open_editor_as
+    message, content = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), message = null;
+        editor.setContent('<p>one</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody().firstChild, true);
+        try { editor.formatter.toggle('no_such_format'); } catch (error) { message = String(error); }
+        return [message, editor.getContent()];
+      })()
+    JS
+
+    expect(message).to start_with('TypeError')
+    expect(content).to eq('<p>one</p>')
+  end
+
+  # After a format command that failed, the editor puts back only the blocks that the command
+  # changed. Each other block keeps its nodes, for example the frame of a media preview.
+  it 'keeps the nodes of the other blocks when it puts the content back after a format command' do
+    open_editor_as
+    written = '<p id="before">before</p><strong class="x"><p id="in">text</p></strong><p id="after">after</p>'
+    same, content, selected = page.evaluate_script(<<~JS, written)
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent(markup);
+        editor.focus();
+        var body = editor.getBody(), before = body.querySelector('#before'), after = body.querySelector('#after');
+        var text = body.querySelector('#in').firstChild, range = editor.dom.createRng();
+        range.setStart(text, 2);
+        range.setEnd(text, 4);
+        editor.selection.setRng(range);
+        editor.execCommand('Bold');
+        var kept = before === body.querySelector('#before') && after === body.querySelector('#after');
+        return [kept, editor.getContent().replace(/\\n/g, ''), editor.selection.getRng().toString()];
+      })(arguments[0])
+    JS
+
+    expect(same).to be(true)
+    expect(content).to eq(written)
+    expect(selected).to eq('xt')
+  end
+
+  # The editor reads the child nodes of the elements around the selection, to put the selection
+  # back. A form control with the name "childNodes" stood for that property of its form.
+  it 'puts the selection back after a failed format command in a form with a control named childNodes' do
+    open_editor_as
+    message, selected = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), message = null;
+        editor.setContent('<strong><form><input name="childNodes" />text</form></strong>');
+        editor.focus();
+        var text = editor.getBody().querySelector('form').lastChild, range = editor.dom.createRng();
+        range.setStart(text, 0);
+        range.setEnd(text, 4);
+        editor.selection.setRng(range);
+        try { editor.execCommand('Bold'); } catch (error) { message = String(error); }
+        return [message, editor.selection.getRng().toString()];
+      })()
+    JS
+
+    expect(message).to be_nil
+    expect(selected).to eq('text')
+  end
+
   # TinyMCE applies its rule before the other filters of the editor. One of those filters puts a br
   # element into a paragraph with no content, and one gives a font element a style attribute.
   it 'removes an element with no content before another filter of the editor changes it' do

@@ -667,6 +667,14 @@ The format commands:
 - A script can give the editor a selection that starts outside the body, for example at the
   `html` element. The methods read the place of a node in the body only for a node of the body
   (probe).
+- An error of a call that changed no content goes to the caller, as before this change. An
+  example is a format name that the editor does not know. The first version hid that error
+  (probe).
+- The methods put back only the top-level blocks that differ from the copy. The first version
+  put back each block. Each element of the content then got a new node, and the frame of a
+  media preview loaded again (probe).
+- The methods read the child nodes of an element with the method of the class. A form control
+  with the name `childNodes` stood for that property of its form (probe).
 
 Alternative: the rules of TinyMCE for a format element around a block. A bold `span` element and
 an `a` element still failed, and the editor removed such a format element again.
