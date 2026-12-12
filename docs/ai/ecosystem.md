@@ -495,6 +495,18 @@ Changes that look free from inside this repository and are not:
   - In that editor, a `wbr` element with a `data-cama-br` attribute follows a `br` element that
     has an attribute. The `PreProcess` and `PostProcess` events and the filters of
     `editor.serializer` give that `wbr` element. The result of `getContent` does not hold it.
+  - The editor of a trusted role also puts other marks of its own into the markup that TinyMCE
+    reads. Each mark holds a random value. The text `data-cama-type-` stands for the text
+    `data-mce-type` in a start tag. The text `data-cama-empty-` is the value of an empty `href`
+    or `src` attribute at a save. A `wbr` element with a `data-cama-indent` attribute stands
+    beside a block in a `pre` or `code` element at a save.
+  - Two of those marks are comments. A comment that starts with `cama-space-` stands between
+    white space and a block in a `pre` or `code` element. A comment that starts with `cama-br-`
+    stands after a `br` element with an attribute, before an end tag or a block.
+  - Plugin code can read such a mark in a paste listener after the listener of Camaleon, and in
+    the `PostProcess` event. Plugin code can also read such a mark in a filter of
+    `editor.parser` or `editor.serializer`. The result of `getContent` holds none of those
+    marks.
   - For a paste that holds the text `<script`, the paste listener of `camaleon_editor` writes the
     markup again with a parser of TinyMCE. That parser removes a last `br` element, also when it
     has an attribute.

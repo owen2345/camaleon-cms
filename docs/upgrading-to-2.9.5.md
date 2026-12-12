@@ -1863,8 +1863,11 @@ What you must know:
 - TinyMCE splits a `p` element at a block that it holds, and moves the block out. It then
   removes a part of the `p` element that has no content. The editor of a trusted role now keeps
   a part that holds an element with an attribute, for example `<div class="clearfix"></div>`
-  after a block. A part that holds only a `br` element with an attribute stays too, for example
-  `<br style="clear: both">`. A `br` element with no attribute still goes there.
+  after a block. A part of the `p` element that holds only a `br` element with an attribute
+  stays too, for example `<br style="clear: both">`. TinyMCE still removes a part that holds
+  only a `br` element with no attribute. A later paste listener, and a filter of
+  `editor.parser`, read a comment that starts with `cama-br-` after a `br` element with an
+  attribute.
 - The parser of TinyMCE reads only letters, digits, `_`, `:` and `-` in an attribute name. It
   made `click` of `@click`, and two attributes of `x-on:click.prevent`. The editor of a trusted
   role now keeps such a name, in content, in an insert and in a paste. The editor of another
