@@ -126,6 +126,13 @@ browser reads, such as `@click`. This SHALL apply to content, to an insert and t
 - **WHEN** an administrator pastes the same `div` element, and takes the keep choice
 - **THEN** the content holds the `div` element with the two attributes
 
+#### Scenario: A paste with two names that share a part
+
+- **WHEN** an administrator pastes a `div` element with an `@click.outside` attribute and an
+  `@click` attribute
+- **THEN** the content holds the `div` element with the two attributes
+- **AND** a paste with two `@click` attributes keeps only the first one
+
 #### Scenario: The same markup for another role
 
 - **WHEN** the editor of a role with no keep button gets a `div` element with an `@click`

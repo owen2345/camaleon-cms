@@ -200,6 +200,15 @@ function cama_get_tinymce_settings(settings){
             //   gets. The listener below runs first, and gives the plugin a clipboard with the new
             //   markup.
             // - The paste command and a drop call the pasteHtml function of the paste plugin.
+            // - The editor of a trusted role keeps an attribute name such as "@click.outside" whole
+            //   (carryNames, below). For that editor, keepFirstInMarkup reads each name in the form
+            //   that carryNames gives, and returns the names of the author. Else it read "@click"
+            //   beside "@click.outside" as a second attribute with the name "click".
+            // - The Word filter reads each name as TinyMCE reads it, and keeps no such name. So a
+            //   paste with a mark of Word gets the rule as in the editor of another role.
+            //   wordContent is the test of the paste plugin of TinyMCE 4.9.11 for that mark.
+            // - When carryNames does not read the changed text of a paste in the same way, the
+            //   paste stays as it was. The paste filter below then keeps the first attribute.
             var markupToken = /<(?:!--[\s\S]*?--!?>|!\[CDATA\[[\s\S]*?\]\]>|!DOCTYPE[\s\S]*?>|\?[^\s\/<>]+ ?[\s\S]*?[?\/]>|\/[A-Za-z][A-Za-z0-9\-_:.]*>|([A-Za-z][A-Za-z0-9\-_:.]*)((?:\s+[^"'>]+(?:"[^"]*"|'[^']*'|[^>]*))*|\/|\s+)>)/g;
             var attributeOfTag = /([\w:\-]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^>\s]+))?/g;
             // What the parser of TinyMCE reads in the markup, with only the first attribute of each name
@@ -229,9 +238,7 @@ function cama_get_tinymce_settings(settings){
             // True when the attributes of a tag hold the mark of an empty element. For the parser of
             // TinyMCE, the first "/" of the attributes is then their last character.
             var emptyMark = function (attributes) { return attributes.indexOf('/') === attributes.length - 1; };
-            var keepFirstInMarkup = function (markup) {
-                if (!markup) return markup;
-                markup = String(markup);
+            var firstInMarkup = function (markup) {
                 try {
                     var rawText = new tinymce.html.Schema(editor.settings).getSpecialElements();
                     var source = markup + '>';
@@ -297,6 +304,18 @@ function cama_get_tinymce_settings(settings){
                     // "constructor". The paste plugin then gets the paste as it was.
                     return markup;
                 }
+            };
+            var wordContent = function (markup) {
+                return /<font face="Times New Roman"|class="?Mso|style="[^"]*\bmso-|style='[^'']*\bmso-|w:WordDocument/i.test(markup) ||
+                    /class="OutlineElement/.test(markup) || /id="?docs\-internal\-guid\-/.test(markup);
+            };
+            var keepFirstInMarkup = function (written) {
+                if (!written) return written;
+                written = String(written);
+                var markup = carryNames(written);
+                if (markup === written || wordContent(written)) return firstInMarkup(written);
+                var first = firstInMarkup(markup), restored = restoreNames(first);
+                return first !== markup && carryNames(restored) === first ? restored : written;
             };
             editor.on('paste', function (e) {
                 var data = e.clipboardData;

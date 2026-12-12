@@ -384,6 +384,17 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
 - The paste plugin parses a paste after the paste listeners. So the paste filter and the paste
   listener of Camaleon put those names into a paste. A paste listener that a plugin adds after
   them reads those names, and not the names of the author (probe).
+- The editor removes the later attributes of a paste before the paste plugin reads it
+  (`text-editor-paste-filter`). That rule reads the text of the paste with the attribute
+  pattern of TinyMCE, which read `@click` beside `@click.outside` as a second `click`
+  attribute. The paste then lost that attribute (probe). So for the editor of a trusted role,
+  the rule reads the markup with the new names. It then gives the names of the author to the
+  paste plugin.
+- The Word filter of the paste plugin reads each name as TinyMCE reads it, and keeps no such
+  name. So a paste with a mark of Word keeps the rule of the editor of another role. For that
+  mark, the setup has a copy of the test of the paste plugin of TinyMCE 4.9.11.
+- The names of the author can make the function read the changed text in another way. Such a
+  paste stays as it was, and the paste filter then keeps the first attribute (probe).
 - A plugin adds an attribute filter of the parser or of the serializer by the name of the
   attribute in the document. Such a filter runs while the attribute has its new name, so it ran
   for no element. The editor thus adds a filter for such a name under the new name, and the

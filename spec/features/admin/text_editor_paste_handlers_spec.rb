@@ -1133,6 +1133,19 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(paste('<div @click="go()" onclick="h()" :class="{ open: n > 0 }" >pasted</div>')).to include(kept)
   end
 
+  # The editor removes the later attributes of a paste before the paste plugin reads it. For the
+  # parser of TinyMCE, "@click.outside" and "@click" are two attributes with the name "click". The
+  # editor of a trusted role keeps both names, so it must not remove the second one.
+  it 'keeps two attribute names that share a part in a paste, for a trusted role' do
+    open_editor
+    alpine = '<div @click.outside="open = false" @click="open = true">pasted</div>'
+    with_item = '<p onclick="h()" x-on:click.prevent="a()" x-on:click.away="b()">kept</p>'
+
+    expect(paste(alpine)).to include(alpine)
+    expect(paste(with_item, choice: :keep)).to include(with_item)
+    expect(paste('<div @a="1" @a="2" title="t">first</div>')).to include('<div @a="1" title="t">first</div>')
+  end
+
   describe 'the cancel choice of the dialog' do
     it 'inserts nothing' do
       open_editor
