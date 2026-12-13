@@ -1888,8 +1888,8 @@ What you must know:
   tag with another end. An example is `<div a"b title="x>y" >`. The editor of a trusted role
   now reads such a tag as a browser reads it.
 - A browser reads a `/` directly after the name of an element as white space, for example in
-  `<div/class="k">`. TinyMCE reads such a tag as text. The editor of a trusted role now reads
-  it as a browser reads it.
+  `<div/class="k">`. TinyMCE reads such a tag as text. Each editor now reads it as a browser
+  reads it, for each role.
 - TinyMCE reads a `/` directly before the end of a start tag as the end of an element with no
   content. A browser ignores that `/` and keeps the element open, unless the element is void
   or is an SVG or a MathML element. Each editor now reads that `/` as a browser reads it, for
@@ -2022,6 +2022,8 @@ in it. A save in a text editor then moved the text out of that element.
 Now a text editor reads that `/` as a browser reads it, for each role. A save stores
 `<i class="fa fa-check"> Done</i>`, which a page shows as it showed the content before the save.
 An element that can have no content still ends at that `/`, such as a `br` or an `img` element.
+A text editor now also reads a `/` directly after the name of an element as a browser reads it.
+So `<br/ >` is a `br` element, and no text.
 
 What you must do: write `<i class="fa fa-check"></i>` for an element with no content. A `/`
 before the end of the start tag does not end such an element on a page.

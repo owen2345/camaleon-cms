@@ -541,9 +541,17 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   with the same list of open elements. It changes no start tag of an SVG or a MathML element.
 - A probe compared 600 random documents with a browser for such a role, for each of two seeds.
   Before, the nesting was different for 280 of the first 600. Now it is the same for each.
-- For such a role, TinyMCE still reads some tags as text. In such a tag, a `/` directly
-  follows the name of the element, and the tag does not end there. An example is `<br/ >`.
-  The editor of a trusted role reads such a tag as a browser reads it (above).
+- For such a role, TinyMCE read some tags as text. In such a tag, a `/` directly follows the
+  name of the element, and the tag does not end there. An example is `<br/ >`. The maintainer
+  decided on 2026-12-13 that each other role gets the rule for that `/` too.
+- The second function writes a space in the place of that `/`, only where TinyMCE then reads a
+  start tag. Text that is no tag for TinyMCE stays as it is. The text of a comment and of a
+  raw text element stays too.
+- The paste plugin reads a paste with such a tag and no other markup as plain text, before the
+  paste listeners. Such a paste goes in as text, for each role.
+- A second probe compared 600 random documents that hold such tags with a browser, for each of
+  two seeds. Before, the nesting was different for 115 of the first 600. Now it is the same
+  for each.
 - TinyMCE reads the content of some elements as raw text, to the end tag of that name or to
   the end of the markup. Examples are `title` and `style`. A browser ends an SVG or a MathML
   element with such a name at a `/` before the end of its start tag. So `<title/>` in an

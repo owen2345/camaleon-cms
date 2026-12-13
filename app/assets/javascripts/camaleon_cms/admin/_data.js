@@ -801,12 +801,73 @@ function cama_get_tinymce_settings(settings){
             // - An element that can have no content keeps the rule of TinyMCE, such as br. So does
             //   an SVG or a MathML element (namespaces).
             // - The editor of a trusted role has this rule in carryNames (below).
-            var valueWithNoQuotesAtEnd = /=\s*[^\s"'][^\s]*$/;
+            // - A browser reads a "/" directly after the name of an element as white space,
+            //   unless the tag ends there. TinyMCE reads such a tag as text, for example <br/ >.
+            //   So a space takes the place of that "/" (spaceForSlash).
+            // - The space goes in only when TinyMCE then reads a tag at that place (restOfTag,
+            //   the pattern of TinyMCE for the attributes of a start tag). Else the text stays.
+            // - spaceForSlash reads the text between two tokens of TinyMCE. The text of a comment
+            //   and of a raw text element stays.
+            var valueWithNoQuotesAtEnd = /=\s*[^\s"'][^\s]*$/, slashAfterName = /<([A-Za-z][A-Za-z0-9\-_:.]*)\/(?!>)/g;
+            var restOfTag = /^[^"'>]+(?:"[^"]*"|'[^']*'|[^>]*)(?:\s+[^"'>]+(?:"[^"]*"|'[^']*'|[^>]*))*>/;
+            var spaceForSlash = function (markup, rawText) {
+                slashAfterName.lastIndex = 0;
+                var found = slashAfterName.exec(markup);
+                if (!found) return markup;
+                var source = markup + '>', at = 0, slashes = [], token, read = false;
+                while (found) {
+                    // The next token of TinyMCE at or after the place of the walk. As the parser:
+                    // a token that needs the added ">" is text.
+                    if (!read || (token && token.index < at)) {
+                        markupToken.lastIndex = at;
+                        token = markupToken.exec(source);
+                        if (token && token.index + token[0].length > markup.length) token = null;
+                        read = true;
+                    }
+                    var name = null;
+                    if (found.index < (token ? token.index : markup.length)) {
+                        var slash = found.index + found[0].length - 1;
+                        // Without a ">" after that place, the pattern can take very long.
+                        if (markup.indexOf('>', slash) < 0) break;
+                        var rest = restOfTag.exec(markup.slice(slash + 1));
+                        if (rest) {
+                            slashes.push(slash);
+                            name = found[1];
+                            at = slash + 1 + rest[0].length;
+                        } else {
+                            at = found.index + 1;
+                        }
+                    } else {
+                        if (!token) break;
+                        name = token[1];
+                        at = token.index + token[0].length;
+                    }
+                    var endTag = name && hasOwn(rawText, name.toLowerCase()) && rawText[name.toLowerCase()];
+                    if (endTag instanceof RegExp) {
+                        endTag.lastIndex = at;
+                        var rawEnd = endTag.exec(markup);
+                        at = rawEnd ? rawEnd.index + rawEnd[0].length : markup.length;
+                    }
+                    if (found.index < at) {
+                        slashAfterName.lastIndex = at;
+                        found = slashAfterName.exec(markup);
+                    }
+                }
+                if (!slashes.length) return markup;
+                var out = '', from = 0;
+                for (var s = 0; s < slashes.length; s++) {
+                    out += markup.slice(from, slashes[s]) + ' ';
+                    from = slashes[s] + 1;
+                }
+                return out + markup.slice(from);
+            };
             var openTags = function (markup, rawText) {
-                if (typeof markup !== 'string' || markup.indexOf('/>') < 0) return markup;
+                if (typeof markup !== 'string') return markup;
+                rawText = rawText || editor.schema.getSpecialElements();
+                markup = spaceForSlash(markup, rawText);
+                if (markup.indexOf('/>') < 0) return markup;
                 var source = markup + '>', out = '', index = 0, match, spaces = namespaces();
                 var voidElements = editor.schema.getShortEndedElements();
-                rawText = rawText || editor.schema.getSpecialElements();
                 markupToken.lastIndex = 0;
                 while ((match = markupToken.exec(source))) {
                     var tag = match[0], end = match.index + tag.length;

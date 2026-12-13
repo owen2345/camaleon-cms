@@ -161,7 +161,7 @@ an exception.
 - **WHEN** the editor of an administrator gets `<div/class="k">t</div>`, which TinyMCE read as
   text
 - **THEN** the editor returns a `div` element with the `class` attribute and the text `t`
-- **AND** the editor of a role with no keep button returns that start tag as text, as before
+- **AND** the editor of a role with no keep button returns the same markup
 
 #### Scenario: A start tag with a "/" directly before its end
 
@@ -1176,9 +1176,9 @@ trusted. The three rules of the last requirement of this spec are exceptions.
 
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`, for a role that is not trusted. The editor SHALL read a `/` directly
-before the end of a start tag as a browser reads it. The editor SHALL keep an empty `class`
-attribute of a `table` element, and of an `a` element with no `href` value. The editor SHALL keep
-one line feed directly after the start tag of a `pre`, `textarea` or `listing` element.
+after the name of an element as a browser reads it. The same SHALL apply to a `/` directly before
+the end of a start tag. The editor SHALL keep an empty `class` attribute of a `table` or `a`
+element. The editor SHALL keep one line feed directly after the start tag of a `pre` element.
 
 #### Scenario: A "/" before the end of a start tag for that role
 
@@ -1186,6 +1186,13 @@ one line feed directly after the start tag of a `pre`, `textarea` or `listing` e
 - **WHEN** the content editor of a post gets `<p><i class="fa fa-check" /> Done</p>`
 - **THEN** the editor returns `<p><i class="fa fa-check"> Done</i></p>`, as a browser reads it
 - **AND** a `br` element and an `img` element end at that `/` as before
+
+#### Scenario: A "/" directly after the name of an element for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets `<div/class="k">t</div>`
+- **THEN** the editor returns a `div` element with the `class` attribute and the text `t`
+- **AND** the text `<i/c` with no `>` after it stays text
 
 #### Scenario: An SVG element with a raw text name for that role
 

@@ -454,10 +454,17 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
   end
 
-  it 'still reads a start tag with a "/" directly after the name of its element as text for another role' do
+  # For a role without that permission, a space takes the place of that "/" only where TinyMCE
+  # then reads a tag. Text that is no tag stays, and so does the text of a comment.
+  it 'reads such a start tag as a browser reads it for a role without that permission too' do
     open_editor_as_writer
 
-    expect(through_the_editor('<div/class="k">t</div>')).to eq('<p>&lt;div/class="k"&gt;t</p>')
+    expect(through_the_editor('<div/class="k">t</div>')).to eq('<div class="k">t</div>')
+    expect(through_the_editor('<p>a<br/ >b <span//class="k">c</span></p>'))
+      .to eq('<p>a<br />b <span class="k">c</span></p>')
+    unchanged = '<p>a<!-- <br/ > -->b &lt;i/c</p>'
+    expect(through_the_editor(unchanged)).to eq(unchanged)
+    expect(through_the_editor('<p>end <i/c')).to eq('<p>end &lt;i/c</p>')
   end
 
   # A browser ignores a "/" before the end of the start tag of an element that is not void, and
