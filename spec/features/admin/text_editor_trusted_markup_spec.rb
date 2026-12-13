@@ -514,6 +514,27 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p><svg><g id="a/"><circle r="5"></circle></g></svg></p>')
   end
 
+  # TinyMCE reads the content of a title or style element as raw text, to the end tag of that name
+  # or to the end of the markup. In an svg element, a browser ends such an element at that "/".
+  it 'ends an SVG element with a raw text name at that "/"' do
+    open_editor_as
+
+    expect(through_the_editor('<p><svg><title/><path d="M0 0"/></svg> t</p><p>after</p>').delete("\n"))
+      .to eq('<p><svg><title></title><path d="M0 0"></path></svg> t</p><p>after</p>')
+    expect(through_the_editor('<p><svg><style /><path/></svg></p>').delete("\n"))
+      .to eq('<p><svg><style></style><path></path></svg></p>')
+    with_text = '<p><svg><title>Icon</title><path d="M0 0"></path></svg></p>'
+    expect(through_the_editor(with_text).delete("\n")).to eq(with_text)
+  end
+
+  # For such markup, the editor of that role came up with no content.
+  it 'keeps the content after such an element for a role without that permission' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p><svg><title/><path d="M0 0"/></svg> t</p><p>after</p>').delete("\n"))
+      .to eq('<p>t</p><p>after</p>')
+  end
+
   # For a role without that permission, the editor reads the tags with the token expression of
   # TinyMCE, and gives TinyMCE a space after that "/".
   it 'reads that "/" as a browser reads it for a role without that permission too' do

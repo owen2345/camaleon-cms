@@ -525,7 +525,8 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   seeds. Before, the nesting was different for 255 of the first 500. Now it is the same for
   each. The probe held no `a` element in an `a` element, which TinyMCE moves by another rule.
 - TinyMCE reads the content of a `title` element as raw text, also in an `svg` element. A
-  `title` element with HTML content, and `<title/>` in an `svg` element, keep that rule.
+  `title` element with HTML content in an `svg` element keeps that rule. TinyMCE writes that
+  content again as it is.
 - The maintainer decided on 2026-12-13 that each other role gets the rule for a `/` before the
   end of a start tag too.
 - For such a role, a second function reads each start tag with the token expression of
@@ -540,6 +541,14 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
 - For such a role, TinyMCE still reads some tags as text. In such a tag, a `/` directly
   follows the name of the element, and the tag does not end there. An example is `<br/ >`.
   The editor of a trusted role reads such a tag as a browser reads it (above).
+- TinyMCE reads the content of some elements as raw text, to the end tag of that name or to
+  the end of the markup. Examples are `title` and `style`. A browser ends an SVG or a MathML
+  element with such a name at a `/` before the end of its start tag. So `<title/>` in an
+  `svg` element took the rest of the content as its text (probe). For a role that is not
+  trusted, the editor came up with no content for such markup (probe).
+- The maintainer decided on 2026-12-13 that each editor ends such an element as a browser ends
+  it. Each of the two functions writes a space in the place of that `/`, and an end tag after
+  the tag.
 - A browser opens an `i` or `b` element with no end tag again in each later block. TinyMCE
   closes such an element at the end of its parent, with or without that `/`.
 - The function reads a comment, a CDATA section, a doctype and a processing instruction as

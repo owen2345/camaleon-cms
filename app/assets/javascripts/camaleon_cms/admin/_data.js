@@ -805,6 +805,14 @@ function cama_get_tinymce_settings(settings){
                         // For a browser, a "/" in a value with no quotes ends no element.
                         if (ns === 'html' || !closed || valueWithNoQuotesAtEnd.test(attributes)) spaces.open(name, ns, tag);
                     }
+                    // For a browser, that "/" ends an SVG or a MathML element with a raw text
+                    // name, such as <title/>. TinyMCE reads raw text to the end tag of that name,
+                    // or to the end of the markup. So such a tag gets an end tag after it.
+                    if (endTag && ns !== 'html' && closed && !valueWithNoQuotesAtEnd.test(attributes)) {
+                        out += markup.slice(index, end - 2) + ' ></' + match[1] + '>';
+                        index = end;
+                        endTag = null;
+                    }
                     if (endTag instanceof RegExp) {
                         endTag.lastIndex = end;
                         var rawEnd = endTag.exec(markup);
@@ -1748,6 +1756,14 @@ function cama_get_tinymce_settings(settings){
                             // its last "/", and an end tag after it. TinyMCE also read an end when
                             // the "/" is the end of a value with no quotes. A space then goes
                             // after that value.
+                            // TinyMCE reads the content of some elements as raw text, to the end
+                            // tag of that name or to the end of the markup. Examples are title
+                            // and style. For an SVG or a MathML element with such a name, a
+                            // browser reads that "/" as the end of the element. So <title/> in an
+                            // svg element took the rest of the markup as its text. Such a tag
+                            // gets a space in the place of its last "/", and an end tag after it.
+                            var rawEnd = ns !== 'html' && isRaw && slashEnd;
+                            if (rawEnd) edits.push([at - 1, at, ' '], [at + 1, at + 1, '</' + match[5] + '>']);
                             if (ns !== 'html' && !isVoid && !isRaw) {
                                 if (inValue) edits.push([at, at, ' ']);
                                 else if (slashEnd && text.indexOf('/', match.index) < at - 1) edits.push([at - 1, at, ' '], [at + 1, at + 1, '</' + match[5] + '>']);
@@ -1785,7 +1801,7 @@ function cama_get_tinymce_settings(settings){
                             // The raw text of the element, to its end tag. TinyMCE has an end
                             // pattern for each such element.
                             var raw = match[5].toLowerCase();
-                            if (Object.prototype.hasOwnProperty.call(special, raw)) {
+                            if (!rawEnd && Object.prototype.hasOwnProperty.call(special, raw)) {
                                 special[raw].lastIndex = at;
                                 var close = special[raw].exec(text);
                                 at = close ? close.index + close[0].length : text.length;

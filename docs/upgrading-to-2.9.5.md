@@ -1904,6 +1904,10 @@ What you must know:
   `<use xlink:href="/icons.svg#a"/>`, the next elements went into that `use` element at a
   save, and the page did not show them. The editor of a trusted role now ends such an element
   as a browser ends it.
+- TinyMCE reads the content of a `title` or `style` element as raw text, to the end tag of that
+  name. So `<title/>` in an `svg` element took the rest of the content as its text. The editor
+  of another role then came up with no content, and a save stored nothing. Each editor now
+  ends such an element as a browser ends it.
 - TinyMCE removes the last `br` element of a block at each save. The editor of a trusted role
   now keeps such a `br` element when it has an attribute, for example
   `<br style="clear: both">`. The editor of another role still removes it. A `PreProcess` or

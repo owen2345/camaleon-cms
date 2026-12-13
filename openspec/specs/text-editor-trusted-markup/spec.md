@@ -194,6 +194,15 @@ an exception.
 - **AND** an SVG element stays open when its last value has no quotes and ends with a `/`, as
   for a browser
 
+#### Scenario: An SVG element with a raw text name that ends at a "/"
+
+- **GIVEN** TinyMCE reads the content of a `title` element as raw text, to its end tag or to
+  the end of the markup
+- **WHEN** the editor of an administrator gets an `svg` element with `<title/>` and a `path`
+  element, and then a paragraph
+- **THEN** the editor returns an empty `title` element, the `path` element and the paragraph, as
+  a browser reads them
+
 #### Scenario: A character after the value that is white space only for TinyMCE
 
 - **GIVEN** a start tag in which U+00A0 follows a quoted value that holds a `>`
@@ -1179,6 +1188,13 @@ one line feed directly after the start tag of a `pre`, `textarea` or `listing` e
 - **WHEN** the content editor of a post gets `<p><i class="fa fa-check" /> Done</p>`
 - **THEN** the editor returns `<p><i class="fa fa-check"> Done</i></p>`, as a browser reads it
 - **AND** a `br` element and an `img` element end at that `/` as before
+
+#### Scenario: An SVG element with a raw text name for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets a paragraph with an `svg` element that holds
+  `<title/>`, and then a second paragraph
+- **THEN** the editor returns the two paragraphs with their text, and no `svg` element
 
 #### Scenario: A pasted start tag with that "/"
 
