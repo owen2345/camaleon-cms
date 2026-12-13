@@ -73,6 +73,11 @@ function cama_get_tinymce_settings(settings){
                 editor.serializer.addAttributeFilter('data-cama-block', function (nodes, name) {
                     for (var i = 0; i < nodes.length; i++) nodes[i].attr(name, null);
                 });
+                // The mark that the editor of a trusted role gives an element with an empty class
+                // attribute (below). Each editor removes that mark at a save.
+                editor.serializer.addAttributeFilter('data-cama-class', function (nodes, name) {
+                    for (var i = 0; i < nodes.length; i++) emptyClassOf(nodes[i], name);
+                });
                 // A browser ignores one line feed directly after the start tag of a pre, textarea
                 // or listing element. The serializer wrote the text of such an element as the
                 // document holds it, so each save removed one line feed from the start of that
@@ -534,6 +539,9 @@ function cama_get_tinymce_settings(settings){
             // The tree of the paste filter for the markup of a paste. The editor of a trusted role
             // gives it a body (below).
             var parseForFilter = function (parse, markup, special) { return parse(carryNames(markup, special)); };
+            // Removes the mark of an empty class attribute at a save. The editor of a trusted role
+            // also writes that attribute again (below).
+            var emptyClassOf = function (node, name) { node.attr(name, null); };
             // The paste filter calls this function for an a element of a paste that has content
             // and no href value. The editor of a trusted role gives it a body (below).
             var carryAnchor = function () { return false; };
@@ -1503,6 +1511,45 @@ function cama_get_tinymce_settings(settings){
                     // The repair of TinyMCE for a list directly in a list (fix_list_elements), for
                     // the markup of a paste into a list item. TinyMCE reads that markup with the
                     // element of the caret as its context.
+                    // TinyMCE gives a table element and an a element with no href value a class of
+                    // its own in the document of the editor, or removes that class. An empty
+                    // class attribute of such an element then went from the document, and so
+                    // from the save.
+                    // - The parser gives such an element an attribute with the mark of the editor,
+                    //   directly after its class attribute.
+                    // - At a save, that attribute becomes the empty class attribute again, unless
+                    //   the element has a class of the author by then.
+                    editor.parser.addNodeFilter('table,a', function (nodes) {
+                        for (var i = 0; i < nodes.length; i++) {
+                            var attributes = nodes[i].attributes;
+                            if (!attributes || 'data-cama-class' in attributes.map) continue;
+                            for (var a = 0; a < attributes.length; a++) {
+                                if (attributes[a].name !== 'class' || attributes[a].value !== '') continue;
+                                attributes.splice(a + 1, 0, { name: 'data-cama-class', value: paragraph_mark });
+                                attributes.map['data-cama-class'] = paragraph_mark;
+                                break;
+                            }
+                        }
+                    });
+                    emptyClassOf = function (node, name) {
+                        var attributes = node.attributes, own = node.attr(name) === paragraph_mark;
+                        var written = (node.attr('class') || '').replace(/(?:^|\s)mce-item-\w+(?!\S)/g, '');
+                        if (!own || written) { node.attr(name, null); return; }
+                        if ('class' in attributes.map) {
+                            node.attr('class', '');
+                            node.attr(name, null);
+                            return;
+                        }
+                        // The mark is in the place of the class attribute, and becomes it.
+                        for (var a = 0; a < attributes.length; a++) {
+                            if (attributes[a].name === name) {
+                                attributes[a].name = 'class';
+                                attributes[a].value = '';
+                            }
+                        }
+                        delete attributes.map[name];
+                        attributes.map['class'] = '';
+                    };
                     editor.parser.addNodeFilter('ul,ol', function (nodes, name, args) {
                         if (!insert || !insert.paste || !insert.inListItem || !args || !args.context) return;
                         for (var i = nodes.length - 1; i >= 0; i--) {

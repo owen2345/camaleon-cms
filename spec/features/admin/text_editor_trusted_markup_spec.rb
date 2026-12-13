@@ -735,6 +735,30 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor("<pre>  a\n<code>b</code>\nc\n  d\n</pre>")).to eq("<pre>a\n<code>b</code> c d</pre>")
   end
 
+  # TinyMCE gives a table element and an a element with no href value a class of its own in its
+  # document, or removes that class. An empty class attribute of such an element then went.
+  it 'keeps an empty class attribute on a table element and on an a element with no href value' do
+    open_editor_as
+
+    ['<table class=""><tbody><tr><td>c</td></tr></tbody></table>',
+     '<table class="" border="1"><tbody><tr><td>c</td></tr></tbody></table>',
+     '<p><a id="i" class="" title="t">x</a></p>', '<p><a class="" name="n">x</a></p>'].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored.delete("\n")).to eq(content)
+      expect(through_the_editor(stored).delete("\n")).to eq(content)
+    end
+    with_class = '<table class="k"><tbody><tr><td>c</td></tr></tbody></table>'
+    expect(through_the_editor(with_class).delete("\n")).to eq(with_class)
+  end
+
+  it 'still removes that empty class attribute for a role without that permission' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<table class=""><tbody><tr><td>c</td></tr></tbody></table>').delete("\n"))
+      .to eq('<table><tbody><tr><td>c</td></tr></tbody></table>')
+  end
+
   # TinyMCE moves the content out of an a element that has an id or a name attribute and no href
   # value. The editor of a trusted role keeps the content in that element.
   it 'keeps the content of an a element that has an id or a name attribute and no href value' do

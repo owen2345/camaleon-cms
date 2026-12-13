@@ -588,12 +588,19 @@ An `href` or `src` attribute with an empty value:
 
 An empty `class` attribute:
 
-- An empty `class` attribute stays, except on a `table` element and on an `a` element with no
-  `href` value (probe). In its document, TinyMCE keeps a class of its own on those two
-  elements, for example `mce-item-table`. Each time it sets or clears that class, it removes a
-  `class` attribute that is then empty. It does this for each role.
-- The maintainer decided on 2026-12-12 that this exception stays. An empty `class` attribute
-  has no effect on the page, and a rule that puts it back needs more code in the editor.
+- In its document, TinyMCE keeps a class of its own on a `table` element and on an `a` element
+  with no `href` value. An example is `mce-item-table`. Each time TinyMCE sets or clears that
+  class, it removes a `class` attribute that is then empty (probe). So an empty `class`
+  attribute went from those two elements at a save, for each role.
+- The maintainer decided on 2026-12-13 that the editor of a trusted role keeps an empty `class`
+  attribute on those two elements too.
+- The parser of the editor of a trusted role gives a `table` or `a` element with an empty
+  `class` attribute a `data-cama-class` attribute. That attribute holds the mark of the
+  editor, and stands directly after the `class` attribute. At a save, the `data-cama-class`
+  attribute becomes the empty `class` attribute again, unless the element has a class of the
+  author by then.
+- Each editor removes a `data-cama-class` attribute at a save, as each editor removes a
+  `data-cama-block` attribute.
 
 The text `data-mce-type` in a start tag:
 

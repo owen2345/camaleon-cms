@@ -64,7 +64,7 @@ an exception.
   `style` value that holds no declaration
 - **THEN** the editor returns each `p` element with no `style` attribute
 
-#### Scenario: An empty class attribute of a table or of an a element with no href (an exception)
+#### Scenario: An empty class attribute of a table or of an a element with no href
 
 - **GIVEN** TinyMCE keeps a class of its own on a `table` element, and on an `a` element with no
   `href` value, in its document
@@ -72,8 +72,9 @@ an exception.
   element with no `href` value
 - **WHEN** the editor of an administrator gets a `table` element with `class=""`, and an `a`
   element with `class=""` and no `href` attribute
-- **THEN** the editor returns each of the two elements with no `class` attribute
+- **THEN** the editor returns each of the two elements with `class=""`, in the same place
 - **AND** the editor returns a `p` element with `class=""` as written
+- **AND** the editor of another role returns the `table` element with no `class` attribute
 
 #### Scenario: A custom element that a plugin adds to the schema
 

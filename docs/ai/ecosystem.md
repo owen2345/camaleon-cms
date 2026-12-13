@@ -508,6 +508,8 @@ Changes that look free from inside this repository and are not:
   - Two of those marks are comments. A comment that starts with `cama-space-` stands between
     white space and a block in a `pre` or `code` element. A comment that starts with `cama-br-`
     stands after a `br` element with an attribute, before an end tag or a block.
+  - In the document of that editor, a `table` or `a` element with an empty `class` attribute has
+    a `data-cama-class` attribute. Each editor removes a `data-cama-class` attribute at a save.
   - Plugin code can read such a mark in a paste listener after the listener of Camaleon, and in
     the `PostProcess` event. Plugin code can also read such a mark in a filter of
     `editor.parser` or `editor.serializer`. The result of `getContent` holds none of those
