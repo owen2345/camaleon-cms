@@ -1892,10 +1892,18 @@ What you must know:
   it as a browser reads it.
 - TinyMCE reads a `/` directly before the end of a start tag as the end of an element with no
   content. A browser ignores that `/` and keeps the element open, unless the element is void
-  or in an `svg` or `math` element. The editor of a trusted role now reads that `/` as a
+  or is an SVG or a MathML element. The editor of a trusted role now reads that `/` as a
   browser reads it. So `<i class="fa fa-check" /> Done` becomes
   `<i class="fa fa-check"> Done</i>`, as the page shows it. The editor of another role still
   writes `<i class="fa fa-check"></i> Done`.
+- A part of an `svg` or `math` element can hold HTML, such as a `foreignObject` element. The
+  editor of a trusted role reads a `/` in a start tag there as a browser reads it. So
+  `<div class="a" />text</div>` in a `foreignObject` element stays one `div` element with its
+  text.
+- TinyMCE read no end of an SVG element when a value of its start tag holds a `/`. So after
+  `<use xlink:href="/icons.svg#a"/>`, the next elements went into that `use` element at a
+  save, and the page did not show them. The editor of a trusted role now ends such an element
+  as a browser ends it.
 - TinyMCE removes the last `br` element of a block at each save. The editor of a trusted role
   now keeps such a `br` element when it has an attribute, for example
   `<br style="clear: both">`. The editor of another role still removes it. A `PreProcess` or

@@ -598,6 +598,60 @@ function cama_get_tinymce_settings(settings){
             var trusted = (window.tinymce_global_settings && tinymce_global_settings.paste_keep === true) ||
                 $(editor.getElement()).closest('[data-cama-paste-keep="true"]').length > 0;
 
+            var hasOwn = function (map, name) { return Object.prototype.hasOwnProperty.call(map, name); };
+            // The namespace that a browser gives each element of markup: HTML, SVG or MathML. In an
+            // svg or math element, a "/" directly before the end of a start tag ends the element.
+            // For an HTML element, a browser ignores that "/". A part of an svg or math element
+            // can hold HTML, such as a foreignObject element. A browser also moves some HTML
+            // elements out of an svg or math element, such as a div element (breaksOut).
+            // - "of" gives the namespace of the element that a start tag makes: html, svg or math.
+            //   "open" adds an element that can have content, and "end" reads an end tag.
+            // - The list holds the open elements from the first svg or math element. Outside such
+            //   an element, the list is empty.
+            // - An end tag ends the nearest open element with its name. As for a browser, an end
+            //   tag in HTML content does not end an element outside that content.
+            var svgHoldsHtml = /^(foreignobject|desc|title)$/, mathHoldsHtml = /^(mi|mo|mn|ms|mtext)$/;
+            var htmlEncoding = /^(text\/html|application\/xhtml\+xml)$/i;
+            var breaksOut = /^(b|big|blockquote|body|br|center|code|dd|div|dl|dt|em|embed|h[1-6]|head|hr|i|img|li|listing|menu|meta|nobr|ol|p|pre|ruby|s|small|span|strong|strike|sub|sup|table|tt|u|ul|var)$/;
+            // A font element with one of these attributes is such an HTML element too.
+            var fontBreaksOut = /\s(?:color|face|size)(?=[\s=\/>])/i;
+            var encodingOfTag = /\sencoding\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]*))/i;
+            var namespaces = function () {
+                var open = [];
+                // True when a browser reads the start tag of the element in that entry as HTML.
+                var holdsHtml = function (entry, element) {
+                    if (entry.space === 'html' || entry.html) return true;
+                    if (entry.space !== 'math') return false;
+                    return (entry.text && element !== 'mglyph' && element !== 'malignmark') || (entry.name === 'annotation-xml' && element === 'svg');
+                };
+                return {
+                    of: function (element, tag) {
+                        var top = open[open.length - 1], html = !top || holdsHtml(top, element);
+                        if (!html && (breaksOut.test(element) || (element === 'font' && fontBreaksOut.test(tag)))) {
+                            while (open.length && !holdsHtml(open[open.length - 1], '')) open.pop();
+                            html = true;
+                        }
+                        if (!html) return top.space;
+                        return element === 'svg' || element === 'math' ? element : 'html';
+                    },
+                    open: function (element, space, tag) {
+                        if (!open.length && space === 'html') return;
+                        var encoding = space === 'math' && element === 'annotation-xml' && encodingOfTag.exec(tag);
+                        open.push({
+                            name: element, space: space, text: space === 'math' && mathHoldsHtml.test(element),
+                            html: space === 'svg' ? svgHoldsHtml.test(element) : !!encoding && htmlEncoding.test(encoding[1] || encoding[2] || encoding[3] || '')
+                        });
+                    },
+                    end: function (name) {
+                        for (var i = open.length - 1, inHtml = false; i >= 0; i--) {
+                            if (open[i].space !== 'html' && inHtml) return;
+                            if (open[i].name === name) { open.length = i; return; }
+                            if (open[i].space === 'html') inHtml = true;
+                        }
+                    }
+                };
+            };
+
             // The paste listener calls this function before the paste plugin of TinyMCE parses a
             // paste. The editor of a trusted role gives it a body (below).
             var beforePasteParse = function () {};
@@ -1178,7 +1232,6 @@ function cama_get_tinymce_settings(settings){
                         });
                     };
                     startsWithLineFeed = function (value) { return value.charAt(0) === '\n' || value.indexOf(shieldStart + 'n') === 0; };
-                    var hasOwn = function (map, name) { return Object.prototype.hasOwnProperty.call(map, name); };
                     // True when TinyMCE read a text with the mark outside each white-space element.
                     var shieldOutside = function (root) {
                         var whiteSpace = editor.schema.getWhiteSpaceElements();
@@ -1278,9 +1331,10 @@ function cama_get_tinymce_settings(settings){
                         var comments = spaces === true;
                         // The number of open pre and code elements, for the comments before a block.
                         var depth = 0;
-                        // The number of open svg and math elements. There, a "/" before the end of
-                        // a start tag ends the element, also for a browser.
-                        var foreign = 0, voidElements = editor.schema.getShortEndedElements();
+                        // The namespace of each element (namespaces, above). In an svg or math
+                        // element, a "/" before the end of a start tag ends the element, also
+                        // for a browser.
+                        var spaces = namespaces(), voidElements = editor.schema.getShortEndedElements();
                         // The white-space elements of the schema, and the number of them that are
                         // open. An outer one starts a group of white-space texts, and the group
                         // counts when the element holds an inner one (shield).
@@ -1334,7 +1388,7 @@ function cama_get_tinymce_settings(settings){
                                 var closed = match[6].slice(1).toLowerCase(), closedAt = text.indexOf('>', at);
                                 gapFrom = closedAt < 0 ? text.length : closedAt + 1;
                                 if ((closed === 'pre' || closed === 'code') && depth > 0) depth--;
-                                if ((closed === 'svg' || closed === 'math') && foreign > 0) foreign--;
+                                spaces.end(closed);
                                 if (open > 0 && hasOwn(whiteSpace, closed) && !hasOwn(special, closed)) {
                                     if (--open > 0) region.inner = true;
                                     else endRegion();
@@ -1484,23 +1538,41 @@ function cama_get_tinymce_settings(settings){
                             // The comment before a block in a pre or code element (spaceMark).
                             var element = match[5].toLowerCase();
                             // A browser ignores a "/" before the end of a start tag, unless the
-                            // element is in an svg or math element, or can have no content. TinyMCE
+                            // element is an SVG or a MathML element, or can have no content. TinyMCE
                             // reads the first "/" of the attributes as the end of the element when
                             // it is their last character. So a space takes the place of each "/"
                             // after the last attribute. When the "/" is the end of a value with no
                             // quotes, a space goes after that value.
+                            // - An HTML element in an svg or math element gets the same rule, such
+                            //   as a div element in a foreignObject element (namespaces).
+                            var isVoid = hasOwn(voidElements, element), isRaw = hasOwn(special, element);
+                            var ns = spaces.of(element, text.slice(match.index, at));
                             var inValue = at < text.length && bare.length > 0 && bare[bare.length - 1][1] === at && text.charAt(at - 1) === '/';
                             var closing = inValue || (at < text.length && text.slice(tailFrom, at).indexOf('/') >= 0);
-                            var keepsOpen = !foreign && element !== 'svg' && element !== 'math' && !hasOwn(voidElements, element) && !hasOwn(special, element);
+                            // For a browser, a "/" directly before the end of the tag ends an SVG
+                            // or a MathML element, unless that "/" is in a value.
+                            var slashEnd = !inValue && at < text.length && text.charAt(at - 1) === '/';
+                            var keepsOpen = ns === 'html' && !isVoid && !isRaw;
                             if (closing && keepsOpen) {
                                 if (inValue) edits.push([at, at, ' ']);
                                 for (var t = tailFrom; !inValue && t < at; t++) {
                                     if (text.charAt(t) === '/' && t !== slashAt) edits.push([t, t + 1, ' ']);
                                 }
                             }
-                            // An element that TinyMCE and a browser read with no content.
-                            var staysEmpty = closing && !keepsOpen && !inValue;
-                            if ((element === 'svg' || element === 'math') && at < text.length && !staysEmpty) foreign++;
+                            // For an SVG or a MathML element, TinyMCE can read that end in another
+                            // way. With a "/" in a value or between two attributes, it read no
+                            // end, and put the next elements into that element. An example is
+                            // <use href="/icons.svg#a"/>. Such a tag gets a space in the place of
+                            // its last "/", and an end tag after it. TinyMCE also read an end when
+                            // the "/" is the end of a value with no quotes. A space then goes
+                            // after that value.
+                            if (ns !== 'html' && !isVoid && !isRaw) {
+                                if (inValue) edits.push([at, at, ' ']);
+                                else if (slashEnd && text.indexOf('/', match.index) < at - 1) edits.push([at - 1, at, ' '], [at + 1, at + 1, '</' + match[5] + '>']);
+                            }
+                            // An element that a browser reads with no content.
+                            var staysEmpty = isVoid || (ns !== 'html' && slashEnd);
+                            if (!staysEmpty && !isRaw && at < text.length) spaces.open(element, ns, text.slice(match.index, at));
                             if (comments && at < text.length) {
                                 if (depth > 0 && match.index > 0 && /[ \t\r\n]/.test(text.charAt(match.index - 1)) && tinymceBlock(element)) {
                                     edits.push([match.index, match.index, spaceComment]);
@@ -1591,9 +1663,7 @@ function cama_get_tinymce_settings(settings){
                     //   media element there is a media element, and gets its placeholder.
                     // - A browser moves an element with one of the breaksOut names out of an svg
                     //   or math element, so the content of such an element is HTML.
-                    var mediaNames = /^(video|audio|iframe|object)$/, svgHoldsHtml = /^(foreignobject|desc|title)$/;
-                    var mathHoldsHtml = /^(mi|mo|mn|ms|mtext)$/, htmlEncoding = /^(text\/html|application\/xhtml\+xml)$/i;
-                    var breaksOut = /^(b|big|blockquote|body|br|center|code|dd|div|dl|dt|em|embed|h[1-6]|head|hr|i|img|li|listing|menu|meta|nobr|ol|p|pre|ruby|s|small|span|strong|strike|sub|sup|table|tt|u|ul|var)$/;
+                    var mediaNames = /^(video|audio|iframe|object)$/;
                     // True when a browser reads the element as an SVG or a MathML element.
                     var notHtml = function (node) {
                         var chain = [], space = 'html', n;

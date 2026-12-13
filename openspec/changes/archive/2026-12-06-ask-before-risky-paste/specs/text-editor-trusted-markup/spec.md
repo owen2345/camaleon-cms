@@ -172,6 +172,26 @@ an exception.
 - **AND** a `br` element, and a `path` element in an `svg` element, end at that `/` as before
 - **AND** the editor of a role with no keep button returns `<i class="fa fa-check"></i> Done`
 
+#### Scenario: A "/" in an HTML element that is in an svg or math element
+
+- **GIVEN** a part of an `svg` or `math` element can hold HTML, such as a `foreignObject` or an
+  `mtext` element
+- **WHEN** the editor of an administrator gets a `foreignObject` element with
+  `<div class="a" />`, a text and `</div>`
+- **THEN** the editor returns the `div` element with that text in it, as a browser reads it
+- **AND** a `path` element after the `foreignObject` element ends at the `/` of its start tag
+
+#### Scenario: An SVG element with a "/" in a value
+
+- **GIVEN** TinyMCE ends an element at the first `/` in the attributes of its start tag, and
+  only when that `/` is their last character
+- **WHEN** the editor of an administrator gets an `svg` element with
+  `<use xlink:href="/s.svg#a"/>` and then `<use xlink:href="/s.svg#b"/>`
+- **THEN** the editor returns the two `use` elements one after the other, as a browser reads
+  them
+- **AND** an SVG element stays open when its last value has no quotes and ends with a `/`, as
+  for a browser
+
 #### Scenario: A character after the value that is white space only for TinyMCE
 
 - **GIVEN** a start tag in which U+00A0 follows a quoted value that holds a `>`

@@ -504,6 +504,28 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   value.
 - A void element keeps that `/`, and so does an element with raw text. In an `svg` or `math`
   element, that `/` ends the element for a browser too, so a start tag there keeps it.
+- A part of an `svg` or `math` element can hold HTML, such as a `foreignObject` or an `mtext`
+  element. In such a part, a browser reads an element as an HTML element, and ignores a `/`
+  before the end of its start tag (probe). The maintainer decided on 2026-12-13 that the
+  editor of a trusted role reads an element in such a part as a browser reads it.
+- So the function finds the namespace of each element as the HTML standard gives it. The
+  function holds a list of the open elements from the first `svg` or `math` element. A
+  browser also moves some HTML elements out of an `svg` or `math` element, such as a `div`
+  element. The function reads such an element as an HTML element.
+- An end tag ends the nearest open element with its name. As for a browser, an end tag in
+  HTML content does not end an element outside that content.
+- For an SVG or a MathML element, TinyMCE read the end of the element in another way than a
+  browser. With a `/` in a value or between two attributes, TinyMCE read no end of the
+  element. TinyMCE then put the next elements into that element, for example after
+  `<use xlink:href="/s.svg#a"/>` (probe). The function now writes a space in the place of the
+  last `/` of such a tag, and an end tag after the tag.
+- TinyMCE also read an end when the `/` is the end of a value with no quotes, and a browser
+  reads none. The function writes a space after that value, as for an HTML element.
+- A probe compared 500 random `svg` and `math` elements with a browser, for each of two
+  seeds. Before, the nesting was different for 255 of the first 500. Now it is the same for
+  each. The probe held no `a` element in an `a` element, which TinyMCE moves by another rule.
+- TinyMCE reads the content of a `title` element as raw text, also in an `svg` element. A
+  `title` element with HTML content, and `<title/>` in an `svg` element, keep that rule.
 - A browser opens an `i` or `b` element with no end tag again in each later block. TinyMCE
   closes such an element at the end of its parent, with or without that `/`.
 - The function reads a comment, a CDATA section, a doctype and a processing instruction as

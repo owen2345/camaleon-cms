@@ -484,6 +484,36 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p><svg><path d="M0"></path><circle r="1"></circle></svg></p>')
   end
 
+  # A part of an svg or math element can hold HTML, such as a foreignObject element. There, a
+  # browser ignores that "/" too. A browser also moves a div element out of an svg element.
+  it 'reads that "/" as a browser reads it for an HTML element in an svg or math element' do
+    open_editor_as
+
+    in_svg = through_the_editor('<p><svg><foreignObject><div class="a" />t</div></foreignObject><path /></svg></p>')
+    expect(in_svg.delete("\n"))
+      .to eq('<p><svg><foreignobject><div class="a">t</div></foreignobject><path></path></svg></p>')
+    expect(through_the_editor('<p><math><mtext><span class="a" />t</span></mtext><mi /></math></p>'))
+      .to eq('<p><math><mtext><span class="a">t</span></mtext><mi></mi></math></p>')
+    expect(through_the_editor('<div><svg><g><div class="a" />t</div></g></svg></div>').delete("\n"))
+      .to eq('<div><svg><g></g></svg><div class="a">t</div></div>')
+  end
+
+  # TinyMCE reads the first "/" of the attributes as the end of an element when it is their last
+  # character. With a "/" in a value, TinyMCE put the next elements into an SVG element.
+  it 'ends an SVG element at that "/" when a value or another place holds a "/"' do
+    open_editor_as
+
+    first = '<use xlink:href="/favicon.ico#a"'
+    second = '<use xlink:href="/favicon.ico#b"'
+    expect(through_the_editor("<p><svg>#{first}/>#{second} /><path/></svg></p>"))
+      .to eq("<p><svg>#{first}></use>#{second}></use><path></path></svg></p>")
+    expect(through_the_editor('<p><svg><circle a=1 / b=2 /><rect/></svg></p>'))
+      .to eq('<p><svg><circle a="1" b="2"></circle><rect></rect></svg></p>')
+    # The "/" is the end of a value with no quotes: a browser reads no end of the element.
+    expect(through_the_editor('<p><svg><g id=a/><circle r="5"/></g></svg></p>'))
+      .to eq('<p><svg><g id="a/"><circle r="5"></circle></g></svg></p>')
+  end
+
   it 'still reads that "/" as the end of an element for a role without that permission' do
     open_editor_as_writer
 
