@@ -1349,15 +1349,23 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(content).to include('<div onclick="a()" title="first">kept</div>')
     end
 
-    # The dialog box shows a value as the parser of TinyMCE reads it. A kept paste holds the value
-    # that a browser reads. The two differ for a character reference with no ";".
-    it 'shows a character reference as TinyMCE reads it, and keeps it as a browser reads it' do
+    # The parser of TinyMCE reads a character reference with no ";" in another way than a browser.
+    # The filter gets the paste with each such reference written again. So the dialog box shows
+    # the value that a kept paste holds.
+    it 'shows a character reference as a browser reads it, and keeps the same value' do
       open_editor
       start_paste('<div onclick="&#97lert(1)">x</div>')
 
-      expect(dialog_items).to eq(['<div onclick="a(1)">'])
+      expect(dialog_items).to eq(['<div onclick="alert(1)">'])
       choose(:keep)
       expect(editor_content).to include('<div onclick="alert(1)">x</div>')
+    end
+
+    it 'pastes each other value as a browser reads it, without the items' do
+      open_editor
+
+      expect(paste('<div onclick="x()" title="Tom &amp Jerry">x</div>'))
+        .to include('<div title="Tom &amp; Jerry">x</div>')
     end
 
     it 'keeps the paste as the paste event gave it, before the paste_preprocess filter of a page' do

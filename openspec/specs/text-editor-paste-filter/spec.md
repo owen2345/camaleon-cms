@@ -494,8 +494,8 @@ as plain text, and SHALL NOT put pasted markup into the admin page.
 #### Scenario: A value with a character reference that TinyMCE reads in another way
 
 - **WHEN** an administrator pastes a `div` element with the attribute `onclick="&#97lert(1)"`
-- **THEN** the dialog box shows `<div onclick="a(1)">`, as the parser of TinyMCE reads the value
-- **AND** after the keep choice, the content holds `onclick="alert(1)"`, as a browser reads it
+- **THEN** the dialog box shows `<div onclick="alert(1)">`, as a browser reads the value
+- **AND** after the keep choice, the content holds `onclick="alert(1)"`
 
 #### Scenario: An on* attribute
 

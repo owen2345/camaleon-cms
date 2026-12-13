@@ -1760,10 +1760,9 @@ Two steps run before the dialog box, so they also apply to a kept paste:
   `class` attribute that starts with `Mso`. That filter removes each item, so such a paste opens
   no dialog box.
 
-The dialog box shows each value as TinyMCE reads it. A kept paste holds each character reference
-as a browser reads it
-([below](#a-text-editor-reads-a-character-reference-as-a-browser-reads-it)). The two can differ
-for a reference with no `;`, such as `&#97lert(1)`.
+The dialog box shows each value as a browser reads it, also for a character reference with no
+`;`, such as `&#97lert(1)`. A kept paste holds the same value
+([below](#a-text-editor-reads-a-character-reference-as-a-browser-reads-it)).
 
 A kept paste holds each `style` attribute of the copied markup. Chrome adds such attributes to
 copied markup. In Chrome, TinyMCE removes them from each other paste of markup from another page.

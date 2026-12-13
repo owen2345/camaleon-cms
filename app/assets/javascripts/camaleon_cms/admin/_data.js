@@ -2412,9 +2412,10 @@ function cama_get_tinymce_settings(settings){
                         return text;
                     };
                     // The start tag of an element, for the dialog. Each value is the value that the
-                    // parser of TinyMCE reads, with its character references decoded. A browser reads
-                    // some references in another way (sameReferences). The walk keeps the start tag of
-                    // an element before it removes an attribute, so that a removed element shows it.
+                    // parser of TinyMCE reads, with its character references decoded. The paste
+                    // listener gives the filter the paste from sameReferences, so that value is the
+                    // value that a browser reads. The walk keeps the start tag of an element before
+                    // it removes an attribute, so that a removed element shows it.
                     var startTag = function (node) {
                         if (node.camaStartTag) return node.camaStartTag;
                         var text = '<' + node.name;
@@ -2715,7 +2716,10 @@ function cama_get_tinymce_settings(settings){
                     }
                     // TinyMCE calls each later paste listener, also for a paste that the editor
                     // does not insert. So each paste is filtered first.
-                    var asItCame = e.content, without = filterPaste(asItCame);
+                    // The filter gets the paste from sameReferences. So the filter reads each
+                    // character reference as a browser reads it, and the list of the dialog box
+                    // shows the value that a kept paste holds.
+                    var asItCame = e.content, asBrowser = sameReferences(asItCame), without = filterPaste(asBrowser);
                     // The paste plugin parses the paste after this listener (carryNames).
                     e.content = forPasteDocument(forPreElement(carryNames(without.content !== null ? without.content : asItCame, null, true)));
                     // A second insert moves the content under the place of the first paste.
@@ -2727,7 +2731,7 @@ function cama_get_tinymce_settings(settings){
                     // For a role with no keep button, no question when the filter changes nothing
                     // that the editor inserts: the editor then removes each item itself. The
                     // editor of a trusted role keeps the items.
-                    if (!trusted && asTheEditorReads(asItCame) === asTheEditorReads(unmarkGroups(without.content))) return;
+                    if (!trusted && asTheEditorReads(asBrowser) === asTheEditorReads(unmarkGroups(without.content))) return;
                     e.preventDefault();
                     ask(without.items, without.content, pasteAsGiven, e.internal);
                 });

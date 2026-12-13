@@ -129,9 +129,12 @@ filter found. The editor and a browser can read the kept markup in another way t
 - The document of a `data:` URL holds handlers, and the dialog shows only the URL.
 - The parser of the filter can skip an element whose first attribute is `data-mce-bogus="all"`
   (F-D7). The list does not show an item inside such an element.
-- The filter reads a character reference as the parser of TinyMCE reads it. The insert of a kept
-  paste reads it as a browser reads it (`text-editor-character-references`). For
-  `onclick="&#97lert(1)"`, the list shows `a(1)`, and the kept paste holds `alert(1)` (probe).
+- The parser of TinyMCE reads some character references in another way than a browser. For
+  `onclick="&#97lert(1)"`, the list showed `a(1)`, and the kept paste held `alert(1)` (probe).
+  The maintainer decided on 2026-12-13 that the list shows the value that a browser reads. So
+  the paste listener gives the filter the paste with each such reference written again
+  (`text-editor-character-references`). A paste that the filter does not change still reads
+  such a reference as TinyMCE reads it, as that spec says.
 
 For this reason, the list shows each comment and each raw text element with its whole text. An
 author who reads the list sees the markup that such a node hides.
@@ -218,9 +221,9 @@ the buttons.
   text element also show their text and end tag.
 - A comment, a CDATA section and a processing instruction show their whole text. A helper element
   shows its markup, as the serializer writes it.
-- The text shows a value as the parser of TinyMCE reads it, with its character references
-  decoded. A browser reads some references with no `;` in another way, so the text can differ
-  from the code that runs (D2).
+- The text shows a value with its character references decoded, as a browser reads them. For
+  this, the filter gets the paste with each reference in a form that TinyMCE and a browser
+  read in the same way.
 - The listener writes each item with `editor.dom.encode`, in a `pre` element. The probe confirmed
   that an item with the text `<img src=x onerror=…>` makes no element in the admin page.
 - The list shows each value in full, in a box of a fixed size that scrolls. A cut value hides code
