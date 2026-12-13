@@ -913,6 +913,10 @@ The line feeds of the serializer:
   author stays. The filter that removes a `div` element with the `data-cama-block` mark also
   removes the two `wbr` elements beside it.
 - A result as a tree has no line feed of the serializer, and gets no such `wbr` element.
+- The indent lists also hold `title` and `style`. In an `svg` element, a save thus added a line
+  feed before and after such an element. A second save made a space of the first line feed
+  (probe). The maintainer decided on 2026-12-14 that the editor adds no white space in an
+  `svg` or `math` element. So the node filter also runs for those two elements.
 - The parser of TinyMCE removes the white space directly before a block, also in a `pre`
   element, and has no setting for it. A blank line before a block then went from the page
   (probe). The maintainer decided on 2026-12-12 that this white space stays in a `pre` or

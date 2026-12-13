@@ -515,6 +515,14 @@ directly before a block in a `pre` or `code` element.
 - **GIVEN** a `pre` element that holds two `div` elements, with no line feed between them
 - **WHEN** the editor of an administrator gets it, and then gets its own result two times
 - **THEN** each time the editor returns the same markup, with no line feed in the `pre` element
+
+#### Scenario: A title element in an svg element
+
+- **GIVEN** the serializer of TinyMCE also writes a line feed before and after a `title` element
+- **WHEN** the editor of an administrator gets an `svg` element with a `title` and a `path`
+  element
+- **AND** the editor then gets its own result two times
+- **THEN** each time the editor returns the same markup, with no white space in the `svg` element
 - **AND** a `code` element that holds two `div` elements gives the same result
 - **AND** a line feed that the author wrote after a `div` element in the `pre` element stays
 

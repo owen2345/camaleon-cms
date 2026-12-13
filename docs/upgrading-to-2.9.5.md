@@ -1899,6 +1899,9 @@ What you must know:
   editor of a trusted role reads a `/` in a start tag there as a browser reads it. So
   `<div class="a" />text</div>` in a `foreignObject` element stays one `div` element with its
   text.
+- At a save, TinyMCE wrote a line feed before and after a `title` or `style` element in an `svg`
+  element. A second save added a space. The editor of a trusted role now adds no white space
+  in an `svg` or `math` element.
 - TinyMCE read no end of an SVG element when a value of its start tag holds a `/`. So after
   `<use xlink:href="/icons.svg#a"/>`, the next elements went into that `use` element at a
   save, and the page did not show them. The editor of a trusted role now ends such an element

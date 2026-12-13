@@ -705,6 +705,22 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<div><div>a</div></div><pre>x</pre>')).to eq("<div>\n<div>a</div>\n</div>\n<pre>x</pre>")
   end
 
+  # In an svg element, the serializer wrote a line feed before and after a title or style element,
+  # and a second save made a space of the first one.
+  it 'adds no white space in an svg or math element, also after a third save' do
+    open_editor_as
+
+    ['<p><svg><title>Icon</title><path d="M0 0"></path></svg> t</p>',
+     '<p><svg><style>b{}</style><g><title>a</title></g></svg></p>',
+     '<p><svg><foreignobject><div>a</div><div>b</div></foreignobject></svg></p>',
+     '<p><math><mtext>a</mtext><mi>x</mi></math></p>'].each do |content|
+      stored = content
+      3.times { stored = through_the_editor(stored) }
+
+      expect(stored).to eq(content)
+    end
+  end
+
   # The parser of TinyMCE removes the white space directly before a block. A pre and a code element
   # show each space and each line feed.
   it 'keeps the white space before a block in a pre or code element, also after a second save' do

@@ -2145,6 +2145,9 @@ function cama_get_tinymce_settings(settings){
                     //   from the markup with that line feed.
                     // - The marks stand directly beside the tags of their element. So a line feed
                     //   that the author wrote there stays.
+                    // - An svg or math element gets the same marks. There, the serializer wrote a
+                    //   line feed before and after a title or style element, and a second save
+                    //   made a space of the first one.
                     // - A result as a tree has no line feed of the serializer, and gets no mark.
                     var indentStart = paragraph_mark, indentEnd = paragraph_mark + '-end';
                     var indentMarks = new RegExp('<wbr data-cama-indent="' + indentStart + '" ?/?>\\n?|\\n?<wbr data-cama-indent="' + indentEnd + '" ?/?>', 'g');
@@ -2157,7 +2160,7 @@ function cama_get_tinymce_settings(settings){
                         mark.attr('data-cama-indent', value);
                         return mark;
                     };
-                    editor.serializer.addNodeFilter('pre,code', function (nodes, name, args) {
+                    editor.serializer.addNodeFilter('pre,code,svg,math', function (nodes, name, args) {
                         if (args.format === 'tree' || !editor.settings.indent) return;
                         var before = tinymce.makeMap(editor.settings.indent_before || ''), after = tinymce.makeMap(editor.settings.indent_after || '');
                         for (var i = 0; i < nodes.length; i++) {
