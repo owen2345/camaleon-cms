@@ -82,10 +82,21 @@ function cama_get_tinymce_settings(settings){
                 // or listing element. The serializer wrote the text of such an element as the
                 // document holds it, so each save removed one line feed from the start of that
                 // text. The serializer now writes one more line feed before such a text.
+                // - The editor of a trusted role marks an element whose markup has a line feed
+                //   directly after the start tag (below). The serializer writes that line feed
+                //   again, and each editor removes the mark at a save.
                 editor.serializer.addNodeFilter('pre,textarea,listing', function (nodes) {
                     for (var i = 0; i < nodes.length; i++) {
-                        var first = nodes[i].firstChild;
-                        if (first && first.type === 3 && startsWithLineFeed(first.value)) first.value = '\n' + first.value;
+                        var node = nodes[i], first = node.firstChild, marked = node.attr('data-cama-lf') === paragraph_mark;
+                        if (node.attr('data-cama-lf') !== undefined) node.attr('data-cama-lf', null);
+                        if (first && first.type === 3) {
+                            if (marked || startsWithLineFeed(first.value)) first.value = '\n' + first.value;
+                        } else if (marked) {
+                            var lineFeed = new tinymce.html.Node('#text', 3);
+                            lineFeed.value = '\n';
+                            if (first) node.insert(lineFeed, first, true);
+                            else node.append(lineFeed);
+                        }
                     }
                 });
             });
@@ -1511,6 +1522,18 @@ function cama_get_tinymce_settings(settings){
                     // The repair of TinyMCE for a list directly in a list (fix_list_elements), for
                     // the markup of a paste into a list item. TinyMCE reads that markup with the
                     // element of the caret as its context.
+                    // A browser ignores one line feed directly after the start tag of a pre, textarea
+                    // or listing element, so the document of the editor does not hold it. The
+                    // parser gives such an element an attribute with the mark of the editor, and
+                    // the serializer then writes that line feed again (above).
+                    editor.parser.addNodeFilter('pre,textarea,listing', function (nodes) {
+                        for (var i = 0; i < nodes.length; i++) {
+                            var first = nodes[i].firstChild;
+                            if (first && first.type === 3 && startsWithLineFeed(first.value.replace(/^\r\n?/, '\n'))) {
+                                nodes[i].attr('data-cama-lf', paragraph_mark);
+                            }
+                        }
+                    });
                     // TinyMCE gives a table element and an a element with no href value a class of
                     // its own in the document of the editor, or removes that class. An empty
                     // class attribute of such an element then went from the document, and so

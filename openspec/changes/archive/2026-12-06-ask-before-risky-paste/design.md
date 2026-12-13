@@ -926,8 +926,15 @@ was.
 - The maintainer decided on 2026-12-12 that this line feed stays. A node filter of the
   serializer now writes one more line feed before a first text that starts with a line feed.
   The cause is a rule of a browser, so the filter applies to the editor of each role.
-- One line feed that the author wrote directly after the start tag still goes at a save. A
-  browser shows the element in the same way with that line feed and without it.
+- One line feed that the author wrote directly after the start tag is not in the document of
+  the editor, because a browser ignores it. A browser shows the element in the same way with
+  that line feed and without it. For a role that is not trusted, that line feed goes at a save.
+- The maintainer decided on 2026-12-13 that the editor of a trusted role keeps that line feed.
+  The parser of that editor gives a `pre` element with that line feed a `data-cama-lf`
+  attribute with the mark of the editor. The serializer then writes one line feed at the start
+  of that element. Each editor removes a `data-cama-lf` attribute at a save.
+- A paste through a `PastePostProcess` listener still loses that one line feed. The document of
+  the paste plugin does not hold that line feed.
 - A page or a plugin can have a `PastePostProcess` listener. The paste plugin then puts a paste
   into a document of its own, and reads the markup back. Such a paste lost the same line feed
   (probe). A listener of Camaleon for that one event now writes one more line feed in that

@@ -74,13 +74,28 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
     expect(through_the_editor(stored)).to eq(content)
   end
 
-  # A browser ignores one line feed there, so the element shows the same text without it.
-  it 'removes one line feed after the start tag, and the page shows the same text' do
-    open_editor_as
+  # A browser ignores one line feed there, so the element shows the same text without it. The
+  # editor of a trusted role keeps that line feed (the next example).
+  it 'removes one line feed after the start tag for another role, and the page shows the same text' do
+    open_editor_as_writer
     stored = through_the_editor("<pre>\nabc</pre>")
 
     expect(stored).to eq('<pre>abc</pre>')
     expect(text_in_a_browser(stored)).to eq(text_in_a_browser("<pre>\nabc</pre>"))
+  end
+
+  # The document of the editor does not hold that line feed. The editor of a trusted role marks the
+  # element when it reads the markup, and writes the line feed again at a save.
+  it 'keeps one line feed after the start tag for a trusted role, also after a second save' do
+    open_editor_as
+
+    ["<pre>\nabc</pre>", "<pre>\n<strong>x</strong></pre>", "<p><textarea>\nabc</textarea></p>",
+     "<pre class=\"c\">\n  a\nb</pre>", '<pre>abc</pre>'].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored).to eq(content)
+      expect(through_the_editor(stored)).to eq(content)
+    end
   end
 
   it 'keeps two line feeds at the start of a textarea element' do

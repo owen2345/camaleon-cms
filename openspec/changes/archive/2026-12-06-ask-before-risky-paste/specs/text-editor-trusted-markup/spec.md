@@ -560,6 +560,31 @@ keep each white-space character of a `pre` or `code` element that holds a `code`
   holds a `code` element and then two lines
 - **THEN** the editor returns one space for each group of white space after the `code` element
 
+### Requirement: The text editor of a trusted role keeps a line feed directly after the start tag of a pre element
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. A browser ignores one line feed directly after the start tag of a
+`pre`, `textarea` or `listing` element. The editor of a trusted role SHALL write that line feed
+again at a save.
+
+#### Scenario: One line feed after the start tag
+
+- **WHEN** the editor of an administrator gets a `pre` element with one line feed directly
+  after its start tag
+- **THEN** the editor returns the `pre` element with that line feed, also after a second save
+
+#### Scenario: A line feed before an element
+
+- **WHEN** the editor of an administrator gets a `pre` element with a line feed and then a
+  `strong` element
+- **THEN** the editor returns the line feed before the `strong` element
+
+#### Scenario: A pre element with no line feed after its start tag
+
+- **WHEN** the editor of an administrator gets a `pre` element whose text starts directly
+  after its start tag
+- **THEN** the editor adds no line feed
+
 ### Requirement: A format command that stops with an error changes no content
 
 This requirement applies to each TinyMCE text editor with the settings of

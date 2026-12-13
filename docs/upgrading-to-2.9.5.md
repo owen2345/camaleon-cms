@@ -1992,9 +1992,13 @@ an empty first line of a `pre` element from the page.
 
 Now a save in a text editor keeps an empty first line of a `pre` element, for each role. A paste
 keeps that line too when a page has a `PastePostProcess` listener. The same applies to a
-`textarea` element. A `pre` element with only one line feed directly after its start tag still
-loses that line feed at a save. A browser shows that element in the same way with the
-line feed and without it.
+`textarea` element.
+
+A browser also ignores one line feed directly after the start tag of a `pre` element. The editor of
+a trusted role now writes that line feed again at a save. For this, a `pre` element with that
+line feed in its markup has a `data-cama-lf` attribute in the document of that editor. For
+another role, that one line feed still goes at a save. A browser shows the element in the same
+way with that line feed and without it.
 
 ### A paste of plain text into a `pre` element keeps its lines
 

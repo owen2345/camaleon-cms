@@ -23,10 +23,10 @@ feed too.
 - **WHEN** a text editor gets that element, and then gets its own result
 - **THEN** each time the editor returns the `pre` element with the two line feeds
 
-#### Scenario: One line feed after the start tag
+#### Scenario: One line feed after the start tag, for a role that is not trusted
 
 - **GIVEN** a browser shows a `pre` element with one line feed and `abc` as `abc`
-- **WHEN** a text editor gets that `pre` element
+- **WHEN** the editor of a role without `post_content_unfiltered_html` gets that `pre` element
 - **THEN** the editor returns the `pre` element with no line feed before `abc`
 
 #### Scenario: A textarea element
