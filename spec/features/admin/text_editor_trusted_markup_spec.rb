@@ -656,10 +656,11 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(pasted).to eq('<p>one</p><p>t</p><div>a</div><p><br class="x" /></p>')
   end
 
-  it 'still removes a br element with an attribute after a block in a p element for another role' do
+  it 'keeps a br element with an attribute after a block in a p element for another role too' do
     open_editor_as_writer
 
-    expect(through_the_editor('<p>text<div>a</div><br class="x"></p>').delete("\n")).to eq('<p>text</p><div>a</div>')
+    expect(through_the_editor('<p>text<div>a</div><br class="x"></p>').delete("\n"))
+      .to eq('<p>text</p><div>a</div><p><br class="x" /></p>')
   end
 
   it 'still removes an element with an attribute and no content at the split of a p element for another role' do
@@ -1686,10 +1687,21 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<p>a<br class="x"><br data-mce-bogus="1"></p>')).to eq('<p>a<br class="x" /></p>')
   end
 
-  it 'still removes a last br element that has an attribute for a role without that permission' do
+  # For a role without that permission, the parse function puts a comment after such a br tag, and
+  # the serialize function puts a wbr element after such a br element. Neither is in the result.
+  it 'keeps a last br element that has an attribute for a role without that permission too' do
     open_editor_as_writer
 
-    expect(through_the_editor('<div>text<br style="clear: both;"></div>')).to eq('<div>text</div>')
+    ['<div>text<br style="clear: both;" /></div>', '<p>a<br class="k" /><br /></p>'].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored).to eq(content)
+      expect(through_the_editor(stored)).to eq(content)
+    end
+    expect(through_the_editor('<div>text<br></div>')).to eq('<div>text</div>')
+    expect(through_the_editor('<p>a<br class="x"><br data-mce-bogus="1"></p>')).to eq('<p>a<br class="x" /></p>')
+    # The editor of that role removes an onclick attribute, and the br element then has none.
+    expect(through_the_editor('<p>a<br onclick="x()"></p>')).to eq('<p>a</p>')
   end
 
   # TinyMCE keeps two br elements at the end of a block, and does not count a selection mark

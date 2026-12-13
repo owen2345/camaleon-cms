@@ -209,8 +209,8 @@ function cama_get_tinymce_settings(settings){
                     var tag;
                     // sameReferences is below. TinyMCE then reads each character reference as a browser.
                     html = sameReferences(html);
-                    // The editor of a trusted role has that rule in carryNames (below).
-                    if (!trusted) html = openTags(html);
+                    // The editor of a trusted role has those two rules in carryNames (below).
+                    if (!trusted) html = breaksWithNotes(openTags(html));
                     // An insert at a caret in a pre element (markForPre, below).
                     var marked = args && (args.insert || args.selection) && typeof html === 'string' && preOfSelection() ? markForPre(html) : null;
                     if (marked !== null) html = marked;
@@ -218,6 +218,7 @@ function cama_get_tinymce_settings(settings){
                     while ((tag = tagStart.exec(html))) filterTag(tag[1].toLowerCase());
                     putFiltersFirst();
                     var root = parse.call(this, html, args);
+                    if (!trusted && typeof html === 'string' && html.indexOf(breakNote) >= 0) dropBreakNotes(root);
                     if (marked !== null || (typeof html === 'string' && html.indexOf(insertMark) >= 0)) unmarkTree(root);
                     if (args && args.invalid) {
                         for (var node = root; node; node = node.walk()) keepFirstAttributes(node);
@@ -902,6 +903,98 @@ function cama_get_tinymce_settings(settings){
                 }
                 return index ? out + markup.slice(index) : markup;
             };
+            // TinyMCE removes the last br element of a block when it reads markup and at each save,
+            // and does not read the attributes of that element. So <br style="clear: both"> at the
+            // end of a block went at a save. The editor of a trusted role keeps such a br element
+            // (below). The editor of each other role keeps it with the code here.
+            // - breaksWithNotes puts a comment with the mark of the editor after a br tag with an
+            //   attribute, when an end tag, a block or the end of the markup follows that tag.
+            //   The br element is then not the last node of its block. The parse function of
+            //   the editor removes the comments from the tree (dropBreakNotes).
+            // - The serialize function gets a copy of the content, in a document with no window.
+            //   Such a copy loads no image and runs no handler of the content. There, a wbr
+            //   element with the mark follows such a br element and the br elements directly
+            //   after it. The wbr elements go from the result.
+            // - An attribute with a data-mce- name is no attribute of the content.
+            var breakNote = 'cama-br-' + paragraph_mark, breakWithAttribute = /<br\s+[^\s\/>]/i;
+            var contentAttribute = function (attributes) {
+                var pair;
+                attributeOfTag.lastIndex = 0;
+                while ((pair = attributeOfTag.exec(attributes))) if (!/^data-mce-/i.test(pair[1])) return true;
+                return false;
+            };
+            var breaksWithNotes = function (markup) {
+                if (typeof markup !== 'string' || !breakWithAttribute.test(markup)) return markup;
+                var blocks = editor.schema.getBlockElements(), rawText = editor.schema.getSpecialElements();
+                var source = markup + '>', out = '', index = 0, match;
+                markupToken.lastIndex = 0;
+                while ((match = markupToken.exec(source))) {
+                    var end = match.index + match[0].length, name = match[1] && match[1].toLowerCase();
+                    // As the parser: a token that needs the added ">" is text.
+                    if (end > markup.length) break;
+                    if (!name) continue;
+                    if (name === 'br' && match[2] && contentAttribute(match[2])) {
+                        var next = end;
+                        while (next < markup.length && /[\t\n\f\r ]/.test(markup.charAt(next))) next++;
+                        var follows = /^<([A-Za-z][A-Za-z0-9]*)/.exec(markup.substr(next, 32));
+                        if (next >= markup.length || markup.substr(next, 2) === '</' || (follows && hasOwn(blocks, follows[1].toLowerCase()))) {
+                            out += markup.slice(index, end) + '<!--' + breakNote + '-->';
+                            index = end;
+                        }
+                    }
+                    var endTag = hasOwn(rawText, name) && rawText[name];
+                    if (endTag instanceof RegExp) {
+                        endTag.lastIndex = end;
+                        var rawEnd = endTag.exec(markup);
+                        markupToken.lastIndex = rawEnd ? rawEnd.index + rawEnd[0].length : markup.length;
+                    }
+                }
+                return index ? out + markup.slice(index) : markup;
+            };
+            var dropBreakNotes = function (root) {
+                var notes = [], n;
+                for (var node = root; node; node = node.walk()) if (node.type === 8 && node.value === breakNote) notes.push(node);
+                for (n = 0; n < notes.length; n++) notes[n].remove();
+            };
+            if (!trusted) {
+                editor.on('PreInit', function () {
+                    var serialize = editor.serializer.serialize;
+                    var breakMarks = new RegExp('<wbr data-cama-br="' + paragraph_mark + '" ?/?>', 'g');
+                    var ofContent = function (br) {
+                        for (var a = 0; a < br.attributes.length; a++) if (br.attributes[a].name.indexOf('data-mce-') !== 0) return true;
+                        return false;
+                    };
+                    // As for TinyMCE, a selection mark between two br elements does not count.
+                    var selectionMark = function (node) { return node.nodeName === 'SPAN' && node.getAttribute('data-mce-type') === 'bookmark'; };
+                    editor.serializer.serialize = function (node) {
+                        var given = [].slice.call(arguments), copy = null, copies, b;
+                        var breaks = node && node.nodeType === 1 ? Element.prototype.querySelectorAll.call(node, 'br') : [];
+                        for (b = 0; b < breaks.length; b++) {
+                            if (!ofContent(breaks[b])) continue;
+                            if (!copy) {
+                                copy = document.implementation.createHTMLDocument('').importNode(node, true);
+                                copies = Element.prototype.querySelectorAll.call(copy, 'br');
+                            }
+                            var last = copies[b], next = last.nextSibling, mark = copy.ownerDocument.createElement('wbr');
+                            for (; next && (next.nodeName === 'BR' || selectionMark(next)); next = next.nextSibling) {
+                                if (next.nodeName === 'BR') last = next;
+                            }
+                            mark.setAttribute('data-cama-br', paragraph_mark);
+                            Node.prototype.insertBefore.call(last.parentNode, mark, last.nextSibling);
+                        }
+                        if (!copy) return serialize.apply(this, given);
+                        given[0] = copy;
+                        var result = serialize.apply(this, given);
+                        if (typeof result === 'string') return result.replace(breakMarks, '');
+                        var marks = [], m;
+                        for (var walked = result; walked; walked = walked.walk()) {
+                            if (walked.name === 'wbr' && walked.attr('data-cama-br') === paragraph_mark) marks.push(walked);
+                        }
+                        for (m = 0; m < marks.length; m++) marks[m].remove();
+                        return result;
+                    };
+                });
+            }
 
             // The paste listener calls this function before the paste plugin of TinyMCE parses a
             // paste. The editor of a trusted role gives it a body (below).

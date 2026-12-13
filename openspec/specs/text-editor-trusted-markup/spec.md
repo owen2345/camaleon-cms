@@ -1001,7 +1001,7 @@ writes at a save. Each other `br` element SHALL get the rule of TinyMCE.
 
 - **WHEN** the editor of a role with no keep button gets a `div` element with text and a last
   `br` element with a `style` attribute
-- **THEN** the editor returns the `div` element without the `br` element, as before
+- **THEN** the editor returns the `div` element with that `br` element too
 
 #### Scenario: A br element in a template element
 
@@ -1125,7 +1125,7 @@ content.
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. For a role that is not trusted, the editor SHALL apply the rules of
 TinyMCE as before. The same SHALL apply when the page does not tell the editor that the role is
-trusted. The three rules of the last requirement of this spec are exceptions.
+trusted. The rules of the last two requirements of this spec are exceptions.
 
 #### Scenario: A role without the post content permission
 
@@ -1232,3 +1232,31 @@ element. The editor SHALL keep one line feed directly after the start tag of a `
 - **WHEN** the content editor of a post gets a `pre` element with one line feed directly after
   its start tag
 - **THEN** the editor returns the `pre` element with that line feed, also after a second save
+
+### Requirement: The text editor of another role keeps a last br element that has an attribute
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`, for a role that is not trusted. The editor SHALL return the last `br`
+element of a block when that element has an attribute that the editor writes at a save. A last
+`br` element with no such attribute SHALL get the rule of TinyMCE.
+
+#### Scenario: A br element that clears a float for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets a `div` element with text and a last `br` element
+  with a `style` attribute
+- **THEN** the editor returns the `div` element with that `br` element, also after a second save
+
+#### Scenario: A last br element with no attribute for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets a `div` element with text and a last `br` element
+  with no attribute
+- **THEN** the editor returns the `div` element without the `br` element, as before
+
+#### Scenario: A br element with an attribute that the editor of that role removes
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets a `p` element with text and a last `br` element
+  with only an `onclick` attribute
+- **THEN** the editor returns the `p` element with no `br` element

@@ -415,6 +415,16 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   element there. The wrapper removes those `wbr` elements from the result.
 - The copy is in a document with no window. Such a copy loads no image and runs no handler of
   the content (probe). Two `br` elements at the end of a block stay, as before (probe).
+- For a role that is not trusted, a save removed such a `br` element, as before this change
+  (probe). The maintainer decided on 2026-12-13 that the editor of each role keeps such a `br`
+  element.
+- TinyMCE also removes the last `br` element of a block when it reads markup. So for such a
+  role, the parse function of the editor puts a comment with the mark of the editor after
+  such a `br` tag. The parse function does so when an end tag, a block or the end of the
+  markup follows the tag. The parse function removes those comments from the tree.
+- For such a role, a second wrapper of `editor.serializer.serialize` gives the serializer a
+  copy of the content with the same `wbr` elements. An attribute that the editor of that role
+  removes is no attribute of the content, so a `br` element with only such an attribute goes.
 - TinyMCE does not count a selection mark between two `br` elements. So the `wbr` element goes
   after the last `br` element that follows directly, also behind such a mark (probe).
 - The page gives the document for the copy, and not the document of the editor. An `img` element

@@ -1907,11 +1907,9 @@ What you must know:
   name. So `<title/>` in an `svg` element took the rest of the content as its text. The editor
   of another role then came up with no content, and a save stored nothing. Each editor now
   ends such an element as a browser ends it.
-- TinyMCE removes the last `br` element of a block at each save. The editor of a trusted role
-  now keeps such a `br` element when it has an attribute, for example
-  `<br style="clear: both">`. The editor of another role still removes it. A `PreProcess` or
-  `PostProcess` listener, and a filter of `editor.serializer`, find a `wbr` element with a
-  `data-cama-br` attribute after such a `br` element.
+- TinyMCE removes the last `br` element of a block at each save. Each editor now keeps such a
+  `br` element when it has an attribute, for each role
+  ([below](#a-text-editor-keeps-a-last-br-element-that-has-an-attribute)).
 - TinyMCE removes an `href` or `src` attribute with an empty value at each save, for example
   from `<a href="" onclick="go()">go</a>`. The editor of a trusted role now keeps such an
   attribute. It still removes a `style` attribute that holds no declaration, because TinyMCE
@@ -2013,6 +2011,20 @@ A browser also ignores one line feed directly after the start tag of a `pre` ele
 now writes that line feed again at a save, for each role. A paste keeps that line feed too when a
 page has a `PastePostProcess` listener. For this, a `pre` element with that line feed in its
 markup has a `data-cama-lf` attribute in the document of the editor.
+
+### A text editor keeps a last `br` element that has an attribute
+
+TinyMCE removes the last `br` element of a block at each save, and does not read its attributes.
+So a save in a text editor removed `<br style="clear: both">` at the end of a `div` element. The
+content after a floated image then moved up on the page.
+
+Now a text editor keeps the last `br` element of a block when that element has an attribute, for
+each role. A last `br` element with no attribute still goes at a save.
+
+- A `PreProcess` or `PostProcess` listener, and a filter of `editor.serializer`, find a `wbr`
+  element with a `data-cama-br` attribute after such a `br` element.
+- For a role that is not trusted, a filter of `editor.parser` finds a comment that starts with
+  `cama-br-` after such a `br` element. The content of the editor holds neither of the two.
 
 ### A text editor keeps an element open after a slash in its start tag
 

@@ -11,6 +11,8 @@
 
 - **Fix:** A text editor now keeps an element open after a `/` before the end of its start tag, as a browser does. So `<i class="fa" /> Done` keeps its text in the `i` element at a save. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-keeps-an-element-open-after-a-slash-in-its-start-tag).
 
+- **Fix:** A text editor no longer removes a `br` element with an attribute at the end of a block, such as `<br style="clear: both">`. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-keeps-a-last-br-element-that-has-an-attribute).
+
 - **Developer tooling:** A commit that changes only the descriptions of spec examples now runs the lint alone, as a comment-only commit does. `AGENTS.md` "Verify before pushing" says so. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384).
 
 - **Tooling:** A Claude Code hook now asks for the clarity check of `docs/ai/prose.md` at the end of a turn. It asks the first time that a session ends a turn on a branch with Markdown changes. It asks again when the Markdown files of the branch changed since the last run of that session on that branch. The prose standard now asks for British English, and it states four more rules of ASD-STE100. Development-only. [#1387](https://github.com/owen2345/camaleon-cms/pull/1387).

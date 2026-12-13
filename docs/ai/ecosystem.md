@@ -507,9 +507,11 @@ Changes that look free from inside this repository and are not:
     and gets that name as its name argument. `camaleon_editor` adds a serializer filter for the
     name of each attribute that holds a protected part. Without this rule, it stored that part
     as an escaped comment.
-  - In that editor, a `wbr` element with a `data-cama-br` attribute follows a `br` element that
-    has an attribute. The `PreProcess` and `PostProcess` events and the filters of
+  - In the editor of each role, a `wbr` element with a `data-cama-br` attribute follows a `br`
+    element that has an attribute. The `PreProcess` and `PostProcess` events and the filters of
     `editor.serializer` give that `wbr` element. The result of `getContent` does not hold it.
+    For a role that is not trusted, a filter of `editor.parser` also gets a comment that starts
+    with `cama-br-` after such a `br` element.
   - The editor of a trusted role also puts other marks of its own into the markup that TinyMCE
     reads. Each mark holds a random value. The text `data-cama-type-` stands for the text
     `data-mce-type` in a start tag. The text `data-cama-empty-` is the value of an empty `href`
