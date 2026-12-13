@@ -461,12 +461,33 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
   end
 
   # A browser ignores a "/" before the end of the start tag of an element that is not void, and
-  # keeps the element open. TinyMCE reads an element with no content there, for each role.
-  it 'still reads a "/" before the end of a start tag as the end of an element with no content' do
+  # keeps the element open. TinyMCE reads an element with no content there. A save then moved the
+  # text out of the element that the page showed it in.
+  it 'reads a "/" before the end of a start tag as a browser reads it' do
     open_editor_as
 
+    expect(through_the_editor('<p><i class="fa fa-check" /> Done</p>')).to eq('<p><i class="fa fa-check"> Done</i></p>')
+    expect(through_the_editor('<p><i class="x" /> Done</i> more</p>')).to eq('<p><i class="x"> Done</i> more</p>')
+    expect(through_the_editor('<div class="a" />text</div>').delete("\n")).to eq('<div class="a">text</div>')
+    expect(through_the_editor('<p>a<span class="s"/>b</p><p>c</p>').delete("\n"))
+      .to eq('<p>a<span class="s">b</span></p><p>c</p>')
+    # The "/" is the end of a value with no quotes.
+    expect(through_the_editor('<p><i a=b/>t</i> u</p>')).to eq('<p><i a="b/">t</i> u</p>')
+  end
+
+  it 'still ends a void element and an element in an svg element at that "/"' do
+    open_editor_as
+    void = '<p><br class="a" />x<img src="/favicon.ico" alt="" /></p>'
+
+    expect(through_the_editor(void)).to eq(void)
+    expect(through_the_editor('<p><svg><path d="M0" /><circle r="1" /></svg></p>'))
+      .to eq('<p><svg><path d="M0"></path><circle r="1"></circle></svg></p>')
+  end
+
+  it 'still reads that "/" as the end of an element for a role without that permission' do
+    open_editor_as_writer
+
     expect(through_the_editor('<p><i class="fa fa-check" /> Done</p>')).to eq('<p><i class="fa fa-check"></i> Done</p>')
-    expect(through_the_editor('<div class="a" />text</div>').delete("\n")).to eq('<div class="a"></div><p>text</p>')
   end
 
   # TinyMCE removes an element of some kinds when it has no content, such as strong, sub or table.
@@ -661,7 +682,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     open_editor_as
 
     { "<pre>a\n<div>b</div><p>after</p>\n<p>more</p>" => "<pre>a\n<div>b</div><p>after</p>\n<p>more</p></pre>",
-      "<pre/>t\n<div>b</div>" => "<pre>&nbsp;</pre>\n<p>t</p>\n<div>b</div>",
+      "<pre/>t\n<div>b</div>" => "<pre>t\n<div>b</div></pre>",
       "</pre><div>a</div>\n<div>b</div>" => "<div>a</div>\n<div>b</div>",
       "<pre title=\"x\n<div>\">a\n<div>b</div></pre>" =>
         "<pre title=\"x\n&lt;div&gt;\">a\n<div>b</div></pre>" }.each do |written, stored|
@@ -722,7 +743,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
   it 'leaves no text of its own in the place of white space in broken markup' do
     open_editor_as
 
-    { "<pre/>t <code>x</code>\n  y\n<div>b</div>" => "<pre>&nbsp;</pre>\n<p>t <code>x</code> y</p>\n<div>b</div>",
+    { "<pre/>t <code>x</code>\n  y\n<div>b</div>" => "<pre>t <code>x</code>\n  y\n<div>b</div></pre>",
       "</pre>a <code>b</code>\n c" => '<p>a <code>b</code> c</p>',
       "<pre>a <code>b</code>\n c" => "<pre>a <code>b</code>\n c</pre>" }.each do |written, stored|
       expect(through_the_editor(written)).to eq(stored)

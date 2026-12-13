@@ -1891,9 +1891,11 @@ What you must know:
   `<div/class="k">`. TinyMCE reads such a tag as text. The editor of a trusted role now reads
   it as a browser reads it.
 - TinyMCE reads a `/` directly before the end of a start tag as the end of an element with no
-  content, for each role. So `<i class="fa fa-check" /> Done` becomes
-  `<i class="fa fa-check"></i> Done`. A browser ignores that `/` and keeps the element open.
-  This rule of TinyMCE stays, because it is what the author of such a tag means.
+  content. A browser ignores that `/` and keeps the element open, unless the element is void
+  or in an `svg` or `math` element. The editor of a trusted role now reads that `/` as a
+  browser reads it. So `<i class="fa fa-check" /> Done` becomes
+  `<i class="fa fa-check"> Done</i>`, as the page shows it. The editor of another role still
+  writes `<i class="fa fa-check"></i> Done`.
 - TinyMCE removes the last `br` element of a block at each save. The editor of a trusted role
   now keeps such a `br` element when it has an attribute, for example
   `<br style="clear: both">`. The editor of another role still removes it. A `PreProcess` or

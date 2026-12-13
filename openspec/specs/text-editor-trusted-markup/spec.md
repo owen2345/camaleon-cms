@@ -165,6 +165,15 @@ an exception.
 - **THEN** the editor returns a `div` element with the `class` attribute and the text `t`
 - **AND** the editor of a role with no keep button returns that start tag as text, as before
 
+#### Scenario: A start tag with a "/" directly before its end
+
+- **GIVEN** a browser ignores a `/` before the end of the start tag of an element that is not
+  void, and keeps the element open
+- **WHEN** the editor of an administrator gets `<p><i class="fa fa-check" /> Done</p>`
+- **THEN** the editor returns `<p><i class="fa fa-check"> Done</i></p>`, as a browser reads it
+- **AND** a `br` element, and a `path` element in an `svg` element, end at that `/` as before
+- **AND** the editor of a role with no keep button returns `<i class="fa fa-check"></i> Done`
+
 #### Scenario: A character after the value that is white space only for TinyMCE
 
 - **GIVEN** a start tag in which U+00A0 follows a quoted value that holds a `>`
@@ -498,10 +507,10 @@ directly before a block in a `pre` or `code` element.
 
 #### Scenario: A pre start tag that ends with a slash
 
-- **GIVEN** TinyMCE reads `<pre/>` as a `pre` element with no content
+- **GIVEN** a browser ignores a `/` before the end of the start tag of a `pre` element
 - **WHEN** the editor of an administrator gets `<pre/>`, a text, a line feed and a `div` element
-- **THEN** the editor returns the text without that line feed, as TinyMCE removes a line feed
-  before a block outside a `pre` element
+- **THEN** the editor returns a `pre` element that holds the text, the line feed and the `div`
+  element
 - **AND** the result holds no comment of the editor
 
 #### Scenario: A block outside a pre or code element
@@ -550,10 +559,10 @@ keep each white-space character of a `pre` or `code` element that holds a `code`
 
 #### Scenario: A pre start tag that ends with a slash, before a code element
 
-- **GIVEN** TinyMCE reads `<pre/>` as a `pre` element with no content
+- **GIVEN** a browser ignores a `/` before the end of the start tag of a `pre` element
 - **WHEN** the editor of an administrator gets `<pre/>`, and then text with a `code` element
   and a line feed
-- **THEN** the editor returns one space for that line feed, as TinyMCE reads it
+- **THEN** the editor returns a `pre` element that holds the text with that line feed
 - **AND** the result holds no text of the editor in the place of white space
 
 #### Scenario: A code element in a pre element for another role
@@ -1069,14 +1078,6 @@ that remove no element, no attribute and no script URL.
 
 - **WHEN** the editor of an administrator gets a `b` element
 - **THEN** the editor returns a `strong` element, as before
-
-#### Scenario: A "/" before the end of a start tag
-
-- **GIVEN** a browser ignores a `/` before the end of the start tag of an element that is not
-  void, and keeps the element open
-- **WHEN** the editor of an administrator gets `<p><i class="fa fa-check" /> Done</p>`
-- **THEN** the editor returns `<p><i class="fa fa-check"></i> Done</p>`, as TinyMCE reads it for
-  each role
 
 #### Scenario: The Enter key before an svg element
 

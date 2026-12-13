@@ -1194,6 +1194,9 @@ function cama_get_tinymce_settings(settings){
                         var comments = spaces === true;
                         // The number of open pre and code elements, for the comments before a block.
                         var depth = 0;
+                        // The number of open svg and math elements. There, a "/" before the end of
+                        // a start tag ends the element, also for a browser.
+                        var foreign = 0, voidElements = editor.schema.getShortEndedElements();
                         // The white-space elements of the schema, and the number of them that are
                         // open. An outer one starts a group of white-space texts, and the group
                         // counts when the element holds an inner one (shield).
@@ -1247,6 +1250,7 @@ function cama_get_tinymce_settings(settings){
                                 var closed = match[6].slice(1).toLowerCase(), closedAt = text.indexOf('>', at);
                                 gapFrom = closedAt < 0 ? text.length : closedAt + 1;
                                 if ((closed === 'pre' || closed === 'code') && depth > 0) depth--;
+                                if ((closed === 'svg' || closed === 'math') && foreign > 0) foreign--;
                                 if (open > 0 && hasOwn(whiteSpace, closed) && !hasOwn(special, closed)) {
                                     if (--open > 0) region.inner = true;
                                     else endRegion();
@@ -1262,7 +1266,10 @@ function cama_get_tinymce_settings(settings){
                             // A browser reads a "/" directly after the name of the element as white
                             // space, unless the tag ends there. TinyMCE reads such a tag as text.
                             var slashAt = text.charAt(at) === '/' && text.charAt(at + 1) !== '>' ? at : -1;
+                            // The place after the element name or after the last attribute.
+                            var tailFrom = at;
                             for (;;) {
+                                tailFrom = at;
                                 while (at < text.length && (space.test(text.charAt(at)) || text.charAt(at) === '/')) at++;
                                 if (at >= text.length || text.charAt(at) === '>') break;
                                 // The first character is in the name, also "=".
@@ -1392,17 +1399,35 @@ function cama_get_tinymce_settings(settings){
                             }
                             // The comment before a block in a pre or code element (spaceMark).
                             var element = match[5].toLowerCase();
+                            // A browser ignores a "/" before the end of a start tag, unless the
+                            // element is in an svg or math element, or can have no content. TinyMCE
+                            // reads the first "/" of the attributes as the end of the element when
+                            // it is their last character. So a space takes the place of each "/"
+                            // after the last attribute. When the "/" is the end of a value with no
+                            // quotes, a space goes after that value.
+                            var inValue = at < text.length && bare.length > 0 && bare[bare.length - 1][1] === at && text.charAt(at - 1) === '/';
+                            var closing = inValue || (at < text.length && text.slice(tailFrom, at).indexOf('/') >= 0);
+                            var keepsOpen = !foreign && element !== 'svg' && element !== 'math' && !hasOwn(voidElements, element) && !hasOwn(special, element);
+                            if (closing && keepsOpen) {
+                                if (inValue) edits.push([at, at, ' ']);
+                                for (var t = tailFrom; !inValue && t < at; t++) {
+                                    if (text.charAt(t) === '/' && t !== slashAt) edits.push([t, t + 1, ' ']);
+                                }
+                            }
+                            // An element that TinyMCE and a browser read with no content.
+                            var staysEmpty = closing && !keepsOpen && !inValue;
+                            if ((element === 'svg' || element === 'math') && at < text.length && !staysEmpty) foreign++;
                             if (comments && at < text.length) {
                                 if (depth > 0 && match.index > 0 && /[ \t\r\n]/.test(text.charAt(match.index - 1)) && tinymceBlock(element)) {
                                     edits.push([match.index, match.index, spaceComment]);
                                 }
-                                if (element === 'pre' || element === 'code') depth++;
+                                if ((element === 'pre' || element === 'code') && !staysEmpty) depth++;
                             }
                             // An element with raw text starts and ends here (shield).
                             if (whiteSpace && at < text.length && hasOwn(whiteSpace, element)) {
                                 if (hasOwn(special, element)) {
                                     if (region) region.inner = true;
-                                } else {
+                                } else if (!staysEmpty) {
                                     if (!open) region = { runs: [], inner: false };
                                     open++;
                                 }

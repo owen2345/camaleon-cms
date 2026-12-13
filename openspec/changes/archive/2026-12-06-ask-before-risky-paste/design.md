@@ -492,10 +492,20 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   ends there. TinyMCE read such a tag as text, for example `<div/class="k">` (probe). The
   maintainer decided on 2026-12-12 that the editor of a trusted role reads it as a browser
   reads it. So the function writes a space in the place of that `/`.
-- A `/` directly before the end of a start tag makes TinyMCE read an element with no content,
-  for each role. A browser ignores that `/` for an element that is not void, and keeps the
-  element open. An example is `<i class="fa fa-check" /> Done` (probe). The maintainer decided
-  on 2026-12-12 that this rule of TinyMCE stays: it is what the author of such a tag means.
+- A `/` directly before the end of a start tag makes TinyMCE read an element with no content.
+  A browser ignores that `/` for an element that is not void, and keeps the element open. An
+  example is `<i class="fa fa-check" /> Done` (probe). A save then moved the text out of the
+  element that the page showed it in.
+- The maintainer decided on 2026-12-13 that the editor of a trusted role reads that `/` as a
+  browser reads it. The decision of 2026-12-12 was that the rule of TinyMCE stays.
+- TinyMCE reads the first `/` of the attributes as the end of the element when it is their last
+  character. So the function writes a space in the place of each `/` after the last attribute.
+  When the `/` is the end of a value with no quotes, the function writes a space after that
+  value.
+- A void element keeps that `/`, and so does an element with raw text. In an `svg` or `math`
+  element, that `/` ends the element for a browser too, so a start tag there keeps it.
+- A browser opens an `i` or `b` element with no end tag again in each later block. TinyMCE
+  closes such an element at the end of its parent, with or without that `/`.
 - The function reads a comment, a CDATA section, a doctype and a processing instruction as
   TinyMCE reads them. So it changes no start tag in the text of such a token (probe). Because
   of the added `>`, a token that lacks only its last `>` is a token too.
