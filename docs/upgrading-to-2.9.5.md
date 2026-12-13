@@ -2198,15 +2198,12 @@ and digits after `&#` as one number, so `it&#8217s` lost its `s`.
 Now the text editors read each character reference as a browser reads it. A save keeps the value
 and the text that the page shows. For example, the editor stores `Tom &amp Jerry` as
 `Tom &amp; Jerry`, and `?a=1&reg#top` as `?a=1&reg;#top`. Content with no such reference does not
-change.
+change. A paste reads each reference in the same way.
 
 These limits stay:
 
 - An editor of a page that gives its own `setup` to `cama_get_tinymce_settings`, or that starts
   TinyMCE without that function, reads a reference as TinyMCE does.
-- A paste keeps the reading of TinyMCE, except a paste that the author keeps in the paste dialog
-  box. A browser writes each reference of a text that it copies with its `;`, so a paste from a
-  browser holds no such reference.
 - The content of a `video`, `audio` or `object` element stays as written.
 - TinyMCE still removes each U+FEFF at a save.
 - A save stores the carriage return of a reference such as `&#13;` as a line feed, in an attribute

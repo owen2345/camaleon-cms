@@ -133,8 +133,12 @@ filter found. The editor and a browser can read the kept markup in another way t
   `onclick="&#97lert(1)"`, the list showed `a(1)`, and the kept paste held `alert(1)` (probe).
   The maintainer decided on 2026-12-13 that the list shows the value that a browser reads. So
   the paste listener gives the filter the paste with each such reference written again
-  (`text-editor-character-references`). A paste that the filter does not change still reads
-  such a reference as TinyMCE reads it, as that spec says.
+  (`text-editor-character-references`).
+- A paste that the filter did not change still went to the paste plugin as it came. The parser
+  of that plugin then read such a reference as TinyMCE reads it: a paste of `a &#8217s b`
+  lost the `s` (probe). The maintainer decided on 2026-12-13 that each paste reads such a
+  reference as a browser reads it. So the paste plugin gets each paste in the same form as
+  the filter.
 
 For this reason, the list shows each comment and each raw text element with its whole text. An
 author who reads the list sees the markup that such a node hides.

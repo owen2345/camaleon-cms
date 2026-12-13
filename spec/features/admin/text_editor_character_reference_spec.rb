@@ -200,11 +200,11 @@ RSpec.describe 'Character references in the text editor of a post', :js do
     expect(round_trip(content)).to eq(content)
   end
 
-  # The paste plugin reads a paste with a parser of its own. A browser writes each reference of a
-  # text that it copies with its ";", so a paste from a browser holds no such reference.
-  it 'reads a reference of a pasted markup as TinyMCE does (a known limit)' do
-    expect(paste_command('<p title="Tom &amp Jerry">t</p>'))
-      .to eq(%(<p>written</p>\n<p title="Tom &amp;amp Jerry">t</p>))
+  # The paste plugin reads a paste with a parser of its own. The paste listener of Camaleon gives
+  # that parser each such reference in a form that TinyMCE and a browser read in the same way.
+  it 'reads a reference of a pasted markup as a browser reads it' do
+    expect(paste_command('<p title="Tom &amp Jerry">t &#8217s</p>'))
+      .to eq(%(<p>written</p>\n<p title="Tom &amp; Jerry">t &rsquo;s</p>))
   end
 
   # An editor of a page with its own setup has no parse function of Camaleon.

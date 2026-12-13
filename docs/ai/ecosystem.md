@@ -425,6 +425,8 @@ Changes that look free from inside this repository and are not:
   TinyMCE reads some character references in another way than a browser, such as `&amp` with no
   `;`. The parse function writes such a reference again in a form that both read in the same way.
   A caller of `editor.parser.parse`, and a node filter, then get the value that a browser reads.
+  A paste listener after the listener of Camaleon reads a paste with each such reference in
+  that form.
   The page break of `camaleon_editor` holds no character reference.
 
   The filter of Camaleon is the first node filter of each element name. A node filter that a

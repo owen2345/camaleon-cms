@@ -2777,12 +2777,12 @@ function cama_get_tinymce_settings(settings){
                     }
                     // TinyMCE calls each later paste listener, also for a paste that the editor
                     // does not insert. So each paste is filtered first.
-                    // The filter gets the paste from sameReferences. So the filter reads each
-                    // character reference as a browser reads it, and the list of the dialog box
-                    // shows the value that a kept paste holds.
+                    // The filter and the paste plugin get the paste from sameReferences. So each
+                    // of them reads each character reference as a browser reads it, and the list
+                    // of the dialog box shows the value that a kept paste holds.
                     var asItCame = e.content, asBrowser = sameReferences(asItCame), without = filterPaste(asBrowser);
                     // The paste plugin parses the paste after this listener (carryNames).
-                    e.content = forPasteDocument(forPreElement(carryNames(without.content !== null ? without.content : asItCame, null, true)));
+                    e.content = forPasteDocument(forPreElement(carryNames(without.content !== null ? without.content : asBrowser, null, true)));
                     // A second insert moves the content under the place of the first paste.
                     if (asking) { e.preventDefault(); return; }
                     // No question about a paste that an earlier listener cancelled, such as the

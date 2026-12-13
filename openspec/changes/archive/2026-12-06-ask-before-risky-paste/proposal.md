@@ -59,6 +59,8 @@ Non-goals:
 
 - `text-editor-paste-filter`: new requirements for the dialog and its three choices. They also
   say which role gets the keep button, and what the keep button pastes.
+- `text-editor-character-references`: a paste now reads a character reference as a browser reads
+  it.
 
 ## Impact
 

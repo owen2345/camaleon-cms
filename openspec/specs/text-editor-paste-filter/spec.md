@@ -251,14 +251,21 @@ This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. The editor SHALL write the pasted markup again when it removes
 something from the paste. It SHALL also write a paste with a `video`, `audio` or `object` element
 again, when the editor has the media plugin. It SHALL also write a paste that holds the text
-`data-mce-bogus` again. It SHALL give each other paste to the paste plugin as the paste was, or
-with changed start tags for a trusted role.
+`data-mce-bogus` again. Each other paste SHALL go to the paste plugin as it was. Only what the
+editor changes for TinyMCE SHALL differ.
 
 #### Scenario: A paste with nothing to remove
 
 - **WHEN** the author pastes a `p` element with an attribute value without quotes and a `br`
   element
 - **THEN** the markup after the filter is the same as the markup before the filter
+
+#### Scenario: A paste with nothing to remove and a character reference with no `;`
+
+- **GIVEN** TinyMCE reads `&amp` before a space in another way than a browser
+  (`text-editor-character-references`)
+- **WHEN** the author pastes `<p title="Tom &amp Jerry">t</p>`
+- **THEN** the markup after the filter holds `&amp;` in the place of `&amp`, and no other change
 
 #### Scenario: A paste with a media element and nothing to remove
 

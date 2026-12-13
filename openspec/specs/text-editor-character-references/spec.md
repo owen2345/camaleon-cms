@@ -14,8 +14,8 @@ This requirement applies to each TinyMCE text editor with the `setup` of
 `cama_get_tinymce_settings`. TinyMCE reads some character references in another way than a
 browser. Before TinyMCE reads content, the editor SHALL write each attribute value, and each text
 between two tags, that TinyMCE reads in another way. The new form SHALL give TinyMCE the value
-that a browser reads. The editor SHALL NOT change other markup. This also applies to markup that
-`insertContent` puts at the caret.
+that a browser reads. The editor SHALL NOT change other markup. This also applies to an insert at
+the caret and to a paste.
 
 #### Scenario: A name with no `;` in an attribute value
 
@@ -103,11 +103,11 @@ that a browser reads. The editor SHALL NOT change other markup. This also applie
 - **WHEN** the content is `<p title="Tom &amp Jerry">t</p>`
 - **THEN** the editor returns `<p title="Tom &amp;amp Jerry">t</p>`
 
-#### Scenario: A paste (a known limit)
+#### Scenario: A paste
 
 - **GIVEN** the paste plugin reads a paste with a parser of its own
 - **WHEN** the paste command pastes `<p title="Tom &amp Jerry">t</p>`
-- **THEN** the content holds the paragraph with the `title` value `Tom &amp;amp Jerry`
+- **THEN** the content holds the paragraph with the `title` value `Tom &amp; Jerry`
 
 #### Scenario: A reference to a carriage return (a known limit)
 
