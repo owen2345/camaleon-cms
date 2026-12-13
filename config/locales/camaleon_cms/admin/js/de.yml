@@ -60,3 +60,6 @@ de:
           remove: 'Ohne sie einfügen'
           keep: 'Behalten'
           cancel: 'Abbrechen'
+
+        editor:
+          format_failed: 'Der Editor kann dieses Format hier nicht anwenden. Der Inhalt wurde nicht geändert.'

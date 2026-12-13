@@ -53,3 +53,6 @@ it:
           remove: 'Incolla senza di essi'
           keep: 'Conservali'
           cancel: 'Annulla'
+
+        editor:
+          format_failed: "L'editor non può applicare questo formato qui. Il contenuto non è cambiato."

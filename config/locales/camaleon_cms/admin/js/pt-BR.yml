@@ -53,3 +53,6 @@ pt-BR:
           remove: 'Colar sem eles'
           keep: 'Mantê-los'
           cancel: 'Cancelar'
+
+        editor:
+          format_failed: 'O editor não pode aplicar este formato aqui. O conteúdo não foi alterado.'

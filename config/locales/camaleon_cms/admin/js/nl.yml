@@ -51,3 +51,6 @@ nl:
           remove: 'Plakken zonder deze items'
           keep: 'Behouden'
           cancel: 'Annuleren'
+
+        editor:
+          format_failed: 'De editor kan deze opmaak hier niet toepassen. De inhoud is niet gewijzigd.'

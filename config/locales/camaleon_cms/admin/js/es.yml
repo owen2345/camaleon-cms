@@ -62,3 +62,6 @@ es:
           remove: 'Pegar sin ellos'
           keep: 'Conservarlos'
           cancel: 'Cancelar'
+
+        editor:
+          format_failed: 'El editor no puede aplicar este formato aquí. El contenido no cambió.'

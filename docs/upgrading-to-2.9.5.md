@@ -1968,8 +1968,10 @@ What you must know:
   `editor.parser`.
 - TinyMCE cannot take a format off a format element that holds a block, when the selection ends
   at the end of that block. An example is the Bold command in `<strong><p>text</p></strong>`.
-  Such a command now changes nothing, and the console shows the error. For this, Camaleon wraps
-  `editor.formatter.remove` and `editor.formatter.toggle` of the editor of a trusted role.
+  Such a command now changes nothing. The author gets a message, and the console shows the
+  error. For this, Camaleon wraps `editor.formatter.remove` and `editor.formatter.toggle` of the
+  editor of a trusted role. The string of the message is `editor.format_failed` in the
+  JavaScript locale files.
 - A key that joins two blocks can still change an element that holds a block, because the
   browser does that join. An example is the Delete key at the end of a paragraph before such an
   element.

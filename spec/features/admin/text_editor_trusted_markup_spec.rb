@@ -1449,6 +1449,10 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(run.call(span, 'span p', 'Bold')).to eq([nil, span, 'ock in span'])
     # A command that TinyMCE can do still changes the content.
     expect(run.call(strong, 'strong p', 'Italic')[1]).to include('<p>bl<em>ock in strong</em></p>')
+    # The author gets one message for those four errors. The notification holds its text a second
+    # time for a screen reader, so the example reads the visible part.
+    notes = "[].map.call(document.querySelectorAll('.mce-notification-inner'), function (n) { return n.textContent; })"
+    expect(page.evaluate_script(notes)).to eq(['The editor cannot do this format here. The content did not change.'])
   end
 
   # TinyMCE fires the NodeChange event in its format methods after the format is done. An error of

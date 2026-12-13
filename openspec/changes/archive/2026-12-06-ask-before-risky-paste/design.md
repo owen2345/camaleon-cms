@@ -961,6 +961,10 @@ The format commands:
 - So the `remove` and `toggle` methods of the formatter put back the content and the selection
   when they stop with an error. The command then changes nothing, and the console shows the
   error. The maintainer decided this on 2026-12-08.
+- For such an error, the author got no message. The maintainer decided on 2026-12-13 that the
+  editor shows a message. The message is a notification of TinyMCE with a string of the
+  JavaScript locale files (D7). A second error shows no second notification while the first
+  one is open.
 - The content before the command is a copy in a document with no window. Such a copy loads no
   image and runs no handler. In the probe, only those two methods stopped with an error.
 - TinyMCE fires the `NodeChange` event in those methods after the format is done. An error after
@@ -1110,7 +1114,7 @@ was.
   part (D10, probe). An element with the same name that holds a block in the same top block loses
   that block (probe).
 - A format command that TinyMCE cannot do on a format element that holds a block changes nothing
-  (D10). The author gets no message, and only the console shows the error.
+  (D10). The author gets a message, and the console shows the error.
 - A browser reads a `<` character in a start tag as a part of an attribute name. The editor of a
   trusted role now keeps that attribute, for example `<=""` after `<div class="a"</p>` (D9,
   probe). Before, the parser of TinyMCE ignored the character.

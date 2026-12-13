@@ -60,3 +60,6 @@ en:
           remove: 'Paste without them'
           keep: 'Keep them'
           cancel: 'Cancel'
+
+        editor:
+          format_failed: 'The editor cannot do this format here. The content did not change.'

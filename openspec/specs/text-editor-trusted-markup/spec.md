@@ -605,14 +605,15 @@ keep each white-space character of a `pre` or `code` element that holds a `code`
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. TinyMCE cannot take a format off a format element that holds a block,
 when the selection ends at the end of that block. In the editor of a trusted role, such a command
-SHALL change no content and SHALL keep the selection. Each other format command SHALL work as
-before.
+SHALL change no content and SHALL keep the selection. The editor SHALL show the author a message.
+Each other format command SHALL work as before.
 
 #### Scenario: The Bold command at the end of a block in a strong element
 
 - **GIVEN** a `strong` element with a `class` attribute that holds a `p` element with text
 - **WHEN** an administrator selects the end of that text and runs the Bold command
 - **THEN** the editor returns the markup as it was, and the selection is the same
+- **AND** the editor shows one message that says that the content did not change
 
 #### Scenario: The Clear formatting command and the code format
 

@@ -60,3 +60,6 @@ zh-CN:
           remove: '粘贴时移除它们'
           keep: '保留它们'
           cancel: '取消'
+
+        editor:
+          format_failed: '编辑器无法在此处应用此格式。内容没有更改。'

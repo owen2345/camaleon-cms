@@ -2321,7 +2321,8 @@ function cama_get_tinymce_settings(settings){
                     // the paragraph and removed the element, and an undo did not put them back.
                     // - When the remove or the toggle method of the formatter stops with an error,
                     //   the editor puts the content and the selection back. The command then
-                    //   changes nothing, and the console shows the error.
+                    //   changes nothing. The console shows the error, and the author gets a
+                    //   message.
                     // - The editor keeps the content before the command as a copy in a document with
                     //   no window. Such a copy loads no image and runs no handler of the content.
                     // - TinyMCE fires the NodeChange event in those methods after the format is
@@ -2331,6 +2332,9 @@ function cama_get_tinymce_settings(settings){
                     //   example for a format name that the editor does not know.
                     // - The editor puts back only the top-level blocks that the command changed.
                     //   Each other block keeps its nodes, for example the frame of a media preview.
+                    // The message of a format command that stopped with an error, and the open
+                    // notification with that message. A second error shows no second notification.
+                    var formatFailed = 'The editor cannot do this format here. The content did not change.', failedNote = null;
                     var putsBackAfterAnError = function (method) {
                         var act = editor.formatter[method];
                         editor.formatter[method] = function () {
@@ -2377,6 +2381,14 @@ function cama_get_tinymce_settings(settings){
                                 before.setEnd(end ? nodeAt(end) : endNode, endOffset);
                                 editor.selection.setRng(before);
                                 if (window.console) console.error(error);
+                                // The author gets a message too. A theme with no notification
+                                // manager shows none.
+                                if (!failedNote && editor.notificationManager && editor.notificationManager.open) {
+                                    var failed = typeof I18n === 'function' ? I18n('editor.format_failed', formatFailed) : formatFailed;
+                                    failedNote = editor.notificationManager.open({ text: editor.dom.encode(failed), type: 'warning', timeout: 8000 });
+                                    if (failedNote && failedNote.on) failedNote.on('close', function () { failedNote = null; });
+                                    else failedNote = null;
+                                }
                                 editor.nodeChanged();
                             } finally {
                                 if (own) editor.nodeChanged = fire; else delete editor.nodeChanged;
