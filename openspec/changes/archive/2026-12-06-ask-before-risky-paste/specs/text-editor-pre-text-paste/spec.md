@@ -7,8 +7,8 @@ into a `pre` element as text.
 
 TinyMCE also parses markup that goes in at a caret with no element around that markup. So the
 text editors of Camaleon keep the white space of markup that goes into a `pre` element. TinyMCE
-cannot put a block element into a `pre` element. So the text editors of Camaleon paste `div` and
-`p` elements into a `pre` element as lines.
+cannot put a block element into a `pre` element. So the text editors of Camaleon paste markup
+with a block element into a `pre` element as lines.
 
 ## ADDED Requirements
 
@@ -81,13 +81,13 @@ block element.
 - **WHEN** the author pastes a `span` element with two lines of text into a `p` element
 - **THEN** the editor inserts the `span` element with one space for the line feed, as before
 
-### Requirement: A text editor pastes div and p elements into a pre element as lines
+### Requirement: A text editor pastes markup with a block element into a pre element as lines
 
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`, for each role. The selection can be in one `pre` element that the
-author can edit. A paste whose block elements are only `div` and `p` elements SHALL then go into
-that `pre` element as lines. The editor SHALL remove the tags of those blocks. The editor SHALL
-keep each other element of the paste and the indent of each line.
+author can edit. A paste with a block element SHALL then go into that `pre` element as lines. The
+editor SHALL remove the tags of the blocks. The editor SHALL keep each other element of the paste
+and the indent of each line. The cells of a table row SHALL be one line.
 
 #### Scenario: Code that an editor copied
 
@@ -123,10 +123,28 @@ keep each other element of the paste and the indent of each line.
 - **WHEN** that user pastes two `div` elements into a `pre` element
 - **THEN** the `pre` element holds the two lines
 
-#### Scenario: Markup with another block element
+#### Scenario: A list
 
-- **WHEN** the author pastes a `ul` element into a `pre` element
-- **THEN** the editor inserts it with the rules of TinyMCE, as before
+- **WHEN** the author pastes a `ul` element with two `li` elements into a `pre` element
+- **THEN** the `pre` element holds one line for each `li` element
+
+#### Scenario: A table
+
+- **WHEN** the author pastes a table with two rows of two cells into a `pre` element
+- **THEN** the `pre` element holds one line for each row, with a tab character between the two
+  cells
+
+#### Scenario: A pre element with a code element
+
+- **GIVEN** a `pre` element that holds a `code` element with two lines and an indent
+- **WHEN** the author pastes it into a `pre` element
+- **THEN** the `pre` element of the content holds the two lines with the indent
+- **AND** the content holds one `pre` element, and no `code` element
+
+#### Scenario: A heading and a paragraph
+
+- **WHEN** the author pastes an `h2` element and a `p` element into a `pre` element
+- **THEN** the `pre` element holds the two texts with one empty line between them
 
 #### Scenario: Div elements that a command inserts
 

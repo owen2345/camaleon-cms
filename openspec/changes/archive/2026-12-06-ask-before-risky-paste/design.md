@@ -1042,20 +1042,27 @@ was.
   the top block of the caret again. TinyMCE then splits the `pre` element and puts the blocks
   between the two parts (probe). Code that is copied from an editor has a `div` element for
   each line. So such a paste left the `pre` element, and lost its indents at a save.
-- The maintainer decided on 2026-12-13 that a paste whose block elements are only `div` and `p`
-  elements goes into the `pre` element as lines. The inline elements of the paste stay.
-- The paste listener removes the tags of those blocks from the text of the paste. A line starts
-  at each such tag. A `p` element also gets an empty line before it and after it, as in the
-  text that the paste plugin makes of plain markup. A `br` element is a line feed.
+- The maintainer decided on 2026-12-13 that a paste with a block element goes into the `pre`
+  element as lines. The first decision of 2026-12-13 was for `div` and `p` elements only. The
+  inline elements of the paste stay.
+- The paste listener removes the tags of the blocks from the text of the paste. A line starts
+  at each tag of a block. A `p` element also gets an empty line before it and after it, as in
+  the text that the paste plugin makes of plain markup. A `br` element is a line feed.
+- The cells of a table row are one line, with a tab character between two cells. An `li`
+  element is one line, with no list mark.
+- In a `pre` element of the paste, each white-space character is content. A browser ignores
+  one line feed directly after the start tag of a `pre` element, so that line feed goes.
+- A `code` element in a `pre` element of the paste is only a wrapper of the lines, so its tags
+  go. For a role that is not trusted, TinyMCE reads the white space after a `code` element in
+  a `pre` element as one space (D10).
 - White space between the tags of two blocks is formatting of the markup, so it goes. White
   space with a line feed directly after or before such a tag goes too. Each other white space
   stays, such as the indent of a line.
 - The paste filter reads the lines, which do not hold the tags of the blocks. So a second call
   of the filter reads the paste as it came, and gives the items for the dialog box. The keep
   button inserts the paste as it came, with the rule of TinyMCE (D2).
-- A paste with another block element keeps the rule of TinyMCE. Examples are a list, a table,
-  a heading and a `pre` element. An insert by a command keeps that rule too: a menu item of
-  Camaleon inserts a `p` element as a new block.
+- An insert of a block by a command keeps the rule of TinyMCE. A menu item of Camaleon inserts
+  a `p` element as a new block.
 - The parse function of each editor writes each group of white space of the text as a text
   with the mark of the editor. That function puts the white space back in the tree. The text
   between two tags is the text that the parser of TinyMCE reads there. The paste listener and

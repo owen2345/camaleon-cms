@@ -172,11 +172,34 @@ RSpec.describe 'A paste of plain text into a pre element in the text editor of a
       .to eq("<pre>al1\n  l2b</pre>")
   end
 
-  it 'keeps the rule of TinyMCE for pasted markup that holds another block element' do
+  # A code block of a page is a pre element, often with a code element in it. In a pre element,
+  # each white-space character is content, but for one line feed directly after the start tag.
+  it 'pastes a pre element as its lines' do
     open_editor_as
 
-    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', '<ul class="a"><li>one</li></ul>').delete("\n"))
-      .to eq('<pre>a</pre><ul class="a"><li>one</li></ul><pre>b</pre>')
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', "<pre class=\"x\">\n  l1\n\nl2\n</pre>"))
+      .to eq("<pre>a  l1\n\nl2\nb</pre>")
+    code = "<pre class=\"x\"><code class=\"js\">a = 1;\n  b = <span class=\"n\">2</span>;\n</code></pre>"
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', code))
+      .to eq("<pre>aa = 1;\n  b = <span class=\"n\">2</span>;\nb</pre>")
+  end
+
+  it 'pastes a list, a table and a heading as lines' do
+    open_editor_as
+    list = "<ul class=\"a\">\n  <li>one</li>\n  <li>two <b>2</b></li>\n</ul>"
+    table = '<table class="t"><tbody><tr><th>a</th><th>b</th></tr><tr><td>c  1</td><td>d</td></tr></tbody></table>'
+
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', list)).to eq("<pre>aone\ntwo <strong>2</strong>b</pre>")
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', table)).to eq("<pre>aa\tb\nc  1\tdb</pre>")
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', "<h2 class=\"h\">T</h2>\n<p>one</p>"))
+      .to eq("<pre>aT\n\noneb</pre>")
+  end
+
+  it 'pastes a list as lines for a role with no permission for markup that can run' do
+    open_editor_as_writer
+
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', '<ul class="a"><li>one</li><li>two</li></ul>'))
+      .to eq("<pre>aone\ntwob</pre>")
   end
 
   it 'keeps the rule of TinyMCE for div elements that a command inserts' do

@@ -7,7 +7,7 @@
 
 - **Fix:** A text editor no longer removes an empty first line of a `pre` or `textarea` element at a save. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-keeps-a-line-feed-at-the-start-of-a-pre-element).
 
-- **Fix:** Plain text, and markup with no block element, now keep their lines and indents at a caret in a `pre` element. Pasted code with a `div` element for each line now keeps its lines in a `pre` element too. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-paste-of-plain-text-into-a-pre-element-keeps-its-lines).
+- **Fix:** Plain text, and markup with no block element, now keep their lines and indents at a caret in a `pre` element. Pasted markup with a block element, such as a code block of a page, now goes into a `pre` element as lines. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-paste-of-plain-text-into-a-pre-element-keeps-its-lines).
 
 - **Fix:** A text editor now keeps an element open after a `/` before the end of its start tag, as a browser does. So `<i class="fa" /> Done` keeps its text in the `i` element at a save. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-keeps-an-element-open-after-a-slash-in-its-start-tag).
 

@@ -457,9 +457,8 @@ Changes that look free from inside this repository and are not:
     Camaleon cancels that `PastePreProcess` event and inserts the text. A later paste listener
     gets the cancelled event, and the paste plugin sends no `PastePostProcess` event for that
     paste.
-  - A paste whose block elements are only `div` and `p` elements goes into a `pre` element as
-    lines. A paste listener after the listener of Camaleon reads those lines, with no tag of
-    those blocks.
+  - A paste with a block element goes into a `pre` element as lines. A paste listener after the
+    listener of Camaleon reads those lines, with no tag of a block.
   - Each editor keeps an element open after a `/` directly before the end of its start tag, as
     a browser does. For a role that is not trusted, a paste listener after the listener of
     Camaleon reads a space after that `/`.

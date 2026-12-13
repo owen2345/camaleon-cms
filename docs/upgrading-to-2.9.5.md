@@ -2041,19 +2041,20 @@ before. A paste and an insert by a command both keep that white space, for each 
 
 TinyMCE cannot put a block element into a `pre` element. TinyMCE split the `pre` element and put
 the blocks between the two parts. Code that is copied from an editor has a `div` element for each
-line, so such a paste left the code block. Now a paste whose block elements are only `div` and `p`
-elements goes into the `pre` element as lines, for each role. Each other element of the paste
-stays, such as a `span` or a `b` element. A paste with another block element keeps the rules of
-TinyMCE, such as a list or a table.
+line, and a code block of a page is a `pre` element. So such a paste left the code block. Now a
+paste with a block element goes into the `pre` element as lines, for each role. Each other
+element of the paste stays, such as a `span` or a `b` element.
 
 - The `smart_paste` setting of the paste plugin does not apply to a paste of plain text into a
   `pre` element. A URL in the pasted text stays text.
 - A paste listener after the listener of Camaleon gets a paste of plain text into a `pre`
   element as a cancelled `PastePreProcess` event. The paste plugin sends no `PastePostProcess`
   event for that paste.
-- The lines do not hold the tags of the `div` and `p` elements, so each attribute of such a tag
-  goes. The dialog box still shows an item of such a tag. The keep button inserts the paste as
-  it came, with the rules of TinyMCE.
+- The lines do not hold the tags of the blocks, so each attribute of such a tag goes. The
+  dialog box still shows an item of such a tag. The keep button inserts the paste as it came,
+  with the rules of TinyMCE.
+- The cells of a table row are one line, with a tab character between two cells. A list item
+  is one line, with no list mark. A `code` element in a pasted `pre` element loses its tags.
 - A `p` element gets an empty line before it and after it. A `br` element is a line feed. White
   space between the tags of two blocks goes. A paste listener after the listener of Camaleon
   reads such a paste as lines.
