@@ -40,6 +40,13 @@ feed too.
   its start tag
 - **THEN** the content holds the `pre` element with the two line feeds
 
+#### Scenario: One line feed in a paste with a PastePostProcess listener
+
+- **GIVEN** a page that has a `PastePostProcess` listener
+- **WHEN** an administrator pastes a `pre` element whose markup holds one line feed directly
+  after its start tag
+- **THEN** the content holds the `pre` element with that line feed
+
 #### Scenario: A role with no permission for markup that can run
 
 - **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type

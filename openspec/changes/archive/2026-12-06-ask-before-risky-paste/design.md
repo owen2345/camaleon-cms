@@ -963,13 +963,21 @@ was.
   The parser of that editor gives a `pre` element with that line feed a `data-cama-lf`
   attribute with the mark of the editor. The serializer then writes one line feed at the start
   of that element. Each editor removes a `data-cama-lf` attribute at a save.
-- A paste through a `PastePostProcess` listener still loses that one line feed. The document of
-  the paste plugin does not hold that line feed.
 - A page or a plugin can have a `PastePostProcess` listener. The paste plugin then puts a paste
-  into a document of its own, and reads the markup back. Such a paste lost the same line feed
-  (probe). A listener of Camaleon for that one event now writes one more line feed in that
-  document. Camaleon adds its listener only when a page or a plugin already has such a
-  listener. With a listener of Camaleon for each paste, each paste went through that document.
+  into a document of its own, and reads the markup back. Such a paste lost one line feed at the
+  start of a `pre` element (probe). That line feed was an empty first line, or the one line
+  feed that a browser ignores.
+- The maintainer decided on 2026-12-13 that a paste through that document keeps a line feed at
+  the start of a `pre` element. The paste listener of Camaleon writes one more line feed in
+  the text of the paste. That line feed goes directly after each start tag of a `pre`,
+  `textarea` or `listing` element that a line feed follows. The markup that the paste plugin
+  reads back then holds the line feeds of the paste.
+- The paste listener adds that line feed only when a page or a plugin has a `PastePostProcess`
+  listener. Without such a listener, a paste does not go through the document of the paste
+  plugin.
+- Before, a listener of Camaleon for the `PastePostProcess` event wrote one more line feed in
+  the document of the paste plugin. That document did not hold the one line feed that a
+  browser ignores, so the listener of Camaleon kept only an empty first line.
 - Alternative: a line feed after the start tag of each `pre` element. That changes the markup
   of each `pre` element at its first save.
 

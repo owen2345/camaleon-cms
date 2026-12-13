@@ -129,6 +129,18 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
     expect(paste_after_content("<pre>\n\nabc</pre>")).to include("<pre>\n\nabc</pre>")
   end
 
+  # The paste listener of Camaleon writes one more line feed after such a start tag in the text of
+  # the paste. The markup that the paste plugin reads back then holds the line feed of the paste.
+  it 'keeps one line feed after the start tag of a pasted pre element with such a listener' do
+    open_editor_as
+    page.execute_script("tinymce.get('post_content').on('PastePostProcess', function () {})")
+
+    expect(paste_after_content("<pre>\nabc</pre>")).to include("<pre>\nabc</pre>")
+    expect(paste_after_content("<p><textarea class=\"a\">\nabc</textarea></p>"))
+      .to include("<textarea class=\"a\">\nabc</textarea>")
+    expect(paste_after_content('<pre>abc</pre>')).to include('<pre>abc</pre>')
+  end
+
   it 'keeps that line of a pasted pre element with no such listener' do
     open_editor_as
 

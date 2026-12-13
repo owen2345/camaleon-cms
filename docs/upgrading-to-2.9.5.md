@@ -2005,10 +2005,11 @@ keeps that line too when a page has a `PastePostProcess` listener. The same appl
 `textarea` element.
 
 A browser also ignores one line feed directly after the start tag of a `pre` element. The editor of
-a trusted role now writes that line feed again at a save. For this, a `pre` element with that
-line feed in its markup has a `data-cama-lf` attribute in the document of that editor. For
-another role, that one line feed still goes at a save. A browser shows the element in the same
-way with that line feed and without it.
+a trusted role now writes that line feed again at a save. A paste keeps that line feed too when a
+page has a `PastePostProcess` listener. For this, a `pre` element with that line feed in its
+markup has a `data-cama-lf` attribute in the document of that editor. For another role, that one
+line feed still goes at a save. A browser shows the element in the same way with that line feed
+and without it.
 
 ### A paste of plain text into a `pre` element keeps its lines
 

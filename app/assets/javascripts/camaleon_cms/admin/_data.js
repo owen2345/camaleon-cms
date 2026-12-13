@@ -2544,26 +2544,36 @@ function cama_get_tinymce_settings(settings){
                 // With a PastePostProcess listener of a page or a plugin, the paste plugin puts a
                 // paste into a document of its own, and reads the markup back from that document.
                 // A browser ignores one line feed directly after the start tag of a pre, textarea
-                // or listing element. So such a paste lost an empty first line of that element.
-                // - A listener for that one event writes one more line feed there, as the
-                //   serializer does at a save. It runs after the listeners of the page.
-                // - The listener is there only for a paste that already has such a listener.
-                //   With a listener of Camaleon for each paste, each paste went through that
-                //   document.
-                var waitsForPastedNode = false;
-                var keepFirstLineFeeds = function (e) {
-                    waitsForPastedNode = false;
-                    if (!e.node || !e.node.querySelectorAll) return;
-                    var found = e.node.querySelectorAll('pre,textarea,listing');
-                    for (var i = 0; i < found.length; i++) {
-                        var first = found[i].firstChild;
-                        if (first && first.nodeType === 3 && first.nodeValue.charAt(0) === '\n') first.nodeValue = '\n' + first.nodeValue;
+                // or listing element. So such a paste lost one line feed at the start of that
+                // element: an empty first line, or the one line feed that a browser ignores.
+                // - For such a paste, one more line feed goes directly after each such start tag
+                //   that a line feed follows. The markup that the paste plugin reads back then
+                //   holds the line feeds of the paste.
+                // - The tags are those that the parser of TinyMCE reads (markupToken). The text of
+                //   a raw text element stays, and a textarea element is such an element.
+                // - A paste with no such listener does not go through that document, and stays.
+                var keepsFirstLine = /^(pre|textarea|listing)$/, lineFeedAfterTag = /^(?:\r\n?|\n)/;
+                var forPasteDocument = function (markup) {
+                    if (!editor.hasEventListeners('PastePostProcess') || !/<(?:pre|textarea|listing)/i.test(markup)) return markup;
+                    var rawText = editor.schema.getSpecialElements(), source = markup + '>', out = '', index = 0, match;
+                    markupToken.lastIndex = 0;
+                    while ((match = markupToken.exec(source))) {
+                        var end = match.index + match[0].length, name = match[1] && match[1].toLowerCase();
+                        // As the parser: a token that needs the added ">" is text.
+                        if (end > markup.length) break;
+                        if (!name) continue;
+                        if (keepsFirstLine.test(name) && lineFeedAfterTag.test(markup.substr(end, 2))) {
+                            out += markup.slice(index, end) + '\n';
+                            index = end;
+                        }
+                        var endTag = hasOwn(rawText, name) && rawText[name];
+                        if (endTag instanceof RegExp) {
+                            endTag.lastIndex = end;
+                            var closed = endTag.exec(markup);
+                            markupToken.lastIndex = closed ? closed.index + closed[0].length : markup.length;
+                        }
                     }
-                };
-                var beforePastedNode = function () {
-                    if (waitsForPastedNode || !editor.hasEventListeners('PastePostProcess')) return;
-                    waitsForPastedNode = true;
-                    editor.once('PastePostProcess', keepFirstLineFeeds);
+                    return index ? out + markup.slice(index) : markup;
                 };
 
                 // The paste plugin writes a paste of plain text as markup: a br element for each
@@ -2613,8 +2623,7 @@ function cama_get_tinymce_settings(settings){
                 };
 
                 editor.on('PastePreProcess', function (e) {
-                    beforePastedNode();
-                    if (chosen !== null) { e.content = forPreElement(carryNames(chosen, null, true)); beforePasteParse(); return; }
+                    if (chosen !== null) { e.content = forPasteDocument(forPreElement(carryNames(chosen, null, true))); beforePasteParse(); return; }
                     if (!asking && !e.internal && !e.isDefaultPrevented() && preOfSelection()) {
                         var lines = plainTextOf(e.content);
                         if (lines !== null) {
@@ -2627,7 +2636,7 @@ function cama_get_tinymce_settings(settings){
                     // does not insert. So each paste is filtered first.
                     var asItCame = e.content, without = filterPaste(asItCame);
                     // The paste plugin parses the paste after this listener (carryNames).
-                    e.content = forPreElement(carryNames(without.content !== null ? without.content : asItCame, null, true));
+                    e.content = forPasteDocument(forPreElement(carryNames(without.content !== null ? without.content : asItCame, null, true)));
                     // A second insert moves the content under the place of the first paste.
                     if (asking) { e.preventDefault(); return; }
                     // No question about a paste that an earlier listener cancelled, such as the
