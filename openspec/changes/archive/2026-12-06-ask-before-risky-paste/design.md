@@ -873,10 +873,8 @@ The line feeds of the serializer:
   space of an outer element that holds an inner one (probe).
 - Alternative: a wrapper element of the editor after each inner element. In a part of a table,
   TinyMCE moves such an element out, with the cells after it.
-- One rule of TinyMCE for a `pre` element stays (probe). TinyMCE parses an insert at a caret in
-  a `pre` element with no `pre` element around it. So that insert gets one space for each
-  group of white space, with or without an inner element. A paste of plain text is the
-  exception (D12).
+- TinyMCE parses an insert at a caret in a `pre` element with no `pre` element around it
+  (probe). D12 has the rules for the white space of such an insert.
 - Alternative: the rules of TinyMCE for a `pre` and a `code` element. The editor then moved the
   block out of the element.
 - Alternative: no indent for the editor of a trusted role. The editor then wrote all its content
@@ -969,12 +967,24 @@ was.
   document with `editor.selection.setContent` in the `raw` format, in one undo level. No
   parser reads that text.
 - The paste goes in as text only when the selection is in one `pre` element that the author
-  can edit. A paste of markup into a `pre` element keeps the rules of TinyMCE. So does a paste
-  that TinyMCE marks as internal.
+  can edit. A paste that TinyMCE marks as internal is no paste of plain text.
 - The `smart_paste` setting of the paste plugin does not apply to a paste of plain text into a
   `pre` element. A URL in the pasted text stays text.
-- Alternative: each insert into a `pre` element keeps its white space. Pasted markup often
-  holds line feeds between its tags, and those line feeds then show as empty lines.
+- TinyMCE parses markup that goes in at the caret two times, and the second time with no
+  element around it. The paste plugin also parses a paste with a parser of its own, after the
+  paste listeners. So markup that went into a `pre` element got one space for each group of
+  white space (probe). Lines of pasted code became one line.
+- The maintainer decided on 2026-12-13 that markup that goes into a `pre` element keeps its
+  white space when it holds no block element. In markup with a block element, the white space
+  between two blocks is often no content. So markup with a block element keeps the rule of
+  TinyMCE.
+- The parse function of each editor writes each group of white space of the text as a text
+  with the mark of the editor. That function puts the white space back in the tree. The text
+  between two tags is the text that the parser of TinyMCE reads there. The paste listener and
+  the paste filter write the same texts, so the parser of the paste plugin keeps that white
+  space too.
+- A text with that mark starts with `cama-in-`. A `cama-in-` text is another text than the
+  `cama-ws-` text of D10, because the parse function of each role puts a `cama-in-` text back.
 
 ## Risks / Trade-offs
 

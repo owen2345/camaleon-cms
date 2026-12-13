@@ -111,10 +111,48 @@ RSpec.describe 'A paste of plain text into a pre element in the text editor of a
     expect(paste_at_caret('<p>ab</p>', 'p', 'text/plain', "l1\n  l2\nl3")).to eq('<p>al1<br />l2<br />l3b</p>')
   end
 
-  it 'keeps the rules of TinyMCE for pasted markup in a pre element' do
+  # TinyMCE parses markup that goes in at the caret two times, and the second time with no pre
+  # element around it. The paste plugin parses a paste too. Lines of pasted code then became one
+  # line.
+  it 'keeps the lines of pasted markup that holds no block element' do
     open_editor_as
-    pasted = paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', "<span class=\"k\">l1\n  l2</span>")
 
-    expect(pasted).to include('l1 l2')
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', "<span class=\"k\">l1\n  l2</span>\nl3"))
+      .to eq("<pre>a<span class=\"k\">l1\n  l2</span>\nl3b</pre>")
+  end
+
+  it 'keeps those lines for a role with no permission for markup that can run' do
+    open_editor_as_writer
+
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', "<span class=\"k\">l1\n  l2</span>\nl3"))
+      .to eq("<pre>a<span class=\"k\">l1\n  l2</span>\nl3b</pre>")
+  end
+
+  it 'keeps the white space of markup that a command inserts' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      var editor = tinymce.get('post_content');
+      editor.setContent('<pre>ab</pre>');
+      editor.focus();
+      editor.selection.setCursorLocation(editor.getBody().firstChild.firstChild, 1);
+      editor.insertContent('x\\n  <b>z</b>\\n');
+    JS
+
+    expect(editor_content).to eq("<pre>ax\n  <strong>z</strong>\nb</pre>")
+  end
+
+  # The white space between two blocks is often no content, so that markup keeps the rule of TinyMCE.
+  it 'keeps the rule of TinyMCE for pasted markup that holds a block element' do
+    open_editor_as
+
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html',
+                          "<div>l1</div>\n<div>  l2</div>")).to eq("<pre>al1\nl2b</pre>")
+  end
+
+  it 'keeps the rule of TinyMCE for markup that goes into a p element' do
+    open_editor_as
+
+    expect(paste_at_caret('<p>ab</p>', 'p', 'text/html', "<span class=\"k\">l1\n  l2</span>\nl3"))
+      .to eq('<p>a<span class="k">l1 l2</span> l3b</p>')
   end
 end

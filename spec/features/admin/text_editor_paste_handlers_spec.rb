@@ -1117,6 +1117,22 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(editor_content).to include("<pre>  a\n<code>b</code>\nc\n  d\n</pre>")
     end
 
+    # The paste filter writes a paste again when it removes an item. Its parser then made one line
+    # of the lines of markup that goes into a pre element.
+    it 'keeps the lines of markup that goes into a pre element, without the items' do
+      open_editor
+      page.execute_script(<<~JS, %(<span class="k" onclick="x()">l1\n  l2</span>\nl3))
+        var editor = tinymce.get('post_content');
+        editor.setContent('<pre>ab</pre>');
+        editor.focus();
+        editor.selection.setCursorLocation(editor.getBody().firstChild.firstChild, 1);
+        editor.execCommand('mceInsertClipboardContent', false, { content: arguments[0] });
+      JS
+      choose(:remove)
+
+      expect(editor_content).to eq("<pre>a<span class=\"k\">l1\n  l2</span>\nl3b</pre>")
+    end
+
     # A paste that opens no dialog replaces the selected text, also with nothing.
     it 'inserts nothing and keeps a selected text when the filter leaves nothing of the paste' do
       open_editor

@@ -178,10 +178,14 @@ function cama_get_tinymce_settings(settings){
                     var tag;
                     // sameReferences is below. TinyMCE then reads each character reference as a browser.
                     html = sameReferences(html);
+                    // An insert at a caret in a pre element (markForPre, below).
+                    var marked = args && (args.insert || args.selection) && typeof html === 'string' && preOfSelection() ? markForPre(html) : null;
+                    if (marked !== null) html = marked;
                     tagStart.lastIndex = 0;
                     while ((tag = tagStart.exec(html))) filterTag(tag[1].toLowerCase());
                     putFiltersFirst();
                     var root = parse.call(this, html, args);
+                    if (marked !== null || (typeof html === 'string' && html.indexOf(insertMark) >= 0)) unmarkTree(root);
                     if (args && args.invalid) {
                         for (var node = root; node; node = node.walk()) keepFirstAttributes(node);
                     }
@@ -236,6 +240,86 @@ function cama_get_tinymce_settings(settings){
             // - When carryNames does not read the changed text of a paste in the same way, the
             //   paste stays as it was. The paste filter below then keeps the first attribute.
             var markupToken = /<(?:!--[\s\S]*?--!?>|!\[CDATA\[[\s\S]*?\]\]>|!DOCTYPE[\s\S]*?>|\?[^\s\/<>]+ ?[\s\S]*?[?\/]>|\/[A-Za-z][A-Za-z0-9\-_:.]*>|([A-Za-z][A-Za-z0-9\-_:.]*)((?:\s+[^"'>]+(?:"[^"]*"|'[^']*'|[^>]*))*|\/|\s+)>)/g;
+            // TinyMCE parses markup that goes in at the caret two times, and the second time with no
+            // element around it. So an insert at a caret in a pre element got one space for each
+            // group of white space, and lines of pasted code became one line. In a pre element,
+            // each line feed and each indent is content.
+            // - For an insert into a pre element, the parse function of the editor writes each group
+            //   of white space of the text as a text with the mark of the editor and one letter for
+            //   each character. The parser finds no white space in that text. The parse function
+            //   then puts the white space back in the tree.
+            // - The text is each text between two tags, as the parser of TinyMCE reads the tags
+            //   (markupToken), with a ">" after the markup. The text of a raw text element stays.
+            // - Markup that holds a block element keeps the rule of TinyMCE. There, the white space
+            //   between two blocks is often no content.
+            // - The rule applies when the selection is in one pre element that the author can edit.
+            // - The paste filter writes a paste again when it removes an item. So its parser gets
+            //   the same texts, and the parse function puts the white space back at the insert.
+            var insertMark = 'cama-in-' + paragraph_mark + '-';
+            var insertMarked = new RegExp(insertMark + '([sntr]+)-', 'g'), whiteSpaceGroup = /[ \t\r\n]+/g;
+            var letterOf = { ' ': 's', '\n': 'n', '\t': 't', '\r': 'r' }, characterOf = { s: ' ', n: '\n', t: '\t', r: '\r' };
+            var markGroup = function (group) {
+                var letters = '';
+                for (var c = 0; c < group.length; c++) letters += letterOf[group.charAt(c)];
+                return insertMark + letters + '-';
+            };
+            var unmarkGroups = function (text) {
+                if (text.indexOf(insertMark) < 0) return text;
+                return text.replace(insertMarked, function (all, letters) {
+                    var group = '';
+                    for (var c = 0; c < letters.length; c++) group += characterOf[letters.charAt(c)];
+                    return group;
+                });
+            };
+            var unmarkTree = function (root) {
+                for (var node = root; node; node = node.walk()) {
+                    if (typeof node.value === 'string') node.value = unmarkGroups(node.value);
+                    for (var i = 0; node.attributes && i < node.attributes.length; i++) {
+                        var attribute = node.attributes[i];
+                        if (typeof attribute.value === 'string' && attribute.value.indexOf(insertMark) >= 0) {
+                            node.attr(attribute.name, unmarkGroups(attribute.value));
+                        }
+                    }
+                }
+            };
+            // The markup with those texts. Null when the markup holds a block element, or no white
+            // space in its text.
+            var markForPre = function (markup, rawText) {
+                var blocks = editor.schema.getBlockElements(), source = markup + '>';
+                var out = '', index = 0, match, changed = false;
+                var textTo = function (to) {
+                    var text = markup.slice(index, to), written = text.replace(whiteSpaceGroup, markGroup);
+                    if (written !== text) changed = true;
+                    out += written;
+                };
+                rawText = rawText || editor.schema.getSpecialElements();
+                markupToken.lastIndex = 0;
+                while ((match = markupToken.exec(source))) {
+                    var end = match.index + match[0].length;
+                    // As the parser: a token that needs the added ">" is text.
+                    if (end > markup.length) break;
+                    var name = match[1] && match[1].toLowerCase();
+                    if (name && Object.prototype.hasOwnProperty.call(blocks, name)) return null;
+                    textTo(match.index);
+                    var endTag = name && Object.prototype.hasOwnProperty.call(rawText, name) && rawText[name];
+                    if (endTag instanceof RegExp) {
+                        endTag.lastIndex = end;
+                        var closed = endTag.exec(markup);
+                        end = markupToken.lastIndex = closed ? closed.index + closed[0].length : markup.length;
+                    }
+                    out += markup.slice(match.index, end);
+                    index = end;
+                }
+                textTo(markup.length);
+                return changed ? out : null;
+            };
+            // The pre element that holds the selection, when the author can edit it. Else null.
+            var preOfSelection = function () {
+                var range = editor.selection.getRng(), body = editor.getBody();
+                var pre = range && editor.dom.getParent(range.startContainer, 'pre', body);
+                if (!pre || pre !== editor.dom.getParent(range.endContainer, 'pre', body)) return null;
+                return pre.isContentEditable ? pre : null;
+            };
             var attributeOfTag = /([\w:\-]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^>\s]+))?/g;
             // What the parser of TinyMCE reads in the markup, with only the first attribute of each name
             // when firstOnly is true.
@@ -2030,7 +2114,9 @@ function cama_get_tinymce_settings(settings){
                     }, schema);
                     var serializer = new tinymce.html.Serializer({ validate: false }, schema);
                     var parse = function (markup) { return parser.parse(markup, { forced_root_block: false, isRootContent: true }); };
-                    var root = parseForFilter(parse, content, special);
+                    // A paste into a pre element keeps its white space (markForPre).
+                    var forPre = preOfSelection() ? markForPre(content, special) : null;
+                    var root = parseForFilter(parse, forPre !== null ? forPre : content, special);
                     var urlAttribute = /^(src|href|data|background|formaction|poster|xlink:href|action)$/i;
                     // An SVG set or animate element puts the value of these attributes into another
                     // attribute, such as href.
@@ -2351,12 +2437,12 @@ function cama_get_tinymce_settings(settings){
                     text = text.split(lineBreak).join('\n');
                     return text.indexOf('<') < 0 ? text : null;
                 };
-                // The pre element that holds the selection, when the author can edit it. Else null.
-                var preOfSelection = function () {
-                    var range = editor.selection.getRng(), body = editor.getBody();
-                    var pre = editor.dom.getParent(range.startContainer, 'pre', body);
-                    if (!pre || pre !== editor.dom.getParent(range.endContainer, 'pre', body)) return null;
-                    return pre.isContentEditable ? pre : null;
+                // After this listener, the paste plugin parses a paste with a parser of its own, with
+                // no element around the markup. So a paste into a pre element gets its white-space
+                // texts here (markForPre).
+                var forPreElement = function (markup) {
+                    var marked = preOfSelection() ? markForPre(markup) : null;
+                    return marked !== null ? marked : markup;
                 };
                 var pasteTextInPre = function (text) {
                     editor.undoManager.transact(function () {
@@ -2367,7 +2453,7 @@ function cama_get_tinymce_settings(settings){
 
                 editor.on('PastePreProcess', function (e) {
                     beforePastedNode();
-                    if (chosen !== null) { e.content = carryNames(chosen, null, true); beforePasteParse(); return; }
+                    if (chosen !== null) { e.content = forPreElement(carryNames(chosen, null, true)); beforePasteParse(); return; }
                     if (!asking && !e.internal && !e.isDefaultPrevented() && preOfSelection()) {
                         var lines = plainTextOf(e.content);
                         if (lines !== null) {
@@ -2380,7 +2466,7 @@ function cama_get_tinymce_settings(settings){
                     // does not insert. So each paste is filtered first.
                     var asItCame = e.content, without = filterPaste(asItCame);
                     // The paste plugin parses the paste after this listener (carryNames).
-                    e.content = carryNames(without.content !== null ? without.content : asItCame, null, true);
+                    e.content = forPreElement(carryNames(without.content !== null ? without.content : asItCame, null, true));
                     // A second insert moves the content under the place of the first paste.
                     if (asking) { e.preventDefault(); return; }
                     // No question about a paste that an earlier listener cancelled, such as the
@@ -2390,7 +2476,7 @@ function cama_get_tinymce_settings(settings){
                     // For a role with no keep button, no question when the filter changes nothing
                     // that the editor inserts: the editor then removes each item itself. The
                     // editor of a trusted role keeps the items.
-                    if (!trusted && asTheEditorReads(asItCame) === asTheEditorReads(without.content)) return;
+                    if (!trusted && asTheEditorReads(asItCame) === asTheEditorReads(unmarkGroups(without.content))) return;
                     e.preventDefault();
                     ask(without.items, without.content, pasteAsGiven, e.internal);
                 });

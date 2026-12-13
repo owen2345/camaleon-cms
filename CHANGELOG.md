@@ -7,7 +7,7 @@
 
 - **Fix:** A text editor no longer removes an empty first line of a `pre` or `textarea` element at a save. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-keeps-a-line-feed-at-the-start-of-a-pre-element).
 
-- **Fix:** A paste of plain text into a `pre` element now keeps its lines and indents as text. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-paste-of-plain-text-into-a-pre-element-keeps-its-lines).
+- **Fix:** Plain text, and markup with no block element, now keep their lines and indents at a caret in a `pre` element. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-paste-of-plain-text-into-a-pre-element-keeps-its-lines).
 
 - **Developer tooling:** A commit that changes only the descriptions of spec examples now runs the lint alone, as a comment-only commit does. `AGENTS.md` "Verify before pushing" says so. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384).
 
