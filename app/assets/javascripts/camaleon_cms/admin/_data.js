@@ -2194,6 +2194,22 @@ function cama_get_tinymce_settings(settings){
                             }
                         }
                     };
+                    // After the Enter key, TinyMCE copies the format elements of the caret into
+                    // the new block, with their attributes. The copy holds only a br element of
+                    // TinyMCE, which shows the empty line in the editor. The editor of a
+                    // trusted role keeps an element with an attribute, so a save stored that
+                    // copy with no content. A page shows no empty line for such a paragraph.
+                    // - In the copy for the serializer, the br element of TinyMCE takes the place
+                    //   of such a format element. The block is then empty, as for another role.
+                    // - An element that the author wrote with no content holds no such br
+                    //   element, and stays.
+                    var onlyPlaceholder = function (element) {
+                        for (var inner = element; ; inner = inner.firstChild) {
+                            var first = inner.firstChild;
+                            if (!first || first !== inner.lastChild || first.nodeType !== 1 || editor.dom.isBlock(inner)) return false;
+                            if (first.nodeName === 'BR') return Element.prototype.getAttribute.call(first, 'data-mce-bogus') === '1';
+                        }
+                    };
                     var forTheSerializer = function (node) {
                         if (!node || node.nodeType !== 1) return node;
                         var all = elementsOf(node), changed = [], i, a;
@@ -2202,6 +2218,7 @@ function cama_get_tinymce_settings(settings){
                         if (!selector || !Element.prototype.querySelector.call(node, selector)) selector = '';
                         for (i = 0; i < all.length; i++) {
                             if (lastBreak(all[i]) || otherNames(all[i]) || emptyUrls(all[i]).length || (i > 0 && afterSpace(all[i], node)) ||
+                                (i > 0 && onlyPlaceholder(all[i])) ||
                                 outerWhiteSpace(all[i], node, selector)) changed.push(i);
                         }
                         if (!changed.length) return node;
@@ -2212,6 +2229,12 @@ function cama_get_tinymce_settings(settings){
                         var copy = inert.importNode(node, true), copies = elementsOf(copy);
                         for (i = 0; i < changed.length; i++) {
                             var written = all[changed[i]], copied = copies[changed[i]];
+                            if (changed[i] > 0 && onlyPlaceholder(written)) {
+                                var placeholderBreak = Element.prototype.querySelector.call(copied, 'br');
+                                // An inner format element went with the element around it.
+                                if (placeholderBreak) Node.prototype.replaceChild.call(parentOf(copied), placeholderBreak, copied);
+                                continue;
+                            }
                             if (otherNames(written)) {
                                 // The code puts each attribute in again, so that the sequence stays.
                                 var map = attributesOf(copied), attributes = [].slice.call(map);

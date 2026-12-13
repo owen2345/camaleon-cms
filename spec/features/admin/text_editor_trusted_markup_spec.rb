@@ -1768,6 +1768,30 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(content.last.scan('<strong').size).to eq(1)
   end
 
+  # TinyMCE copies a format element with its attributes into the new paragraph. The copy holds only
+  # a br element of TinyMCE. The editor stored that copy, and a page showed no empty line for it.
+  it 'stores no copy of a format element with an attribute after the Enter key' do
+    open_editor_as
+    bold = '<p><strong class="x"><em class="y">bold</em></strong></p>'
+
+    content = page.evaluate_script(<<~JS, bold)
+      (function (markup) {
+        var editor = tinymce.get('post_content'), saved = [];
+        editor.setContent(markup);
+        editor.focus();
+        editor.selection.setCursorLocation(editor.dom.select('em')[0].firstChild, 4);
+        editor.fire('keydown', { keyCode: 13 });
+        saved.push(editor.getContent());
+        editor.insertContent('typed');
+        saved.push(editor.getContent());
+        return saved;
+      })(arguments[0])
+    JS
+
+    expect(content.first).to eq("#{bold}\n<br />")
+    expect(content.last).to eq("#{bold}\n#{bold.sub('bold', 'typed')}")
+  end
+
   it 'still removes an element with no content for a role without that permission' do
     open_editor_as_writer
 

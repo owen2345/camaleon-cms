@@ -626,9 +626,15 @@ cut: it is not valid CSS, and Chrome ignores its declaration (probe).
 
 The maintainer decided on 2026-12-06 that an element with no content stays when it has an
 attribute. With the rule off and no filter, the editor stored the `strong` element that it puts
-into the new paragraph after the Enter key (probe). After the Enter key, the editor also copies a
-format element with its attributes into the new paragraph. That copy stays when it has no
-content, as a `span` element with a `style` attribute stays (probe).
+into the new paragraph after the Enter key (probe). After the Enter key, TinyMCE also copies a
+format element with its attributes into the new paragraph. That copy stayed when it had no
+content, and a page showed no empty line for such a paragraph (probe).
+
+The maintainer decided on 2026-12-13 that the editor of a trusted role stores no such copy. The
+copy holds only a `br` element of TinyMCE, which an element of the author does not hold. The
+serializer gets the content with that `br` element in the place of the format element. The
+paragraph is then empty, as for another role. For another role, TinyMCE still keeps such a copy
+of a `span` element with a `style` attribute.
 
 The maintainer decided on 2026-12-07 that a wrapper of `isEmpty` keeps such an element.
 Alternative: the rule off in the schema, and node filters that remove such an element when it

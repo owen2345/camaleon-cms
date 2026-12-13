@@ -904,6 +904,16 @@ has no attribute. A block that TinyMCE fills, such as `td`, SHALL keep an elemen
 - **WHEN** an administrator presses the Enter key at the end of bold text
 - **THEN** the content holds no `strong` element with no content
 
+#### Scenario: The Enter key after a format element with an attribute
+
+- **GIVEN** after the Enter key, TinyMCE copies each format element of the caret into the new
+  paragraph, with its attributes
+- **AND** that copy holds only a `br` element of TinyMCE
+- **WHEN** an administrator presses the Enter key at the end of a `strong` element with a
+  `class` attribute, and types nothing
+- **THEN** the editor returns no `strong` element for the new paragraph
+- **AND** text that the administrator then types is in a `strong` element with that attribute
+
 #### Scenario: A blockquote that holds only a paragraph with no content
 
 - **WHEN** the editor of an administrator gets a paragraph with text, and then a `blockquote`
