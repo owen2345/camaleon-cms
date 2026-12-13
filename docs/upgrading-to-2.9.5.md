@@ -1988,9 +1988,10 @@ A browser ignores one line feed directly after the `<pre>` tag. TinyMCE wrote th
 element back as its document holds it, without that line feed. So a save in a text editor removed
 an empty first line of a `pre` element from the page.
 
-Now a save in a text editor keeps an empty first line of a `pre` element, for each role. The same
-applies to a `textarea` element. A `pre` element with only one line feed directly after its start
-tag still loses that line feed at a save. A browser shows that element in the same way with the
+Now a save in a text editor keeps an empty first line of a `pre` element, for each role. A paste
+keeps that line too when a page has a `PastePostProcess` listener. The same applies to a
+`textarea` element. A `pre` element with only one line feed directly after its start tag still
+loses that line feed at a save. A browser shows that element in the same way with the
 line feed and without it.
 
 ### A paste of plain text into a `pre` element keeps its lines

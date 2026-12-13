@@ -921,6 +921,11 @@ was.
   The cause is a rule of a browser, so the filter applies to the editor of each role.
 - One line feed that the author wrote directly after the start tag still goes at a save. A
   browser shows the element in the same way with that line feed and without it.
+- A page or a plugin can have a `PastePostProcess` listener. The paste plugin then puts a paste
+  into a document of its own, and reads the markup back. Such a paste lost the same line feed
+  (probe). A listener of Camaleon for that one event now writes one more line feed in that
+  document. Camaleon adds its listener only when a page or a plugin already has such a
+  listener. With a listener of Camaleon for each paste, each paste went through that document.
 - Alternative: a line feed after the start tag of each `pre` element. That changes the markup
   of each `pre` element at its first save.
 

@@ -2199,6 +2199,31 @@ function cama_get_tinymce_settings(settings){
                     asking = true;
                 };
 
+                // With a PastePostProcess listener of a page or a plugin, the paste plugin puts a
+                // paste into a document of its own, and reads the markup back from that document.
+                // A browser ignores one line feed directly after the start tag of a pre, textarea
+                // or listing element. So such a paste lost an empty first line of that element.
+                // - A listener for that one event writes one more line feed there, as the
+                //   serializer does at a save. It runs after the listeners of the page.
+                // - The listener is there only for a paste that already has such a listener.
+                //   With a listener of Camaleon for each paste, each paste went through that
+                //   document.
+                var waitsForPastedNode = false;
+                var keepFirstLineFeeds = function (e) {
+                    waitsForPastedNode = false;
+                    if (!e.node || !e.node.querySelectorAll) return;
+                    var found = e.node.querySelectorAll('pre,textarea,listing');
+                    for (var i = 0; i < found.length; i++) {
+                        var first = found[i].firstChild;
+                        if (first && first.nodeType === 3 && first.nodeValue.charAt(0) === '\n') first.nodeValue = '\n' + first.nodeValue;
+                    }
+                };
+                var beforePastedNode = function () {
+                    if (waitsForPastedNode || !editor.hasEventListeners('PastePostProcess')) return;
+                    waitsForPastedNode = true;
+                    editor.once('PastePostProcess', keepFirstLineFeeds);
+                };
+
                 // The paste plugin writes a paste of plain text as markup: a br element for each
                 // line feed, and a block for each empty line. The parser of TinyMCE then removes
                 // the indent of each line. In a pre element, each line feed and each indent is
@@ -2246,6 +2271,7 @@ function cama_get_tinymce_settings(settings){
                 };
 
                 editor.on('PastePreProcess', function (e) {
+                    beforePastedNode();
                     if (chosen !== null) { e.content = carryNames(chosen, null, true); beforePasteParse(); return; }
                     if (!asking && !e.internal && !e.isDefaultPrevented() && preOfSelection()) {
                         var lines = plainTextOf(e.content);

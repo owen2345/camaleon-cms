@@ -89,6 +89,37 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
     expect(through_the_editor("<p><textarea>\n\nabc</textarea></p>")).to eq("<p><textarea>\n\nabc</textarea></p>")
   end
 
+  # A paste event with the markup, after the content of the editor.
+  def paste_after_content(markup)
+    page.evaluate_async_script(<<~JS, markup)
+      var done = arguments[1], editor = tinymce.get('post_content');
+      editor.setContent('<p>written</p>');
+      editor.focus();
+      editor.selection.select(editor.getBody(), true);
+      editor.selection.collapse(false);
+      var clipboard = new DataTransfer();
+      clipboard.setData('text/html', arguments[0]);
+      editor.getBody().dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+      setTimeout(function () { done(editor.getContent()); }, 100);
+    JS
+  end
+
+  # With such a listener, the paste plugin puts the paste into a document of its own, and reads the
+  # markup back. That document does not hold the line feed that a browser ignores.
+  it 'keeps an empty first line of a pasted pre element when a page has a PastePostProcess listener' do
+    open_editor_as
+    page.execute_script("tinymce.get('post_content').on('PastePostProcess', function () {})")
+
+    expect(paste_after_content("<pre>\n\nabc</pre>")).to include("<pre>\n\nabc</pre>")
+    expect(paste_after_content("<pre>\n\nabc</pre>")).to include("<pre>\n\nabc</pre>")
+  end
+
+  it 'keeps that line of a pasted pre element with no such listener' do
+    open_editor_as
+
+    expect(paste_after_content("<pre>\n\nabc</pre>")).to include("<pre>\n\nabc</pre>")
+  end
+
   it 'adds no line feed when the text of the pre element starts with another character' do
     open_editor_as
 

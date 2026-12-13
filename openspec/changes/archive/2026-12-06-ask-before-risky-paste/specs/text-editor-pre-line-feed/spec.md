@@ -12,7 +12,8 @@ keep that line feed.
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`, for each role. The text of a `pre`, `textarea` or `listing` element
 can start with a line feed. The editor SHALL then write one more line feed at the start of that
-element.
+element. A paste that the paste plugin reads back from a document of its own SHALL keep that line
+feed too.
 
 #### Scenario: An empty first line in a pre element
 
@@ -31,6 +32,13 @@ element.
 - **WHEN** a text editor gets a `textarea` element whose markup holds two line feeds directly
   after its start tag
 - **THEN** the editor returns the `textarea` element with the two line feeds
+
+#### Scenario: A paste with a PastePostProcess listener of a page
+
+- **GIVEN** a page that has a `PastePostProcess` listener
+- **WHEN** the author pastes a `pre` element whose markup holds two line feeds directly after
+  its start tag
+- **THEN** the content holds the `pre` element with the two line feeds
 
 #### Scenario: A role with no permission for markup that can run
 
