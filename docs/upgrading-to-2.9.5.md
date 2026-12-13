@@ -77,6 +77,7 @@ what theme/plugin developers should know.
 | Has a role other than an administrator that stores content with a `data-mce-` attribute, such as `data-mce-src`, or with a `data-*` or `aria-*` name that holds a dot, or with an attribute value with no quotes that holds a quote or a no-break space, or with a tag that TinyMCE reads in another way than the browser, or with a character reference such as `&#106q;` or `&ltp;`, or the character U+FEFF, in an attribute value | The save of such a value is now refused, unless the role is trusted for the owner of the value, as for other markup outside the allowlist. Run the scan task ([details](#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save)) |
 | Has content with two attributes of one name on an element, such as two `style` attributes | A save in a text editor now keeps the first one, as a browser shows it. Before, it kept the second `style`, `href` or `src` ([details](#a-text-editor-keeps-the-first-of-two-attributes-with-one-name)) |
 | Has content with a character reference that needs no `;` for a browser, such as `&amp` or `&copy` before a space | A save in a text editor now keeps the value that the page shows, and stores `&amp` as `&amp;`. Before, it stored `&amp;amp`, and the page then showed `&amp` ([details](#a-text-editor-reads-a-character-reference-as-a-browser-reads-it)) |
+| Has content with a `/` before the end of the start tag of an element that can have content, such as `<i class="fa fa-check" />` | A save in a text editor now keeps that element open, as a page shows it. Write `<i class="fa fa-check"></i>` for an element with no content ([details](#a-text-editor-keeps-an-element-open-after-a-slash-in-its-start-tag)) |
 | Has a trusted role that saves a script URL in a text editor, or content with an `href` or `src` that holds the text `javascript:` | A save in a text editor no longer removes such a value, so a trusted role can store a script URL there. The save scan still refuses it for each other role ([details](#the-text-editors-remove-no-url-value)) |
 
 ---
@@ -1892,10 +1893,9 @@ What you must know:
   it as a browser reads it.
 - TinyMCE reads a `/` directly before the end of a start tag as the end of an element with no
   content. A browser ignores that `/` and keeps the element open, unless the element is void
-  or is an SVG or a MathML element. The editor of a trusted role now reads that `/` as a
-  browser reads it. So `<i class="fa fa-check" /> Done` becomes
-  `<i class="fa fa-check"> Done</i>`, as the page shows it. The editor of another role still
-  writes `<i class="fa fa-check"></i> Done`.
+  or is an SVG or a MathML element. Each editor now reads that `/` as a browser reads it, for
+  each role. So `<i class="fa fa-check" /> Done` becomes `<i class="fa fa-check"> Done</i>`, as
+  the page shows it.
 - A part of an `svg` or `math` element can hold HTML, such as a `foreignObject` element. The
   editor of a trusted role reads a `/` in a start tag there as a browser reads it. So
   `<div class="a" />text</div>` in a `foreignObject` element stays one `div` element with its
@@ -1916,8 +1916,8 @@ What you must know:
   `data-cama-empty-` in the place of such an empty value.
 - An empty `class` attribute stays. In its document, TinyMCE keeps a class of its own on a
   `table` element and on an `a` element with no `href` value. TinyMCE thus removes an empty
-  `class` attribute from those two elements. The editor of a trusted role now keeps that
-  attribute on those two elements too. For this, a `table` or `a` element with an empty `class`
+  `class` attribute from those two elements. Each editor now keeps that attribute on those two
+  elements too, for each role. For this, a `table` or `a` element with an empty `class`
   attribute has a `data-cama-class` attribute in the document of the editor. Each editor
   removes a `data-cama-class` attribute at a save.
 - The parser of TinyMCE removes the `href`, `src` and `on*` attributes of an element whose start
@@ -2004,12 +2004,24 @@ Now a save in a text editor keeps an empty first line of a `pre` element, for ea
 keeps that line too when a page has a `PastePostProcess` listener. The same applies to a
 `textarea` element.
 
-A browser also ignores one line feed directly after the start tag of a `pre` element. The editor of
-a trusted role now writes that line feed again at a save. A paste keeps that line feed too when a
+A browser also ignores one line feed directly after the start tag of a `pre` element. Each editor
+now writes that line feed again at a save, for each role. A paste keeps that line feed too when a
 page has a `PastePostProcess` listener. For this, a `pre` element with that line feed in its
-markup has a `data-cama-lf` attribute in the document of that editor. For another role, that one
-line feed still goes at a save. A browser shows the element in the same way with that line feed
-and without it.
+markup has a `data-cama-lf` attribute in the document of the editor.
+
+### A text editor keeps an element open after a slash in its start tag
+
+TinyMCE read a `/` directly before the end of a start tag as the end of an element with no
+content. A browser ignores that `/` for an HTML element that can have content, and keeps the
+element open. So a page showed `<i class="fa fa-check" /> Done` as one `i` element with the text
+in it. A save in a text editor then moved the text out of that element.
+
+Now a text editor reads that `/` as a browser reads it, for each role. A save stores
+`<i class="fa fa-check"> Done</i>`, which a page shows as it showed the content before the save.
+An element that can have no content still ends at that `/`, such as a `br` or an `img` element.
+
+What you must do: write `<i class="fa fa-check"></i>` for an element with no content. A `/`
+before the end of the start tag does not end such an element on a page.
 
 ### A paste of plain text into a `pre` element keeps its lines
 

@@ -514,10 +514,17 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p><svg><g id="a/"><circle r="5"></circle></g></svg></p>')
   end
 
-  it 'still reads that "/" as the end of an element for a role without that permission' do
+  # For a role without that permission, the editor reads the tags with the token expression of
+  # TinyMCE, and gives TinyMCE a space after that "/".
+  it 'reads that "/" as a browser reads it for a role without that permission too' do
     open_editor_as_writer
 
-    expect(through_the_editor('<p><i class="fa fa-check" /> Done</p>')).to eq('<p><i class="fa fa-check"></i> Done</p>')
+    expect(through_the_editor('<p><i class="fa fa-check" /> Done</p>')).to eq('<p><i class="fa fa-check"> Done</i></p>')
+    expect(through_the_editor('<div class="a" />text</div>').delete("\n")).to eq('<div class="a">text</div>')
+    expect(through_the_editor('<p><span/>t</span> u</p>')).to eq('<p><span>t</span> u</p>')
+    expect(through_the_editor('<p><i a=b/>t</i> u</p>')).to eq('<p><i a="b/">t</i> u</p>')
+    void = '<p><br class="a" />x<img src="/favicon.ico" alt="" /></p>'
+    expect(through_the_editor(void)).to eq(void)
   end
 
   # TinyMCE removes an element of some kinds when it has no content, such as strong, sub or table.
@@ -803,11 +810,16 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(with_class).delete("\n")).to eq(with_class)
   end
 
-  it 'still removes that empty class attribute for a role without that permission' do
+  it 'keeps that empty class attribute for a role without that permission too' do
     open_editor_as_writer
 
-    expect(through_the_editor('<table class=""><tbody><tr><td>c</td></tr></tbody></table>').delete("\n"))
-      .to eq('<table><tbody><tr><td>c</td></tr></tbody></table>')
+    ['<table class=""><tbody><tr><td>c</td></tr></tbody></table>',
+     '<p><a class="" name="n"></a>x</p>'].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored.delete("\n")).to eq(content)
+      expect(through_the_editor(stored).delete("\n")).to eq(content)
+    end
   end
 
   # TinyMCE moves the content out of an a element that has an id or a name attribute and no href

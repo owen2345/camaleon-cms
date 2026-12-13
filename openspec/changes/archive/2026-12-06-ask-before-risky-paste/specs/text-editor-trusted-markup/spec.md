@@ -170,7 +170,7 @@ an exception.
 - **WHEN** the editor of an administrator gets `<p><i class="fa fa-check" /> Done</p>`
 - **THEN** the editor returns `<p><i class="fa fa-check"> Done</i></p>`, as a browser reads it
 - **AND** a `br` element, and a `path` element in an `svg` element, end at that `/` as before
-- **AND** the editor of a role with no keep button returns `<i class="fa fa-check"></i> Done`
+- **AND** the editor of a role with no keep button returns the same markup
 
 #### Scenario: A "/" in an HTML element that is in an svg or math element
 
@@ -588,31 +588,6 @@ keep each white-space character of a `pre` or `code` element that holds a `code`
 - **WHEN** the editor of a role without `post_content_unfiltered_html` gets a `pre` element that
   holds a `code` element and then two lines
 - **THEN** the editor returns one space for each group of white space after the `code` element
-
-### Requirement: The text editor of a trusted role keeps a line feed directly after the start tag of a pre element
-
-This requirement applies to each TinyMCE text editor with the settings of
-`cama_get_tinymce_settings`. A browser ignores one line feed directly after the start tag of a
-`pre`, `textarea` or `listing` element. The editor of a trusted role SHALL write that line feed
-again at a save.
-
-#### Scenario: One line feed after the start tag
-
-- **WHEN** the editor of an administrator gets a `pre` element with one line feed directly
-  after its start tag
-- **THEN** the editor returns the `pre` element with that line feed, also after a second save
-
-#### Scenario: A line feed before an element
-
-- **WHEN** the editor of an administrator gets a `pre` element with a line feed and then a
-  `strong` element
-- **THEN** the editor returns the line feed before the `strong` element
-
-#### Scenario: A pre element with no line feed after its start tag
-
-- **WHEN** the editor of an administrator gets a `pre` element whose text starts directly
-  after its start tag
-- **THEN** the editor adds no line feed
 
 ### Requirement: A format command that stops with an error changes no content
 
@@ -1128,7 +1103,7 @@ content.
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. For a role that is not trusted, the editor SHALL apply the rules of
 TinyMCE as before. The same SHALL apply when the page does not tell the editor that the role is
-trusted.
+trusted. The three rules of the last requirement of this spec are exceptions.
 
 #### Scenario: A role without the post content permission
 
@@ -1187,3 +1162,37 @@ trusted.
 - **WHEN** the editor of that field gets a `strong` element with a `class` attribute and no
   content
 - **THEN** the editor of that field returns no `strong` element
+
+### Requirement: The text editor of another role has three rules of the editor of a trusted role
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`, for a role that is not trusted. The editor SHALL read a `/` directly
+before the end of a start tag as a browser reads it. The editor SHALL keep an empty `class`
+attribute of a `table` element, and of an `a` element with no `href` value. The editor SHALL keep
+one line feed directly after the start tag of a `pre`, `textarea` or `listing` element.
+
+#### Scenario: A "/" before the end of a start tag for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets `<p><i class="fa fa-check" /> Done</p>`
+- **THEN** the editor returns `<p><i class="fa fa-check"> Done</i></p>`, as a browser reads it
+- **AND** a `br` element and an `img` element end at that `/` as before
+
+#### Scenario: A pasted start tag with that "/"
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** that user pastes `<div class="a" />`, a text and `</div>`
+- **THEN** the content holds the `div` element with that text in it
+
+#### Scenario: An empty class attribute for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets a `table` element with `class=""`
+- **THEN** the editor returns the `table` element with `class=""`, also after a second save
+
+#### Scenario: One line feed after the start tag of a pre element for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets a `pre` element with one line feed directly after
+  its start tag
+- **THEN** the editor returns the `pre` element with that line feed, also after a second save

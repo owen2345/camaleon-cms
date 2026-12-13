@@ -460,6 +460,9 @@ Changes that look free from inside this repository and are not:
   - A paste whose block elements are only `div` and `p` elements goes into a `pre` element as
     lines. A paste listener after the listener of Camaleon reads those lines, with no tag of
     those blocks.
+  - Each editor keeps an element open after a `/` directly before the end of its start tag, as
+    a browser does. For a role that is not trusted, a paste listener after the listener of
+    Camaleon reads a space after that `/`.
   - Markup that goes into a `pre` element keeps its white space when it holds no block element.
     A paste listener after the listener of Camaleon then reads a text that starts with
     `cama-in-` in the place of each group of white space. A filter of `editor.parser` reads
@@ -515,7 +518,7 @@ Changes that look free from inside this repository and are not:
   - Two of those marks are comments. A comment that starts with `cama-space-` stands between
     white space and a block in a `pre` or `code` element. A comment that starts with `cama-br-`
     stands after a `br` element with an attribute, before an end tag or a block.
-  - In the document of the editor of a trusted role, a `table` or `a` element with an empty
+  - In the document of the editor of each role, a `table` or `a` element with an empty
     `class` attribute has a `data-cama-class` attribute. A `pre` element whose markup has a line
     feed directly after its start tag has a `data-cama-lf` attribute. Each editor removes those
     two attributes at a save.

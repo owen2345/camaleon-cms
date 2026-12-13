@@ -12,8 +12,8 @@ keep that line feed.
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`, for each role. The text of a `pre`, `textarea` or `listing` element
 can start with a line feed. The editor SHALL then write one more line feed at the start of that
-element. A paste that the paste plugin reads back from a document of its own SHALL keep that line
-feed too.
+element. The editor SHALL also keep one line feed directly after the start tag of such an
+element. A paste through a document of the paste plugin SHALL keep those line feeds too.
 
 #### Scenario: An empty first line in a pre element
 
@@ -21,11 +21,22 @@ feed too.
 - **WHEN** a text editor gets that element, and then gets its own result
 - **THEN** each time the editor returns the `pre` element with the two line feeds
 
-#### Scenario: One line feed after the start tag, for a role that is not trusted
+#### Scenario: One line feed after the start tag
 
-- **GIVEN** a browser shows a `pre` element with one line feed and `abc` as `abc`
-- **WHEN** the editor of a role without `post_content_unfiltered_html` gets that `pre` element
-- **THEN** the editor returns the `pre` element with no line feed before `abc`
+- **GIVEN** a browser ignores one line feed directly after the start tag of a `pre` element
+- **WHEN** a text editor gets a `pre` element with one line feed directly after its start tag
+- **THEN** the editor returns the `pre` element with that line feed, also after a second save
+- **AND** the editor of a role without `post_content_unfiltered_html` does the same
+
+#### Scenario: A line feed before an element
+
+- **WHEN** a text editor gets a `pre` element with a line feed and then a `strong` element
+- **THEN** the editor returns the line feed before the `strong` element
+
+#### Scenario: A pre element with no line feed after its start tag
+
+- **WHEN** a text editor gets a `pre` element whose text starts directly after its start tag
+- **THEN** the editor adds no line feed
 
 #### Scenario: A textarea element
 
@@ -43,8 +54,8 @@ feed too.
 #### Scenario: One line feed in a paste with a PastePostProcess listener
 
 - **GIVEN** a page that has a `PastePostProcess` listener
-- **WHEN** an administrator pastes a `pre` element whose markup holds one line feed directly
-  after its start tag
+- **WHEN** the author pastes a `pre` element whose markup holds one line feed directly after
+  its start tag
 - **THEN** the content holds the `pre` element with that line feed
 
 #### Scenario: A role with no permission for markup that can run

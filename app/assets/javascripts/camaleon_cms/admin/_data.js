@@ -73,8 +73,8 @@ function cama_get_tinymce_settings(settings){
                 editor.serializer.addAttributeFilter('data-cama-block', function (nodes, name) {
                     for (var i = 0; i < nodes.length; i++) nodes[i].attr(name, null);
                 });
-                // The mark that the editor of a trusted role gives an element with an empty class
-                // attribute (below). Each editor removes that mark at a save.
+                // The mark of an element with an empty class attribute (below). At a save, it
+                // becomes that attribute again.
                 editor.serializer.addAttributeFilter('data-cama-class', function (nodes, name) {
                     for (var i = 0; i < nodes.length; i++) emptyClassOf(nodes[i], name);
                 });
@@ -82,9 +82,9 @@ function cama_get_tinymce_settings(settings){
                 // or listing element. The serializer wrote the text of such an element as the
                 // document holds it, so each save removed one line feed from the start of that
                 // text. The serializer now writes one more line feed before such a text.
-                // - The editor of a trusted role marks an element whose markup has a line feed
-                //   directly after the start tag (below). The serializer writes that line feed
-                //   again, and each editor removes the mark at a save.
+                // - The parser marks an element whose markup has a line feed directly after the
+                //   start tag (below). The serializer writes that line feed again, and removes
+                //   the mark.
                 editor.serializer.addNodeFilter('pre,textarea,listing', function (nodes) {
                     for (var i = 0; i < nodes.length; i++) {
                         var node = nodes[i], first = node.firstChild, marked = node.attr('data-cama-lf') === paragraph_mark;
@@ -174,10 +174,43 @@ function cama_get_tinymce_settings(settings){
                 };
                 for (var name in editor.schema.elements) filterTag(name);
                 putFiltersFirst();
+                // A browser ignores one line feed directly after the start tag of a pre, textarea
+                // or listing element, so the document of the editor does not hold it. The parser
+                // gives such an element an attribute with the mark of the editor, and the
+                // serializer then writes that line feed again (above).
+                parser.addNodeFilter('pre,textarea,listing', function (nodes) {
+                    for (var i = 0; i < nodes.length; i++) {
+                        var first = nodes[i].firstChild;
+                        if (first && first.type === 3 && startsWithLineFeed(first.value.replace(/^\r\n?/, '\n'))) {
+                            nodes[i].attr('data-cama-lf', paragraph_mark);
+                        }
+                    }
+                });
+                // TinyMCE gives a table element and an a element with no href value a class of its
+                // own in the document of the editor, or removes that class. An empty class
+                // attribute of such an element then went from the document, and so from the save.
+                // - The parser gives such an element an attribute with the mark of the editor,
+                //   directly after its class attribute.
+                // - At a save, that attribute becomes the empty class attribute again, unless the
+                //   element has a class of the author by then (emptyClassOf).
+                parser.addNodeFilter('table,a', function (nodes) {
+                    for (var i = 0; i < nodes.length; i++) {
+                        var attributes = nodes[i].attributes;
+                        if (!attributes || 'data-cama-class' in attributes.map) continue;
+                        for (var a = 0; a < attributes.length; a++) {
+                            if (attributes[a].name !== 'class' || attributes[a].value !== '') continue;
+                            attributes.splice(a + 1, 0, { name: 'data-cama-class', value: paragraph_mark });
+                            attributes.map['data-cama-class'] = paragraph_mark;
+                            break;
+                        }
+                    }
+                });
                 parser.parse = function (html, args) {
                     var tag;
                     // sameReferences is below. TinyMCE then reads each character reference as a browser.
                     html = sameReferences(html);
+                    // The editor of a trusted role has that rule in carryNames (below).
+                    if (!trusted) html = openTags(html);
                     // An insert at a caret in a pre element (markForPre, below).
                     var marked = args && (args.insert || args.selection) && typeof html === 'string' && preOfSelection() ? markForPre(html) : null;
                     if (marked !== null) html = marked;
@@ -737,6 +770,49 @@ function cama_get_tinymce_settings(settings){
                     }
                 };
             };
+            // TinyMCE reads a start tag as an element with no content when the first "/" of its
+            // attributes is their last character. A browser ignores that "/" for an HTML element
+            // that can have content: <div class="a" />text</div> is one div element with its text.
+            // So a save moved that text out of the element that the page showed it in.
+            // - A space goes after that "/", or in its place when it directly follows the name of
+            //   the element. TinyMCE then keeps the element open, and reads the same attributes.
+            // - The tags are those that the parser of TinyMCE reads (markupToken), with a ">" after
+            //   the markup. The text of a raw text element stays.
+            // - An element that can have no content keeps the rule of TinyMCE, such as br. So does
+            //   an SVG or a MathML element (namespaces).
+            // - The editor of a trusted role has this rule in carryNames (below).
+            var valueWithNoQuotesAtEnd = /=\s*[^\s"'][^\s]*$/;
+            var openTags = function (markup, rawText) {
+                if (typeof markup !== 'string' || markup.indexOf('/>') < 0) return markup;
+                var source = markup + '>', out = '', index = 0, match, spaces = namespaces();
+                var voidElements = editor.schema.getShortEndedElements();
+                rawText = rawText || editor.schema.getSpecialElements();
+                markupToken.lastIndex = 0;
+                while ((match = markupToken.exec(source))) {
+                    var tag = match[0], end = match.index + tag.length;
+                    // As the parser: a token that needs the added ">" is text.
+                    if (end > markup.length) break;
+                    if (tag.charAt(1) === '/') { spaces.end(tag.slice(2, -1).toLowerCase()); continue; }
+                    if (!match[1]) continue;
+                    var name = match[1].toLowerCase(), attributes = match[2] || '', ns = spaces.of(name, tag);
+                    var endTag = hasOwn(rawText, name) && rawText[name];
+                    var closed = attributes.charAt(attributes.length - 1) === '/';
+                    if (!hasOwn(voidElements, name) && !endTag) {
+                        if (ns === 'html' && closed && emptyMark(attributes)) {
+                            out += markup.slice(index, end - 2) + (attributes === '/' ? ' >' : '/ >');
+                            index = end;
+                        }
+                        // For a browser, a "/" in a value with no quotes ends no element.
+                        if (ns === 'html' || !closed || valueWithNoQuotesAtEnd.test(attributes)) spaces.open(name, ns, tag);
+                    }
+                    if (endTag instanceof RegExp) {
+                        endTag.lastIndex = end;
+                        var rawEnd = endTag.exec(markup);
+                        markupToken.lastIndex = rawEnd ? rawEnd.index + rawEnd[0].length : markup.length;
+                    }
+                }
+                return index ? out + markup.slice(index) : markup;
+            };
 
             // The paste listener calls this function before the paste plugin of TinyMCE parses a
             // paste. The editor of a trusted role gives it a body (below).
@@ -747,7 +823,8 @@ function cama_get_tinymce_settings(settings){
             // editor of a trusted role gives that parser another name for such an attribute.
             // That name is this start, the mark of the editor and the code of each character.
             // carryNames puts those names into markup, and restoreNames puts the names of the
-            // author back into text. For another role, the two functions change nothing.
+            // author back into text. For another role, carryNames only keeps a tag open that a
+            // browser keeps open (openTags), and restoreNames changes nothing.
             var nameStart = 'data-cama-name-', carriedName = /^data-cama-name-[0-9a-z]+((?:-[0-9a-f]+)+)$/;
             // Content of another role, and a paste, can hold a name of that form with any codes.
             // Examples are the codes of "onerror" and of ">". The save scan permits a data- name
@@ -767,16 +844,35 @@ function cama_get_tinymce_settings(settings){
                 var match = carriedName.exec(name);
                 return (match && writtenName(match[1])) || name;
             };
-            var carryNames = function (markup) { return markup; }, restoreNames = function (text) { return text; };
+            var carryNames = function (markup, special) { return openTags(markup, special); }, restoreNames = function (text) { return text; };
             // True for a text that starts with a line feed. The editor of a trusted role can write
             // a line feed as a text with its mark (below).
             var startsWithLineFeed = function (value) { return value.charAt(0) === '\n'; };
             // The tree of the paste filter for the markup of a paste. The editor of a trusted role
             // gives it a body (below).
             var parseForFilter = function (parse, markup, special) { return parse(carryNames(markup, special)); };
-            // Removes the mark of an empty class attribute at a save. The editor of a trusted role
-            // also writes that attribute again (below).
-            var emptyClassOf = function (node, name) { node.attr(name, null); };
+            // At a save, the mark of an empty class attribute becomes that attribute again, unless
+            // the element has a class of the author by then. Each other attribute with the name
+            // of the mark goes.
+            var emptyClassOf = function (node, name) {
+                var attributes = node.attributes, own = node.attr(name) === paragraph_mark;
+                var written = (node.attr('class') || '').replace(/(?:^|\s)mce-item-\w+(?!\S)/g, '');
+                if (!own || written) { node.attr(name, null); return; }
+                if ('class' in attributes.map) {
+                    node.attr('class', '');
+                    node.attr(name, null);
+                    return;
+                }
+                // The mark is in the place of the class attribute, and becomes it.
+                for (var a = 0; a < attributes.length; a++) {
+                    if (attributes[a].name === name) {
+                        attributes[a].name = 'class';
+                        attributes[a].value = '';
+                    }
+                }
+                delete attributes.map[name];
+                attributes.map['class'] = '';
+            };
             // The paste filter calls this function for an a element of a paste that has content
             // and no href value. The editor of a trusted role gives it a body (below).
             var carryAnchor = function () { return false; };
@@ -1787,57 +1883,6 @@ function cama_get_tinymce_settings(settings){
                     // The repair of TinyMCE for a list directly in a list (fix_list_elements), for
                     // the markup of a paste into a list item. TinyMCE reads that markup with the
                     // element of the caret as its context.
-                    // A browser ignores one line feed directly after the start tag of a pre, textarea
-                    // or listing element, so the document of the editor does not hold it. The
-                    // parser gives such an element an attribute with the mark of the editor, and
-                    // the serializer then writes that line feed again (above).
-                    editor.parser.addNodeFilter('pre,textarea,listing', function (nodes) {
-                        for (var i = 0; i < nodes.length; i++) {
-                            var first = nodes[i].firstChild;
-                            if (first && first.type === 3 && startsWithLineFeed(first.value.replace(/^\r\n?/, '\n'))) {
-                                nodes[i].attr('data-cama-lf', paragraph_mark);
-                            }
-                        }
-                    });
-                    // TinyMCE gives a table element and an a element with no href value a class of
-                    // its own in the document of the editor, or removes that class. An empty
-                    // class attribute of such an element then went from the document, and so
-                    // from the save.
-                    // - The parser gives such an element an attribute with the mark of the editor,
-                    //   directly after its class attribute.
-                    // - At a save, that attribute becomes the empty class attribute again, unless
-                    //   the element has a class of the author by then.
-                    editor.parser.addNodeFilter('table,a', function (nodes) {
-                        for (var i = 0; i < nodes.length; i++) {
-                            var attributes = nodes[i].attributes;
-                            if (!attributes || 'data-cama-class' in attributes.map) continue;
-                            for (var a = 0; a < attributes.length; a++) {
-                                if (attributes[a].name !== 'class' || attributes[a].value !== '') continue;
-                                attributes.splice(a + 1, 0, { name: 'data-cama-class', value: paragraph_mark });
-                                attributes.map['data-cama-class'] = paragraph_mark;
-                                break;
-                            }
-                        }
-                    });
-                    emptyClassOf = function (node, name) {
-                        var attributes = node.attributes, own = node.attr(name) === paragraph_mark;
-                        var written = (node.attr('class') || '').replace(/(?:^|\s)mce-item-\w+(?!\S)/g, '');
-                        if (!own || written) { node.attr(name, null); return; }
-                        if ('class' in attributes.map) {
-                            node.attr('class', '');
-                            node.attr(name, null);
-                            return;
-                        }
-                        // The mark is in the place of the class attribute, and becomes it.
-                        for (var a = 0; a < attributes.length; a++) {
-                            if (attributes[a].name === name) {
-                                attributes[a].name = 'class';
-                                attributes[a].value = '';
-                            }
-                        }
-                        delete attributes.map[name];
-                        attributes.map['class'] = '';
-                    };
                     editor.parser.addNodeFilter('ul,ol', function (nodes, name, args) {
                         if (!insert || !insert.paste || !insert.inListItem || !args || !args.context) return;
                         for (var i = nodes.length - 1; i >= 0; i--) {
@@ -2460,7 +2505,7 @@ function cama_get_tinymce_settings(settings){
                     var parser = new tinymce.html.DomParser({}, editor.schema);
                     parser.addNodeFilter('meta', function (nodes) { for (var i = 0; i < nodes.length; i++) nodes[i].remove(); });
                     return new tinymce.html.Serializer({ validate: editor.settings.validate }, editor.schema)
-                        .serialize(parser.parse(markup, { forced_root_block: false, isRootContent: true }));
+                        .serialize(parser.parse(trusted ? markup : openTags(markup), { forced_root_block: false, isRootContent: true }));
                 };
 
                 var label = function (key, english) { return typeof I18n === 'function' ? I18n('paste.' + key, english) : english; };

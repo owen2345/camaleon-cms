@@ -1544,6 +1544,15 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       end
     end
 
+    # The paste filter and the paste plugin read a paste with parsers of their own. So the paste
+    # listener gives them a start tag that TinyMCE keeps open, as the editor of that role reads it.
+    it 'reads a "/" before the end of a pasted start tag as a browser reads it, for that role' do
+      open_editor_as_writer
+
+      expect(paste('<div class="a" />pasted</div>')).to include('<div class="a">pasted</div>')
+      expect(paste('<div class="b" onclick="x()" />pasted</div>')).to include('<div class="b">pasted</div>')
+    end
+
     it 'gives no keep button to a role without post_content_unfiltered_html' do
       open_editor_as_writer
 

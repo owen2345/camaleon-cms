@@ -526,6 +526,20 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   each. The probe held no `a` element in an `a` element, which TinyMCE moves by another rule.
 - TinyMCE reads the content of a `title` element as raw text, also in an `svg` element. A
   `title` element with HTML content, and `<title/>` in an `svg` element, keep that rule.
+- The maintainer decided on 2026-12-13 that each other role gets the rule for a `/` before the
+  end of a start tag too.
+- For such a role, a second function reads each start tag with the token expression of
+  TinyMCE. The second function writes a space after that `/`, or in its place when the `/`
+  directly follows the name of the element. TinyMCE then keeps the element open, and reads
+  the same attributes as a browser.
+- The second function changes the markup in the parse function of the editor, in the paste
+  filter and in the paste listener. The second function finds the namespace of each element
+  with the same list of open elements. It changes no start tag of an SVG or a MathML element.
+- A probe compared 600 random documents with a browser for such a role, for each of two seeds.
+  Before, the nesting was different for 280 of the first 600. Now it is the same for each.
+- For such a role, TinyMCE still reads some tags as text. In such a tag, a `/` directly
+  follows the name of the element, and the tag does not end there. An example is `<br/ >`.
+  The editor of a trusted role reads such a tag as a browser reads it (above).
 - A browser opens an `i` or `b` element with no end tag again in each later block. TinyMCE
   closes such an element at the end of its parent, with or without that `/`.
 - The function reads a comment, a CDATA section, a doctype and a processing instruction as
@@ -625,8 +639,9 @@ An empty `class` attribute:
   class, it removes a `class` attribute that is then empty (probe). So an empty `class`
   attribute went from those two elements at a save, for each role.
 - The maintainer decided on 2026-12-13 that the editor of a trusted role keeps an empty `class`
-  attribute on those two elements too.
-- The parser of the editor of a trusted role gives a `table` or `a` element with an empty
+  attribute on those two elements too. On the same day, the maintainer decided that the
+  editor of each other role keeps that attribute too.
+- The parser of each editor gives a `table` or `a` element with an empty
   `class` attribute a `data-cama-class` attribute. That attribute holds the mark of the
   editor, and stands directly after the `class` attribute. At a save, the `data-cama-class`
   attribute becomes the empty `class` attribute again, unless the element has a class of the
@@ -696,6 +711,10 @@ do not act there. The maintainer refused it on 2026-12-06.
 
 The editor of another role keeps its rules. When such a role saves content of a trusted role, its
 editor removes what its rules do not permit, as before this change.
+
+Three rules of this design apply to each role. The first is the rule for a `/` before the end of
+a start tag. The second is the rule for an empty `class` attribute. The third is the rule for one
+line feed after the start tag of a `pre` element (D11).
 
 Alternative: `verify_html: false`, which turns the rules of the schema off. In the probe, a `b`
 element then stayed a `b` element, and the editor still removed `link`, `style` and `meta`
@@ -958,9 +977,11 @@ was.
   The cause is a rule of a browser, so the filter applies to the editor of each role.
 - One line feed that the author wrote directly after the start tag is not in the document of
   the editor, because a browser ignores it. A browser shows the element in the same way with
-  that line feed and without it. For a role that is not trusted, that line feed goes at a save.
+  that line feed and without it. Before, that line feed went at a save.
 - The maintainer decided on 2026-12-13 that the editor of a trusted role keeps that line feed.
-  The parser of that editor gives a `pre` element with that line feed a `data-cama-lf`
+  On the same day, the maintainer decided that the editor of each other role keeps that line
+  feed too.
+- The parser of each editor gives a `pre` element with that line feed a `data-cama-lf`
   attribute with the mark of the editor. The serializer then writes one line feed at the start
   of that element. Each editor removes a `data-cama-lf` attribute at a save.
 - A page or a plugin can have a `PastePostProcess` listener. The paste plugin then puts a paste
