@@ -1133,6 +1133,23 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(editor_content).to eq("<pre>a<span class=\"k\">l1\n  l2</span>\nl3b</pre>")
     end
 
+    # A paste with div elements becomes lines in a pre element, and the lines do not hold the tags
+    # of those elements. The dialog box still shows an item of such a tag.
+    it 'shows an item of a div tag of a paste that becomes lines in a pre element' do
+      open_editor
+      page.execute_script(<<~JS, %(<div class="a" onclick="x()">l1</div><div>  l2</div>))
+        var editor = tinymce.get('post_content');
+        editor.setContent('<pre>ab</pre>');
+        editor.focus();
+        editor.selection.setCursorLocation(editor.getBody().firstChild.firstChild, 1);
+        editor.execCommand('mceInsertClipboardContent', false, { content: arguments[0] });
+      JS
+
+      expect(dialog_items).to eq(['<div onclick="x()">'])
+      choose(:remove)
+      expect(editor_content).to eq("<pre>al1\n  l2b</pre>")
+    end
+
     # A paste that opens no dialog replaces the selected text, also with nothing.
     it 'inserts nothing and keeps a selected text when the filter leaves nothing of the paste' do
       open_editor

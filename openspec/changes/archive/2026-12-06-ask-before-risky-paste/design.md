@@ -998,8 +998,26 @@ was.
   white space (probe). Lines of pasted code became one line.
 - The maintainer decided on 2026-12-13 that markup that goes into a `pre` element keeps its
   white space when it holds no block element. In markup with a block element, the white space
-  between two blocks is often no content. So markup with a block element keeps the rule of
-  TinyMCE.
+  between two blocks is often no content. So markup with a block element gets no text in the
+  place of its white space.
+- TinyMCE cannot put a block element into a `pre` element. For such an insert, TinyMCE parses
+  the top block of the caret again. TinyMCE then splits the `pre` element and puts the blocks
+  between the two parts (probe). Code that is copied from an editor has a `div` element for
+  each line. So such a paste left the `pre` element, and lost its indents at a save.
+- The maintainer decided on 2026-12-13 that a paste whose block elements are only `div` and `p`
+  elements goes into the `pre` element as lines. The inline elements of the paste stay.
+- The paste listener removes the tags of those blocks from the text of the paste. A line starts
+  at each such tag. A `p` element also gets an empty line before it and after it, as in the
+  text that the paste plugin makes of plain markup. A `br` element is a line feed.
+- White space between the tags of two blocks is formatting of the markup, so it goes. White
+  space with a line feed directly after or before such a tag goes too. Each other white space
+  stays, such as the indent of a line.
+- The paste filter reads the lines, which do not hold the tags of the blocks. So a second call
+  of the filter reads the paste as it came, and gives the items for the dialog box. The keep
+  button inserts the paste as it came, with the rule of TinyMCE (D2).
+- A paste with another block element keeps the rule of TinyMCE. Examples are a list, a table,
+  a heading and a `pre` element. An insert by a command keeps that rule too: a menu item of
+  Camaleon inserts a `p` element as a new block.
 - The parse function of each editor writes each group of white space of the text as a text
   with the mark of the editor. That function puts the white space back in the tree. The text
   between two tags is the text that the parser of TinyMCE reads there. The paste listener and

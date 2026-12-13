@@ -141,12 +141,55 @@ RSpec.describe 'A paste of plain text into a pre element in the text editor of a
     expect(editor_content).to eq("<pre>ax\n  <strong>z</strong>\nb</pre>")
   end
 
-  # The white space between two blocks is often no content, so that markup keeps the rule of TinyMCE.
-  it 'keeps the rule of TinyMCE for pasted markup that holds a block element' do
+  # TinyMCE cannot put a block element into a pre element: it splits the pre element. Code that is
+  # copied from an editor has a div element for each line, and a br element for an empty line.
+  it 'pastes markup whose blocks are div and p elements as lines' do
+    open_editor_as
+    code = '<div class="c"><div><span class="k">def</span> a</div><div><span>    </span>b</div><br><div>c</div></div>'
+
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', code))
+      .to eq("<pre>a<span class=\"k\">def</span> a\n<span>    </span>b\n\ncb</pre>")
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', "<div class=\"a\">l1</div>\n<div>  l2</div>"))
+      .to eq("<pre>al1\n  l2b</pre>")
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html',
+                          '<div class="a">l1</div><div><br></div><div>l3<br></div>'))
+      .to eq("<pre>al1\n\nl3\nb</pre>")
+  end
+
+  # The white space between the tags of two blocks is formatting of the markup.
+  it 'gives a p element an empty line, and no line for white space between two blocks' do
     open_editor_as
 
     expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html',
-                          "<div>l1</div>\n<div>  l2</div>")).to eq("<pre>al1\nl2b</pre>")
+                          "<div class=\"k\">\n  <p>one  1</p>\n  <p>two</p>\n</div>"))
+      .to eq("<pre>aone  1\n\ntwob</pre>")
+  end
+
+  it 'pastes those lines for a role with no permission for markup that can run' do
+    open_editor_as_writer
+
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', "<div class=\"a\">l1</div>\n<div>  l2</div>"))
+      .to eq("<pre>al1\n  l2b</pre>")
+  end
+
+  it 'keeps the rule of TinyMCE for pasted markup that holds another block element' do
+    open_editor_as
+
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', '<ul class="a"><li>one</li></ul>').delete("\n"))
+      .to eq('<pre>a</pre><ul class="a"><li>one</li></ul><pre>b</pre>')
+  end
+
+  it 'keeps the rule of TinyMCE for div elements that a command inserts' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      var editor = tinymce.get('post_content');
+      editor.setContent('<pre>ab</pre>');
+      editor.focus();
+      editor.selection.setCursorLocation(editor.getBody().firstChild.firstChild, 1);
+      editor.insertContent('<div class="a">l1</div><div>l2</div>');
+    JS
+
+    expect(editor_content.delete("\n")).to eq('<pre>a</pre><div class="a">l1</div><div>l2</div><pre>b</pre>')
   end
 
   it 'keeps the rule of TinyMCE for markup that goes into a p element' do

@@ -5,9 +5,12 @@
 The paste plugin of TinyMCE writes a paste of plain text as markup, with a `br` element for each
 line feed. The parser of TinyMCE then removes the indent of each line. In a `pre` element, each
 line feed and each indent is content. So the TinyMCE text editors of Camaleon paste plain text
-into a `pre` element as text. TinyMCE also parses markup that goes in at a caret with no element
-around that markup. So the text editors of Camaleon keep the white space of markup that goes into
-a `pre` element.
+into a `pre` element as text.
+
+TinyMCE also parses markup that goes in at a caret with no element around that markup. So the
+text editors of Camaleon keep the white space of markup that goes into a `pre` element. TinyMCE
+cannot put a block element into a `pre` element. So the text editors of Camaleon paste `div` and
+`p` elements into a `pre` element as lines.
 
 ## Requirements
 
@@ -75,13 +78,59 @@ block element.
 - **THEN** the `pre` element holds the `span` element with the two lines
 - **AND** the `span` element has no `onclick` attribute
 
-#### Scenario: Markup with a block element
-
-- **WHEN** the author pastes two `div` elements with a line feed between them into a `pre`
-  element
-- **THEN** the editor inserts them with the rules of TinyMCE, as before
-
 #### Scenario: Markup that goes into a p element
 
 - **WHEN** the author pastes a `span` element with two lines of text into a `p` element
 - **THEN** the editor inserts the `span` element with one space for the line feed, as before
+
+### Requirement: A text editor pastes div and p elements into a pre element as lines
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`, for each role. The selection can be in one `pre` element that the
+author can edit. A paste whose block elements are only `div` and `p` elements SHALL then go into
+that `pre` element as lines. The editor SHALL remove the tags of those blocks. The editor SHALL
+keep each other element of the paste and the indent of each line.
+
+#### Scenario: Code that an editor copied
+
+- **GIVEN** code with a `div` element for each line, and `span` elements in each line
+- **WHEN** the author pastes that code into a `pre` element
+- **THEN** the `pre` element holds one line for each `div` element, with its `span` elements and
+  its indent
+- **AND** the content holds one `pre` element, and no `div` element
+
+#### Scenario: An empty line
+
+- **WHEN** the author pastes three `div` elements into a `pre` element, and the second one holds
+  only a `br` element
+- **THEN** the `pre` element holds one empty line between the two other lines
+
+#### Scenario: Paragraphs with white space between their tags
+
+- **GIVEN** a `div` element with two `p` elements, and a line feed and an indent between the tags
+- **WHEN** the author pastes it into a `pre` element
+- **THEN** the `pre` element holds the two texts with one empty line between them
+- **AND** the `pre` element holds no line and no indent for the white space between the tags
+
+#### Scenario: An item of a block tag
+
+- **GIVEN** two `div` elements, and the first one has an `onclick` attribute
+- **WHEN** an administrator pastes them into a `pre` element
+- **THEN** the dialog box shows that `onclick` attribute as an item
+- **AND** the paste without the items puts the two lines into the `pre` element
+
+#### Scenario: A role with no permission for markup that can run
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** that user pastes two `div` elements into a `pre` element
+- **THEN** the `pre` element holds the two lines
+
+#### Scenario: Markup with another block element
+
+- **WHEN** the author pastes a `ul` element into a `pre` element
+- **THEN** the editor inserts it with the rules of TinyMCE, as before
+
+#### Scenario: Div elements that a command inserts
+
+- **WHEN** a command inserts two `div` elements at a caret in a `pre` element
+- **THEN** the editor inserts them with the rules of TinyMCE, as before

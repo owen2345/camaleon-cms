@@ -2020,14 +2020,26 @@ text keeps each line feed, each indent and each empty line. A character such as 
 
 Markup that goes into a `pre` element now keeps its white space too, when it holds no block
 element. An example is a `span` element with lines of code from a web page, which became one line
-before. A paste and an insert by a command both keep that white space, for each role. Markup with
-a block element keeps the rules of TinyMCE.
+before. A paste and an insert by a command both keep that white space, for each role.
+
+TinyMCE cannot put a block element into a `pre` element. TinyMCE split the `pre` element and put
+the blocks between the two parts. Code that is copied from an editor has a `div` element for each
+line, so such a paste left the code block. Now a paste whose block elements are only `div` and `p`
+elements goes into the `pre` element as lines, for each role. Each other element of the paste
+stays, such as a `span` or a `b` element. A paste with another block element keeps the rules of
+TinyMCE, such as a list or a table.
 
 - The `smart_paste` setting of the paste plugin does not apply to a paste of plain text into a
   `pre` element. A URL in the pasted text stays text.
 - A paste listener after the listener of Camaleon gets a paste of plain text into a `pre`
   element as a cancelled `PastePreProcess` event. The paste plugin sends no `PastePostProcess`
   event for that paste.
+- The lines do not hold the tags of the `div` and `p` elements, so each attribute of such a tag
+  goes. The dialog box still shows an item of such a tag. The keep button inserts the paste as
+  it came, with the rules of TinyMCE.
+- A `p` element gets an empty line before it and after it. A `br` element is a line feed. White
+  space between the tags of two blocks goes. A paste listener after the listener of Camaleon
+  reads such a paste as lines.
 - Markup that goes into a `pre` element holds a text that starts with `cama-in-` in the place
   of each group of white space. A paste listener after the listener of Camaleon reads that
   text, and so does a filter of `editor.parser`. The content of the editor does not hold that

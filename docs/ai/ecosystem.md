@@ -457,6 +457,9 @@ Changes that look free from inside this repository and are not:
     Camaleon cancels that `PastePreProcess` event and inserts the text. A later paste listener
     gets the cancelled event, and the paste plugin sends no `PastePostProcess` event for that
     paste.
+  - A paste whose block elements are only `div` and `p` elements goes into a `pre` element as
+    lines. A paste listener after the listener of Camaleon reads those lines, with no tag of
+    those blocks.
   - Markup that goes into a `pre` element keeps its white space when it holds no block element.
     A paste listener after the listener of Camaleon then reads a text that starts with
     `cama-in-` in the place of each group of white space. A filter of `editor.parser` reads

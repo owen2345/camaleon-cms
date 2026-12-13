@@ -250,8 +250,10 @@ function cama_get_tinymce_settings(settings){
             //   then puts the white space back in the tree.
             // - The text is each text between two tags, as the parser of TinyMCE reads the tags
             //   (markupToken), with a ">" after the markup. The text of a raw text element stays.
-            // - Markup that holds a block element keeps the rule of TinyMCE. There, the white space
-            //   between two blocks is often no content.
+            // - Markup that holds a block element gets no such texts. There, the white space
+            //   between two blocks is often no content. A paste with div and p elements becomes
+            //   lines first (linesOfBlocks, below). Other markup with a block keeps the rule of
+            //   TinyMCE.
             // - The rule applies when the selection is in one pre element that the author can edit.
             // - The paste filter writes a paste again when it removes an item. So its parser gets
             //   the same texts, and the parse function puts the white space back at the insert.
@@ -312,6 +314,90 @@ function cama_get_tinymce_settings(settings){
                 }
                 textTo(markup.length);
                 return changed ? out : null;
+            };
+            // TinyMCE cannot put a block element into a pre element: it splits the pre element and
+            // puts the blocks between the two parts. Code that is copied from an editor has a div
+            // element for each line. So such a paste left the pre element, and lost its indents
+            // at a save.
+            // - A paste whose block elements are only div and p elements goes into the pre element
+            //   as lines. The tags of those blocks go. Each other tag stays, such as a span tag.
+            // - A line starts at the start tag and at the end tag of each such block. A p element
+            //   also gets an empty line before it and after it, as in the text that the paste
+            //   plugin makes of plain markup. A br element is a line feed.
+            // - White space between two tags of those blocks is formatting of the markup, and
+            //   goes. So does white space with a line feed directly after or before such a tag.
+            // - A paste with another block element, such as a list or a table, keeps the rule of
+            //   TinyMCE. So does an insert by a command.
+            // The markup of those lines. Null when the markup holds no div or p element, or holds
+            // another block element.
+            var lineBlock = /^(div|p)$/, whiteSpaceAtStart = /^[ \t\r\n]+/, whiteSpaceAtEnd = /[ \t\r\n]+$/;
+            var linesOfBlocks = function (markup, rawText) {
+                var blocks = editor.schema.getBlockElements(), voidElements = editor.schema.getShortEndedElements();
+                var source = markup + '>', out = '', index = 0, match, found = false;
+                // The line feeds that the next content needs before it, and the line feeds at the
+                // end of the content so far. No content so far needs no line feed.
+                var need = 0, feeds = 0, started = false;
+                // True at the start, and after a tag of such a block or a br tag.
+                var afterBreak = true;
+                var newLines = function () {
+                    for (; started && feeds < need; feeds++) out += '\n';
+                    need = 0;
+                };
+                var textTo = function (to, beforeBreak) {
+                    var text = markup.slice(index, to), group;
+                    if (afterBreak && (group = whiteSpaceAtStart.exec(text)) && (beforeBreak && group[0] === text || group[0].indexOf('\n') >= 0)) text = text.slice(group[0].length);
+                    if (beforeBreak && (group = whiteSpaceAtEnd.exec(text)) && group[0].indexOf('\n') >= 0) text = text.slice(0, group.index);
+                    if (!text) return;
+                    newLines();
+                    out += text;
+                    var last = /\n*$/.exec(text)[0].length;
+                    feeds = last === text.length && started ? feeds + last : last;
+                    started = true;
+                    afterBreak = false;
+                };
+                rawText = rawText || editor.schema.getSpecialElements();
+                markupToken.lastIndex = 0;
+                while ((match = markupToken.exec(source))) {
+                    var tag = match[0], end = match.index + tag.length;
+                    // As the parser: a token that needs the added ">" is text.
+                    if (end > markup.length) break;
+                    var name = match[1] ? match[1].toLowerCase() : '';
+                    var ended = !name && tag.charAt(1) === '/' ? tag.slice(2, -1).toLowerCase() : '';
+                    if (name && hasOwn(blocks, name) && !lineBlock.test(name)) return null;
+                    var block = lineBlock.test(name || ended), lineBreak = name === 'br';
+                    textTo(match.index, block || lineBreak);
+                    if (block) {
+                        found = true;
+                        need = Math.max(need, (name || ended) === 'p' ? 2 : 1);
+                    } else if (lineBreak) {
+                        newLines();
+                        out += '\n';
+                        feeds++;
+                        started = true;
+                    } else {
+                        if (name) newLines();
+                        var endTag = name && hasOwn(rawText, name) && rawText[name];
+                        if (endTag instanceof RegExp) {
+                            endTag.lastIndex = end;
+                            var closed = endTag.exec(markup);
+                            end = markupToken.lastIndex = closed ? closed.index + closed[0].length : markup.length;
+                        }
+                        out += markup.slice(match.index, end);
+                        // An element with no end tag, such as img, and raw text are content.
+                        if (endTag || (name && hasOwn(voidElements, name))) { started = true; feeds = 0; }
+                    }
+                    afterBreak = block || lineBreak;
+                    index = end;
+                }
+                textTo(markup.length, true);
+                return found ? out : null;
+            };
+            // The markup for a paste at a caret in a pre element: the lines of its div and p
+            // elements, and then the texts in the place of white space. Null when the markup
+            // needs no change.
+            var forPrePaste = function (markup, rawText) {
+                var lines = linesOfBlocks(markup, rawText), marked = markForPre(lines !== null ? lines : markup, rawText);
+                return marked !== null ? marked : lines;
             };
             // The pre element that holds the selection, when the author can edit it. Else null.
             var preOfSelection = function () {
@@ -2168,7 +2254,7 @@ function cama_get_tinymce_settings(settings){
                 // Filters the markup of a paste. The result holds the new markup, or null when the
                 // filter changed nothing. It also holds the text of each removed item that can run
                 // code or hide markup, for the dialog.
-                var filterPaste = function (content) {
+                var filterPaste = function (content, asGiven) {
                     var schema = new tinymce.html.Schema(editor.settings);
                     // The elements whose content is raw text for the editor and markup for a browser.
                     var special = schema.getSpecialElements(), editorSpecial = editor.schema.getSpecialElements();
@@ -2184,8 +2270,12 @@ function cama_get_tinymce_settings(settings){
                     }, schema);
                     var serializer = new tinymce.html.Serializer({ validate: false }, schema);
                     var parse = function (markup) { return parser.parse(markup, { forced_root_block: false, isRootContent: true }); };
-                    // A paste into a pre element keeps its white space (markForPre).
-                    var forPre = preOfSelection() ? markForPre(content, special) : null;
+                    // A paste into a pre element becomes lines, and keeps its white space
+                    // (forPrePaste). The filter then reads those lines. A tag of a div or p
+                    // element is not in the lines. So the items for the dialog box come from a
+                    // second call, which reads the paste as it came (asGiven).
+                    var forPre = !asGiven && preOfSelection() ? forPrePaste(content, special) : null;
+                    var asLines = forPre !== null && linesOfBlocks(content, special) !== null;
                     var root = parseForFilter(parse, forPre !== null ? forPre : content, special);
                     var urlAttribute = /^(src|href|data|background|formaction|poster|xlink:href|action)$/i;
                     // An SVG set or animate element puts the value of these attributes into another
@@ -2356,7 +2446,8 @@ function cama_get_tinymce_settings(settings){
                     for (var t = 0; t < found.length; t++) {
                         if (!found[t].inside && (!found[t].helper || found[t].helper.camaHoldsItem)) items.push(restoreNames(found[t].text));
                     }
-                    if (!changed && removed.length === 0 && unwrapped.length === 0) return { content: null, items: items };
+                    if (asLines) items = filterPaste(content, true).items;
+                    if (!changed && removed.length === 0 && unwrapped.length === 0) return { content: asLines && items.length ? forPre : null, items: items };
                     // Collect first: remove() unlinks a node, and a walk from an unlinked node stops.
                     for (var u = 0; u < unwrapped.length; u++) unwrapped[u].unwrap();
                     for (var j = 0; j < removed.length; j++) removed[j].remove();
@@ -2508,10 +2599,10 @@ function cama_get_tinymce_settings(settings){
                     return text.indexOf('<') < 0 ? text : null;
                 };
                 // After this listener, the paste plugin parses a paste with a parser of its own, with
-                // no element around the markup. So a paste into a pre element gets its white-space
-                // texts here (markForPre).
+                // no element around the markup. So a paste into a pre element gets its lines and
+                // its white-space texts here (forPrePaste).
                 var forPreElement = function (markup) {
-                    var marked = preOfSelection() ? markForPre(markup) : null;
+                    var marked = preOfSelection() ? forPrePaste(markup) : null;
                     return marked !== null ? marked : markup;
                 };
                 var pasteTextInPre = function (text) {
