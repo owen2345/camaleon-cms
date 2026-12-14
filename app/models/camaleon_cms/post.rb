@@ -307,15 +307,11 @@ module CamaleonCms
 
     private
 
+    # The trust rule of a post is in one place: the admin forms ask the same method for the keep
+    # button of the paste dialog box. It fails closed without a user or a site, for example in a
+    # background job, a rake task or the console.
     def trusted_for_unfiltered_html?
-      user = CurrentRequest.user
-      site = CurrentRequest.site
-      # Fail closed (sanitize) when either user or site context is missing - e.g. background jobs, rake tasks
-      # or the console. Guarding the site too avoids a NoMethodError from Ability#initialize (which dereferences
-      # the site for non-admin users) that would otherwise abort the whole save.
-      return false if user.blank? || site.blank?
-
-      CamaleonCms::Ability.new(user, site).can?(:post_content_unfiltered_html, post_type)
+      CamaleonCms::CustomFieldsRelationship.trusts_request_author?(self)
     end
 
     # Security (scan-and-reject policy): content an untrusted author is not permitted to write is
