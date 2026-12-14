@@ -752,9 +752,11 @@ do not act there. The maintainer refused it on 2026-12-06.
 The editor of another role keeps its rules. When such a role saves content of a trusted role, its
 editor removes what its rules do not permit, as before this change.
 
-Three rules of this design apply to each role. The first is the rule for a `/` before the end of
-a start tag. The second is the rule for an empty `class` attribute. The third is the rule for one
-line feed after the start tag of a `pre` element (D11).
+Some rules of this design apply to each role, and each such rule says so. Examples:
+
+- the rule for a `/` before the end of a start tag
+- the rule for an empty `class` attribute
+- the rule for one line feed after the start tag of a `pre` element (D11)
 
 Alternative: `verify_html: false`, which turns the rules of the schema off. In the probe, a `b`
 element then stayed a `b` element, and the editor still removed `link`, `style` and `meta`
