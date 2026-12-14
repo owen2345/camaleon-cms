@@ -111,8 +111,10 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       tinymce.init(cama_get_tinymce_settings({ selector: '#unmarked_editor' }));
     JS
     wait_for_editor('unmarked_editor')
+    content = through_the_editor(markup, editor: 'unmarked_editor')
 
-    expect(through_the_editor(markup, editor: 'unmarked_editor')).not_to match(removed)
+    expect(content).to include('<strong>bold</strong>', '<img src="/favicon.ico" alt="" />', '<td>cell</td>')
+    expect(content).not_to match(removed)
   end
 
   # A plugin can add a custom element to the schema of the editor after the setup of Camaleon.
