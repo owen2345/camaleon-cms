@@ -1824,6 +1824,10 @@ What you must know:
   with the session of that role.
 - The other rules of TinyMCE stay. For example, a `b` element becomes a `strong` element, and
   the editor writes each attribute name in lower case.
+- A page can give the `valid_elements`, `invalid_elements` or `valid_children` setting. The
+  editor of a trusted role keeps each element in its place, so those settings remove or move
+  no element there. One exception is a `span` element in `invalid_elements`, which TinyMCE
+  still removes. The editor of another role applies those settings as before.
 - TinyMCE removes an element of some kinds when it has no content, for example a `strong`, `sub`
   or `table` element. The editor of a trusted role keeps such an element when it has an
   attribute, for example `<strong class="caret"></strong>`. It still removes such an element
