@@ -1286,8 +1286,16 @@ function cama_get_tinymce_settings(settings){
                 editor.on('PreInit', function () {
                     var serialize = editor.serializer.serialize;
                     var breakMarks = new RegExp('<wbr data-cama-br="' + paragraph_mark + '" ?/?>', 'g');
+                    // True for a br element with an attribute that the editor writes at a save. TinyMCE
+                    // keeps a tabindex attribute under the name data-mce-tabindex. It writes no other
+                    // data-mce- name, and no class that holds only its own mce-item- names.
                     var ofContent = function (br) {
-                        for (var a = 0; a < br.attributes.length; a++) if (br.attributes[a].name.indexOf('data-mce-') !== 0) return true;
+                        for (var a = 0; a < br.attributes.length; a++) {
+                            var name = br.attributes[a].name, value = br.attributes[a].value;
+                            if (name === 'data-mce-tabindex') return true;
+                            if (name.indexOf('data-mce-') === 0) continue;
+                            if (name !== 'class' || !value || value.replace(/(?:^|\s)mce-item-\w+(?!\S)/g, '').length > 0) return true;
+                        }
                         return false;
                     };
                     // The names of the white-space elements of the schema, as a selector.

@@ -429,6 +429,9 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
 - For such a role, a second wrapper of `editor.serializer.serialize` gives the serializer a
   copy of the content with the same `wbr` elements. An attribute that the editor of that role
   removes is no attribute of the content, so a `br` element with only such an attribute goes.
+- That wrapper tests the attributes as the wrapper of a trusted role does. A `tabindex`
+  attribute counts, under the name `data-mce-tabindex` of the document. A `class` attribute
+  that holds only `mce-item-` names does not (probe).
 - TinyMCE does not count a selection mark between two `br` elements. So the `wbr` element goes
   after the last `br` element that follows directly, also behind such a mark (probe).
 - The page gives the document for the copy, and not the document of the editor. An `img` element

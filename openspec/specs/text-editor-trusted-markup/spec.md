@@ -1536,6 +1536,14 @@ element of a block when that element has an attribute that the editor writes at 
   with only an `onclick` attribute
 - **THEN** the editor returns the `p` element with no `br` element
 
+#### Scenario: A br element with a tabindex attribute or a class of TinyMCE for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets a `div` element with text and a last `br` element
+  with only a `tabindex` attribute
+- **THEN** the editor returns the `div` element with that `br` element
+- **AND** a last `br` element whose only attribute is a `class` with only `mce-item-` names goes
+
 ### Requirement: The text editor of another role keeps the white space of a pre element that holds a code element
 
 This requirement applies to each TinyMCE text editor with the settings of

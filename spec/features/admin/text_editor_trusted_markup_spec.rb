@@ -2241,6 +2241,10 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<p>a<br class="x"><br data-mce-bogus="1"></p>')).to eq('<p>a<br class="x" /></p>')
     # The editor of that role removes an onclick attribute, and the br element then has none.
     expect(through_the_editor('<p>a<br onclick="x()"></p>')).to eq('<p>a</p>')
+    # TinyMCE keeps a tabindex attribute under another name in its document. It writes no class
+    # that holds only its own names.
+    expect(through_the_editor('<div>text<br tabindex="1"></div>')).to eq('<div>text<br tabindex="1" /></div>')
+    expect(through_the_editor('<div>text<br class="mce-item-table"></div>')).to eq('<div>text</div>')
   end
 
   # TinyMCE keeps two br elements at the end of a block, and does not count a selection mark
