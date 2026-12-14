@@ -1014,6 +1014,11 @@ The line feeds of the serializer:
 - The counts follow the open elements as TinyMCE keeps them. An end tag with no open element
   of its name changes no count, and an end tag ends each open element in its element. So a
   `code` element with no end tag ends with its `pre` element (probe).
+- A character reference can give a white-space character, such as `&#10;`. The parser reads it
+  as that character, so a group of white space in markup holds those references too (probe).
+- A numeric reference with no `;` can stand directly before such a group. The parser read the
+  first letters of the text of the editor as a part of that reference. The rest of that text
+  stayed in the content (probe). So such a reference gets its `;` before the text.
 - The paste filter gets the texts with the mark and the comments of the editor. The filter
   shows each other comment as an item, and no comment of the editor. So a paste without its
   items keeps each white space that the texts and the comments keep (probe).

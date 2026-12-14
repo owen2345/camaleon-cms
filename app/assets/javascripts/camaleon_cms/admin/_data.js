@@ -399,11 +399,28 @@ function cama_get_tinymce_settings(settings){
             var insertMark = 'cama-in-' + paragraph_mark + '-';
             var insertMarked = new RegExp(insertMark + '([sntr]+)-', 'g'), whiteSpaceGroup = /[ \t\r\n]+/g;
             var letterOf = { ' ': 's', '\n': 'n', '\t': 't', '\r': 'r' }, characterOf = { s: ' ', n: '\n', t: '\t', r: '\r' };
-            var markGroup = function (group) {
-                var letters = '';
-                for (var c = 0; c < group.length; c++) letters += letterOf[group.charAt(c)];
-                return insertMark + letters + '-';
+            // In markup, a character reference can give a white-space character, such as "&#10;".
+            // The parser of TinyMCE reads such a reference as that character. So a group of white
+            // space in markup holds those references too. The text of a document holds none.
+            var markupWhiteSpace = /(?:[ \t\r\n]|&#0*(?:9|10|13|32)(?![0-9]);?|&#[xX]0*(?:9|[aAdD]|20)(?![0-9a-fA-F]);?|&Tab;|&NewLine;)+/g;
+            var whiteSpacePart = /&#[xX]([0-9a-fA-F]+);?|&#([0-9]+);?|&(Tab|NewLine);|[ \t\r\n]/g;
+            // One letter for each character of the group.
+            var lettersOf = function (group) {
+                return group.replace(whiteSpacePart, function (part, hex, decimal, name) {
+                    var code = hex ? parseInt(hex, 16) : decimal ? parseInt(decimal, 10) : name === 'Tab' ? 9 : name === 'NewLine' ? 10 : part.charCodeAt(0);
+                    return letterOf[String.fromCharCode(code)];
+                });
             };
+            var markGroup = function (group) { return insertMark + lettersOf(group) + '-'; };
+            // A numeric reference with no ";" can stand directly before a group, as in "&#65 ". The
+            // parser of TinyMCE reads each letter and digit after "&#" as the number. So it read the
+            // start of the text of a group as a part of that reference, and the rest of that text
+            // stayed in the content. Such a reference thus gets its ";" before the text.
+            var openReference = /&#[xX]?[0-9a-fA-F]+$/;
+            var endsReference = function (whole, offset) {
+                return openReference.test(whole.slice(Math.max(0, offset - 32), offset)) ? ';' : '';
+            };
+            var markInMarkup = function (group, offset, whole) { return endsReference(whole, offset) + markGroup(group); };
             var unmarkGroups = function (text) {
                 if (text.indexOf(insertMark) < 0) return text;
                 return text.replace(insertMarked, function (all, letters) {
@@ -429,7 +446,7 @@ function cama_get_tinymce_settings(settings){
                 var blocks = editor.schema.getBlockElements(), source = markup + '>';
                 var out = '', index = 0, match, changed = false;
                 var textTo = function (to) {
-                    var text = markup.slice(index, to), written = text.replace(whiteSpaceGroup, markGroup);
+                    var text = markup.slice(index, to), written = text.replace(markupWhiteSpace, markInMarkup);
                     if (written !== text) changed = true;
                     out += written;
                 };
@@ -511,7 +528,7 @@ function cama_get_tinymce_settings(settings){
                 if (region) endRegion(markup.length);
                 var out = '', index = 0, changed = false;
                 for (var k = 0; k < kept.length; k++) {
-                    var text = markup.slice(kept[k][0], kept[k][1]), written = text.replace(whiteSpaceGroup, markGroup);
+                    var text = markup.slice(kept[k][0], kept[k][1]), written = text.replace(markupWhiteSpace, markInMarkup);
                     if (written !== text) changed = true;
                     out += markup.slice(index, kept[k][0]) + written;
                     index = kept[k][1];
@@ -1946,12 +1963,8 @@ function cama_get_tinymce_settings(settings){
                     //   that white space.
                     var shieldStart = 'cama-ws-' + paragraph_mark + '-';
                     var shielded = new RegExp(shieldStart + '([sntr]+)-', 'g'), whiteSpaceRun = /[ \t\r\n]+/g;
-                    var shieldLetters = { ' ': 's', '\n': 'n', '\t': 't', '\r': 'r' }, shieldCharacters = { s: ' ', n: '\n', t: '\t', r: '\r' };
-                    var shield = function (run) {
-                        var letters = '';
-                        for (var c = 0; c < run.length; c++) letters += shieldLetters[run.charAt(c)];
-                        return shieldStart + letters + '-';
-                    };
+                    var shieldCharacters = { s: ' ', n: '\n', t: '\t', r: '\r' };
+                    var shield = function (run) { return shieldStart + lettersOf(run) + '-'; };
                     var unshield = function (text) {
                         if (text.indexOf(shieldStart) < 0) return text;
                         return text.replace(shielded, function (all, letters) {
@@ -2117,9 +2130,10 @@ function cama_get_tinymce_settings(settings){
                         var readGap = function (to) {
                             if (!region || gapFrom >= to) return;
                             var gap = text.slice(gapFrom, to), run;
-                            whiteSpaceRun.lastIndex = 0;
-                            while ((run = whiteSpaceRun.exec(gap))) {
-                                region.runs.push([gapFrom + run.index, gapFrom + run.index + run[0].length, shield(run[0])]);
+                            // A gap is markup, so a group holds each reference to such a character.
+                            markupWhiteSpace.lastIndex = 0;
+                            while ((run = markupWhiteSpace.exec(gap))) {
+                                region.runs.push([gapFrom + run.index, gapFrom + run.index + run[0].length, endsReference(gap, run.index) + shield(run[0])]);
                             }
                         };
                         var endRegion = function () {

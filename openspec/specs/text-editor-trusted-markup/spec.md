@@ -744,6 +744,14 @@ keep each white-space character of a `pre` or `code` element that holds a `code`
   `script` element, and then text with line feeds
 - **THEN** the editor returns the same markup
 
+#### Scenario: White space that a character reference gives
+
+- **WHEN** the editor of an administrator gets `<pre><code>x</code>&#10;  y</pre>`
+- **THEN** the editor returns a line feed and the two spaces after the `code` element
+- **AND** a reference with no `;` before such white space leaves no text of the editor in the
+  content
+- **AND** the editor of a role without `post_content_unfiltered_html` does the same
+
 #### Scenario: An insert and a paste of such a pre element
 
 - **WHEN** an administrator inserts or pastes a `pre` element that holds a `code` element and

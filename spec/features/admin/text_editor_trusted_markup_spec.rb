@@ -1107,6 +1107,25 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq("<pre><code>a\n  b</code></pre>\n<pre><code>x</code>\n   y</pre>")
   end
 
+  # A character reference can give a white-space character. The parser of TinyMCE reads it as that
+  # character, and made one space of it after a code element in a pre element.
+  it 'keeps white space that a character reference gives after a code element in a pre element' do
+    open_editor_as
+
+    expect(through_the_editor('<pre><code>x</code>&#10;  y</pre>')).to eq("<pre><code>x</code>\n  y</pre>")
+    expect(through_the_editor('<pre><code>x</code>&#9;y&Tab;z&NewLine;w</pre>'))
+      .to eq("<pre><code>x</code>\ty\tz\nw</pre>")
+    # A numeric reference with no ";" took the first letters of the text of the editor.
+    expect(through_the_editor('<pre><code>x</code>&#x0A y</pre>')).to eq("<pre><code>x</code>\n y</pre>")
+  end
+
+  it 'keeps white space that a character reference gives for a role without post_content_unfiltered_html' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<pre><code>x</code>&#10;  y</pre>')).to eq("<pre><code>x</code>\n  y</pre>")
+    expect(through_the_editor('<pre><code>x</code>&#10 y</pre>')).to eq("<pre><code>x</code>\n y</pre>")
+  end
+
   # TinyMCE gives a table element and an a element with no href value a class of its own in its
   # document, or removes that class. An empty class attribute of such an element then went.
   it 'keeps an empty class attribute on a table element and on an a element with no href value' do
