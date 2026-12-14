@@ -57,6 +57,14 @@ an exception.
   attribute, and an `img` element with `src=""`
 - **THEN** the editor returns each element with its empty attribute, also after a second save
 
+#### Scenario: An empty named anchor with an empty href attribute
+
+- **GIVEN** the anchor plugin of TinyMCE gives an empty named anchor a `contenteditable` attribute
+  in the document of the editor
+- **WHEN** the editor of an administrator gets an `a` element with an `id` attribute, `href=""`
+  and no content
+- **THEN** the editor returns that element as written, with no `contenteditable` attribute
+
 #### Scenario: A style attribute that holds no declaration (an exception)
 
 - **GIVEN** TinyMCE writes each `style` attribute again, from the declarations that it reads
@@ -560,6 +568,19 @@ directly before a block in a `pre` or `code` element.
 - **AND** a line feed between two `div` elements in a `pre` element stays
 - **AND** a paste of such a `pre` element keeps that white space too
 
+#### Scenario: An empty text node before a block in a pre element
+
+- **GIVEN** the document of the editor holds a `pre` element with a text that ends with a space
+- **AND** an empty text node and then a `div` element follow that text
+- **WHEN** a save reads the content of the editor of an administrator
+- **THEN** the content holds the space before the `div` element
+
+#### Scenario: Blocks in a template element in a pre element
+
+- **WHEN** the editor of an administrator gets a `pre` element that holds a `template` element
+  with two `div` elements and a line feed between them
+- **THEN** the editor returns the same markup, with that line feed
+
 #### Scenario: A pre element with no end tag
 
 - **WHEN** the editor of an administrator gets a `pre` element that has no end tag, and that
@@ -626,6 +647,14 @@ keep each white-space character of a `pre` or `code` element that holds a `code`
   and a line feed
 - **THEN** the editor returns a `pre` element that holds the text with that line feed
 - **AND** the result holds no text of the editor in the place of white space
+
+#### Scenario: Such a pre element in a template element
+
+- **GIVEN** the content holds no `pre` or `code` element outside a `template` element
+- **AND** a `template` element holds a `pre` element with a `code` element and two lines after it
+- **WHEN** the editor of an administrator gets that content
+- **THEN** the editor returns the `pre` element with each line feed and each indent, also after
+  a second save
 
 #### Scenario: A code element in a pre element for another role
 

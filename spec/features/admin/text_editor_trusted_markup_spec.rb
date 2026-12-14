@@ -787,6 +787,26 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
   end
 
+  # An insert of TinyMCE can leave an empty text node in the document of the editor.
+  it 'keeps the white space before a block in a pre element when an empty text node follows it' do
+    open_editor_as
+    stored = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), doc = editor.getDoc(), pre = doc.createElement('pre');
+        var block = doc.createElement('div');
+        block.textContent = 'x';
+        pre.appendChild(doc.createTextNode('a '));
+        pre.appendChild(doc.createTextNode(''));
+        pre.appendChild(block);
+        editor.getBody().innerHTML = '';
+        editor.getBody().appendChild(pre);
+        return editor.getContent();
+      })()
+    JS
+
+    expect(stored).to eq('<pre>a <div>x</div></pre>')
+  end
+
   it 'still removes the white space before a block in a pre element for a role without that permission' do
     open_editor_as_writer
 
@@ -809,6 +829,19 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(stored).to eq(content)
       expect(through_the_editor(stored)).to eq(content)
     end
+  end
+
+  # The copy for the serializer found a white-space element with a call that does not read the
+  # content of a template element. A parent of a node in that content is a document fragment.
+  it 'keeps that white space in a template element, and before a block in a template element' do
+    open_editor_as
+    in_template = "<pre><code>a</code>\n  b\n    c</pre>"
+    blocks = "<pre>x<template><div>a</div>\n<div>b</div></template></pre>"
+    stored = through_the_editor("<template>#{in_template}</template><p>text</p>")
+
+    expect(stored).to include(in_template)
+    expect(through_the_editor(stored)).to eq(stored)
+    expect(through_the_editor(blocks)).to eq(blocks)
   end
 
   it 'keeps that white space in an insert and in a paste' do
@@ -1013,6 +1046,20 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
     expect(through_the_editor('<p><a href="/x" title="the data-mce-type attribute" onclick="go()">link</a></p>'))
       .to eq('<p><a title="the data-mce-type attribute">link</a></p>')
+  end
+
+  # The anchor plugin of TinyMCE gives an empty a element with an id or a name attribute and no href
+  # value a contenteditable attribute, and removes it at a save. The mark of an empty href value hid
+  # that element from the plugin, so its attribute went into the content.
+  it 'stores no contenteditable attribute on an empty named anchor with an empty href attribute' do
+    open_editor_as
+
+    ['<p><a id="z" href=""></a></p>', '<p><a name="n" href="" onclick="x()"></a></p>'].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored).to eq(content)
+      expect(through_the_editor(stored)).to eq(content)
+    end
   end
 
   # A filter of the serializer of TinyMCE removes an href or src attribute with an empty value at

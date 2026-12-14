@@ -2300,9 +2300,11 @@ function cama_get_tinymce_settings(settings){
                     // fragment of its own, and the markup of the document holds them.
                     var elementsOf = function (node) {
                         var found = [];
+                        found.hosts = [];
                         var add = function (element) {
                             found.push(element);
                             if (element.nodeName !== 'TEMPLATE' || !element.content) return;
+                            found.hosts.push(element);
                             var kept = element.content.querySelectorAll('*');
                             for (var k = 0; k < kept.length; k++) add(kept[k]);
                         };
@@ -2322,11 +2324,20 @@ function cama_get_tinymce_settings(settings){
                     };
                     // True for a block in a pre or code element that has white space directly
                     // before it (spaceMark). The search for the pre or code element ends at root.
-                    var afterSpace = function (element, root) {
+                    // The parent of a node. For a node directly in the content of a template
+                    // element, the answer is that template element.
+                    var upOf = function (node, hosts) {
+                        var up = parentOf(node);
+                        for (var h = 0; up && up.nodeType === 11 && hosts && h < hosts.length; h++) if (hosts[h].content === up) return hosts[h];
+                        return up;
+                    };
+                    var afterSpace = function (element, root, hosts) {
                         var before = previousOf(element);
+                        // An insert of TinyMCE can leave an empty text node after the white space.
+                        while (before && before.nodeType === 3 && before.nodeValue === '') before = previousOf(before);
                         if (!before || before.nodeType !== 3 || !/[ \t\r\n]$/.test(before.nodeValue)) return false;
                         if (!tinymceBlock(String(element.nodeName).toLowerCase())) return false;
-                        for (var up = parentOf(element); up && up.nodeType === 1; up = up === root ? null : parentOf(up)) {
+                        for (var up = upOf(element, hosts); up && up.nodeType === 1; up = up === root ? null : upOf(up, hosts)) {
                             if (up.nodeName === 'PRE' || up.nodeName === 'CODE') return true;
                         }
                         return false;
@@ -2389,9 +2400,12 @@ function cama_get_tinymce_settings(settings){
                         var all = elementsOf(node), changed = [], i, a;
                         // No selector when the node holds no white-space element.
                         var selector = whiteSpaceSelector();
-                        if (!selector || !Element.prototype.querySelector.call(node, selector)) selector = '';
+                        // querySelector does not read the content of a template element. The list
+                        // of elementsOf holds the elements of that content too.
+                        for (i = 1; selector && i < all.length && !Element.prototype.matches.call(all[i], selector); i++);
+                        if (i >= all.length) selector = '';
                         for (i = 0; i < all.length; i++) {
-                            if (lastBreak(all[i]) || otherNames(all[i]) || emptyUrls(all[i]).length || (i > 0 && afterSpace(all[i], node)) ||
+                            if (lastBreak(all[i]) || otherNames(all[i]) || emptyUrls(all[i]).length || (i > 0 && afterSpace(all[i], node, all.hosts)) ||
                                 (i > 0 && onlyPlaceholder(all[i])) ||
                                 outerWhiteSpace(all[i], node, selector)) changed.push(i);
                         }
@@ -2430,7 +2444,15 @@ function cama_get_tinymce_settings(settings){
                                 Element.prototype.setAttribute.call(copied, urls[a], emptyUrl);
                                 Element.prototype.setAttribute.call(copied, 'data-mce-' + urls[a], emptyUrl);
                             }
-                            if (changed[i] > 0 && afterSpace(written, node)) {
+                            // The anchor plugin of TinyMCE gives an a element with no href value, no
+                            // content and an id or a name attribute a contenteditable attribute, and
+                            // removes it at a save. The mark gives the copy an href value, so that
+                            // plugin left its attribute in the content.
+                            if (urls.indexOf('href') >= 0 && copied.nodeName === 'A' && !copied.firstChild &&
+                                (Element.prototype.getAttribute.call(copied, 'id') || Element.prototype.getAttribute.call(copied, 'name'))) {
+                                Element.prototype.removeAttribute.call(copied, 'contenteditable');
+                            }
+                            if (changed[i] > 0 && afterSpace(written, node, all.hosts)) {
                                 Node.prototype.insertBefore.call(parentOf(copied), inert.createComment(spaceMark), copied);
                             }
                             if (outerWhiteSpace(written, node, selector)) shieldTexts(copied);
