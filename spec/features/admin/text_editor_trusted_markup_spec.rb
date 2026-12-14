@@ -510,6 +510,14 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       end
     end
 
+    # A "/" before a removed last data-mce-type attribute stood directly before the end of the tag.
+    # TinyMCE then read an element with no content.
+    it 'keeps the content of an element with a "/" before a removed data-mce-type attribute' do
+      open_editor_as
+
+      expect(through_the_editor('<div class="a"/data-mce-type>T</div>')).to eq('<div class="a">T</div>')
+    end
+
     # The editor writes U+00A0 in a value with no quotes as a character reference. In a removed
     # data-mce-type attribute, the rest of the value after that reference became attributes.
     it 'removes a data-mce-type attribute whose value holds a character that is white space only for TinyMCE' do
@@ -1144,6 +1152,14 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
     expect(through_the_editor('<pre><code>x</code>&#10;  y</pre>')).to eq("<pre><code>x</code>\n  y</pre>")
     expect(through_the_editor('<pre><code>x</code>&#10 y</pre>')).to eq("<pre><code>x</code>\n y</pre>")
+  end
+
+  # TinyMCE ignores an end tag with no open element of its name. So white space before such a tag
+  # is directly before the block after it, where the parser removes it.
+  it 'keeps the white space before a stray end tag and a block in a pre element' do
+    open_editor_as
+
+    expect(through_the_editor("<pre>q\n</b><div>a</div></pre>")).to eq("<pre>q\n<div>a</div></pre>")
   end
 
   # TinyMCE gives a table element and an a element with no href value a class of its own in its

@@ -262,6 +262,7 @@ an exception.
 - **AND** a `>` or a quote in the value of the `data-mce-type` attribute makes no attribute
 - **AND** a character such as U+00A0 in a value of that attribute with no quotes makes no
   attribute
+- **AND** a `/` before that attribute at the end of the tag does not end the element
 
 #### Scenario: A start tag with a ">" in a quoted value in the text of a token
 
@@ -630,6 +631,7 @@ directly before a block in a `pre` or `code` element.
   and then a `div` element
 - **THEN** the editor returns the same markup, also after a second save
 - **AND** a line feed between two `div` elements in a `pre` element stays
+- **AND** white space before an end tag with no open element, and then a block, stays
 - **AND** a paste of such a `pre` element keeps that white space too
 - **AND** such a paste with an item keeps it too, after the choice to paste without the items
 

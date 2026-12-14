@@ -743,6 +743,9 @@ The text `data-mce-type` in a start tag:
   reference. It writes none in the value of a removed `data-mce-type` attribute. With that
   reference, the function wrote the rest of the removed value again, and TinyMCE read that
   rest as attributes (probe).
+- A `/` before a removed last `data-mce-type` attribute then stands directly before the end of
+  the tag. TinyMCE reads it there as the end of the element (probe). So the test for such a
+  `/` reads the tag without the removed attributes.
 - The editor does not store a `data-mce-type` attribute. In the editor of another role, an
   element with that attribute skips the attribute rules of TinyMCE. Without the media plugin,
   a script in the `srcdoc` attribute of an `iframe` element then ran in that editor (probe).
@@ -998,6 +1001,8 @@ The line feeds of the serializer:
   markup in another way. So the tree of TinyMCE decides where a comment is correct. The editor
   removes a comment with no `pre` or `code` element around it, and the white space before that
   comment. Outside a `pre` or `code` element, the rule of TinyMCE stays.
+- TinyMCE ignores an end tag with no open element of its name. So white space before such a
+  tag is directly before the next tag for the parser, and the comment goes there too (probe).
 - The paste listener of Camaleon puts the same comments into the markup that the paste plugin
   parses. The paste filter gets those comments too, and shows none of them as an item.
 - The parser of TinyMCE has one state for the white space of a `pre` element and of the other

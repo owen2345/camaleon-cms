@@ -2146,7 +2146,7 @@ function cama_get_tinymce_settings(settings){
                         // - afterRun holds an edit for each place directly after such an element
                         //   where white space follows. The edit puts the comment of spaceMark
                         //   there when a text or the tag of an inline element follows.
-                        var inlineBefore = false, afterRun = [];
+                        var inlineBefore = false, afterRun = [], spaceCarried = false;
                         var endRun = function (content) {
                             for (var r = 0; content && r < afterRun.length; r++) afterRun[r][2] = spaceComment;
                             afterRun = [];
@@ -2187,6 +2187,11 @@ function cama_get_tinymce_settings(settings){
                         while ((match = tagStart.exec(text))) {
                             var at = tagStart.lastIndex, kind = 1;
                             readGap(match.index);
+                            // True for white space directly before this token. TinyMCE ignores an end
+                            // tag with no open element of its name, so white space before such a tag
+                            // is directly before the next token too.
+                            var spaceHere = match.index > gapFrom ? /[ \t\r\n]/.test(text.charAt(match.index - 1)) : match.index === gapFrom && spaceCarried;
+                            spaceCarried = false;
                             // A text before this token.
                             if (comments && /[^ \t\r\n]/.test(text.slice(gapFrom, match.index))) {
                                 inlineBefore = true;
@@ -2219,6 +2224,7 @@ function cama_get_tinymce_settings(settings){
                                     endAt = nearHeading;
                                     tagEdits.push([match.index + 2, at, tags[endAt]]);
                                 }
+                                if (endAt < 0) spaceCarried = spaceHere;
                                 if (endAt >= 0) {
                                     var openBefore = open;
                                     opened.popTo(endAt, closeTag);
@@ -2236,8 +2242,11 @@ function cama_get_tinymce_settings(settings){
                             // A browser reads a "/" directly after the name of the element as white
                             // space, unless the tag ends there. TinyMCE reads such a tag as text.
                             var slashAt = text.charAt(at) === '/' && text.charAt(at + 1) !== '>' ? at : -1;
-                            // The place after the element name or after the last attribute.
-                            var tailFrom = at;
+                            // The place after the element name or after the last attribute. keptEnd is
+                            // that place without the data-mce-type attributes at the end of the tag:
+                            // the editor removes them (below), and a "/" before them is then the
+                            // last character before the end of the tag.
+                            var tailFrom = at, keptEnd = at;
                             for (;;) {
                                 tailFrom = at;
                                 while (at < text.length && (space.test(text.charAt(at)) || text.charAt(at) === '/')) at++;
@@ -2251,6 +2260,7 @@ function cama_get_tinymce_settings(settings){
                                 while (at < text.length && space.test(text.charAt(at))) at++;
                                 if (text.charAt(at) !== '=') {
                                     if (typeName) types.push([start, nameAt, '']);
+                                    else keptEnd = nameAt;
                                     continue;
                                 }
                                 for (at++; at < text.length && space.test(text.charAt(at)); at++);
@@ -2271,6 +2281,7 @@ function cama_get_tinymce_settings(settings){
                                     valueText = text.slice(valueStart, at);
                                 }
                                 if (typeName) types.push([start, at, valueText]);
+                                else keptEnd = at;
                             }
                             // A browser reads the first of two attributes with one name.
                             if (types.length && ownType.test(types[0][2])) {
@@ -2398,8 +2409,10 @@ function cama_get_tinymce_settings(settings){
                             //   as a div element in a foreignObject element (namespaces).
                             var isVoid = hasOwn(voidElements, element), isRaw = hasOwn(special, element);
                             var ns = tracker.of(element, text.slice(match.index, at));
-                            var inValue = at < text.length && bare.length > 0 && bare[bare.length - 1][1] === at && text.charAt(at - 1) === '/';
-                            var closing = inValue || (at < text.length && text.slice(tailFrom, at).indexOf('/') >= 0);
+                            if (types.length) tailFrom = Math.max(keptEnd, slashAt + 1);
+                            var inValue = at < text.length && bare.length > 0 && bare[bare.length - 1][1] === at && text.charAt(at - 1) === '/' && !within(types, at - 1);
+                            var closing = inValue;
+                            for (var tail = tailFrom; !closing && tail < at && at < text.length; tail++) closing = text.charAt(tail) === '/' && !within(types, tail);
                             // For a browser, a "/" directly before the end of the tag ends an SVG
                             // or a MathML element. A "/" in a value does not.
                             var slashEnd = !inValue && at < text.length && text.charAt(at - 1) === '/';
@@ -2409,7 +2422,7 @@ function cama_get_tinymce_settings(settings){
                             if (closing && keepsOpen && !pastLimit) {
                                 if (inValue) edits.push([at, at, ' ']);
                                 for (var t = tailFrom; !inValue && t < at; t++) {
-                                    if (text.charAt(t) === '/' && t !== slashAt) edits.push([t, t + 1, ' ']);
+                                    if (text.charAt(t) === '/' && t !== slashAt && !within(types, t)) edits.push([t, t + 1, ' ']);
                                 }
                             }
                             // For an SVG or a MathML element, TinyMCE can read that end in another
@@ -2440,7 +2453,7 @@ function cama_get_tinymce_settings(settings){
                                 if (headingScope.test(element)) scopeAt.push(tags.length - 1);
                             }
                             if (comments && at < text.length) {
-                                var spaceBefore = match.index > gapFrom && /[ \t\r\n]/.test(text.charAt(match.index - 1));
+                                var spaceBefore = spaceHere;
                                 var hidden = showsNoContent.test(element);
                                 if (spaceBefore && ((depth > 0 && tinymceBlock(element)) || (hidden && inlineBefore))) {
                                     edits.push([match.index, match.index, spaceComment]);
