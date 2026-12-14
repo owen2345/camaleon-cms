@@ -1167,6 +1167,19 @@ function cama_get_tinymce_settings(settings){
                 for (var node = root; node; node = node.walk()) if (node.type === 8 && node.value === breakNote) notes.push(node);
                 for (n = 0; n < notes.length; n++) notes[n].remove();
             };
+            // A span element of this type is a selection mark of TinyMCE.
+            var selectionMark = function (node) { return node.nodeName === 'SPAN' && node.getAttribute('data-mce-type') === 'bookmark'; };
+            // Puts a wbr element with the mark of the editor after a br element of a copy for the
+            // serializer. The mark goes after the br elements that follow directly. As for TinyMCE,
+            // a selection mark between two br elements does not count.
+            var markAfterBreak = function (br) {
+                var last = br, next = br.nextSibling, mark = br.ownerDocument.createElement('wbr');
+                for (; next && (next.nodeName === 'BR' || selectionMark(next)); next = next.nextSibling) {
+                    if (next.nodeName === 'BR') last = next;
+                }
+                mark.setAttribute('data-cama-br', paragraph_mark);
+                Node.prototype.insertBefore.call(last.parentNode, mark, last.nextSibling);
+            };
             if (!trusted) {
                 editor.on('PreInit', function () {
                     var serialize = editor.serializer.serialize;
@@ -1175,8 +1188,6 @@ function cama_get_tinymce_settings(settings){
                         for (var a = 0; a < br.attributes.length; a++) if (br.attributes[a].name.indexOf('data-mce-') !== 0) return true;
                         return false;
                     };
-                    // As for TinyMCE, a selection mark between two br elements does not count.
-                    var selectionMark = function (node) { return node.nodeName === 'SPAN' && node.getAttribute('data-mce-type') === 'bookmark'; };
                     // The names of the white-space elements of the schema, as a selector.
                     var innerSelector = function () {
                         var names = [], map = editor.schema.getWhiteSpaceElements();
@@ -1214,12 +1225,7 @@ function cama_get_tinymce_settings(settings){
                                 copy = document.implementation.createHTMLDocument('').importNode(node, true);
                                 copies = Element.prototype.querySelectorAll.call(copy, 'br');
                             }
-                            var last = copies[b], next = last.nextSibling, mark = copy.ownerDocument.createElement('wbr');
-                            for (; next && (next.nodeName === 'BR' || selectionMark(next)); next = next.nextSibling) {
-                                if (next.nodeName === 'BR') last = next;
-                            }
-                            mark.setAttribute('data-cama-br', paragraph_mark);
-                            Node.prototype.insertBefore.call(last.parentNode, mark, last.nextSibling);
+                            markAfterBreak(copies[b]);
                         }
                         if (!copy) return serialize.apply(this, given);
                         given[0] = copy;
@@ -2503,10 +2509,6 @@ function cama_get_tinymce_settings(settings){
                         }
                         return found;
                     };
-                    // A span element of this type is a selection mark of TinyMCE.
-                    var selectionMark = function (element) {
-                        return element.nodeName === 'SPAN' && element.getAttribute('data-mce-type') === 'bookmark';
-                    };
                     // The node and each element in it. A template element keeps its children in a
                     // fragment of its own, and the markup of the document holds them.
                     var elementsOf = function (node) {
@@ -2685,15 +2687,7 @@ function cama_get_tinymce_settings(settings){
                                 Node.prototype.insertBefore.call(parentOf(copied), inert.createComment(spaceMark), copied.nextSibling);
                             }
                             if (outerWhiteSpace(written, node, selector)) shieldTexts(copied);
-                            if (changed[i] === 0 || !lastBreak(written)) continue;
-                            // The mark goes after the br elements that follow directly. As for
-                            // TinyMCE, a selection mark between two br elements does not count.
-                            var last = copied, mark = inert.createElement('wbr'), next = copied.nextSibling;
-                            for (; next && (next.nodeName === 'BR' || selectionMark(next)); next = next.nextSibling) {
-                                if (next.nodeName === 'BR') last = next;
-                            }
-                            mark.setAttribute('data-cama-br', paragraph_mark);
-                            Node.prototype.insertBefore.call(last.parentNode, mark, last.nextSibling);
+                            if (changed[i] > 0 && lastBreak(written)) markAfterBreak(copied);
                         }
                         return copy;
                     };
