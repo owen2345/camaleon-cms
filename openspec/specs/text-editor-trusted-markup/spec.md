@@ -650,10 +650,10 @@ directly before a block in a `pre` or `code` element.
 ### Requirement: The text editor of a trusted role keeps the white space beside an element that shows nothing
 
 This requirement applies to each TinyMCE text editor with the settings of
-`cama_get_tinymce_settings`. TinyMCE reads a `script`, `style`, `title`, `meta` or `param` element
-as a block. The editor of a trusted role SHALL keep the white space between such an element and
-a text or an inline element, as one space. It SHALL add no line feed there. Between such an
-element and a block, the line feed of TinyMCE SHALL stay.
+`cama_get_tinymce_settings`. TinyMCE reads a `script`, `style`, `title`, `meta`, `param` or
+`noscript` element as a block. The editor of a trusted role SHALL keep the white space between
+such an element and a text or an inline element, as one space. It SHALL add no line feed there.
+Between such an element and a block, the line feed of TinyMCE SHALL stay.
 
 #### Scenario: No white space between two words
 
@@ -667,6 +667,19 @@ element and a block, the line feed of TinyMCE SHALL stay.
 - **THEN** the editor returns that markup with its two spaces
 - **AND** a `style` element between two inline elements keeps the space at each side
 - **AND** a `meta` element between two words keeps the space at each side
+- **AND** a `param` element and a `noscript` element between two words keep it too
+
+#### Scenario: Two such elements side by side
+
+- **WHEN** the editor of an administrator gets `<p>a<script>x()</script><script>y()</script>b</p>`
+- **THEN** the editor returns that markup, with no line feed
+- **AND** two `meta` elements between two words keep a space that stands between them
+
+#### Scenario: A comment or a custom element at the other side of the white space
+
+- **WHEN** the editor of an administrator gets `<p>a<!-- c --> <script>x()</script>b</p>`
+- **THEN** the editor returns that markup with its space
+- **AND** a space between a `script` element and an element such as `my-tag` stays
 
 #### Scenario: A line feed of an earlier save
 

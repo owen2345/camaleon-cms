@@ -1195,6 +1195,13 @@ and adds no line feed there.
 - The parser makes one space of each group of white space, as for each other text.
 - A line feed that an earlier save wrote between two words becomes a space. A page showed that
   line feed as a space, so the page does not change.
+- Such elements can stand side by side, also with a comment between them. Each test reads
+  through them to the text or the element at the other side. With the neighbour read as a
+  block, a space went, and two `script` elements between two words got a line feed (probe).
+- A `noscript` element is such an element too. TinyMCE reads it as a block, and removed the
+  white space beside it (probe).
+- The name of the next element can hold a hyphen. The test reads the whole name, so an element
+  such as `my-tag` is no block.
 
 Two options lost. The marks alone remove a space that the author wrote. A stated limit leaves a
 space on the page that the author did not write.

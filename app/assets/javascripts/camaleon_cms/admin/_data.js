@@ -1775,7 +1775,7 @@ function cama_get_tinymce_settings(settings){
                         return Object.prototype.hasOwnProperty.call(editor.schema.getBlockElements(), name) ||
                             /^(script|style|head|html|body|title|meta|param)$/.test(name);
                     };
-                    // The parser of TinyMCE reads five elements that show nothing as blocks. So it
+                    // The parser of TinyMCE reads six elements that show nothing as blocks. So it
                     // removed the white space beside such an element between two words, and the
                     // words stood together on the page. The serializer wrote a line feed before
                     // and after three of them, which a page shows as a space.
@@ -1784,7 +1784,9 @@ function cama_get_tinymce_settings(settings){
                     // - White space is content beside a text or an inline element. White space
                     //   between such an element and a block stays formatting, and goes as before.
                     // - A wbr mark takes the line feed of the serializer at such a side (indentMarks).
-                    var showsNoContent = /^(script|style|title|meta|param)$/i;
+                    // - Such elements can stand side by side, also with a comment between them. Each
+                    //   test reads through them to the text or the element at the other side.
+                    var showsNoContent = /^(script|style|title|meta|param|noscript)$/i;
                     // TinyMCE moves a block out of a p element, and removes a part of that p element
                     // that holds only a br element. It tests that part by the name of its one
                     // child, so the isEmpty wrapper cannot answer. A br element with an attribute
@@ -1942,16 +1944,20 @@ function cama_get_tinymce_settings(settings){
                         // The place after the last tag, the edits of the tags and the texts of
                         // the groups that count.
                         var gapFrom = 0, tagEdits = [], kept = [];
-                        // The element name of the last tag, or null after another token. White
-                        // space after the tag of an inline element is content (showsNoContent).
-                        var lastName = null;
-                        var contentAfter = function (place) {
-                            var next = place;
-                            while (next < text.length && /[ \t\r\n]/.test(text.charAt(next))) next++;
-                            if (next === place || next >= text.length) return false;
-                            if (text.charAt(next) !== '<') return true;
-                            var follows = /^<\/?([A-Za-z][A-Za-z0-9]*)/.exec(text.substr(next, 34));
-                            return !!follows && !tinymceBlock(follows[1].toLowerCase());
+                        // White space beside an element that shows nothing is content when a text
+                        // or the tag of an inline element stands at its other side (showsNoContent).
+                        // Such elements can stand side by side, also with a comment between them.
+                        // So the walk reads through each of them.
+                        // - inlineBefore is true when a text or the tag of an inline element stands
+                        //   before the place of the walk, with only such elements, comments and
+                        //   white space between.
+                        // - afterRun holds an edit for each place directly after such an element
+                        //   where white space follows. The edit puts the comment of spaceMark
+                        //   there when a text or the tag of an inline element follows.
+                        var inlineBefore = false, afterRun = [];
+                        var endRun = function (content) {
+                            for (var r = 0; content && r < afterRun.length; r++) afterRun[r][2] = spaceComment;
+                            afterRun = [];
                         };
                         var readGap = function (to) {
                             if (!region || gapFrom >= to) return;
@@ -1988,6 +1994,11 @@ function cama_get_tinymce_settings(settings){
                         while ((match = tagStart.exec(text))) {
                             var at = tagStart.lastIndex, kind = 1;
                             readGap(match.index);
+                            // A text before this token.
+                            if (comments && /[^ \t\r\n]/.test(text.slice(gapFrom, match.index))) {
+                                inlineBefore = true;
+                                endRun(true);
+                            }
                             while (kind < 5 && !match[kind]) kind++;
                             if (kind < 5) {
                                 // TinyMCE reads the markup with a ">" after it. So a token that
@@ -1997,13 +2008,15 @@ function cama_get_tinymce_settings(settings){
                                 tokenEnds[kind].lastIndex = at;
                                 tagStart.lastIndex = tokenEnds[kind].exec(ended) ? Math.min(tokenEnds[kind].lastIndex, text.length) : at;
                                 gapFrom = tagStart.lastIndex;
-                                lastName = null;
                                 continue;
                             }
                             if (match[6]) {
                                 var closed = match[6].slice(1).toLowerCase(), closedAt = text.indexOf('>', at);
                                 gapFrom = closedAt < 0 ? text.length : closedAt + 1;
-                                lastName = closed;
+                                if (comments) {
+                                    inlineBefore = !tinymceBlock(closed);
+                                    endRun(inlineBefore);
+                                }
                                 if ((closed === 'pre' || closed === 'code') && depth > 0) depth--;
                                 tracker.end(closed);
                                 // TinyMCE reads an end tag only with a ">" directly after its name.
@@ -2231,11 +2244,14 @@ function cama_get_tinymce_settings(settings){
                             }
                             if (comments && at < text.length) {
                                 var spaceBefore = match.index > gapFrom && /[ \t\r\n]/.test(text.charAt(match.index - 1));
-                                if (depth > 0 && spaceBefore && tinymceBlock(element)) {
+                                var hidden = showsNoContent.test(element);
+                                if (spaceBefore && ((depth > 0 && tinymceBlock(element)) || (hidden && inlineBefore))) {
                                     edits.push([match.index, match.index, spaceComment]);
-                                } else if (spaceBefore && showsNoContent.test(element) &&
-                                    (/[^ \t\r\n]/.test(text.slice(gapFrom, match.index)) || (lastName !== null && !tinymceBlock(lastName)))) {
-                                    edits.push([match.index, match.index, spaceComment]);
+                                }
+                                // Each other tag ends a run of elements that show nothing.
+                                if (!hidden) {
+                                    inlineBefore = !tinymceBlock(element);
+                                    endRun(inlineBefore);
                                 }
                                 if ((element === 'pre' || element === 'code') && !staysEmpty) depth++;
                             }
@@ -2268,13 +2284,19 @@ function cama_get_tinymce_settings(settings){
                                 var close = special[raw].exec(text);
                                 at = close ? close.index + close[0].length : text.length;
                             }
-                            if (comments && showsNoContent.test(element) && (isVoid || isRaw) && contentAfter(at)) tagEdits.push([at, at, spaceComment]);
-                            lastName = element;
+                            // White space directly after an element that shows nothing: the tokens
+                            // after it decide (endRun).
+                            if (comments && showsNoContent.test(element) && (isVoid || isRaw) && at < text.length && /[ \t\r\n]/.test(text.charAt(at))) {
+                                var afterElement = [at, at, ''];
+                                tagEdits.push(afterElement);
+                                afterRun.push(afterElement);
+                            }
                             tagStart.lastIndex = gapFrom = at;
                         }
                         // TinyMCE ends an element with no end tag at the end of the markup.
                         readGap(text.length);
                         if (region) endRegion();
+                        if (comments) endRun(/[^ \t\r\n]/.test(text.slice(gapFrom)));
                         // The edits of the tags and the texts of the groups, in the sequence of
                         // the markup.
                         for (var t = 0, g = 0; t < tagEdits.length || g < kept.length;) {
@@ -2475,6 +2497,15 @@ function cama_get_tinymce_settings(settings){
                     editor.serializer.addNodeFilter('script,style,title', function (nodes, name, args) {
                         if (args.format === 'tree' || !editor.settings.indent) return;
                         var before = tinymce.makeMap(editor.settings.indent_before || ''), after = tinymce.makeMap(editor.settings.indent_after || '');
+                        // The node at that side that decides. Another element that shows nothing
+                        // does not, and a mark of such an element does not.
+                        var beside = function (node, next) {
+                            var sibling = next ? node.next : node.prev;
+                            while (sibling && sibling.type === 1 && (showsNoContent.test(sibling.name) || indentMarkOf(sibling) !== undefined)) {
+                                sibling = next ? sibling.next : sibling.prev;
+                            }
+                            return sibling;
+                        };
                         // True when no line feed of another element stands at that side.
                         var inline = function (node, sibling, map) {
                             if (sibling) return sibling.type !== 1 || !map[sibling.name];
@@ -2485,8 +2516,8 @@ function cama_get_tinymce_settings(settings){
                             while (up && !/^(pre|code|svg|math)$/.test(up.name)) up = up.parent;
                             if (up || !node.parent || node.camaIndent) continue;
                             node.camaIndent = true;
-                            if (before[name] && inline(node, node.prev, after)) node.parent.insert(indentMark(indentStart), node, true);
-                            if (after[name] && inline(node, node.next, before)) node.parent.insert(indentMark(indentEnd), node);
+                            if (before[name] && inline(node, beside(node, false), after)) node.parent.insert(indentMark(indentStart), node, true);
+                            if (after[name] && inline(node, beside(node, true), before)) node.parent.insert(indentMark(indentEnd), node);
                         }
                     });
                     // The name that the serializer gets for an attribute of the document, or null
@@ -2579,7 +2610,12 @@ function cama_get_tinymce_settings(settings){
                         var beside = read(element), found = false, other;
                         while (beside && beside.nodeType === 3 && beside.nodeValue === '') beside = read(beside);
                         if (!beside || beside.nodeType !== 3 || !(after ? /^[ \t\r\n]/ : /[ \t\r\n]$/).test(beside.nodeValue)) return false;
-                        for (other = beside; other && other.nodeType === 3 && !found; other = read(other)) found = /[^ \t\r\n]/.test(other.nodeValue);
+                        // The test reads through a comment and through another element that
+                        // shows nothing.
+                        for (other = beside; other && !found; other = read(other)) {
+                            if (other.nodeType === 3) found = /[^ \t\r\n]/.test(other.nodeValue);
+                            else if (other.nodeType !== 8 && !(other.nodeType === 1 && showsNoContent.test(String(other.nodeName)))) break;
+                        }
                         if (found) return true;
                         if (!other) other = parentOf(element) === root ? null : parentOf(element);
                         return !!other && other.nodeType === 1 && !tinymceBlock(String(other.nodeName).toLowerCase());

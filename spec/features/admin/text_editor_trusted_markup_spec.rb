@@ -1318,15 +1318,16 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<ul><li>a<ul><li>b</li></ul></li></ul>')
   end
 
-  # The parser of TinyMCE reads a script, style, title, meta or param element as a block. So it
-  # removed the white space beside such an element between two words. The serializer wrote a line
-  # feed before and after three of them, which a page shows as a space.
+  # The parser of TinyMCE reads a script, style, title, meta, param or noscript element as a block.
+  # So it removed the white space beside such an element between two words. The serializer wrote a
+  # line feed before and after three of them, which a page shows as a space.
   it 'keeps the white space beside an element that shows nothing, and adds none' do
     open_editor_as
 
     ['<p>a<script>x()</script>b</p>', '<p>a <script>x()</script> b</p>',
      '<p><strong>a</strong> <style>p{}</style> <i>b</i></p>', '<p><strong>a</strong><style>p{}</style><i>b</i></p>',
      '<p>a <title>t</title> b</p>', '<p>a <meta content="y" itemprop="x" /> b</p>',
+     '<p>a <param name="x" value="y" /> b</p>', '<p>one <noscript>n</noscript> two</p>',
      '<p>word<a href="/x"><script>x()</script>link</a></p>',
      "<p>a</p>\n<script>x()</script>\n<p>b</p>", "<script>a()</script>\n<script>b()</script>",
      "<div>\n<p>a</p>\n<script>x()</script>\n<p>b</p>\n</div>"].each do |content|
@@ -1339,6 +1340,21 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor("<p>a\n<script>x()</script>\nb</p>")).to eq('<p>a <script>x()</script> b</p>')
     expect(through_the_editor('<div><p>a</p> <script>x()</script> <p>b</p></div>'))
       .to eq("<div>\n<p>a</p>\n<script>x()</script>\n<p>b</p>\n</div>")
+  end
+
+  # Such elements can stand side by side, also with a comment between them. The editor read the
+  # neighbour as a block, so a space went, and the serializer added a line feed.
+  it 'keeps the white space beside two elements that show nothing, and beside a comment' do
+    open_editor_as
+
+    ['<p>a<script>x()</script><script>y()</script>b</p>', '<p>a<meta name="m" /> <meta name="n" />b</p>',
+     '<p>a<!-- c --> <script>x()</script>b</p>', '<p>a<script>x()</script> <!-- c -->b</p>',
+     '<p>a<script>x()</script> <my-tag>b</my-tag></p>'].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored).to eq(content)
+      expect(through_the_editor(stored)).to eq(content)
+    end
   end
 
   # The list plugin of TinyMCE reads each child of a ul or ol element as a list item. It gave the

@@ -525,9 +525,9 @@ Changes that look free from inside this repository and are not:
     Between two words, it stands beside a `script`, `style` or `title` element too.
   - Two more marks are comments. A comment that starts with `cama-space-` stands between
     white space and a block in a `pre` or `code` element. Between two words, it also stands
-    between white space and a `script`, `style`, `title`, `meta` or `param` element. A comment
-    that starts with `cama-br-` stands after a `br` element with an attribute, before an end tag
-    or a block.
+    between white space and a `script`, `style`, `title`, `meta`, `param` or `noscript` element.
+    A comment that starts with `cama-br-` stands after a `br` element with an attribute, before
+    an end tag or a block.
   - In the document of the editor of each role, a `table` or `a` element with an empty
     `class` attribute has a `data-cama-class` attribute. A `pre` element whose markup has a line
     feed directly after its start tag has a `data-cama-lf` attribute. Each editor removes those
