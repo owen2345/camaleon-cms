@@ -1121,8 +1121,8 @@ This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. TinyMCE removes a script URL and an SVG `data:` URL from a `style`
 attribute, and it cuts a URL with no quotes at `;`. The editor of a trusted role SHALL return each
 such URL, in quotes. This SHALL also apply to a `font` or `strike` element, which the editor
-returns as a `span` element. A URL with no quotes that holds a bracket is not valid CSS, and this
-requirement does not apply to it.
+returns as a `span` element. A URL with no quotes and an unescaped bracket is not valid CSS, and
+this requirement does not apply to it.
 
 #### Scenario: An SVG data: URL and a script URL
 
@@ -1172,6 +1172,12 @@ requirement does not apply to it.
 - **GIVEN** a `p` element whose `style` attribute holds an SVG `data:` URL
 - **WHEN** an administrator centers the text of that element
 - **THEN** the editor returns the URL and the alignment
+
+#### Scenario: A URL with no quotes that holds a bracket after a backslash
+
+- **WHEN** the editor of an administrator gets a `div` element with the `style` value
+  `background: url(img\(1\).png) no-repeat; color: red`
+- **THEN** the editor returns that URL in quotes, with both brackets, and the `color` declaration
 
 ### Requirement: The text editor of a trusted role keeps the other rules of TinyMCE
 

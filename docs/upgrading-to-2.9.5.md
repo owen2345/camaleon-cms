@@ -1984,8 +1984,8 @@ What you must know:
   with an SVG `data:` URL. Before, TinyMCE removed a script URL and an SVG `data:` URL there. It
   also cut a URL with no quotes at `;`, for example `url(data:image/png;base64,AAAA)`. The
   editor of another role still does both.
-- The editor writes such a URL in single quotes. A URL with no quotes that holds a bracket is
-  not valid CSS, and the editor still cuts it.
+- The editor writes such a URL in single quotes. In a URL with no quotes, a bracket with no
+  backslash before it is not valid CSS, and the editor still cuts such a URL.
 - After the Enter key, TinyMCE copies a format element with its attributes into the new
   paragraph. The editor of a trusted role does not store that copy when the author types
   nothing in it. A save then stores the new paragraph as an empty line. For another role,

@@ -1225,8 +1225,8 @@ function cama_get_tinymce_settings(settings){
                     // from a style attribute, and cuts a URL with no quotes at ";". For a trusted
                     // role, the parser keeps each URL and reads a URL with no quotes as a quoted
                     // URL. The text of a CSS string is no URL, also after a quote with a backslash.
-                    // A URL with no quotes that holds a bracket is not valid CSS, and the parser
-                    // still cuts it (intended).
+                    // In a URL with no quotes, a bracket with no backslash before it is not valid
+                    // CSS, and the parser still cuts such a URL (intended).
                     var styles = editor.dom.styles;
                     var styleParser = new tinymce.html.Styles({ allow_script_urls: true, url_converter: editor.convertURL, url_converter_scope: editor }, editor.schema);
                     // Puts each URL with no quotes in quotes. The loop reads each character one time:
@@ -1234,7 +1234,8 @@ function cama_get_tinymce_settings(settings){
                     // no end. A CSS string ends at its quote, and a backslash takes the next
                     // character. A CSS string or a URL with no end stays as it is. A comment stays
                     // as it is too: with quotes in a comment, TinyMCE removed the next declaration.
-                    // In a URL, a backslash and the character after it stay as they are.
+                    // In a URL, a backslash and the character after it stay as they are, so a
+                    // bracket after a backslash does not end the URL.
                     var quoteUrls = function (css) {
                         var text = String(css), out = '', i = 0, from = 0, open = {}, noEnd = false, space = /\s/;
                         while (i < text.length) {
@@ -1251,7 +1252,9 @@ function cama_get_tinymce_settings(settings){
                                 for (j = i + 4; j < text.length && space.test(text.charAt(j)); j++);
                                 var first = text.charAt(j);
                                 if (first !== '' && first !== '"' && first !== "'" && first !== ')') {
-                                    var end = text.indexOf(')', j);
+                                    var end = j;
+                                    while (end < text.length && text.charAt(end) !== ')') end += text.charAt(end) === '\\' ? 2 : 1;
+                                    if (end >= text.length) end = -1;
                                     if (end < 0) {
                                         noEnd = true;
                                     } else {

@@ -2126,6 +2126,17 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     )
   end
 
+  # In a URL with no quotes, a backslash takes the next character, also a bracket. The editor ended
+  # such a URL at that bracket, and the rest of the value went into the quoted URL.
+  it 'keeps a URL with no quotes that holds a bracket after a backslash' do
+    open_editor_as
+    content = '<div style="background: url(img\(1\).png) no-repeat; color: red;">x</div>'
+    stored = %q[<div style="background: url('img\(1\).png') no-repeat; color: red;">x</div>]
+
+    expect(through_the_editor(content)).to eq(stored)
+    expect(through_the_editor(stored)).to eq(stored)
+  end
+
   # A CSS string can hold a quote after a backslash, and then the text "url(". That text is no URL.
   it 'returns a CSS string that holds an escaped quote and the text of a URL as written' do
     open_editor_as

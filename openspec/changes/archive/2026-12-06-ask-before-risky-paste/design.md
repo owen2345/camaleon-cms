@@ -631,7 +631,7 @@ The maintainer decided on 2026-12-06 that the editor of a trusted role keeps the
 `style` attribute too. No setting of TinyMCE 4.9.11 reaches the two style parsers. So the setup
 replaces the `parse` function of `editor.dom.styles`, and wraps the filters in the list of
 `editor.parser.getNodeFilters()`. The new parser also keeps a `behavior` declaration, an
-`expression()` value and a comment in a value. A URL with no quotes that holds a bracket stays
+`expression()` value and a comment in a value. A URL with no quotes and an unescaped bracket stays
 cut: it is not valid CSS, and Chrome ignores its declaration (probe).
 
 The maintainer decided on 2026-12-06 that an element with no content stays when it has an
