@@ -822,6 +822,11 @@ function cama_get_tinymce_settings(settings){
                         });
                     },
                     end: function (name) {
+                        // In an svg or math element, a browser reads an end tag of p or br as a start
+                        // tag of breaksOut (of): it ends each element up to a part that holds HTML.
+                        if ((name === 'p' || name === 'br') && open.length && !holdsHtml(open[open.length - 1], '')) {
+                            while (open.length && !holdsHtml(open[open.length - 1], '')) open.pop();
+                        }
                         for (var i = open.length - 1, inHtml = false; i >= 0; i--) {
                             if (open[i].space !== 'html' && inHtml) return;
                             if (open[i].name === name) { open.length = i; return; }
@@ -846,10 +851,16 @@ function cama_get_tinymce_settings(settings){
             //   So a space takes the place of that "/" (spaceForSlash).
             // - The space goes in only when TinyMCE then reads a tag at that place (restOfTag,
             //   the pattern of TinyMCE for the attributes of a start tag). Else the text stays.
+            // - Chrome keeps 512 open elements at most. Past that number of open elements, such a
+            //   tag keeps the rule of TinyMCE (maxOpenElements). Else thousands of such tags made
+            //   thousands of nested elements, and TinyMCE stopped with an error.
             // - spaceForSlash reads the text between two tokens of TinyMCE. The text of a comment
             //   and of a raw text element stays.
-            var valueWithNoQuotesAtEnd = /=\s*[^\s"'][^\s]*$/, slashAfterName = /<([A-Za-z][A-Za-z0-9\-_:.]*)\/(?!>)/g;
+            var valueWithNoQuotesPattern = /=\s*[^\s"'][^\s]*$/, slashAfterName = /<([A-Za-z][A-Za-z0-9\-_:.]*)\/(?!>)/g;
             var restOfTag = /^[^"'>]+(?:"[^"]*"|'[^']*'|[^>]*)(?:\s+[^"'>]+(?:"[^"]*"|'[^']*'|[^>]*))*>/;
+            // The test reads the attributes without their quoted values: an equals sign in a quoted
+            // value starts no value.
+            var valueWithNoQuotesAtEnd = { test: function (attributes) { return valueWithNoQuotesPattern.test(attributes.replace(/"[^"]*"|'[^']*'/g, '""')); } };
             var spaceForSlash = function (markup, rawText) {
                 slashAfterName.lastIndex = 0;
                 var found = slashAfterName.exec(markup);
@@ -901,6 +912,7 @@ function cama_get_tinymce_settings(settings){
                 }
                 return out + markup.slice(from);
             };
+            var maxOpenElements = 512;
             var openTags = function (markup, rawText) {
                 if (typeof markup !== 'string') return markup;
                 rawText = rawText || editor.schema.getSpecialElements();
@@ -908,21 +920,31 @@ function cama_get_tinymce_settings(settings){
                 if (markup.indexOf('/>') < 0) return markup;
                 var source = markup + '>', out = '', index = 0, match, spaces = namespaces();
                 var voidElements = editor.schema.getShortEndedElements();
+                // The names of the elements that TinyMCE keeps open.
+                var openNames = [];
                 markupToken.lastIndex = 0;
                 while ((match = markupToken.exec(source))) {
                     var tag = match[0], end = match.index + tag.length;
                     // As the parser: a token that needs the added ">" is text.
                     if (end > markup.length) break;
-                    if (tag.charAt(1) === '/') { spaces.end(tag.slice(2, -1).toLowerCase()); continue; }
+                    if (tag.charAt(1) === '/') {
+                        var ended = tag.slice(2, -1).toLowerCase(), endedAt = openNames.lastIndexOf(ended);
+                        spaces.end(ended);
+                        if (endedAt >= 0) openNames.length = endedAt;
+                        continue;
+                    }
                     if (!match[1]) continue;
                     var name = match[1].toLowerCase(), attributes = match[2] || '', ns = spaces.of(name, tag);
                     var endTag = hasOwn(rawText, name) && rawText[name];
                     var closed = attributes.charAt(attributes.length - 1) === '/';
                     if (!hasOwn(voidElements, name) && !endTag) {
-                        if (ns === 'html' && closed && emptyMark(attributes)) {
+                        var empty = closed && emptyMark(attributes);
+                        if (ns === 'html' && empty && openNames.length < maxOpenElements) {
                             out += markup.slice(index, end - 2) + (attributes === '/' ? ' >' : '/ >');
                             index = end;
+                            empty = false;
                         }
+                        if (!empty) openNames.push(name);
                         // For a browser, a "/" in a value with no quotes ends no element.
                         if (ns === 'html' || !closed || valueWithNoQuotesAtEnd.test(attributes)) spaces.open(name, ns, tag);
                     }
@@ -1781,6 +1803,14 @@ function cama_get_tinymce_settings(settings){
                         // counts when the element holds an inner one (shield).
                         var whiteSpace = spaces && !plain ? editor.schema.getWhiteSpaceElements() : null;
                         var open = 0, region = null;
+                        // The names of the elements that TinyMCE keeps open.
+                        // - A browser ends an open heading at a heading end tag of each level, so
+                        //   </h4> ends an h3 element. TinyMCE ends an element only at an end tag
+                        //   with its own name, and each later block then went into the heading.
+                        //   So such an end tag gets the name of the open heading.
+                        // - Past maxOpenElements open elements, a start tag with a "/" before its
+                        //   end keeps the rule of TinyMCE (openTags, above).
+                        var tags = [], headingName = /^h[1-6]$/;
                         // The place after the last tag, the edits of the tags and the texts of
                         // the groups that count.
                         var gapFrom = 0, tagEdits = [], kept = [];
@@ -1830,6 +1860,13 @@ function cama_get_tinymce_settings(settings){
                                 gapFrom = closedAt < 0 ? text.length : closedAt + 1;
                                 if ((closed === 'pre' || closed === 'code') && depth > 0) depth--;
                                 spaces.end(closed);
+                                // TinyMCE reads an end tag only with a ">" directly after its name.
+                                var endAt = text.charAt(at) === '>' ? tags.lastIndexOf(closed) : -1;
+                                if (endAt < 0 && text.charAt(at) === '>' && headingName.test(closed)) {
+                                    for (endAt = tags.length - 1; endAt >= 0 && !headingName.test(tags[endAt]); endAt--);
+                                    if (endAt >= 0) tagEdits.push([match.index + 2, at, tags[endAt]]);
+                                }
+                                if (endAt >= 0) tags.length = endAt;
                                 if (open > 0 && hasOwn(whiteSpace, closed) && !hasOwn(special, closed)) {
                                     if (--open > 0) region.inner = true;
                                     else endRegion();
@@ -1994,7 +2031,9 @@ function cama_get_tinymce_settings(settings){
                             // or a MathML element, unless that "/" is in a value.
                             var slashEnd = !inValue && at < text.length && text.charAt(at - 1) === '/';
                             var keepsOpen = ns === 'html' && !isVoid && !isRaw;
-                            if (closing && keepsOpen) {
+                            // TinyMCE then reads the element with no content.
+                            var pastLimit = closing && keepsOpen && tags.length >= maxOpenElements;
+                            if (closing && keepsOpen && !pastLimit) {
                                 if (inValue) edits.push([at, at, ' ']);
                                 for (var t = tailFrom; !inValue && t < at; t++) {
                                     if (text.charAt(t) === '/' && t !== slashAt) edits.push([t, t + 1, ' ']);
@@ -2020,8 +2059,11 @@ function cama_get_tinymce_settings(settings){
                                 else if (slashEnd && text.indexOf('/', match.index) < at - 1) edits.push([at - 1, at, ' '], [at + 1, at + 1, '</' + match[5] + '>']);
                             }
                             // An element that a browser reads with no content.
-                            var staysEmpty = isVoid || (ns !== 'html' && slashEnd);
-                            if (!staysEmpty && !isRaw && at < text.length) spaces.open(element, ns, text.slice(match.index, at));
+                            var staysEmpty = isVoid || (ns !== 'html' && slashEnd) || pastLimit;
+                            if (!staysEmpty && !isRaw && at < text.length) {
+                                spaces.open(element, ns, text.slice(match.index, at));
+                                tags.push(element);
+                            }
                             if (comments && at < text.length) {
                                 if (depth > 0 && match.index > 0 && /[ \t\r\n]/.test(text.charAt(match.index - 1)) && tinymceBlock(element)) {
                                     edits.push([match.index, match.index, spaceComment]);

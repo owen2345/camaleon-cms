@@ -846,6 +846,13 @@ An insert at the caret:
 - An insert of a block must still split the inline elements around the caret. So the names of
   those elements keep the rules of TinyMCE for the time of the insert. The names end at the first
   element around the caret that is a block or holds a block.
+- A browser ends an open heading at a heading end tag of each level. TinyMCE ends an element
+  only at an end tag with its own name. So `<h3>Title</h4>` kept each later block in the
+  heading, where the rules of TinyMCE moved it out before (probe). The function that puts the
+  names in gives such an end tag the name of the open heading.
+- Each start tag with a `/` before its end keeps its element open. So thousands of them made
+  thousands of nested elements, and TinyMCE stopped with an error (probe). Chrome keeps 512
+  open elements at most. Past that number, such a tag keeps the rule of TinyMCE, for each role.
 - A heading, a `pre` element and a `summary` element take text and no block in the rules of
   TinyMCE. A `caption` element takes no `table` element. With the second set, an insert of a
   paragraph into the text of a heading put the paragraph into the heading (probe).

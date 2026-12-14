@@ -1852,6 +1852,9 @@ What you must know:
   A block directly in a `p` element, or in a `table` element outside a cell, still moves as
   before. A `p` element that holds a `search`, `listing`, `plaintext` or `xmp` element becomes a
   `div` element too.
+- A browser ends an open heading at a heading end tag of each level, such as `</h4>` after
+  `<h3>`. The editor of a trusted role now ends the heading there too. Before, each later block
+  went into that heading.
 - In its document, the editor puts a `div` element with a `data-cama-block` attribute around a
   top-level inline element that holds a block. A save stores no such attribute. It stores the
   `div` element only when the inline element has text beside it, or another inline element that
@@ -2043,6 +2046,9 @@ Now a text editor reads that `/` as a browser reads it, for each role. A save st
 An element that can have no content still ends at that `/`, such as a `br` or an `img` element.
 A text editor now also reads a `/` directly after the name of an element as a browser reads it.
 So `<br/ >` is a `br` element, and no text.
+
+Chrome keeps 512 open elements at most. Past that number of open elements, such a `/` ends the
+element, as before.
 
 What you must do: write `<i class="fa fa-check"></i>` for an element with no content. A `/`
 before the end of the start tag does not end such an element on a page.

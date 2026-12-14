@@ -570,6 +570,67 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(void)).to eq(void)
   end
 
+  # A browser ends an svg element at an end tag of p or br. It also ends an svg element at a "/"
+  # after a quoted value that holds "=". The start tag of the section element is then HTML.
+  it 'reads that "/" as a browser reads it after an svg element that another tag ends' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p>x</p><svg></p><section class="c" />text</section>').delete("\n"))
+      .to eq('<p>x</p><section class="c">text</section>')
+    expect(through_the_editor('<svg viewBox="0 0 1 1" style="x=y"/><section class="c" />Text</section>'))
+      .to eq('<section class="c">Text</section>')
+  end
+
+  # The other parts of an svg or math element that hold HTML, and a font element that leaves an svg
+  # element.
+  it 'reads that "/" as a browser reads it in each part of an svg or math element that holds HTML' do
+    open_editor_as
+
+    { '<p><math><annotation-xml encoding="text/html"><div class="a" />t</div></annotation-xml></math></p>' =>
+        '<p><math><annotation-xml encoding="text/html"><div class="a">t</div></annotation-xml></math></p>',
+      '<p><math><annotation-xml><mi class="a" />t</annotation-xml></math></p>' =>
+        '<p><math><annotation-xml><mi class="a"></mi>t</annotation-xml></math></p>',
+      '<p><svg><desc><span class="a" />t</span></desc></svg></p>' =>
+        '<p><svg><desc><span class="a">t</span></desc></svg></p>',
+      '<p><math><mtext><mglyph class="a" />t<span class="b" />u</span></mtext></math></p>' =>
+        '<p><math><mtext><mglyph class="a"></mglyph>t<span class="b">u</span></mtext></math></p>',
+      '<p><svg><font color="red" />t</font><g /></svg></p>' =>
+        '<p><svg></svg><span style="color: red;">t</span><g></g></p>' }.each do |written, stored|
+      expect(through_the_editor(written).delete("\n")).to eq(stored)
+    end
+  end
+
+  # Each such tag keeps its element open. So thousands of them made thousands of nested elements,
+  # and TinyMCE stopped with an error. Chrome keeps 512 open elements at most.
+  it 'reads 6,000 start tags with that "/" with no error' do
+    open_editor_as
+    count = <<~JS
+      (function (markup, part) {
+        var editor = tinymce.get('post_content');
+        editor.setContent(markup);
+        return editor.getContent().split(part).length - 1;
+      })(arguments[0], arguments[1])
+    JS
+
+    expect(page.evaluate_script(count, "<p>#{'<i class="fa fa-check" /> x ' * 6000}</p>", '<i class="fa fa-check">'))
+      .to eq(6000)
+    # The limit counts the open elements, and not the tags of the content.
+    expect(page.evaluate_script(count, '<p><i class="fa" /> A</p>' * 700, '<i class="fa"> A</i>')).to eq(700)
+  end
+
+  it 'reads 6,000 such start tags with no error for a role without that permission' do
+    open_editor_as_writer
+    count = <<~JS
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent(markup);
+        return editor.getContent().split('<i class="fa fa-check">').length - 1;
+      })(arguments[0])
+    JS
+
+    expect(page.evaluate_script(count, "<p>#{'<i class="fa fa-check" /> x ' * 6000}</p>")).to eq(6000)
+  end
+
   # TinyMCE removes an element of some kinds when it has no content, such as strong, sub or table.
   # The editor of a trusted role keeps such an element when it has an attribute.
   it 'keeps an element with no content that has an attribute' do
@@ -683,6 +744,18 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
     expect(through_the_editor('<p>text<div>a</div><div class="clearfix"></div></p>').delete("\n"))
       .to eq('<p>text</p><div>a</div>')
+  end
+
+  # A browser ends an open heading at a heading end tag of each level. TinyMCE kept the heading
+  # open, and the second set of child rules then kept each later block in it.
+  it 'ends a heading at a heading end tag of another level, as a browser does' do
+    open_editor_as
+
+    expect(through_the_editor('<h3>Title</h4><p>text</p><p>more</p>').delete("\n"))
+      .to eq('<h3>Title</h3><p>text</p><p>more</p>')
+    expect(through_the_editor('<div><h3>Title</h2><p>text</p></div><p>after</p>').delete("\n"))
+      .to eq('<div><h3>Title</h3><p>text</p></div><p>after</p>')
+    expect(through_the_editor('<h2><div>x</div></h2>').delete("\n")).to eq('<h2><div>x</div></h2>')
   end
 
   it 'keeps an element that holds a block where the rules of TinyMCE permit none' do

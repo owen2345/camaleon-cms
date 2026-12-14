@@ -182,6 +182,15 @@ an exception.
 - **AND** a `br` element, and a `path` element in an `svg` element, end at that `/` as before
 - **AND** the editor of a role with no keep button returns the same markup
 
+#### Scenario: Thousands of start tags with that "/"
+
+- **GIVEN** Chrome keeps 512 open elements at most
+- **WHEN** the editor of an administrator gets a paragraph with 6,000 `i` start tags with that
+  `/`, each with a text after it
+- **THEN** the editor returns the content with no error
+- **AND** past 512 open elements, such a tag keeps the rule of TinyMCE
+- **AND** the editor of a role with no keep button does the same
+
 #### Scenario: A "/" in an HTML element that is in an svg or math element
 
 - **GIVEN** a part of an `svg` or `math` element can hold HTML, such as a `foreignObject` or an
@@ -403,6 +412,12 @@ rules too.
 - **AND** a `strong` element with a `class` attribute that holds a `p` element
 - **WHEN** the editor of an administrator gets them
 - **THEN** the editor returns the same markup
+
+#### Scenario: A heading with an end tag of another level
+
+- **GIVEN** a browser ends an open heading at a heading end tag of each level
+- **WHEN** the editor of an administrator gets `<h3>Title</h4>`, and then two `p` elements
+- **THEN** the editor returns the `h3` element with its text, and then the two `p` elements
 
 #### Scenario: A select element that holds a block
 
@@ -1291,6 +1306,14 @@ element. The editor SHALL keep one line feed directly after the start tag of a `
 - **WHEN** the content editor of a post gets a paragraph with an `svg` element that holds
   `<title/>`, and then a second paragraph
 - **THEN** the editor returns the two paragraphs with their text, and no `svg` element
+
+#### Scenario: An svg element that another tag ends, before a start tag with that "/"
+
+- **GIVEN** a browser ends an `svg` element at an end tag of `p` or `br`
+- **AND** a browser ends an `svg` element at a `/` after a quoted value that holds `=`
+- **WHEN** the content editor of a post gets a `section` start tag with a `/` before its end,
+  after such an `svg` element
+- **THEN** the editor returns the `section` element with the text after that tag in it
 
 #### Scenario: A pasted start tag with that "/"
 
