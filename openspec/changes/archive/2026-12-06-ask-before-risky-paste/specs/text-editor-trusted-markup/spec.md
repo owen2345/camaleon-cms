@@ -1044,8 +1044,10 @@ has no attribute. A block that TinyMCE fills, such as `td`, SHALL keep an elemen
 
 #### Scenario: An element with no content that has only an attribute of TinyMCE
 
-- **WHEN** the editor of an administrator gets an `em` element with no content, and its only
-  attribute is a mark of TinyMCE or of a plugin, with a name that starts with `data-mce-`
+- **GIVEN** an `em` element with no content, whose only attribute is a mark of TinyMCE or of a
+  plugin
+- **AND** the name of that attribute starts with `data-mce-`
+- **WHEN** the editor of an administrator gets that element
 - **THEN** the editor returns no `em` element
 
 #### Scenario: An element with an attribute and no content after a block in a p element

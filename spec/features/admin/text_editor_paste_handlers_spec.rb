@@ -1562,8 +1562,8 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
   end
 
-  # For a role that the save scan does not trust, a kept handler runs in the editor with the session
-  # of that role, before any save scan. So the dialog of that role has no keep button.
+  # For a role that the save scan does not trust, a kept handler runs in the editor before any save
+  # scan. It runs with the session of that role. So the dialog of that role has no keep button.
   describe 'the keep button and the role of the user' do
     let(:site) { CamaleonCms::Site.first }
     let(:role) { site.user_roles.create!(name: 'Writer', slug: 'paste_writer') }

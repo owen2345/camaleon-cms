@@ -1785,8 +1785,9 @@ copied markup.
 
 - An editor with the settings of `cama_get_tinymce_settings` gets the dialog. On your page, only
   an administrator gets the keep button.
-- To give the button to a role that your save trusts, put `data-cama-paste-keep="true"` on the
-  field or on an element around it. Do this only when your save stores such markup from that role.
+- To give the button to a role that your save trusts, add `data-cama-paste-keep="true"`. Put it
+  on the field or on an element around it. Do this only when your save stores such markup from
+  that role.
 - `mceInsertClipboardContent` returns before the insert when the dialog opens. A script that reads
   the content directly after the command then reads the content before the paste.
 - After the default choice, Camaleon pastes the filtered markup with that command. A

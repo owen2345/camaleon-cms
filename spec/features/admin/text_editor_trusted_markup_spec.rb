@@ -2,7 +2,7 @@
 
 # TinyMCE removes from the content what its rules do not permit, and it does so at each save too.
 # Examples are an onerror attribute of an img element, a script element and a javascript: URL. The
-# save scan lets some roles store such markup, so the editor of such a role removed markup that the
+# save scan lets some roles store such markup. So the editor of such a role removed markup that the
 # role wrote or chose to keep in a paste. The editor of a trusted role now keeps each element, each
 # attribute and each script URL. The editor of another role keeps its rules. The editor runs in the
 # browser, so a request spec cannot show this.
@@ -289,9 +289,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(result).to eq([['parser a'], '<div @click="a" title="t!">x</div><p *ngif="n!">y</p>'])
   end
 
-  # TinyMCE uses its start tag pattern on the markup with a ">" after it, and reads a start tag
-  # with no end as text. The editor of a trusted role used that pattern on the markup alone, and
-  # the time grew about three times with each word after the tag name.
+  # TinyMCE uses its start tag pattern on the markup with a ">" after it, and reads a start tag with
+  # no end as text. The editor of a trusted role used that pattern on the markup alone. The time
+  # grew about three times with each word after the tag name.
   it 'reads markup that ends with a start tag with no end in less than a second' do
     open_editor_as
     written = "<p>one</p><div @a#{' b' * 17}"
@@ -382,7 +382,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
 
     # TinyMCE reads the markup with a ">" after it. So a comment or a CDATA section that lacks only
-    # its last ">" is still a comment or a CDATA section, and its text stays as written.
+    # its last ">" is still a comment or a CDATA section. Its text stays as written.
     it 'does not change such a tag in a comment or a CDATA section that lacks only its last ">"' do
       open_editor_as
 
@@ -1441,8 +1441,8 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<ul><li class="a">a</li><li class="b">b</li></ul>')
   end
 
-  # A browser ends a p element before a block. TinyMCE puts a p element around an inline element
-  # at the top level, so the editor makes a div element of a p element that holds a block.
+  # A browser ends a p element before a block. TinyMCE puts a p element around an inline element at
+  # the top level. So the editor makes a div element of a p element that holds a block.
   it 'writes a p element that holds a block in an inline element as a div element' do
     open_editor_as
     link = '<a href="/x"><div>block</div></a>'
@@ -2152,9 +2152,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
   end
 
-  # An img element with a name stands for a property of the document of the editor, and a form
-  # control for a property of its form. With the names "implementation" and "attributes", a save
-  # and each format command stopped with an error.
+  # An img element with a name stands for a property of the document of the editor. A form control
+  # with a name stands for a property of its form. With the names "implementation" and "attributes",
+  # a save and each format command stopped with an error.
   it 'saves, and runs a format command, with an element that has the name of a property' do
     open_editor_as
     written = '<p>text<br class="x" /></p><p><img src="/favicon.ico" alt="" name="implementation" /></p>'

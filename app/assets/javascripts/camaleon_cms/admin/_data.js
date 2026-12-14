@@ -1317,7 +1317,8 @@ function cama_get_tinymce_settings(settings){
 
             // The editor of a trusted role keeps each element, each attribute and each script URL.
             // Else the editor removes markup that the role wrote or chose to keep, also at each
-            // save: an onerror attribute of an img element, a script element, a javascript: URL.
+            // save. Examples are an onerror attribute of an img element, a script element and a
+            // javascript: URL.
             // - The other rules of the editor stay, for example b becomes strong.
             // - The editor also keeps a base element and a meta refresh, and they act in its
             //   document (intended). A base element changes the URLs of that document, and a
@@ -1561,10 +1562,10 @@ function cama_get_tinymce_settings(settings){
                     // TinyMCE removes or moves an element where its rules do not permit it, such as
                     // an a element around a div element. The attributes of a removed element go with
                     // it. The editor of a trusted role keeps such an element in its place.
-                    // - While the editor reads content, writes content, pastes or inserts at the caret,
-                    //   each element can also hold each element that the HTML parser of a browser
-                    //   keeps there (browserKeeps). At other times the rules of TinyMCE apply, so the
-                    //   commands of the editor do not change.
+                    // - While the editor reads content, writes content, pastes or inserts at the
+                    //   caret, each element can hold more. It can also hold each element that the
+                    //   HTML parser of a browser keeps there (browserKeeps). At other times the
+                    //   rules of TinyMCE apply, so the commands of the editor do not change.
                     // - Where that parser moves or ignores an element, the rule of TinyMCE stays. A
                     //   probe of each pair of element names in Chrome 158 gave the pairs.
                     // - An insert of a block at the caret still splits the inline elements around
@@ -1589,10 +1590,10 @@ function cama_get_tinymce_settings(settings){
                         return parent === 'select' || !/^(hr|optgroup)$/.test(child);
                     };
                     var strictRules = {}, looseRules = {}, ruleSizes = {}, anyBlock = [], rulesNow = null;
-                    // A plugin can change the child rules of the schema after this setup, for example
-                    // with addCustomElements. So before each use, the two sets are made again when
-                    // the rules of TinyMCE changed: another object for a name, or another number
-                    // of children.
+                    // A plugin can change the child rules of the schema after this setup, for
+                    // example with addCustomElements. So before each use, the two sets are made
+                    // again when the rules of TinyMCE changed. A change is another object for a
+                    // name, or another number of children.
                     var readRules = function () {
                         var ruleName, childName, changed = false;
                         for (ruleName in children) {
@@ -1733,9 +1734,9 @@ function cama_get_tinymce_settings(settings){
                         for (var b = 0; b < anyBlock.length; b++) if (loose[anyBlock[b]] && !strict[anyBlock[b]]) return true;
                         return false;
                     };
-                    // The names that keep the rules of TinyMCE for an insert: the inline elements
-                    // around the caret, and the first block around it when limitsBlocks is true
-                    // for that block. An element that holds a block ends the names.
+                    // The names that keep the rules of TinyMCE for an insert. They are the inline
+                    // elements around the caret, and the first block around it when limitsBlocks is
+                    // true for that block. An element that holds a block ends the names.
                     var aroundTheCaret = function () {
                         var names = {}, body = editor.getBody(), node = editor.selection.getNode();
                         for (; node && node !== body && node.nodeType === 1; node = node.parentNode) {
@@ -1975,8 +1976,8 @@ function cama_get_tinymce_settings(settings){
                         var tokenEnds = [null, /--!?>/g, /\]\]>/g, />/g, /[?\/]>/g];
                         var space = /[\t\n\f\r ]/, nameEnd = /[\t\n\f\r \/>=]/;
                         // The second alternative of sameTag takes one character. So a start tag
-                        // that the pattern does not match starts no search in the rest of the
-                        // text, which took very long for many such tags.
+                        // that the pattern does not match starts no search in the rest of the text.
+                        // Such a search took very long for many such tags.
                         var sameTag = /(<[A-Za-z][A-Za-z0-9\-_\:\.]*(?:(?:\s+[^"'>]+(?:(?:"[^"]*")|(?:'[^']*')|[^>]*))*|\/|\s+)>)|[\s\S]/g;
                         special = special || editor.schema.getSpecialElements();
                         while ((match = tagStart.exec(text))) {
@@ -2290,10 +2291,10 @@ function cama_get_tinymce_settings(settings){
                             }
                         }
                     };
-                    // A plugin adds an attribute filter of the parser or of the serializer by the name
-                    // of the attribute in the document. Such a filter runs while the attribute has its
-                    // new name. So a filter for a name that the parser of TinyMCE cannot read is added
-                    // under the new name, and gets that name as its name argument.
+                    // A plugin adds an attribute filter of the parser or of the serializer by the
+                    // name of the attribute in the document. Such a filter runs while the attribute
+                    // has its new name. So a filter for a name that the parser of TinyMCE cannot
+                    // read is added under the new name. It gets that name as its name argument.
                     var filtersByNewName = function (owner) {
                         var add = owner.addAttributeFilter;
                         owner.addAttributeFilter = function (names, callback) {
@@ -2354,11 +2355,11 @@ function cama_get_tinymce_settings(settings){
                             }
                         }
                     });
-                    // TinyMCE parses an insert two times when the caret element cannot hold it: the
-                    // markup, and then the top block of the caret with that markup. The rules are
-                    // the same for the two. A block in an inline element must not go into a p
-                    // element, so the editor then tells TinyMCE that the caret element cannot hold
-                    // the insert. The filter above makes a div element of the p element.
+                    // TinyMCE parses an insert two times when the caret element cannot hold it. It
+                    // parses the markup, and then the top block of the caret with that markup. The
+                    // rules are the same for the two. A block in an inline element must not go into
+                    // a p element. So the editor then tells TinyMCE that the caret element cannot
+                    // hold the insert. The filter above makes a div element of the p element.
                     var insert = null, parseAsTinymce = editor.parser.parse, serializeAsTinymce = editor.serializer.serialize;
                     editor.parser.parse = function (markup, args) {
                         // TinyMCE reads only a String. It stops with an error for each other value.
@@ -2742,8 +2743,8 @@ function cama_get_tinymce_settings(settings){
                             insert = insert.outer;
                         }
                     });
-                    // After an insert, TinyMCE empties the block of the caret when that block has no
-                    // content, and removes the block when the caret can go to a later place. For
+                    // After an insert, TinyMCE empties the block of the caret when that block has
+                    // no content. It removes the block when the caret can go to a later place. For
                     // the time of an insert, a block that holds an element with an attribute of the
                     // content has content (ofContent).
                     var domIsEmpty = editor.dom.isEmpty;
@@ -2841,8 +2842,9 @@ function cama_get_tinymce_settings(settings){
             // meta element with the charset before copied markup, and a kept paste stores that
             // element (intended).
             // - Two steps run before that event, so they also change a kept paste. The rule above
-            //   removes the later attributes of a repeated name. The Word filter of the paste plugin
-            //   removes each item of a paste with a mark of Word, and such a paste opens no dialog box.
+            //   removes the later attributes of a repeated name. The Word filter of the paste
+            //   plugin removes each item of a paste with a mark of Word. Such a paste opens no
+            //   dialog box.
             var pasteAsGiven = null;
             editor.on('PastePreProcess', function (e) { pasteAsGiven = e.content; }, true);
 
@@ -3094,10 +3096,10 @@ function cama_get_tinymce_settings(settings){
 
                 // Inserts the paste as the PastePreProcess event gave it (pasteAsGiven), as content
                 // at the place of the paste. No later filter of the paste plugin, of the page or of
-                // a plugin changes it: the paste plugin removes each script URL, each meta element
-                // and, in Chrome, each style attribute. Only a trusted role gets the keep button:
-                // a kept handler can run in the editor, with the session of the user, before any
-                // save scan. The code does not judge the kept markup: the choice is of the author
+                // a plugin changes it. The paste plugin removes each script URL, each meta element
+                // and, in Chrome, each style attribute. Only a trusted role gets the keep button. A
+                // kept handler can run in the editor, with the session of the user, before any save
+                // scan. The code does not judge the kept markup: the choice is of the author
                 // (intended).
                 var insertAsItCame = function (markup, range) {
                     editor.focus();
