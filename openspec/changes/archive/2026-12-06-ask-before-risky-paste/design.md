@@ -991,8 +991,7 @@ The line feeds of the serializer:
   removes a comment with no `pre` or `code` element around it, and the white space before that
   comment. Outside a `pre` or `code` element, the rule of TinyMCE stays.
 - The paste listener of Camaleon puts the same comments into the markup that the paste plugin
-  parses. The paste filter gets no such comment, because the filter shows each comment as an
-  item.
+  parses. The paste filter gets those comments too, and shows none of them as an item.
 - The parser of TinyMCE has one state for the white space of a `pre` element and of the other
   white-space elements of its schema. A `code` element is one of them. The end tag of each
   white-space element sets that state off, also inside another white-space element. After an
@@ -1015,9 +1014,9 @@ The line feeds of the serializer:
 - The counts follow the open elements as TinyMCE keeps them. An end tag with no open element
   of its name changes no count, and an end tag ends each open element in its element. So a
   `code` element with no end tag ends with its `pre` element (probe).
-- The paste filter gets the texts with the mark too. The paste filter gets no comment, because
-  that filter shows each comment as an item. So a paste without its items keeps the white
-  space of an outer element that holds an inner one (probe).
+- The paste filter gets the texts with the mark and the comments of the editor. The filter
+  shows each other comment as an item, and no comment of the editor. So a paste without its
+  items keeps each white space that the texts and the comments keep (probe).
 - Alternative: a wrapper element of the editor after each inner element. In a part of a table,
   TinyMCE moves such an element out, with the cells after it.
 - TinyMCE parses an insert at a caret in a `pre` element with no `pre` element around it

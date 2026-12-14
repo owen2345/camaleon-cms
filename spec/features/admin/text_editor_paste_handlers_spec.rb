@@ -1562,6 +1562,15 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
   end
 
+  # The paste filter got the markup with no comment of the editor. So a paste with an item lost the
+  # white space that those comments keep.
+  it 'keeps the white space beside a style element and before a block in a paste with an item' do
+    open_editor
+
+    expect(paste('<p onclick="x()">a <style>s{}</style> b</p>')).to include('<p>a <style>s{}</style> b</p>')
+    expect(paste("<pre>a\n<div>x</div></pre><b onclick=\"x()\">k</b>")).to include("<pre>a\n<div>x</div></pre>")
+  end
+
   # For a role that the save scan does not trust, a kept handler runs in the editor before any save
   # scan. It runs with the session of that role. So the dialog box of that role has no keep button.
   describe 'the keep button and the role of the user' do

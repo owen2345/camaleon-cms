@@ -1429,6 +1429,9 @@ function cama_get_tinymce_settings(settings){
             // The paste filter calls this function for an a element of a paste that has content
             // and no href value. The editor of a trusted role gives it a body (below).
             var carryAnchor = function () { return false; };
+            // True for the text of a comment that is a mark of this editor, and the markup without
+            // each such comment. Only the editor of a trusted role has such comments (below).
+            var editorComment = function () { return false; }, withoutComments = function (markup) { return markup; };
 
             // The editor of a trusted role keeps each element, each attribute and each script URL.
             // Else the editor removes markup that the role wrote or chose to keep, also at each
@@ -1897,7 +1900,8 @@ function cama_get_tinymce_settings(settings){
                     // - TinyMCE can read broken markup in another way than carryNames. So the tree
                     //   decides: a comment with no pre or code element around it goes with the
                     //   white space before it.
-                    // - The paste filter gets no such comment: it shows a comment as an item.
+                    // - The paste filter gets the same comments, and shows none of them as an item.
+                    //   So a paste without its items keeps that white space too.
                     // The spec text-editor-trusted-markup holds the cases.
                     var spaceMark = 'cama-space-' + paragraph_mark, spaceComment = '<!--' + spaceMark + '-->';
                     // True for an element before which the parser of TinyMCE removes white space.
@@ -1970,7 +1974,11 @@ function cama_get_tinymce_settings(settings){
                         }
                         return false;
                     };
-                    parseForFilter = function (parse, markup, special) { return parse(carryNames(markup, special, 'texts')); };
+                    parseForFilter = function (parse, markup, special) { return parse(carryNames(markup, special, true)); };
+                    editorComment = function (value) { return value === spaceMark || value === breakComment; };
+                    withoutComments = function (markup) {
+                        return String(markup).split(spaceComment).join('').split('<!--' + breakComment + '-->').join('');
+                    };
                     var dropMarks = function (root) {
                         var marks = [], node, m;
                         for (node = root; node; node = node.walk()) {
@@ -3187,7 +3195,8 @@ function cama_get_tinymce_settings(settings){
                         } else if (node.type === 7) {
                             remove(node, '<?' + node.name + (node.value ? ' ' + node.value : '') + '?>');
                         } else if (node.type === 8) {
-                            remove(node, '<!--' + node.value + '-->');
+                            // A mark of the editor is no item, and it stays for the paste plugin.
+                            if (!editorComment(node.value)) remove(node, '<!--' + node.value + '-->');
                         } else if (node.name === 'script') {
                             remove(node, startTag(node) + rawText(node) + '</script>');
                         } else if (node.name === 'base' || metaRefresh(node)) {
@@ -3317,7 +3326,7 @@ function cama_get_tinymce_settings(settings){
                     // TinyMCE stops with an error for some markup. The paste command then gets
                     // that markup, as for a paste with no dialog box.
                     var inserts = function () {
-                        try { return /[^\t\n\f\r ]/.test(asTheEditorReads(without)); } catch (error) { return true; }
+                        try { return /[^\t\n\f\r ]/.test(asTheEditorReads(withoutComments(without))); } catch (error) { return true; }
                     };
                     var dialog = editor.windowManager.open({
                         title: label('title', 'Paste with code'),

@@ -627,6 +627,7 @@ directly before a block in a `pre` or `code` element.
 - **THEN** the editor returns the same markup, also after a second save
 - **AND** a line feed between two `div` elements in a `pre` element stays
 - **AND** a paste of such a `pre` element keeps that white space too
+- **AND** such a paste with an item keeps it too, after the choice to paste without the items
 
 #### Scenario: An empty text node before a block in a pre element
 
@@ -690,6 +691,8 @@ Between such an element and a block, the line feed of TinyMCE SHALL stay.
 - **AND** a `style` element between two inline elements keeps the space at each side
 - **AND** a `meta` element between two words keeps the space at each side
 - **AND** a `param` element and a `noscript` element between two words keep it too
+- **AND** a paste of such a `p` element with an `onclick` attribute keeps the two spaces,
+  after the choice to paste without the items
 
 #### Scenario: Two such elements side by side
 
