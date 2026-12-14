@@ -1084,6 +1084,25 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(page).to have_css('.mce-window .mce-title', text: 'Einfügen mit Code')
       expect(page).to have_css('.mce-window .mce-cama-paste-remove', text: 'Ohne sie einfügen')
     end
+
+    # The settings of a menu item show a text editor in a Bootstrap modal.
+    it 'opens for an editor in a Bootstrap modal, and leaves the modal open' do
+      open_editor
+      page.execute_script(<<~JS)
+        $('<div class="modal" id="paste_modal"><div class="modal-dialog"><div class="modal-content">' +
+          '<div class="modal-body"><textarea id="modal_editor"></textarea></div></div></div></div>')
+          .appendTo('body').modal('show');
+        tinymce.init(cama_get_tinymce_settings({ selector: '#modal_editor' }));
+      JS
+      wait_until { page.evaluate_script("!!(tinymce.get('modal_editor') && tinymce.get('modal_editor').initialized)") }
+
+      start_paste(div, editor: 'modal_editor')
+      expect(dialog_choices).to eq(%w[remove keep cancel])
+      press_in_dialog(:enter)
+
+      expect(editor_content('modal_editor')).to include('<div class="box">div</div>')
+      expect(page.evaluate_script("$('#paste_modal').hasClass('in')")).to be(true)
+    end
   end
 
   describe 'the default choice of the dialog' do
@@ -1341,6 +1360,18 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       content = paste('<p onclick="a()"><a href="javascript:b()">link</a></p>', choice: :keep)
 
       expect(content).to include('<p onclick="a()"><a>link</a></p>')
+    end
+
+    # A page can turn the HTML filter of the media plugin on. That filter then also reads a kept paste.
+    it 'keeps no script in a media element of a kept paste on a page that gives media_filter_html: true' do
+      open_editor
+      start_editor_again('settings.media_filter_html = true;')
+      markup = '<p onclick="a()">pasted</p><video controls><source src="x.mp4"><script>track()</script></video>'
+
+      content = paste(markup, choice: :keep)
+
+      expect(content).to include('<p onclick="a()">pasted</p>', '<source src="x.mp4" />')
+      expect(content).not_to include('<script')
     end
 
     # The editor removes the later attributes of a paste before the paste event, so a kept paste
