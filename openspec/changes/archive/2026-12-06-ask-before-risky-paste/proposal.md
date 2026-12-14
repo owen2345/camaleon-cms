@@ -38,7 +38,7 @@ ships the silent removal as the safe default. This change must land before the 2
 
 Non-goals:
 
-- No change of the save scan, of a permission or of the content that the author writes.
+- No change of the save scan or of a permission.
 - No new permission. The dialog reads the permissions that the save scan reads.
 - No dialog and no filter for an editor that gives its own `setup`, as before.
 - No promise that the list of the dialog holds each thing that can run after the keep choice

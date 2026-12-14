@@ -168,9 +168,11 @@ paste with only that element and an item thus deleted the selected text before t
 White space alone counts as nothing.
 
 The command fires `PastePreProcess` again. In that second event, the listener of Camaleon sets
-`e.content` to the filtered markup. In the editor of a trusted role, it also starts the second
-set of child rules (D10). It does nothing else. It knows the second event from a variable that
-it sets only for the time of its own call of the command.
+`e.content` to the filtered markup. It writes that markup as it writes each paste: with the
+attribute names of D9, the line feed of D11 and the lines of D12. In the editor of a trusted
+role, it also starts the second set of child rules (D10). The listener filters nothing again. It
+knows the second event from a variable that it sets only for the time of its own call of the
+command.
 
 The paste plugin then does its own steps with the filtered markup: the parse with the schema of
 the editor, `PastePostProcess` and the insert. A paste listener that a plugin adds after the
@@ -298,6 +300,7 @@ JavaScript string.
 | `paste.remove` | Paste without them |
 | `paste.keep` | Keep them |
 | `paste.cancel` | Cancel |
+| `editor.format_failed` | The editor cannot do this format here. The content did not change. |
 
 ### D8: An editor with its own setup, and the editors of plugins and themes
 
