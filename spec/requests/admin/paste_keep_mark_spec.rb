@@ -131,5 +131,100 @@ RSpec.describe 'The keep mark of the paste dialog', type: :request do
       expect(field_group_panel).to be_present
       expect(field_group_panel.key?('data-cama-paste-keep')).to be(false)
     end
+
+    it 'marks the groups for a role with the custom_fields permission' do
+      grant(%w[manage_categories], %w[custom_fields])
+
+      category_form
+
+      expect(field_group_panel['data-cama-paste-keep']).to eq('true')
+    end
+  end
+
+  describe 'the post form of another post type' do
+    let(:page_type) { current_site.post_types.find_by(slug: 'page') }
+
+    # The permission holds for one post type.
+    it 'does not mark the content field for a role with post_content_unfiltered_html for another post type' do
+      both = [post_type.id, page_type.id]
+      role.set_meta("_post_type_#{current_site.id}",
+                    { 'edit' => both, 'create' => both, 'post_content_unfiltered_html' => [post_type.id] })
+      sign_in_as(user, site: current_site)
+
+      get "/admin/post_type/#{page_type.id}/posts/new"
+
+      expect(response).to have_http_status(:ok)
+      expect(content_group.key?('data-cama-paste-keep')).to be(false)
+    end
+  end
+
+  # The post form asks for the field groups of the chosen categories with an Ajax request.
+  describe 'the Ajax render of the custom field groups of a post' do
+    def field_groups_of_a_new_post
+      get '/admin/settings/custom_fields/list', params: { post_type: post_type.id }
+      expect(response).to have_http_status(:ok)
+    end
+
+    it 'marks the groups for a role with post_content_unfiltered_html for the post type' do
+      grant(%w[edit create post_content_unfiltered_html])
+
+      field_groups_of_a_new_post
+
+      expect(field_group_panel['data-cama-paste-keep']).to eq('true')
+    end
+
+    it 'marks no group for a role without that permission' do
+      grant(%w[edit create])
+
+      field_groups_of_a_new_post
+
+      expect(field_group_panel).to be_present
+      expect(field_group_panel.key?('data-cama-paste-keep')).to be(false)
+    end
+  end
+
+  # These two forms give the helper a decorated record.
+  describe 'the custom field groups of the site and of the theme' do
+    before do
+      current_site.custom_field_groups
+                  .create!(name: 'Site', slug: '_site-paste', object_class: 'Site', objectid: current_site.id)
+                  .add_manual_field({ 'name' => 'Footer', 'slug' => 'site_paste_footer' }, { 'field_key' => 'editor' })
+      current_site.get_theme.add_field_group({ name: 'Theme', slug: '_theme-paste' })
+                  .add_manual_field({ name: 'Footer', slug: 'theme_paste_footer' }, { field_key: 'editor' })
+    end
+
+    def group_panel(slug)
+      group = CamaleonCms::CustomFieldGroup.find_by!(slug: slug)
+      page_html.at_css("#custom_field_group_#{group.id}")
+    end
+
+    it 'marks the groups of the site form for a role with the settings permission' do
+      grant([], %w[settings])
+
+      get '/admin/settings/site'
+
+      expect(response).to have_http_status(:ok)
+      expect(group_panel('_site-paste')['data-cama-paste-keep']).to eq('true')
+    end
+
+    it 'marks the groups of the theme form for a role with the theme_settings permission' do
+      grant([], %w[theme_settings])
+
+      get '/admin/settings/theme'
+
+      expect(response).to have_http_status(:ok)
+      expect(group_panel('_theme-paste')['data-cama-paste-keep']).to eq('true')
+    end
+  end
+
+  # The form of a record still shows when the question for the trust stops with an error.
+  it 'marks no field and shows the form after an error of the trust question' do
+    allow(CamaleonCms::CustomFieldsRelationship).to receive(:trusts_request_author?).and_raise(StandardError)
+    sign_in_admin
+
+    new_post_form
+
+    expect(content_group.key?('data-cama-paste-keep')).to be(false)
+    expect(field_group_panel.key?('data-cama-paste-keep')).to be(false)
   end
 end
