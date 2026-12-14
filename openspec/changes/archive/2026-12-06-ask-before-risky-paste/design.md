@@ -838,6 +838,9 @@ The rules:
   changed. A plugin can change those rules after the setup, for example with
   `addCustomElements`. With two sets from `PreInit`, the editor of a trusted role removed such
   a custom element (probe).
+- The parse function gives the rule of a `div` element to each element name that the schema
+  does not know. One second rule serves all those names. With a second rule for each name, the
+  two sets had the square of the number of names, and 8,000 names took 40 seconds (probe).
 - The second set applies while the editor reads content, writes content or inserts at the caret.
   For this, the setup wraps `editor.parser.parse` and `editor.serializer.serialize` of that
   editor. At other times the rules of TinyMCE apply, so the commands of the editor do not change.

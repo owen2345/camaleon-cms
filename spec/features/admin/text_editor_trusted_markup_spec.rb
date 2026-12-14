@@ -175,6 +175,15 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(insert_at_caret('<p>one</p>', alpine)).to eq("<p>one</p>#{alpine}")
   end
 
+  # Each element name that the schema does not know got a second rule of its own. The two sets of
+  # rules then had the square of the number of names. No example measures that time.
+  it 'keeps each of 300 elements with a name that the schema does not know' do
+    open_editor_as
+    content = "<div>#{(1..300).map { |i| "<el-#{i} class=\"k\">t</el-#{i}>" }.join}</div>"
+
+    expect(through_the_editor(content)).to eq(content)
+  end
+
   # The schema of TinyMCE has no child rule for an element that it does not know. TinyMCE then
   # moved a p or li element with no end tag out of such an element, and the element lost it.
   it 'keeps a p or li element with no end tag in an element that the schema does not know' do

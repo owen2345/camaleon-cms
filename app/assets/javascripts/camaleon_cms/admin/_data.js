@@ -1744,22 +1744,46 @@ function cama_get_tinymce_settings(settings){
                     // example with addCustomElements. So before each use, the two sets are made
                     // again when the rules of TinyMCE changed. A change is another object for a
                     // name, or another number of children.
+                    // The parse function gives the rule of a div element to each element that the schema
+                    // does not know (below). unknownRules holds the copy and its number of children for
+                    // each such name. browserKeeps gives one answer for all of those names as a parent.
+                    // So one second rule serves all of them: with a second rule for each name, the two
+                    // sets had the square of the number of names, and markup with thousands of names
+                    // stopped the editor.
+                    var unknownRules = {}, unknownLoose = null, keeps = {};
+                    var addUnknown = function (name) {
+                        var rule = tinymce.extend({}, rulesNow === null ? children.div : strictRules.div);
+                        children[name] = rule;
+                        unknownRules[name] = { rule: rule, size: Object.keys(rule).length };
+                    };
                     var readRules = function () {
                         var ruleName, childName, changed = false;
                         for (ruleName in children) {
                             if (children[ruleName] !== strictRules[ruleName] || Object.keys(children[ruleName]).length !== ruleSizes[ruleName]) changed = true;
                         }
                         if (!changed) return;
-                        strictRules = {}; looseRules = {}; ruleSizes = {}; anyBlock = [];
+                        // The rule of a div element can be another one now, so each such name gets a new
+                        // copy. A rule that a plugin changed or replaced is a rule of its own from then.
+                        for (ruleName in unknownRules) {
+                            var copy = unknownRules[ruleName];
+                            if (children[ruleName] === copy.rule && Object.keys(copy.rule).length === copy.size) addUnknown(ruleName);
+                            else delete unknownRules[ruleName];
+                        }
+                        strictRules = {}; looseRules = {}; ruleSizes = {}; anyBlock = []; unknownLoose = null;
                         for (ruleName in children.div) if (closesParagraph.test(ruleName)) anyBlock.push(ruleName);
                         for (ruleName in children) {
                             strictRules[ruleName] = looseRules[ruleName] = children[ruleName];
                             ruleSizes[ruleName] = Object.keys(children[ruleName]).length;
                             if (parserMoves.test(ruleName)) continue;
+                            if (unknownLoose && hasOwn(unknownRules, ruleName)) {
+                                looseRules[ruleName] = unknownLoose;
+                                continue;
+                            }
                             looseRules[ruleName] = tinymce.extend({}, children[ruleName]);
                             for (childName in children) {
-                                if (browserKeeps(ruleName, childName)) looseRules[ruleName][childName] = {};
+                                if (browserKeeps(ruleName, childName)) looseRules[ruleName][childName] = keeps;
                             }
+                            if (hasOwn(unknownRules, ruleName)) unknownLoose = looseRules[ruleName];
                         }
                     };
                     readRules();
@@ -2576,13 +2600,14 @@ function cama_get_tinymce_settings(settings){
                         // The schema has no child rule for an element that it does not know, such
                         // as a custom element. TinyMCE then moved a p or li element with no end
                         // tag out of such an element. So each such element of the markup gets the
-                        // child rule of a div element, and readRules makes the second set of it.
+                        // child rule of a div element (addUnknown), and readRules makes the second
+                        // set of it.
                         // An element that ends a p element gets no such rule, such as search. The
                         // editor makes a div element of a p element that holds it (closesParagraph).
                         var tagNames = /<([A-Za-z][A-Za-z0-9\-_:.]*)/g, tagFound;
                         while ((tagFound = tagNames.exec(given[0]))) {
                             var lowered = tagFound[1].toLowerCase();
-                            if (!hasOwn(children, lowered) && !closesParagraph.test(lowered)) children[lowered] = tinymce.extend({}, children.div);
+                            if (!hasOwn(children, lowered) && !closesParagraph.test(lowered)) addUnknown(lowered);
                         }
                         // The names come from the parse that TinyMCE makes for the insert, which
                         // has a context. A listener of the insert can call the parser before it,

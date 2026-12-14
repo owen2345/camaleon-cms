@@ -595,6 +595,12 @@ rules too.
 - **THEN** the editor returns the `a` element with that attribute, and it holds two `div` elements
 - **AND** an undo of both changes gives the markup as it was
 
+#### Scenario: Many element names that the schema does not know
+
+- **WHEN** the editor of an administrator gets a `div` element that holds 300 custom elements,
+  each with a name of its own
+- **THEN** the editor returns each element with its content and its attribute
+
 ### Requirement: The text editor of a trusted role adds no line feed in a pre or code element
 
 This requirement applies to each TinyMCE text editor with the settings of
