@@ -307,9 +307,9 @@ module CamaleonCms
 
     private
 
-    # The trust rule of a post is in one place. The admin forms ask the same method for the keep
-    # button of the paste dialog box. It fails closed without a user or a site, for example in a
-    # background job, a rake task or the console.
+    # `CustomFieldsRelationship.trusts_request_author?` holds the trust rule of a post. The admin
+    # forms ask that method for the keep button of the paste dialog box. It fails closed without a
+    # user or a site, for example in a background job, a rake task or the console.
     def trusted_for_unfiltered_html?
       CamaleonCms::CustomFieldsRelationship.trusts_request_author?(self)
     end
