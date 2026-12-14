@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-# A browser ignores one line feed directly after the start tag of a pre or textarea element.
-# TinyMCE wrote the text of such an element as its document holds it. So a save in a text
-# editor removed one line feed from the start of that text, and an empty first line went from the
-# page. The setup of Camaleon now writes one more line feed there. The editor runs in the browser,
-# so a request spec cannot show this.
+# A browser ignores one line feed directly after the start tag of a pre or textarea element. TinyMCE
+# wrote the text of such an element as its document holds it. So a save in a text editor removed one
+# line feed from the start of that text. An empty first line went from the page. The setup of
+# Camaleon now writes one more line feed there. The editor runs in the browser, so a request spec
+# cannot show this.
 RSpec.describe 'A line feed at the start of a pre element in the text editor of a post', :js do
   include_context 'with the content editor of a post'
 

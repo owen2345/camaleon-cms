@@ -165,7 +165,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # drops the href of a tag whose attributes hold the text data-mce-type, and it reads that text
   # only in lower case. Without the second attribute, TinyMCE keeps that href, so the editor does
   # not remove the later attributes of the paste. The editor of a trusted role hides that text from
-  # TinyMCE, but not in a tag whose first attribute with that name has the value bookmark.
+  # TinyMCE. It does not do so in a tag whose first attribute with that name has the value bookmark.
   def tag_that_keeps_the_paste
     '<a href="/safe" DATA-MCE-TYPE="bookmark" data-mce-type="bookmark">kept</a>'
   end

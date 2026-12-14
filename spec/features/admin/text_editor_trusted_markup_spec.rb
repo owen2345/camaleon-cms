@@ -573,8 +573,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p><svg><g id="a/"><circle r="5"></circle></g></svg></p>')
   end
 
-  # TinyMCE reads the content of a title or style element as raw text, to the end tag of that name
-  # or to the end of the markup. In an svg element, a browser ends such an element at that "/".
+  # TinyMCE reads the content of a title or style element as raw text. That text ends at the end tag
+  # of that name, or at the end of the markup. In an svg element, a browser ends such an element at
+  # that "/".
   it 'ends an SVG element with a raw text name at that "/"' do
     open_editor_as
 
@@ -830,8 +831,8 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<div><div>a</div></div><pre>x</pre>')).to eq("<div>\n<div>a</div>\n</div>\n<pre>x</pre>")
   end
 
-  # In an svg element, the serializer wrote a line feed before and after a title or style element,
-  # and a second save made a space of the first one.
+  # In an svg element, the serializer wrote a line feed before and after a title or style element. A
+  # second save made a space of the first one.
   it 'adds no white space in an svg or math element, also after a third save' do
     open_editor_as
 
@@ -1038,8 +1039,8 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p>written<a id="i" class="k">ins <strong>b</strong></a></p>')
   end
 
-  # In its document, TinyMCE shows an a element with an id or a name attribute and no href value
-  # as a small box, which the author cannot edit.
+  # In its document, TinyMCE shows a named anchor with no href value as a small box, which the
+  # author cannot edit. A named anchor is an a element with an id or a name attribute.
   it 'shows an a element with an id attribute as a box only when it has no content' do
     open_editor_as
 
@@ -1158,9 +1159,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p><a title="the data-mce-type attribute">link</a></p>')
   end
 
-  # The anchor plugin of TinyMCE gives an empty a element with an id or a name attribute and no href
-  # value a contenteditable attribute, and removes it at a save. The mark of an empty href value hid
-  # that element from the plugin, so its attribute went into the content.
+  # The anchor plugin of TinyMCE gives an empty named anchor with no href value a contenteditable
+  # attribute, and removes it at a save. The mark of an empty href value hid that element from the
+  # plugin, so its attribute went into the content.
   it 'stores no contenteditable attribute on an empty named anchor with an empty href attribute' do
     open_editor_as
 
@@ -1988,8 +1989,8 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<p>a<br class="x"><br data-mce-bogus="1"></p>')).to eq('<p>a<br class="x" /></p>')
   end
 
-  # For a role without that permission, the parse function puts a comment after such a br tag, and
-  # the serialize function puts a wbr element after such a br element. Neither is in the result.
+  # For a role without that permission, the parse function puts a comment after such a br tag. The
+  # serialize function puts a wbr element after such a br element. Neither is in the result.
   it 'keeps a last br element that has an attribute for a role without that permission too' do
     open_editor_as_writer
 

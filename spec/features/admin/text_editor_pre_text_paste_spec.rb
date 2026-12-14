@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-# The paste plugin of TinyMCE writes a paste of plain text as markup: a br element for each line
-# feed, and a block for each empty line. The parser of TinyMCE then removes the indent of each line.
-# In a pre element, each line feed and each indent is content. So a paste of plain text with the
-# caret in a pre element now goes in as text. The editor runs in the browser, so a request spec
-# cannot show this.
+# The paste plugin of TinyMCE writes a paste of plain text as markup. It writes a br element for
+# each line feed, and a block for each empty line. The parser of TinyMCE then removes the indent of
+# each line. In a pre element, each line feed and each indent is content. So a paste of plain text
+# with the caret in a pre element now goes in as text. The editor runs in the browser, so a request
+# spec cannot show this.
 RSpec.describe 'A paste of plain text into a pre element in the text editor of a post', :js do
   include_context 'with the content editor of a post'
 
