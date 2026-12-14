@@ -1276,6 +1276,9 @@ too.
   editor parses the markup again without the texts.
 - That function keeps the same list of open elements as the function of D10. So a stray end
   tag and a `code` element with no end tag change no line of a `pre` element (probe).
+- The parsers of the paste filter and of the paste plugin make one space of that white space
+  too. So the paste listener and the parse of the paste filter write the same texts, also for
+  a paste outside a `pre` element (probe).
 - The serializer wrapper of that role writes the same texts in its copy of the document. It
   puts the white space back in the result.
 - The rule of D11 reads such a text in the place of a line feed at the start of a `pre` element.

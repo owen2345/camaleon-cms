@@ -1557,9 +1557,9 @@ element of a block when that element has an attribute that the editor writes at 
 
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`, for a role that is not trusted. In a `pre` element, the parser of
-TinyMCE keeps the white space only to the end tag of an inner `code` element. The editor SHALL
-keep each line feed and each indent of a `pre` element that holds a `code` element. This SHALL
-apply at each read and at each save.
+TinyMCE keeps the white space only to the end tag of an inner white-space element, such as `code`.
+The editor SHALL keep each line feed and each indent of a `pre` element that holds such an element.
+This SHALL apply at each read, at each save and at each paste.
 
 #### Scenario: Lines after a code element for that role
 
@@ -1589,6 +1589,13 @@ apply at each read and at each save.
 - **THEN** the editor returns the two lines with their indents
 - **AND** a `pre` element after a `pre` element whose `code` element has no end tag keeps its
   lines
+
+#### Scenario: A paste of such a pre element for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** that user pastes a `pre` element with a `code` element and then a line with an indent
+- **THEN** the content holds that line with its indent
+- **AND** the same paste with a comment holds it too, after the default choice of the dialog box
 
 #### Scenario: A filter of the parser for that role
 

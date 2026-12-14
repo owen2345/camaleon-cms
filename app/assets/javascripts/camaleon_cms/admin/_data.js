@@ -1396,9 +1396,14 @@ function cama_get_tinymce_settings(settings){
             var startsWithLineFeed = function (value) {
                 return value.charAt(0) === '\n' || (value.indexOf(insertMark) === 0 && /[nr]/.test(value.charAt(insertMark.length)));
             };
-            // The tree of the paste filter for the markup of a paste. The editor of a trusted role
-            // gives it a body (below).
-            var parseForFilter = function (parse, markup, special) { return parse(carryNames(markup, special)); };
+            // The tree of the paste filter for the markup of a paste. The parser of the filter makes
+            // one space of the white space after a code element in a pre element, as the parser of
+            // the editor does. So the markup gets the texts of markInPre first. The editor of a
+            // trusted role has a function of its own (below).
+            var parseForFilter = function (parse, markup, special) {
+                var open = carryNames(markup, special), inPre = markInPre(open);
+                return parse(inPre !== null ? inPre : open);
+            };
             // At a save, the mark of an empty class attribute becomes that attribute again, unless
             // the element has a class of the author by then. Each other attribute with the name
             // of the mark goes.
@@ -3242,7 +3247,7 @@ function cama_get_tinymce_settings(settings){
                         }
                     }
                     for (var t = 0; t < found.length; t++) {
-                        if (!found[t].inside && (!found[t].helper || found[t].helper.camaHoldsItem)) items.push(restoreNames(found[t].text));
+                        if (!found[t].inside && (!found[t].helper || found[t].helper.camaHoldsItem)) items.push(unmarkGroups(restoreNames(found[t].text)));
                     }
                     if (asLines) items = filterPaste(content, true).items;
                     if (!changed && removed.length === 0 && unwrapped.length === 0) return { content: asLines && items.length ? forPre : null, items: items };
@@ -3386,9 +3391,11 @@ function cama_get_tinymce_settings(settings){
                 };
                 // After this listener, the paste plugin parses a paste with a parser of its own, with
                 // no element around the markup. So a paste into a pre element gets its lines and
-                // its white-space texts here (forPrePaste).
+                // its white-space texts here (forPrePaste). For a role that is not trusted, each
+                // other paste gets the texts of markInPre: that parser also makes one space of the
+                // white space after a code element in a pasted pre element.
                 var forPreElement = function (markup) {
-                    var marked = preOfSelection() ? forPrePaste(markup) : null;
+                    var marked = preOfSelection() ? forPrePaste(markup) : (trusted ? null : markInPre(markup));
                     return marked !== null ? marked : markup;
                 };
                 var pasteTextInPre = function (text) {

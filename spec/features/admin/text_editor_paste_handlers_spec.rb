@@ -1596,6 +1596,17 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(paste('<div class="b" onclick="x()" />pasted</div>')).to include('<div class="b">pasted</div>')
     end
 
+    # The parsers of the paste filter and of the paste plugin make one space of the white space
+    # after a code element in a pre element. So the paste listener gives them the texts of the
+    # editor in the place of that white space.
+    it 'keeps the lines after a code element in a pasted pre element for a role that is not trusted' do
+      open_editor_as_writer
+
+      expect(paste("<pre>a\n<code>b</code>\n  c</pre>")).to include("<pre>a\n<code>b</code>\n  c</pre>")
+      # A comment is an item, so the dialog box opens, and the default choice inserts the paste.
+      expect(paste("<pre>a\n<code>b</code>\n  c</pre><!--note-->")).to include("<pre>a\n<code>b</code>\n  c</pre>")
+    end
+
     it 'gives no keep button to a role without post_content_unfiltered_html' do
       open_editor_as_writer
 
