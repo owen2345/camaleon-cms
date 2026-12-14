@@ -869,9 +869,17 @@ An insert at the caret:
   only at an end tag with its own name. So `<h3>Title</h4>` kept each later block in the
   heading, where the rules of TinyMCE moved it out before (probe). The function that puts the
   names in gives such an end tag the name of the open heading.
+- A browser ignores such an end tag when a table cell, a `caption` element or a `template`
+  element is open in the heading. So the function leaves that end tag as it is (probe).
 - Each start tag with a `/` before its end keeps its element open. So thousands of them made
   thousands of nested elements, and TinyMCE stopped with an error (probe). Chrome keeps 512
   open elements at most. Past that number, such a tag keeps the rule of TinyMCE, for each role.
+- The count for that number follows the open elements as TinyMCE keeps them. A start tag of
+  some elements ends an open element of the same name, such as a second `p` start tag. With no
+  such rule, 600 `p` elements with no end tag reached the limit (probe).
+- An end tag with no open element of its name ends nothing. A count of each open name tells
+  that with no search of the list. With that search, 40,000 such end tags took 42 seconds
+  (probe).
 - A heading, a `pre` element and a `summary` element take text and no block in the rules of
   TinyMCE. A `caption` element takes no `table` element. With the second set, an insert of a
   paragraph into the text of a heading put the paragraph into the heading (probe).
@@ -981,6 +989,9 @@ The line feeds of the serializer:
 - The function counts the tags in the text, and TinyMCE can read broken markup in another way.
   So the tree of TinyMCE decides if a text with the mark is correct. When such a text is in no
   white-space element, the editor parses the markup again without the texts with the mark.
+- The counts follow the open elements as TinyMCE keeps them. An end tag with no open element
+  of its name changes no count, and an end tag ends each open element in its element. So a
+  `code` element with no end tag ends with its `pre` element (probe).
 - The paste filter gets the texts with the mark too. The paste filter gets no comment, because
   that filter shows each comment as an item. So a paste without its items keeps the white
   space of an outer element that holds an inner one (probe).
@@ -1231,6 +1242,8 @@ too.
 - That function counts the tags of the markup, and TinyMCE can read broken markup in another
   way. So the tree decides, as in D10. With such a text outside each white-space element, the
   editor parses the markup again without the texts.
+- That function keeps the same list of open elements as the function of D10. So a stray end
+  tag and a `code` element with no end tag change no line of a `pre` element (probe).
 - The serializer wrapper of that role writes the same texts in its copy of the document. It
   puts the white space back in the result.
 - The rule of D11 reads such a text in the place of a line feed at the start of a `pre` element.

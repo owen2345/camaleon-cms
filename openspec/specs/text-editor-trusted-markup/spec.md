@@ -204,6 +204,8 @@ an exception.
   `/`, each with a text after it
 - **THEN** the editor returns the content with no error
 - **AND** past 512 open elements, such a tag keeps the rule of TinyMCE
+- **AND** an element that the next start tag ends, such as a `p` element with no end tag, does
+  not count for that number
 - **AND** the editor of a role with no keep button does the same
 
 #### Scenario: A "/" in an HTML element that is in an svg or math element
@@ -451,6 +453,7 @@ rules too.
 - **GIVEN** a browser ends an open heading at a heading end tag of each level
 - **WHEN** the editor of an administrator gets `<h3>Title</h4>`, and then two `p` elements
 - **THEN** the editor returns the `h3` element with its text, and then the two `p` elements
+- **AND** such an end tag in a table cell ends no heading around the table, as for a browser
 
 #### Scenario: A select element that holds a block
 
@@ -635,6 +638,14 @@ directly before a block in a `pre` or `code` element.
   holds a line feed before a `div` element
 - **THEN** the editor returns the `pre` element with that line feed and with an end tag
 - **AND** the result holds no comment of the editor
+
+#### Scenario: An end tag with no open element in a pre element
+
+- **WHEN** the editor of an administrator gets `<pre><code>a</code></code>`, two lines with an
+  indent and `</pre>`
+- **THEN** the editor returns the two lines with their indents
+- **AND** a `pre` element after a `pre` element whose `code` element has no end tag keeps its
+  lines
 
 #### Scenario: A pre start tag that ends with a slash
 
@@ -1524,6 +1535,15 @@ apply at each read and at each save.
 - **GIVEN** a `pre` element whose `code` element has no end tag, and a `p` element after it
 - **WHEN** the content editor of a post gets that markup, for a role that is not trusted
 - **THEN** the editor returns the white space of the `p` element as one space, as before
+
+#### Scenario: An end tag with no open element for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets `<pre><code>a</code></code>`, two lines with an
+  indent and `</pre>`
+- **THEN** the editor returns the two lines with their indents
+- **AND** a `pre` element after a `pre` element whose `code` element has no end tag keeps its
+  lines
 
 #### Scenario: A filter of the parser for that role
 

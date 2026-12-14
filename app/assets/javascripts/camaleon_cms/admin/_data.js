@@ -443,12 +443,15 @@ function cama_get_tinymce_settings(settings){
                 if (!/<pre[\s>]/i.test(markup)) return null;
                 var whiteSpace = editor.schema.getWhiteSpaceElements(), rawText = editor.schema.getSpecialElements();
                 var voidElements = editor.schema.getShortEndedElements();
-                var source = markup + '>', match, open = 0, region = null, gapFrom = 0, kept = [];
+                // opened: the open elements, as the parser of TinyMCE keeps them (openElements,
+                // below). regionAt is the place of the pre element of the region in that list. An
+                // end tag ends the region when it ends that pre element or an element around it.
+                // An end tag with no open element of its name ends none.
+                var source = markup + '>', match, opened = openElements(), regionAt = -1, region = null, gapFrom = 0, kept = [];
                 var endRegion = function (to) {
                     if (gapFrom < to) region.gaps.push([gapFrom, to]);
                     if (region.inner) kept = kept.concat(region.gaps);
                     region = null;
-                    open = 0;
                 };
                 markupToken.lastIndex = 0;
                 while ((match = markupToken.exec(source))) {
@@ -456,21 +459,23 @@ function cama_get_tinymce_settings(settings){
                     // As the parser: a token that needs the added ">" is text.
                     if (end > markup.length) break;
                     if (match[0].charAt(1) === '/') {
-                        var closed = match[0].slice(2, -1).toLowerCase();
-                        if (region && Object.prototype.hasOwnProperty.call(whiteSpace, closed) && !Object.prototype.hasOwnProperty.call(rawText, closed)) {
-                            if (--open === 0) { endRegion(match.index); continue; }
-                        }
+                        var closedAt = opened.find(match[0].slice(2, -1).toLowerCase());
+                        if (closedAt >= 0) opened.popTo(closedAt);
+                        if (region && closedAt >= 0 && closedAt <= regionAt) { endRegion(match.index); continue; }
                     }
                     if (region && gapFrom < match.index) region.gaps.push([gapFrom, match.index]);
                     gapFrom = end;
                     if (!name) continue;
                     var endTag = Object.prototype.hasOwnProperty.call(rawText, name) && rawText[name];
+                    var empty = Object.prototype.hasOwnProperty.call(voidElements, name) || /\/$/.test(match[2] || '');
                     if (Object.prototype.hasOwnProperty.call(whiteSpace, name)) {
-                        var empty = Object.prototype.hasOwnProperty.call(voidElements, name) || /\/$/.test(match[2] || '');
                         if (region && (endTag || !empty)) region.inner = true;
-                        if (!region && name === 'pre' && !empty) region = { gaps: [], inner: false };
-                        if (region && !endTag && !empty) open++;
+                        if (!region && name === 'pre' && !empty) {
+                            region = { gaps: [], inner: false };
+                            regionAt = opened.names.length;
+                        }
                     }
+                    if (!endTag && !empty) opened.push(name);
                     if (endTag instanceof RegExp) {
                         endTag.lastIndex = end;
                         var rawEnd = endTag.exec(markup);
@@ -958,7 +963,10 @@ function cama_get_tinymce_settings(settings){
                 return space !== 'html';
             };
             var namespaces = function () {
-                var open = [];
+                // count: the number of open elements of each name. An end tag with no open element
+                // of its name then needs no search of the list.
+                var open = [], count = Object.create(null);
+                var drop = function () { count[open.pop().name]--; };
                 // True when a browser reads the start tag of the element in that entry as HTML.
                 var holdsHtml = function (entry, element) {
                     if (entry.space === 'html' || entry.html) return true;
@@ -969,7 +977,7 @@ function cama_get_tinymce_settings(settings){
                     of: function (element, tag) {
                         var top = open[open.length - 1], html = !top || holdsHtml(top, element);
                         if (!html && (breaksOut.test(element) || (element === 'font' && attributeOfStartTag(tag, fontBreaksOut) !== null))) {
-                            while (open.length && !holdsHtml(open[open.length - 1], '')) open.pop();
+                            while (open.length && !holdsHtml(open[open.length - 1], '')) drop();
                             html = true;
                         }
                         if (!html) return top.space;
@@ -978,6 +986,7 @@ function cama_get_tinymce_settings(settings){
                     open: function (element, space, tag) {
                         if (!open.length && space === 'html') return;
                         var encoding = space === 'math' && element === 'annotation-xml' ? attributeOfStartTag(tag, encodingName) : null;
+                        count[element] = (count[element] || 0) + 1;
                         open.push({
                             name: element, space: space, text: space === 'math' && mathHoldsHtml.test(element),
                             html: space === 'svg' ? svgHoldsHtml.test(element) : encoding !== null && htmlEncoding.test(encoding)
@@ -988,11 +997,15 @@ function cama_get_tinymce_settings(settings){
                         // start tag of breaksOut (of). Such a tag ends each element up to a part
                         // that holds HTML.
                         if ((name === 'p' || name === 'br') && open.length && !holdsHtml(open[open.length - 1], '')) {
-                            while (open.length && !holdsHtml(open[open.length - 1], '')) open.pop();
+                            while (open.length && !holdsHtml(open[open.length - 1], '')) drop();
                         }
+                        if (!count[name]) return;
                         for (var i = open.length - 1, inHtml = false; i >= 0; i--) {
                             if (open[i].space !== 'html' && inHtml) return;
-                            if (open[i].name === name) { open.length = i; return; }
+                            if (open[i].name === name) {
+                                while (open.length > i) drop();
+                                return;
+                            }
                             if (open[i].space === 'html') inHtml = true;
                         }
                     }
@@ -1066,6 +1079,35 @@ function cama_get_tinymce_settings(settings){
                 return out + markup.slice(from);
             };
             var maxOpenElements = 512;
+            // The names of the elements that the parser of TinyMCE keeps open while it reads markup.
+            // - A start tag of some elements ends an open element of the same name. An example is
+            //   a second p or li start tag with no end tag before it.
+            // - An end tag ends the nearest open element of its name, with each element in it. An
+            //   end tag with no open element of its name ends none. The count of each name tells
+            //   that with no search of the list.
+            var openElements = function () {
+                var names = [], count = Object.create(null), selfClosing = editor.schema.getSelfClosingElements();
+                var list = {
+                    names: names,
+                    // The index of the nearest open element of that name, or -1.
+                    find: function (name) { return count[name] ? names.lastIndexOf(name) : -1; },
+                    // Ends each element from that index. "ended" gets the name and the index of
+                    // each one.
+                    popTo: function (index, ended) {
+                        for (var p = names.length - 1; p >= index; p--) {
+                            count[names[p]]--;
+                            if (ended) ended(names[p], p);
+                        }
+                        names.length = index;
+                    },
+                    push: function (name, ended) {
+                        if (hasOwn(selfClosing, name) && names[names.length - 1] === name) list.popTo(names.length - 1, ended);
+                        names.push(name);
+                        count[name] = (count[name] || 0) + 1;
+                    }
+                };
+                return list;
+            };
             var openTags = function (markup, rawText) {
                 if (typeof markup !== 'string') return markup;
                 rawText = rawText || editor.schema.getSpecialElements();
@@ -1073,17 +1115,16 @@ function cama_get_tinymce_settings(settings){
                 if (markup.indexOf('/>') < 0) return markup;
                 var source = markup + '>', out = '', index = 0, match, spaces = namespaces();
                 var voidElements = editor.schema.getShortEndedElements();
-                // The names of the elements that TinyMCE keeps open.
-                var openNames = [];
+                var opened = openElements(), openNames = opened.names;
                 markupToken.lastIndex = 0;
                 while ((match = markupToken.exec(source))) {
                     var tag = match[0], end = match.index + tag.length;
                     // As the parser: a token that needs the added ">" is text.
                     if (end > markup.length) break;
                     if (tag.charAt(1) === '/') {
-                        var ended = tag.slice(2, -1).toLowerCase(), endedAt = openNames.lastIndexOf(ended);
+                        var ended = tag.slice(2, -1).toLowerCase(), endedAt = opened.find(ended);
                         spaces.end(ended);
-                        if (endedAt >= 0) openNames.length = endedAt;
+                        if (endedAt >= 0) opened.popTo(endedAt);
                         continue;
                     }
                     if (!match[1]) continue;
@@ -1097,7 +1138,7 @@ function cama_get_tinymce_settings(settings){
                             index = end;
                             empty = false;
                         }
-                        if (!empty) openNames.push(name);
+                        if (!empty) opened.push(name);
                         // For a browser, a "/" in a value with no quotes ends no element.
                         if (ns === 'html' || !closed || valueWithNoQuotesAtEnd.test(attributes)) spaces.open(name, ns, tag);
                     }
@@ -1971,9 +2012,24 @@ function cama_get_tinymce_settings(settings){
                         //   </h4> ends an h3 element. TinyMCE ends an element only at an end tag
                         //   with its own name, and each later block then went into the heading.
                         //   So such an end tag gets the name of the open heading.
+                        // - A browser ignores such an end tag when an element of headingScope is
+                        //   open in the heading, such as a table cell. The end tag then stays as
+                        //   it is. headingAt and scopeAt hold the places in "tags" of the open
+                        //   headings and of the open elements of those names.
                         // - Past maxOpenElements open elements, a start tag with a "/" before its
                         //   end keeps the rule of TinyMCE (openTags, above).
-                        var tags = [], headingName = /^h[1-6]$/;
+                        var opened = openElements(), tags = opened.names, headingName = /^h[1-6]$/;
+                        var headingScope = /^(applet|caption|html|table|td|th|marquee|object|template|mi|mo|mn|ms|mtext|annotation-xml|foreignobject|desc|title)$/;
+                        var headingAt = [], scopeAt = [];
+                        // An element of "tags" ends. The counts of the open pre and code elements
+                        // and of the open white-space elements follow the list. So an end tag
+                        // with no open element of its name changes no count.
+                        var closeTag = function (name, index) {
+                            if (headingAt[headingAt.length - 1] === index) headingAt.pop();
+                            if (scopeAt[scopeAt.length - 1] === index) scopeAt.pop();
+                            if (depth > 0 && (name === 'pre' || name === 'code')) depth--;
+                            if (open > 0 && hasOwn(whiteSpace, name) && !hasOwn(special, name)) open--;
+                        };
                         // The place after the last tag, the edits of the tags and the texts of
                         // the groups that count.
                         var gapFrom = 0, tagEdits = [], kept = [];
@@ -2050,18 +2106,20 @@ function cama_get_tinymce_settings(settings){
                                     inlineBefore = !tinymceBlock(closed);
                                     endRun(inlineBefore);
                                 }
-                                if ((closed === 'pre' || closed === 'code') && depth > 0) depth--;
                                 tracker.end(closed);
                                 // TinyMCE reads an end tag only with a ">" directly after its name.
-                                var endAt = text.charAt(at) === '>' ? tags.lastIndexOf(closed) : -1;
-                                if (endAt < 0 && text.charAt(at) === '>' && headingName.test(closed)) {
-                                    for (endAt = tags.length - 1; endAt >= 0 && !headingName.test(tags[endAt]); endAt--);
-                                    if (endAt >= 0) tagEdits.push([match.index + 2, at, tags[endAt]]);
+                                var endAt = text.charAt(at) === '>' ? opened.find(closed) : -1;
+                                var nearHeading = headingAt.length ? headingAt[headingAt.length - 1] : -1;
+                                if (endAt < 0 && text.charAt(at) === '>' && headingName.test(closed) &&
+                                    nearHeading > (scopeAt.length ? scopeAt[scopeAt.length - 1] : -1)) {
+                                    endAt = nearHeading;
+                                    tagEdits.push([match.index + 2, at, tags[endAt]]);
                                 }
-                                if (endAt >= 0) tags.length = endAt;
-                                if (open > 0 && hasOwn(whiteSpace, closed) && !hasOwn(special, closed)) {
-                                    if (--open > 0) region.inner = true;
-                                    else endRegion();
+                                if (endAt >= 0) {
+                                    var openBefore = open;
+                                    opened.popTo(endAt, closeTag);
+                                    // The outer white-space element ended.
+                                    if (open < openBefore && open === 0) endRegion();
                                 }
                                 continue;
                             }
@@ -2273,7 +2331,9 @@ function cama_get_tinymce_settings(settings){
                             var staysEmpty = isVoid || (ns !== 'html' && slashEnd) || pastLimit;
                             if (!staysEmpty && !isRaw && at < text.length) {
                                 tracker.open(element, ns, text.slice(match.index, at));
-                                tags.push(element);
+                                opened.push(element, closeTag);
+                                if (headingName.test(element)) headingAt.push(tags.length - 1);
+                                if (headingScope.test(element)) scopeAt.push(tags.length - 1);
                             }
                             if (comments && at < text.length) {
                                 var spaceBefore = match.index > gapFrom && /[ \t\r\n]/.test(text.charAt(match.index - 1));
@@ -2293,7 +2353,10 @@ function cama_get_tinymce_settings(settings){
                                 if (hasOwn(special, element)) {
                                     if (region) region.inner = true;
                                 } else if (!staysEmpty) {
+                                    // An inner element counts from its start tag: TinyMCE ends it
+                                    // at the end of the outer one at the latest.
                                     if (!open) region = { runs: [], inner: false };
+                                    else region.inner = true;
                                     open++;
                                 }
                             }

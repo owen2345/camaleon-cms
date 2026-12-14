@@ -694,6 +694,22 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(page.evaluate_script(count, "<p>#{'<i class="fa fa-check" /> x ' * 6000}</p>")).to eq(6000)
   end
 
+  # A second p start tag ends the open p element, so 600 of them keep one element open. The count
+  # for the limit kept each of them, and the text then left the i element.
+  it 'counts no element that the next start tag ended for the limit of open elements' do
+    open_editor_as
+
+    expect(through_the_editor("<div>#{'<p>x' * 600}<i class=\"fa\" />Done</i></div>").delete("\n"))
+      .to eq("<div>#{'<p>x</p>' * 599}<p>x<i class=\"fa\">Done</i></p></div>")
+  end
+
+  it 'counts no element that the next start tag ended for a role without post_content_unfiltered_html' do
+    open_editor_as_writer
+
+    expect(through_the_editor("<div>#{'<p>x' * 600}<i class=\"fa\" />Done</i></div>").delete("\n"))
+      .to eq("<div>#{'<p>x</p>' * 599}<p>x<i class=\"fa\">Done</i></p></div>")
+  end
+
   # TinyMCE removes an element of some kinds when it has no content, such as strong, sub or table.
   # The editor of a trusted role keeps such an element when it has an attribute.
   it 'keeps an element with no content that has an attribute' do
@@ -819,6 +835,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<div><h3>Title</h2><p>text</p></div><p>after</p>').delete("\n"))
       .to eq('<div><h3>Title</h3><p>text</p></div><p>after</p>')
     expect(through_the_editor('<h2><div>x</div></h2>').delete("\n")).to eq('<h2><div>x</div></h2>')
+    # A browser ignores such an end tag in a table cell of a table in the heading.
+    expect(through_the_editor('<div><h2><table><tr><td>x</h3>y</td></tr></table></h2>z</div>').delete("\n"))
+      .to eq('<div><h2><table><tbody><tr><td>xy</td></tr></tbody></table></h2>z</div>')
   end
 
   it 'keeps an element that holds a block where the rules of TinyMCE permit none' do
@@ -1041,6 +1060,26 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     JS
     expect(seen.first).to match(/\Acama-in-[0-9a-z]+-nss-y\z/)
     expect(seen.last).to eq("<pre>x<code>k</code>\n  y</pre>")
+  end
+
+  # An end tag with no open element of its name ends nothing for TinyMCE, and a code element with no
+  # end tag ends with its pre element. The counts of the open elements followed neither rule.
+  it 'keeps the lines of a pre element beside an end tag with no open element' do
+    open_editor_as
+
+    expect(through_the_editor("<pre><code>a</code></code>\n  b\n    c</pre>"))
+      .to eq("<pre><code>a</code>\n  b\n    c</pre>")
+    expect(through_the_editor("<pre><code>a\n  b</pre><pre><code>x</code>\n   y</pre>"))
+      .to eq("<pre><code>a\n  b</code></pre>\n<pre><code>x</code>\n   y</pre>")
+  end
+
+  it 'keeps the lines of a pre element beside a stray end tag for a role without post_content_unfiltered_html' do
+    open_editor_as_writer
+
+    expect(through_the_editor("<pre><code>a</code></code>\n  b\n    c</pre>"))
+      .to eq("<pre><code>a</code>\n  b\n    c</pre>")
+    expect(through_the_editor("<pre><code>a\n  b</pre><pre><code>x</code>\n   y</pre>"))
+      .to eq("<pre><code>a\n  b</code></pre>\n<pre><code>x</code>\n   y</pre>")
   end
 
   # TinyMCE gives a table element and an a element with no href value a class of its own in its
