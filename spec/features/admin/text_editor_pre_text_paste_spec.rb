@@ -6,33 +6,9 @@
 # caret in a pre element now goes in as text. The editor runs in the browser, so a request spec
 # cannot show this.
 RSpec.describe 'A paste of plain text into a pre element in the text editor of a post', :js do
-  let(:site) { CamaleonCms::Site.first }
-  let(:post_type_id) { site.post_types.where(slug: :post).pick(:id) }
-  let(:role) { site.user_roles.create!(name: 'Writer', slug: 'text_paste_writer') }
-  let(:writer) { create(:user, role: role.slug, site: site) }
+  include_context 'with the content editor of a post'
+
   let(:lines) { "l1\n  l2\n\n\tl3" }
-
-  def wait_until(seconds = 10)
-    Timeout.timeout(seconds) { sleep(0.1) until yield }
-  end
-
-  def open_editor_as(username = 'admin', password = 'admin123')
-    admin_sign_in(username, password)
-    visit "#{cama_root_relative_path}/admin/post_type/#{post_type_id}/posts/new"
-    wait_until do
-      page.evaluate_script(<<~JS)
-        (function () {
-          var editor = window.tinymce && tinymce.get('post_content');
-          return !!(editor && editor.initialized);
-        })()
-      JS
-    end
-  end
-
-  def open_editor_as_writer
-    role.set_meta("_post_type_#{site.id}", %w[edit create].index_with { [post_type_id] })
-    open_editor_as(writer.username, '12345678')
-  end
 
   # Puts the caret after the first character of the element, and sends a paste event with the data.
   # The paste plugin inserts a paste with no markup in a timer, so the content comes from a later

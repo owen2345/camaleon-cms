@@ -6,32 +6,7 @@
 # page. The setup of Camaleon now writes one more line feed there. The editor runs in the browser,
 # so a request spec cannot show this.
 RSpec.describe 'A line feed at the start of a pre element in the text editor of a post', :js do
-  let(:site) { CamaleonCms::Site.first }
-  let(:post_type_id) { site.post_types.where(slug: :post).pick(:id) }
-  let(:role) { site.user_roles.create!(name: 'Writer', slug: 'line_feed_writer') }
-  let(:writer) { create(:user, role: role.slug, site: site) }
-
-  def wait_until(seconds = 10)
-    Timeout.timeout(seconds) { sleep(0.1) until yield }
-  end
-
-  def open_editor_as(username = 'admin', password = 'admin123')
-    admin_sign_in(username, password)
-    visit "#{cama_root_relative_path}/admin/post_type/#{post_type_id}/posts/new"
-    wait_until do
-      page.evaluate_script(<<~JS)
-        (function () {
-          var editor = window.tinymce && tinymce.get('post_content');
-          return !!(editor && editor.initialized);
-        })()
-      JS
-    end
-  end
-
-  def open_editor_as_writer
-    role.set_meta("_post_type_#{site.id}", %w[edit create].index_with { [post_type_id] })
-    open_editor_as(writer.username, '12345678')
-  end
+  include_context 'with the content editor of a post'
 
   # The content that the editor returns after it gets the markup: what a save stores.
   def through_the_editor(content)
