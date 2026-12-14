@@ -508,7 +508,14 @@ function cama_get_tinymce_settings(settings){
             // - An insert by a command keeps the rule of TinyMCE.
             // The spec text-editor-pre-text-paste holds the rules for the lines.
             // The markup of those lines. Null when the markup holds no block element.
-            var whiteSpaceAtStart = /^[ \t\r\n]+/, whiteSpaceAtEnd = /[ \t\r\n]+$/, tableCell = /^t[dh]$/;
+            var whiteSpaceAtStart = /^[ \t\r\n]+/, tableCell = /^t[dh]$/;
+            // The place where the white space at the end of the text starts. A pattern with "$"
+            // can take a time that grows with the square of a long group of white space.
+            var endOfText = function (text) {
+                var end = text.length;
+                while (end > 0 && ' \t\r\n'.indexOf(text.charAt(end - 1)) >= 0) end--;
+                return end;
+            };
             var linesOfBlocks = function (markup, rawText) {
                 var blocks = editor.schema.getBlockElements(), voidElements = editor.schema.getShortEndedElements();
                 var source = markup + '>', out = '', index = 0, match, found = false;
@@ -530,7 +537,7 @@ function cama_get_tinymce_settings(settings){
                         if (afterPreTag) text = text.replace(/^(?:\r\n?|\n)/, '');
                     } else {
                         if (afterBreak && (group = whiteSpaceAtStart.exec(text)) && (beforeBreak && group[0] === text || group[0].indexOf('\n') >= 0)) text = text.slice(group[0].length);
-                        if (beforeBreak && (group = whiteSpaceAtEnd.exec(text)) && group[0].indexOf('\n') >= 0) text = text.slice(0, group.index);
+                        if (beforeBreak && text.indexOf('\n', endOfText(text)) >= 0) text = text.slice(0, endOfText(text));
                     }
                     if (!text) return;
                     newLines();
@@ -1839,7 +1846,7 @@ function cama_get_tinymce_settings(settings){
                             var marked = marks[m].next, inside = marks[m].value === breakComment || (!!marked && marked.type === 1 && showsNoContent.test(marked.name));
                             for (node = marks[m].parent; node && !inside; node = node.parent) inside = node.name === 'pre' || node.name === 'code';
                             for (var text = marks[m].prev; !inside && text && text.type === 3;) {
-                                var kept = text.value.replace(/[ \t\r\n]+$/, '');
+                                var kept = text.value.slice(0, endOfText(text.value));
                                 if (kept.length > 0) { text.value = kept; break; }
                                 var before = text.prev;
                                 text.remove();
