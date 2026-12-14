@@ -1068,12 +1068,13 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
     it 'shows its strings in the admin language' do
       keys = %w[title intro keep_hint no_keep_hint remove keep cancel]
-      Rails.root.glob('../../config/locales/camaleon_cms/admin/js/*.yml').each do |file|
-        strings = YAML.load_file(file).values.first.dig('camaleon_cms', 'admin', 'js', 'paste')
-        expect(strings&.keys).to match_array(keys), file.to_s
+      files = Rails.root.glob('../../config/locales/camaleon_cms/admin/js/*.yml')
+      expect(files).not_to be_empty
+      files.each do |file|
+        strings = YAML.load_file(file).values.first.dig('camaleon_cms', 'admin', 'js') || {}
+        expect(strings['paste']&.keys).to match_array(keys), file.to_s
         # The message of a format command that stops with an error.
-        of_editor = YAML.load_file(file).values.first.dig('camaleon_cms', 'admin', 'js', 'editor')
-        expect(of_editor&.keys).to eq(['format_failed']), file.to_s
+        expect(strings['editor']&.keys).to eq(['format_failed']), file.to_s
       end
       CamaleonCms::Site.first.set_admin_language('de')
       open_editor
