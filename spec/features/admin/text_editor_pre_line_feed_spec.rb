@@ -69,7 +69,8 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
   it 'adds no line feed to a textarea element in an svg or math element' do
     open_editor_as
 
-    ["<p><svg><textarea>\nq</textarea></svg></p>", "<p><math><textarea>\nq</textarea></math></p>"].each do |content|
+    ["<p><svg><textarea>\nq</textarea></svg></p>", "<p><math><textarea>\nq</textarea></math></p>",
+     "<p><svg><math><mi><textarea>\nq</textarea></mi></math></svg></p>"].each do |content|
       stored = through_the_editor(content)
 
       expect(stored).to eq(content)

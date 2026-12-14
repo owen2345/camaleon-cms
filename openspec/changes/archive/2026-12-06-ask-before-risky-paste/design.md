@@ -538,6 +538,12 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   function holds a list of the open elements from the first `svg` or `math` element. A
   browser also moves some HTML elements out of an `svg` or `math` element, such as a `div`
   element. The function reads such an element as an HTML element.
+- An `svg` or `math` element takes the namespace of its parent, unless that parent holds HTML.
+  So a `math` element in an `svg` element is an SVG element, and its `mi` element holds no HTML
+  (probe).
+- The function reads the `encoding` attribute of an `annotation-xml` element from the
+  attributes of the start tag. It reads the `color`, `face` and `size` attributes of a `font`
+  element in the same way. Text in the value of another attribute is no attribute.
 - An end tag ends the nearest open element with its name. As for a browser, an end tag in
   HTML content does not end an element outside that content.
 - For an SVG or a MathML element, TinyMCE read the end of the element in another way than a

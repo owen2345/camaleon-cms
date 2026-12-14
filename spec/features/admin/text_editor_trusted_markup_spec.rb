@@ -651,6 +651,8 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
         '<p><math><annotation-xml encoding="text/html"><div class="a">t</div></annotation-xml></math></p>',
       '<p><math><annotation-xml><mi class="a" />t</annotation-xml></math></p>' =>
         '<p><math><annotation-xml><mi class="a"></mi>t</annotation-xml></math></p>',
+      %(<p><math><annotation-xml d=' encoding="text/html"'><mi class="a" />t</annotation-xml></math></p>) =>
+        '<p><math><annotation-xml d=" encoding=&quot;text/html&quot;"><mi class="a"></mi>t</annotation-xml></math></p>',
       '<p><svg><desc><span class="a" />t</span></desc></svg></p>' =>
         '<p><svg><desc><span class="a">t</span></desc></svg></p>',
       '<p><math><mtext><mglyph class="a" />t<span class="b" />u</span></mtext></math></p>' =>

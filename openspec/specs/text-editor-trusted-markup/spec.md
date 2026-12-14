@@ -214,6 +214,8 @@ an exception.
   `<div class="a" />`, a text and `</div>`
 - **THEN** the editor returns the `div` element with that text in it, as a browser reads it
 - **AND** a `path` element after the `foreignObject` element ends at the `/` of its start tag
+- **AND** text in the value of another attribute gives an `annotation-xml` element no `encoding`
+  attribute
 
 #### Scenario: An SVG element with a "/" in a value
 

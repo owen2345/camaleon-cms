@@ -908,19 +908,52 @@ function cama_get_tinymce_settings(settings){
             var htmlEncoding = /^(text\/html|application\/xhtml\+xml)$/i;
             var breaksOut = /^(b|big|blockquote|body|br|center|code|dd|div|dl|dt|em|embed|h[1-6]|head|hr|i|img|li|listing|menu|meta|nobr|ol|p|pre|ruby|s|small|span|strong|strike|sub|sup|table|tt|u|ul|var)$/;
             // A font element with one of these attributes is such an HTML element too.
-            var fontBreaksOut = /\s(?:color|face|size)(?=[\s=\/>])/i;
-            var encodingOfTag = /\sencoding\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]*))/i;
+            var fontBreaksOut = /^(color|face|size)$/, encodingName = /^encoding$/;
+            // The value of the first attribute of a start tag whose name matches the pattern, as a
+            // browser reads the tag. Null with no such attribute. So text in the value of another
+            // attribute is no attribute.
+            var attributeOfStartTag = function (tag, pattern) {
+                var at = 1, space = /[\t\n\f\r ]/, nameEnd = /[\t\n\f\r \/>=]/;
+                while (at < tag.length && !/[\t\n\f\r \/>]/.test(tag.charAt(at))) at++;
+                for (;;) {
+                    while (at < tag.length && (space.test(tag.charAt(at)) || tag.charAt(at) === '/')) at++;
+                    if (at >= tag.length || tag.charAt(at) === '>') return null;
+                    var start = at++, value = '';
+                    while (at < tag.length && !nameEnd.test(tag.charAt(at))) at++;
+                    var name = tag.slice(start, at).toLowerCase();
+                    while (at < tag.length && space.test(tag.charAt(at))) at++;
+                    if (tag.charAt(at) === '=') {
+                        for (at++; at < tag.length && space.test(tag.charAt(at)); at++);
+                        var quote = tag.charAt(at);
+                        if (quote === '"' || quote === "'") {
+                            var end = tag.indexOf(quote, at + 1);
+                            value = tag.slice(at + 1, end < 0 ? tag.length : end);
+                            at = end < 0 ? tag.length : end + 1;
+                        } else {
+                            var valueStart = at;
+                            while (at < tag.length && !space.test(tag.charAt(at)) && tag.charAt(at) !== '>') at++;
+                            value = tag.slice(valueStart, at);
+                        }
+                    }
+                    if (pattern.test(name)) return value;
+                }
+            };
             // True when a browser reads the element as an SVG or a MathML element.
             var notHtml = function (node) {
                 var chain = [], space = 'html', n;
                 for (n = node; n && n.type === 1; n = n.parent) chain.push(n);
                 for (var i = chain.length - 1; i >= 0; i--) {
-                    var name = chain[i].name, parent = chain[i + 1];
-                    if (name === 'svg' || name === 'math') space = name;
-                    else if (space === 'html') continue;
-                    else if (breaksOut.test(name)) space = 'html';
-                    else if (space === 'svg' ? svgHoldsHtml.test(parent.name) : mathHoldsHtml.test(parent.name) ||
-                             (parent.name === 'annotation-xml' && htmlEncoding.test(parent.attr('encoding') || ''))) space = 'html';
+                    var element = chain[i], name = element.name, parent = chain[i + 1];
+                    // True when a browser reads the start tag of this element as HTML. Else the
+                    // element takes the namespace of its parent, also an svg or a math element.
+                    var html = space === 'html' || breaksOut.test(name) || (name === 'font' &&
+                        (element.attr('color') !== undefined || element.attr('face') !== undefined || element.attr('size') !== undefined));
+                    if (!html && space === 'svg') html = svgHoldsHtml.test(parent.name);
+                    if (!html && space === 'math') {
+                        html = (mathHoldsHtml.test(parent.name) && name !== 'mglyph' && name !== 'malignmark') ||
+                            (parent.name === 'annotation-xml' && (name === 'svg' || htmlEncoding.test(parent.attr('encoding') || '')));
+                    }
+                    if (html) space = name === 'svg' || name === 'math' ? name : 'html';
                 }
                 return space !== 'html';
             };
@@ -935,7 +968,7 @@ function cama_get_tinymce_settings(settings){
                 return {
                     of: function (element, tag) {
                         var top = open[open.length - 1], html = !top || holdsHtml(top, element);
-                        if (!html && (breaksOut.test(element) || (element === 'font' && fontBreaksOut.test(tag)))) {
+                        if (!html && (breaksOut.test(element) || (element === 'font' && attributeOfStartTag(tag, fontBreaksOut) !== null))) {
                             while (open.length && !holdsHtml(open[open.length - 1], '')) open.pop();
                             html = true;
                         }
@@ -944,10 +977,10 @@ function cama_get_tinymce_settings(settings){
                     },
                     open: function (element, space, tag) {
                         if (!open.length && space === 'html') return;
-                        var encoding = space === 'math' && element === 'annotation-xml' && encodingOfTag.exec(tag);
+                        var encoding = space === 'math' && element === 'annotation-xml' ? attributeOfStartTag(tag, encodingName) : null;
                         open.push({
                             name: element, space: space, text: space === 'math' && mathHoldsHtml.test(element),
-                            html: space === 'svg' ? svgHoldsHtml.test(element) : !!encoding && htmlEncoding.test(encoding[1] || encoding[2] || encoding[3] || '')
+                            html: space === 'svg' ? svgHoldsHtml.test(element) : encoding !== null && htmlEncoding.test(encoding)
                         });
                     },
                     end: function (name) {

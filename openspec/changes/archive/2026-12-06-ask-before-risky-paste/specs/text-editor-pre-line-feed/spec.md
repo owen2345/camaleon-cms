@@ -84,6 +84,8 @@ element. A paste through a document of the paste plugin SHALL keep those line fe
 - **AND** an `svg` element that holds a `textarea` element with one line feed after its start tag
 - **WHEN** the editor of an administrator gets that element, and then gets its own result
 - **THEN** each time the editor returns the `textarea` element with that one line feed
+- **AND** a `textarea` element in an `mi` element of a `math` element in that `svg` element keeps
+  its line feed too
 
 #### Scenario: An undo of another change
 
