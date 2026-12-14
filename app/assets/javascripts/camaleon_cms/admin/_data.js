@@ -211,8 +211,10 @@ function cama_get_tinymce_settings(settings){
                     html = sameReferences(html);
                     // The editor of a trusted role has those two rules in carryNames (below).
                     if (!trusted) html = breaksWithNotes(openTags(html));
-                    // An insert at a caret in a pre element (markForPre, below).
-                    var marked = args && (args.insert || args.selection) && typeof html === 'string' && preOfSelection() ? markForPre(html) : null;
+                    // An insert at a caret in a pre element (markForPre, below). TinyMCE gives the
+                    // insert argument also to setContent, which replaces the whole content. So
+                    // the test reads the context argument and the selection argument.
+                    var marked = args && (args.context || args.selection) && typeof html === 'string' && preOfSelection() ? markForPre(html) : null;
                     if (marked !== null) html = marked;
                     tagStart.lastIndex = 0;
                     while ((tag = tagStart.exec(html))) filterTag(tag[1].toLowerCase());

@@ -141,6 +141,22 @@ RSpec.describe 'A paste of plain text into a pre element in the text editor of a
     expect(editor_content).to eq("<pre>ax\n  <strong>z</strong>\nb</pre>")
   end
 
+  # setContent replaces the whole content, so its markup does not go into the pre element. The
+  # document of the editor then holds no white space that TinyMCE removes.
+  it 'keeps the rule of TinyMCE for new content of the editor when the caret is in a pre element' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      var editor = tinymce.get('post_content');
+      editor.setContent('<pre>ab</pre>');
+      editor.focus();
+      editor.selection.setCursorLocation(editor.getBody().firstChild.firstChild, 1);
+      editor.setContent('  x   y\\n  <b>z</b>  ');
+    JS
+
+    expect(page.evaluate_script("tinymce.get('post_content').getContent({ format: 'raw' })"))
+      .to eq('<p>x y <strong>z</strong></p>')
+  end
+
   # TinyMCE cannot put a block element into a pre element: it splits the pre element. Code that is
   # copied from an editor has a div element for each line, and a br element for an empty line.
   it 'pastes markup whose blocks are div and p elements as lines' do

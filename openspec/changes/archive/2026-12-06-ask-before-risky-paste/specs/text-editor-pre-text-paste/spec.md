@@ -68,6 +68,13 @@ block element.
 - **WHEN** a command inserts text with a line feed and an indent at a caret in a `pre` element
 - **THEN** the `pre` element holds that line feed and that indent
 
+#### Scenario: New content for the whole editor
+
+- **GIVEN** the caret is in a `pre` element
+- **WHEN** a script gives the editor new content with `setContent`
+- **THEN** the editor reads that content with the rules of TinyMCE, as with the caret in another
+  element
+
 #### Scenario: A paste without its items
 
 - **GIVEN** a `span` element with an `onclick` attribute and two lines of text
