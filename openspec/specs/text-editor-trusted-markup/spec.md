@@ -729,7 +729,7 @@ keep each white-space character of a `pre` or `code` element that holds a `code`
 
 - **WHEN** the editor of a role without `post_content_unfiltered_html` gets a `pre` element that
   holds a `code` element and then two lines
-- **THEN** the editor returns one space for each group of white space after the `code` element
+- **THEN** the editor returns the two lines as written, by the last requirement of this spec
 
 ### Requirement: A format command that stops with an error changes no content
 
@@ -1325,7 +1325,7 @@ content.
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. For a role that is not trusted, the editor SHALL apply the rules of
 TinyMCE as before. The same SHALL apply when the page does not tell the editor that the role is
-trusted. The rules of the last two requirements of this spec are exceptions. So are the rule for
+trusted. The rules of the last three requirements of this spec are exceptions. So are the rule for
 a change of a list, and the rules that other specs give each editor.
 
 #### Scenario: A role without the post content permission
@@ -1469,3 +1469,40 @@ element of a block when that element has an attribute that the editor writes at 
 - **WHEN** the content editor of a post gets a `p` element with text and a last `br` element
   with only an `onclick` attribute
 - **THEN** the editor returns the `p` element with no `br` element
+
+### Requirement: The text editor of another role keeps the white space of a pre element that holds a code element
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`, for a role that is not trusted. In a `pre` element, the parser of
+TinyMCE keeps the white space only to the end tag of an inner `code` element. The editor SHALL
+keep each line feed and each indent of a `pre` element that holds a `code` element. This SHALL
+apply at each read and at each save.
+
+#### Scenario: Lines after a code element for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets a `pre` element with a `code` element and two lines
+  with an indent after it
+- **THEN** the editor returns the two lines with their indents, also after a second save
+
+#### Scenario: A line feed at the start of such a pre element for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets a `pre` element with two line feeds and then a
+  `code` element
+- **THEN** the editor returns the two line feeds, also after a second save
+
+#### Scenario: Markup that TinyMCE reads in another way
+
+- **GIVEN** a `pre` element whose `code` element has no end tag, and a `p` element after it
+- **WHEN** the content editor of a post gets that markup, for a role that is not trusted
+- **THEN** the editor returns the white space of the `p` element as one space, as before
+
+#### Scenario: A filter of the parser for that role
+
+- **GIVEN** a plugin with a node filter of `editor.parser` for the `pre` element
+- **WHEN** the editor of a role that is not trusted reads a `pre` element that holds a `code`
+  element
+- **THEN** the filter reads a text that starts with `cama-in-` in the place of each group of
+  white space
+- **AND** the content of the editor does not hold that text

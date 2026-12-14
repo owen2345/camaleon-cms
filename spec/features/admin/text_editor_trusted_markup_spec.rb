@@ -991,10 +991,31 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
   end
 
-  it 'still makes one space of that white space for a role without that permission' do
+  # The editor of another role has a rule of its own for that white space.
+  it 'keeps that white space for a role without that permission' do
     open_editor_as_writer
 
-    expect(through_the_editor("<pre>  a\n<code>b</code>\nc\n  d\n</pre>")).to eq("<pre>a\n<code>b</code> c d</pre>")
+    ["<pre>  a\n<code>b</code>\nc\n  d\n</pre>", "<pre>x<code>k</code>\n  y\n\tz\n</pre>",
+     "<pre>\n\n<code>k</code>\n y</pre>", "<div>\n<pre>a\n<code>b</code>\n c</pre>\ntext more</div>"].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored).to eq(content)
+      expect(through_the_editor(stored)).to eq(content)
+    end
+    # TinyMCE reads this markup in another way than the count of its tags, so its rule stays.
+    expect(through_the_editor("<pre><code>a\n b</pre><p>t  \n x</p>"))
+      .to eq("<pre><code>a\n b</code></pre>\n<p>t x</p>")
+    # A filter of the parser reads a text of the editor in the place of each group of white space.
+    seen = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), texts = [];
+        editor.parser.addNodeFilter('pre', function (nodes) { texts.push(nodes[0].lastChild.value); });
+        editor.setContent('<pre>x<code>k</code>\\n  y</pre>');
+        return [texts[0], editor.getContent()];
+      })()
+    JS
+    expect(seen.first).to match(/\Acama-in-[0-9a-z]+-nss-y\z/)
+    expect(seen.last).to eq("<pre>x<code>k</code>\n  y</pre>")
   end
 
   # TinyMCE gives a table element and an a element with no href value a class of its own in its

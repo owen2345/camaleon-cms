@@ -298,11 +298,15 @@ function cama_get_tinymce_settings(settings){
                     // insert argument also to setContent, which replaces the whole content. So
                     // the test reads the context argument and the selection argument.
                     var marked = args && (args.context || args.selection) && typeof html === 'string' && preOfSelection() ? markForPre(html) : null;
+                    // The white space of a pre element that holds a code element (markInPre, below).
+                    var plain = html, inPre = !trusted && marked === null && typeof html === 'string' ? markInPre(html) : null;
                     if (marked !== null) html = marked;
+                    if (inPre !== null) html = inPre;
                     tagStart.lastIndex = 0;
                     while ((tag = tagStart.exec(html))) filterTag(tag[1].toLowerCase());
                     putFiltersFirst();
                     var root = parse.call(this, html, args);
+                    if (inPre !== null && marksOutside(root)) root = parse.call(this, html = plain, args);
                     if (!trusted && typeof html === 'string' && html.indexOf(breakNote) >= 0) dropBreakNotes(root);
                     if (marked !== null || (typeof html === 'string' && html.indexOf(insertMark) >= 0)) unmarkTree(root);
                     if (args && args.invalid) {
@@ -433,6 +437,76 @@ function cama_get_tinymce_settings(settings){
                 }
                 textTo(markup.length);
                 return changed ? out : null;
+            };
+            // In a pre element, the parser of TinyMCE keeps the white space only to the end tag of
+            // an inner white-space element, such as code. After that end tag, each line feed and
+            // each indent became one space, at each read and at each save.
+            // - For a role that is not trusted, the parse function writes the same texts in each
+            //   pre element that holds such an element. The copy for the serializer gets them too.
+            // - The editor of a trusted role has this rule in carryNames (shield, below).
+            // - markInPre counts the tags, and TinyMCE can read broken markup in another way. So
+            //   the tree decides: with such a text outside each white-space element, the editor
+            //   parses the markup again without the texts (marksOutside).
+            // Null when no pre element of the markup holds an inner white-space element.
+            var markInPre = function (markup) {
+                if (!/<pre[\s>]/i.test(markup)) return null;
+                var whiteSpace = editor.schema.getWhiteSpaceElements(), rawText = editor.schema.getSpecialElements();
+                var voidElements = editor.schema.getShortEndedElements();
+                var source = markup + '>', match, open = 0, region = null, gapFrom = 0, kept = [];
+                var endRegion = function (to) {
+                    if (gapFrom < to) region.gaps.push([gapFrom, to]);
+                    if (region.inner) kept = kept.concat(region.gaps);
+                    region = null;
+                    open = 0;
+                };
+                markupToken.lastIndex = 0;
+                while ((match = markupToken.exec(source))) {
+                    var end = match.index + match[0].length, name = match[1] && match[1].toLowerCase();
+                    // As the parser: a token that needs the added ">" is text.
+                    if (end > markup.length) break;
+                    if (match[0].charAt(1) === '/') {
+                        var closed = match[0].slice(2, -1).toLowerCase();
+                        if (region && Object.prototype.hasOwnProperty.call(whiteSpace, closed) && !Object.prototype.hasOwnProperty.call(rawText, closed)) {
+                            if (--open === 0) { endRegion(match.index); continue; }
+                        }
+                    }
+                    if (region && gapFrom < match.index) region.gaps.push([gapFrom, match.index]);
+                    gapFrom = end;
+                    if (!name) continue;
+                    var endTag = Object.prototype.hasOwnProperty.call(rawText, name) && rawText[name];
+                    if (Object.prototype.hasOwnProperty.call(whiteSpace, name)) {
+                        var empty = Object.prototype.hasOwnProperty.call(voidElements, name) || /\/$/.test(match[2] || '');
+                        if (region && (endTag || !empty)) region.inner = true;
+                        if (!region && name === 'pre' && !empty) region = { gaps: [], inner: false };
+                        if (region && !endTag && !empty) open++;
+                    }
+                    if (endTag instanceof RegExp) {
+                        endTag.lastIndex = end;
+                        var rawEnd = endTag.exec(markup);
+                        gapFrom = markupToken.lastIndex = rawEnd ? rawEnd.index + rawEnd[0].length : markup.length;
+                    }
+                }
+                // TinyMCE ends an element with no end tag at the end of the markup.
+                if (region) endRegion(markup.length);
+                var out = '', index = 0, changed = false;
+                for (var k = 0; k < kept.length; k++) {
+                    var text = markup.slice(kept[k][0], kept[k][1]), written = text.replace(whiteSpaceGroup, markGroup);
+                    if (written !== text) changed = true;
+                    out += markup.slice(index, kept[k][0]) + written;
+                    index = kept[k][1];
+                }
+                return changed ? out + markup.slice(index) : null;
+            };
+            // True when the tree holds such a text outside each white-space element.
+            var marksOutside = function (root) {
+                var whiteSpace = editor.schema.getWhiteSpaceElements();
+                for (var node = root; node; node = node.walk()) {
+                    if (node.type !== 3 || node.value.indexOf(insertMark) < 0) continue;
+                    var inside = false;
+                    for (var up = node.parent; up && !inside; up = up.parent) inside = Object.prototype.hasOwnProperty.call(whiteSpace, up.name);
+                    if (!inside) return true;
+                }
+                return false;
             };
             // TinyMCE cannot put a block element into a pre element: it splits the pre element and
             // puts the blocks between the two parts. Code that is copied from an editor has a div
@@ -1131,9 +1205,37 @@ function cama_get_tinymce_settings(settings){
                     };
                     // As for TinyMCE, a selection mark between two br elements does not count.
                     var selectionMark = function (node) { return node.nodeName === 'SPAN' && node.getAttribute('data-mce-type') === 'bookmark'; };
+                    // The names of the white-space elements of the schema, as a selector.
+                    var innerSelector = function () {
+                        var names = [], map = editor.schema.getWhiteSpaceElements();
+                        for (var name in map) if (hasOwn(map, name) && /^[a-z][a-z0-9-]*$/.test(name)) names.push(name);
+                        return names.join(',');
+                    };
+                    // Writes each group of white space in the text of a pre element that holds a
+                    // white-space element as a text with the mark (markInPre, above).
+                    var markPreTexts = function (root, selector) {
+                        var elements = [].slice.call(Element.prototype.querySelectorAll.call(root, 'pre')), changed = false;
+                        if (root.nodeName === 'PRE') elements.unshift(root);
+                        for (var p = 0; p < elements.length; p++) {
+                            if (!Element.prototype.querySelector.call(elements[p], selector)) continue;
+                            var walker = root.ownerDocument.createTreeWalker(elements[p], NodeFilter.SHOW_TEXT), text;
+                            while ((text = walker.nextNode())) {
+                                if (text.nodeValue.indexOf(insertMark) >= 0 || !/[ \t\r\n]/.test(text.nodeValue)) continue;
+                                text.nodeValue = text.nodeValue.replace(whiteSpaceGroup, markGroup);
+                                changed = true;
+                            }
+                        }
+                        return changed;
+                    };
                     editor.serializer.serialize = function (node) {
                         var given = [].slice.call(arguments), copy = null, copies, b;
                         var breaks = node && node.nodeType === 1 ? Element.prototype.querySelectorAll.call(node, 'br') : [];
+                        var selector = node && node.nodeType === 1 ? innerSelector() : '', texts = false;
+                        if (selector && Element.prototype.querySelector.call(node, node.nodeName === 'PRE' ? selector : 'pre ' + selector.split(',').join(',pre '))) {
+                            copy = document.implementation.createHTMLDocument('').importNode(node, true);
+                            copies = Element.prototype.querySelectorAll.call(copy, 'br');
+                            texts = markPreTexts(copy, selector);
+                        }
                         for (b = 0; b < breaks.length; b++) {
                             if (!ofContent(breaks[b])) continue;
                             if (!copy) {
@@ -1150,12 +1252,13 @@ function cama_get_tinymce_settings(settings){
                         if (!copy) return serialize.apply(this, given);
                         given[0] = copy;
                         var result = serialize.apply(this, given);
-                        if (typeof result === 'string') return result.replace(breakMarks, '');
+                        if (typeof result === 'string') return unmarkGroups(result.replace(breakMarks, ''));
                         var marks = [], m;
                         for (var walked = result; walked; walked = walked.walk()) {
                             if (walked.name === 'wbr' && walked.attr('data-cama-br') === paragraph_mark) marks.push(walked);
                         }
                         for (m = 0; m < marks.length; m++) marks[m].remove();
+                        if (texts) unmarkTree(result);
                         return result;
                     };
                 });
@@ -1194,7 +1297,10 @@ function cama_get_tinymce_settings(settings){
             var carryNames = function (markup, special) { return openTags(markup, special); }, restoreNames = function (text) { return text; };
             // True for a text that starts with a line feed. The editor of a trusted role can write
             // a line feed as a text with its mark (below).
-            var startsWithLineFeed = function (value) { return value.charAt(0) === '\n'; };
+            // A text of markInPre in the place of that line feed counts too.
+            var startsWithLineFeed = function (value) {
+                return value.charAt(0) === '\n' || (value.indexOf(insertMark) === 0 && /[nr]/.test(value.charAt(insertMark.length)));
+            };
             // The tree of the paste filter for the markup of a paste. The editor of a trusted role
             // gives it a body (below).
             var parseForFilter = function (parse, markup, special) { return parse(carryNames(markup, special)); };

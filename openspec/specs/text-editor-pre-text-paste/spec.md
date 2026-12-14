@@ -50,11 +50,11 @@ line feed, each indent and each empty line. Each character of the text SHALL sta
 - **WHEN** that user pastes plain text with three lines into a `pre` element
 - **THEN** the `pre` element holds the text with its line feeds
 
-#### Scenario: Text after a code element, for a role that is not trusted (a known limit)
+#### Scenario: Text after a code element, for a role that is not trusted
 
 - **GIVEN** a `pre` element that holds a `code` element, and a caret after that `code` element
 - **WHEN** a user whose role is not trusted pastes two lines of plain text there
-- **THEN** a save stores the two lines as one line
+- **THEN** a save stores the two lines, each with its indent
 
 #### Scenario: Plain text outside a pre element
 
@@ -96,11 +96,11 @@ block element.
 - **THEN** the `pre` element holds the `span` element with the two lines
 - **AND** the `span` element has no `onclick` attribute
 
-#### Scenario: A code element in the markup, for a role that is not trusted (a known limit)
+#### Scenario: A code element in the markup, for a role that is not trusted
 
 - **WHEN** a user whose role is not trusted pastes a `code` element and then two lines of text
   into a `pre` element
-- **THEN** a save stores the two lines as one line
+- **THEN** a save stores the two lines, each with its indent
 
 #### Scenario: Markup that goes into a p element
 
@@ -155,11 +155,11 @@ SHALL keep each other element, but for `br` and for `code` in a pasted `pre` ele
 - **WHEN** that user pastes two `div` elements into a `pre` element
 - **THEN** the `pre` element holds the two lines
 
-#### Scenario: A code element in a line, for a role that is not trusted (a known limit)
+#### Scenario: A code element in a line, for a role that is not trusted
 
 - **WHEN** a user whose role is not trusted pastes three `div` elements into a `pre` element,
   and the first one holds a `code` element
-- **THEN** a save stores the three lines as one line
+- **THEN** a save stores the three lines
 
 #### Scenario: A list
 

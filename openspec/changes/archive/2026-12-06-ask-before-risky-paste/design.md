@@ -1110,8 +1110,8 @@ was.
 - In a `pre` element of the paste, each white-space character is content. A browser ignores
   one line feed directly after the start tag of a `pre` element, so that line feed goes.
 - A `code` element in a `pre` element of the paste is only a wrapper of the lines, so its tags
-  go. For a role that is not trusted, TinyMCE reads the white space after a `code` element in
-  a `pre` element as one space (D10).
+  go. D15 keeps the white space after a `code` element in a `pre` element for a role that is
+  not trusted.
 - White space between the tags of two blocks is formatting of the markup, so it goes. White
   space with a line feed directly after or before such a tag goes too. Each other white space
   stays, such as the indent of a line.
@@ -1169,8 +1169,8 @@ wrote no space, a page showed one. A `meta` element between two words lost its s
 and adds no line feed there.
 
 - The function that puts the names in adds the comment of D10 between such an element and
-  white space that is content. The parser then finds no white space directly beside the element. The copy for the
-  serializer gets the same comment.
+  white space that is content. The parser then finds no white space directly beside the
+  element. The copy for the serializer gets the same comment.
 - White space is content when a text or the tag of an inline element stands at its other side.
   White space between such an element and a block is formatting, and goes as before.
 - The function that removes the comments from the tree keeps the white space before such an
@@ -1185,6 +1185,33 @@ and adds no line feed there.
 
 Two options lost. The marks alone remove a space that the author wrote. A stated limit leaves a
 space on the page that the author did not write.
+
+### D15: The editor of another role keeps the white space of a pre element that holds a code element
+
+The parser of TinyMCE ends its state for white space at the end tag of a white-space element.
+So in a `pre` element, each line feed and each indent after an inner `code` element became one
+space (probe). That loss came at each read and at each save.
+
+D10 gives the editor of a trusted role a rule for that white space. D12 puts a paste into a
+`pre` element as text, for each role. A save then stored text that a role with no trust
+pasted after a `code` element on one line. Before D12, the `br` elements of the paste plugin
+kept those lines.
+
+**Decision** (the maintainer, 2026-12-14): the editor of each other role keeps that white space
+too.
+
+- The parse function writes the `cama-in-` texts of D12 in each `pre` element that holds a
+  white-space element. It puts the white space back in the tree.
+- That function counts the tags of the markup, and TinyMCE can read broken markup in another
+  way. So the tree decides, as in D10. With such a text outside each white-space element, the
+  editor parses the markup again without the texts.
+- The serializer wrapper of that role writes the same texts in its copy of the document. It
+  puts the white space back in the result.
+- The rule of D11 reads such a text in the place of a line feed at the start of a `pre` element.
+- The editor of a trusted role keeps the texts of D10. The function that puts the names in
+  writes them, and a role with no trust does not have that function.
+
+One option lost: the stated limit, which stored pasted lines on one line.
 
 ## Risks / Trade-offs
 

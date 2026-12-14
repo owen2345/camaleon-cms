@@ -2104,14 +2104,14 @@ element of the paste stays, such as a `span` or a `b` element.
 - A `p` element gets an empty line before it and after it. A `br` element is a line feed. White
   space between the tags of two blocks goes. A paste listener after the listener of Camaleon
   reads such a paste as lines.
-- A `pre` element can hold a `code` element. For a role that is not trusted, a save makes one
-  space of each group of white space after that `code` element. So a save stores lines that go
-  into the `pre` element after it as one line. The editor of a trusted role keeps that white
-  space.
+- A `pre` element can hold a `code` element. TinyMCE made one space of each group of white
+  space after that `code` element, at each read and at each save. Each text editor now keeps
+  that white space, for each role.
 - Markup that goes into a `pre` element holds a text that starts with `cama-in-` in the place
   of each group of white space. A paste listener after the listener of Camaleon reads that
   text, and so does a filter of `editor.parser`. The content of the editor does not hold that
-  text.
+  text. For a role that is not trusted, a `pre` element that holds a `code` element has those
+  texts too. A filter of `editor.parser` or `editor.serializer` reads them there.
 
 ### A `data-mce-` attribute, a name with a dot or a value that the editor splits is refused at save
 

@@ -467,7 +467,9 @@ Changes that look free from inside this repository and are not:
   - Markup that goes into a `pre` element keeps its white space when it holds no block element.
     A paste listener after the listener of Camaleon then reads a text that starts with
     `cama-in-` in the place of each group of white space. A filter of `editor.parser` reads
-    that text too. The content of the editor does not hold that text.
+    that text too. The content of the editor does not hold that text. For a role that is not
+    trusted, a `pre` element that holds a `code` element has those texts too. A filter of
+    `editor.parser` or `editor.serializer` reads them there.
   - `camaleon_editor` removes pasted scripts in a `PastePreProcess` listener after the listener of
     Camaleon. After the default choice, that listener reads the filtered markup, as before. After
     the keep choice, Camaleon inserts the paste as content, and that listener does not read it.
