@@ -1949,6 +1949,12 @@ What you must know:
   `PostProcess` listener, and a filter of `editor.serializer`, find a `wbr` element with a
   `data-cama-indent` attribute beside a block in a `pre` or `code` element. They also find it
   beside an element such as `title` or `style` in an `svg` or `math` element.
+- TinyMCE reads a `script`, `style`, `title`, `meta` or `param` element as a block. So it removed
+  the white space beside such an element between two words. The serializer wrote a line feed
+  before and after a `script`, `style` or `title` element, which a page shows as a space.
+- The editor of a trusted role now keeps that white space as one space, and adds no line feed
+  there. Between such an element and a block, the line feed stays. A filter of `editor.parser`
+  or `editor.serializer` finds the `cama-space-` comment and the `data-cama-indent` mark there.
 - TinyMCE removes the white space directly before a block, also in a `pre` or `code` element,
   where a browser shows it. The editor of a trusted role now keeps the white space before a
   block in a `pre` or `code` element. This applies to content, to an insert and to a paste. For

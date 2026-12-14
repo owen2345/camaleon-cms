@@ -1274,6 +1274,29 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<ul><li>a<ul><li>b</li></ul></li></ul>')
   end
 
+  # The parser of TinyMCE reads a script, style, title, meta or param element as a block. So it
+  # removed the white space beside such an element between two words. The serializer wrote a line
+  # feed before and after three of them, which a page shows as a space.
+  it 'keeps the white space beside an element that shows nothing, and adds none' do
+    open_editor_as
+
+    ['<p>a<script>x()</script>b</p>', '<p>a <script>x()</script> b</p>',
+     '<p><strong>a</strong> <style>p{}</style> <i>b</i></p>', '<p><strong>a</strong><style>p{}</style><i>b</i></p>',
+     '<p>a <title>t</title> b</p>', '<p>a <meta content="y" itemprop="x" /> b</p>',
+     '<p>word<a href="/x"><script>x()</script>link</a></p>',
+     "<p>a</p>\n<script>x()</script>\n<p>b</p>", "<script>a()</script>\n<script>b()</script>",
+     "<div>\n<p>a</p>\n<script>x()</script>\n<p>b</p>\n</div>"].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored).to eq(content)
+      expect(through_the_editor(stored)).to eq(content)
+    end
+    # A line feed that an earlier save wrote between two words is a space on the page.
+    expect(through_the_editor("<p>a\n<script>x()</script>\nb</p>")).to eq('<p>a <script>x()</script> b</p>')
+    expect(through_the_editor('<div><p>a</p> <script>x()</script> <p>b</p></div>'))
+      .to eq("<div>\n<p>a</p>\n<script>x()</script>\n<p>b</p>\n</div>")
+  end
+
   # The list plugin of TinyMCE reads each child of a ul or ol element as a list item. It gave the
   # name li to a child with another name, and stopped with an error at a text or a comment there.
   describe 'a change of a list with a child that is no li element' do

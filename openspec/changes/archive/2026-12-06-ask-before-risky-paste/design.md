@@ -1157,6 +1157,35 @@ before the plugin reads the list, for each role.
 Two options lost. A refusal of the command, with a message, leaves the author with no list
 command for such a list. The rule of TinyMCE for a child of a list contradicts D10.
 
+### D14: The editor of a trusted role keeps the white space beside an element that shows nothing
+
+The parser of TinyMCE reads a `script`, `style`, `title`, `meta` or `param` element as a block.
+So it removed the white space before and after such an element (probe). The serializer writes a
+line feed before and after a `script`, `style` or `title` element. Between two words, the two
+rules hid each other: a space that the author wrote came back as a line feed. Where the author
+wrote no space, a page showed one. A `meta` element between two words lost its spaces (probe).
+
+**Decision** (the maintainer, 2026-12-14): the editor of a trusted role keeps that white space
+and adds no line feed there.
+
+- The function that puts the names in adds the comment of D10 between such an element and
+  white space that is content. The parser then finds no white space directly beside the element. The copy for the
+  serializer gets the same comment.
+- White space is content when a text or the tag of an inline element stands at its other side.
+  White space between such an element and a block is formatting, and goes as before.
+- The function that removes the comments from the tree keeps the white space before such an
+  element. It still removes the white space before a comment of D10 that stands before another
+  element, with no `pre` or `code` element around it.
+- A text or an inline element can stand at a side of a `script`, `style` or `title` element.
+  A serializer filter puts the `wbr` mark of D10 at that side. The line feed of the serializer
+  goes with the mark. Beside a block, the line feed stays, so stored content keeps its lines.
+- The parser makes one space of each group of white space, as for each other text.
+- A line feed that an earlier save wrote between two words becomes a space. A page showed that
+  line feed as a space, so the page does not change.
+
+Two options lost. The marks alone remove a space that the author wrote. A stated limit leaves a
+space on the page that the author did not write.
+
 ## Risks / Trade-offs
 
 - The pairs of the second set come from Chrome 158 (D10). Another browser can move an element

@@ -637,6 +637,39 @@ directly before a block in a `pre` or `code` element.
 - **WHEN** the editor of an administrator gets a `div` element that holds a `div` element
 - **THEN** the editor returns it with a line feed before and after the inner element, as before
 
+### Requirement: The text editor of a trusted role keeps the white space beside an element that shows nothing
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. TinyMCE reads a `script`, `style`, `title`, `meta` or `param` element
+as a block. The editor of a trusted role SHALL keep the white space between such an element and
+a text or an inline element, as one space. It SHALL add no line feed there. Between such an
+element and a block, the line feed of TinyMCE SHALL stay.
+
+#### Scenario: No white space between two words
+
+- **WHEN** the editor of an administrator gets `<p>a<script>x()</script>b</p>`
+- **THEN** the editor returns that markup, with no line feed before or after the `script` element
+- **AND** a second save returns the same markup
+
+#### Scenario: White space at each side
+
+- **WHEN** the editor of an administrator gets `<p>a <script>x()</script> b</p>`
+- **THEN** the editor returns that markup with its two spaces
+- **AND** a `style` element between two inline elements keeps the space at each side
+- **AND** a `meta` element between two words keeps the space at each side
+
+#### Scenario: A line feed of an earlier save
+
+- **GIVEN** an earlier save wrote a line feed before and after a `script` element between two words
+- **WHEN** the editor of an administrator gets that content
+- **THEN** the editor returns a space in the place of each line feed, as a page shows it
+
+#### Scenario: A block beside the element
+
+- **WHEN** the editor of an administrator gets a `p` element, a `script` element and a `p` element
+- **THEN** the editor returns a line feed before and after the `script` element, as before
+- **AND** white space between the `script` element and a block goes, as before
+
 ### Requirement: The text editor of a trusted role keeps the white space of a pre element that holds a code element
 
 This requirement applies to each TinyMCE text editor with the settings of
