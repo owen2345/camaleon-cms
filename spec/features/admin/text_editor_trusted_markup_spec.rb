@@ -1467,6 +1467,40 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(content_now).to eq('<ul><li>first</li><strong>oXne</strong></ul>')
     end
 
+    # A comment after a list in the list has no li element beside it, and a list can hold only a
+    # script element. The plugin stopped with an error at the first, and made an li element of the
+    # second.
+    it 'gives a child that shows nothing to the nearest li element, or keeps its own li element' do
+      open_editor_as
+
+      expect(in_the_list('<ul><li>a</li><ul><li>b</li></ul><!--c--></ul>', 'b', 'Outdent'))
+        .to eq('<ul><li>a<!--c--></li><li>b</li></ul>')
+      expect(in_the_list('<ul><script>var a=1;</script></ul>', 'var a=1;', 'InsertOrderedList'))
+        .to eq('<ol><li><script>var a=1;</script></li></ol>')
+    end
+
+    # A form element gives a control with the name parentNode as its parentNode property. The walk
+    # to the parents of each list then did not end, at each key that can change a list.
+    it 'reads the parents of a list in a form with a control that has the name parentNode' do
+      open_editor_as
+
+      in_the_list('<p>caret</p><form><input name="parentNode"><ul><li>a</li></ul></form>', 'caret')
+      page.execute_script("tinymce.get('post_content').fire('keydown', { keyCode: 13 });")
+      expect(content_now).to include('<form><input name="parentNode" type="text" /><ul><li>a</li></ul></form>')
+    end
+
+    # A fired event runs the listener of the editor and removes no character. So the list shows the
+    # change of the listener alone.
+    it 'puts such a child into an li element before the Backspace key and the Delete key' do
+      open_editor_as
+
+      [8, 46].each do |key|
+        in_the_list('<ul><li>first</li><a href="/x">one</a></ul>', 'one')
+        page.execute_script("tinymce.get('post_content').fire('keydown', { keyCode: #{key} });")
+        expect(content_now).to eq('<ul><li>first</li><li><a href="/x">one</a></li></ul>')
+      end
+    end
+
     it 'runs a list command on a list with a text or a comment for another role' do
       open_editor_as_writer
 

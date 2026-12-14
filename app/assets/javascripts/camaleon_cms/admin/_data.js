@@ -129,18 +129,36 @@ function cama_get_tinymce_settings(settings){
             // - Nodes that show nothing, such as a comment, go into the li element beside them.
             // - The lists are those that the selection touches, each with its outer and inner lists.
             var listChange = /^(indent|outdent|insertunorderedlist|insertorderedlist|insertdefinitionlist|removelist)$/i;
-            var isListOrItem = function (node) { return node.nodeType === 1 && /^(LI|UL|OL)$/.test(node.nodeName); };
+            // A form element gives each of its controls as a property under the name of the control,
+            // also under a name such as "parentNode". So this code reads the tree of the document
+            // with the getters of the class.
+            var domGetter = function (name) {
+                var read = Object.getOwnPropertyDescriptor(Node.prototype, name);
+                return function (node) { return read && read.get ? read.get.call(node) : node[name]; };
+            };
+            var parentOf = domGetter('parentNode'), previousOf = domGetter('previousSibling'), nextOf = domGetter('nextSibling');
+            var childrenOf = domGetter('childNodes'), nodeTypeOf = domGetter('nodeType'), nodeNameOf = domGetter('nodeName');
+            var isListOrItem = function (node) { return nodeTypeOf(node) === 1 && /^(LI|UL|OL)$/.test(nodeNameOf(node)); };
             var showsNothing = function (node) {
-                if (node.nodeType === 3) return !/[^ \t\r\n]/.test(node.nodeValue);
-                return node.nodeType !== 1 || /^(SCRIPT|STYLE|TEMPLATE)$/.test(node.nodeName) || node.getAttribute('data-mce-type') === 'bookmark';
+                if (nodeTypeOf(node) === 3) return !/[^ \t\r\n]/.test(node.nodeValue);
+                return nodeTypeOf(node) !== 1 || /^(SCRIPT|STYLE|TEMPLATE)$/.test(nodeNameOf(node)) ||
+                    Element.prototype.getAttribute.call(node, 'data-mce-type') === 'bookmark';
+            };
+            // The nearest li element of the list before or after the item. A list between the
+            // two does not end the search.
+            var nearItem = function (item, before) {
+                for (var near = before ? item.previousSibling : item.nextSibling; near; near = before ? near.previousSibling : near.nextSibling) {
+                    if (near.nodeName === 'LI') return near;
+                }
+                return null;
             };
             var itemsOfList = function (list) {
                 var blocks = editor.schema.getBlockElements(), made = [], run = null, node = list.firstChild, next;
                 while (node) {
-                    next = node.nextSibling;
+                    next = nextOf(node);
                     if (isListOrItem(node)) run = null;
                     else {
-                        var block = node.nodeType === 1 && blocks[node.nodeName];
+                        var block = nodeTypeOf(node) === 1 && blocks[nodeNameOf(node)];
                         if (!run || block) { run = editor.dom.create('li'); list.insertBefore(run, node); made.push(run); }
                         run.appendChild(node);
                         if (block) run = null;
@@ -148,12 +166,12 @@ function cama_get_tinymce_settings(settings){
                     node = next;
                 }
                 for (var m = 0; m < made.length; m++) {
-                    var item = made[m], shows = false, before = item.previousSibling, after = item.nextSibling;
-                    for (node = item.firstChild; node && !shows; node = node.nextSibling) shows = !showsNothing(node);
-                    if (shows) continue;
-                    if (before && before.nodeName === 'LI') while (item.firstChild) before.appendChild(item.firstChild);
-                    else if (after && after.nodeName === 'LI') while (item.lastChild) after.insertBefore(item.lastChild, after.firstChild);
-                    else while (item.firstChild) list.insertBefore(item.firstChild, item);
+                    var item = made[m], shows = false, before = nearItem(item, true), after = before ? null : nearItem(item, false);
+                    for (node = item.firstChild; node && !shows; node = nextOf(node)) shows = !showsNothing(node);
+                    // A list with no other li element keeps this one.
+                    if (shows || (!before && !after)) continue;
+                    if (before) while (item.firstChild) before.appendChild(item.firstChild);
+                    else while (item.lastChild) after.insertBefore(item.lastChild, after.firstChild);
                     list.removeChild(item);
                 }
             };
@@ -161,8 +179,8 @@ function cama_get_tinymce_settings(settings){
                 var body = editor.getBody(), rng = editor.selection.getRng(), lists = body.querySelectorAll('ul,ol'), changed = [];
                 for (var i = 0; i < lists.length; i++) {
                     var outer = lists[i], loose = false, node;
-                    for (node = lists[i].parentNode; node && node !== body; node = node.parentNode) if (isListOrItem(node) && node.nodeName !== 'LI') outer = node;
-                    for (node = lists[i].firstChild; node && !loose; node = node.nextSibling) loose = !isListOrItem(node);
+                    for (node = lists[i].parentNode; node && node !== body; node = parentOf(node)) if (isListOrItem(node) && nodeNameOf(node) !== 'LI') outer = node;
+                    for (node = lists[i].firstChild; node && !loose; node = nextOf(node)) loose = !isListOrItem(node);
                     if (loose && rng.intersectsNode(outer)) changed.push(lists[i]);
                 }
                 if (!changed.length) return;
@@ -1599,15 +1617,12 @@ function cama_get_tinymce_settings(settings){
                     // control, also under the name "attributes". So this code reads and writes the
                     // attributes of an element of the document with the methods of the class. It
                     // calls the querySelector and getElementsByTagName methods of the class too.
+                    // The child nodes, the parent and the siblings of a node have such readers too
+                    // (domGetter, above).
                     var readAttributes = Object.getOwnPropertyDescriptor(Element.prototype, 'attributes') ||
                         Object.getOwnPropertyDescriptor(Node.prototype, 'attributes');
                     var attributesOf = function (element) {
                         return readAttributes && readAttributes.get ? readAttributes.get.call(element) : element.attributes;
-                    };
-                    // The same for the child nodes of a node: a control can have the name "childNodes".
-                    var readChildren = Object.getOwnPropertyDescriptor(Node.prototype, 'childNodes');
-                    var childrenOf = function (node) {
-                        return readChildren && readChildren.get ? readChildren.get.call(node) : node.childNodes;
                     };
                     var domHasAttribute = function (element) {
                         var attributes = attributesOf(element);
@@ -2671,15 +2686,6 @@ function cama_get_tinymce_settings(settings){
                         var inside = node.querySelectorAll('*');
                         for (var e = 0; e < inside.length; e++) add(inside[e]);
                         return found;
-                    };
-                    // The same for the previous sibling and the parent of a node.
-                    var readPrevious = Object.getOwnPropertyDescriptor(Node.prototype, 'previousSibling');
-                    var readParent = Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode');
-                    var previousOf = function (node) {
-                        return readPrevious && readPrevious.get ? readPrevious.get.call(node) : node.previousSibling;
-                    };
-                    var parentOf = function (node) {
-                        return readParent && readParent.get ? readParent.get.call(node) : node.parentNode;
                     };
                     // True for a block in a pre or code element that has white space directly
                     // before it (spaceMark). The search for the pre or code element ends at root.

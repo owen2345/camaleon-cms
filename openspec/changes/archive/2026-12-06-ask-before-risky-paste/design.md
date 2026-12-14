@@ -1168,7 +1168,8 @@ The list plugin of TinyMCE reads each child of a `ul` or `ol` element as a list 
 the name `li` to a child element with another name (probe). The editor of a trusted role keeps
 an inline element directly in a list (D10). So a list command on
 `<ul class="nav"><a href="/x">one</a></ul>` made `<li href="/x">one</li>`, and the link went. At
-a text or a comment directly in a list, the plugin stopped with an error, for each role (probe).
+a text or a comment directly in a list, the plugin stopped most list commands with an error, for
+each role (probe).
 
 **Decision** (the maintainer, 2026-12-14): the editor puts each such child into an `li` element
 before the plugin reads the list, for each role.
@@ -1179,12 +1180,17 @@ before the plugin reads the list, for each role.
   and TinyMCE splits the list at the Enter key (probe).
 - A block gets an `li` element of its own. Inline nodes that follow one another share one, as
   they share one line of a page.
-- An `li` element that would show nothing gives its nodes to the `li` element beside it. Such
-  nodes are a comment, white space, and a `script`, `style` or `template` element.
+- An `li` element that shows nothing gives its nodes to the nearest `li` element of the list.
+  That is the one before it, else the one after it. Such nodes are a comment, white space, and
+  a `script`, `style` or `template` element. A list between the two elements does not end that
+  search. In a list with no other `li` element, the new `li` element stays (probe).
 - The lists are those that the selection touches, each with its outer list and its inner lists.
   The plugin reads the whole outer list for a command (probe).
 - The move of a node resets a range that ends in it, so the editor sets the selection again. An
   undo level before the change keeps the list as written.
+- A `form` element gives each control as a property under the name of the control, also under
+  a name such as `parentNode`. So this code reads the tree with the getters of the `Node`
+  class. With the property, the walk to the parents of a list did not end (probe).
 - A `ul` or `ol` element directly in a list stays, because the plugin reads it as a list in a
   list. A `dl` element stays as written too: the plugin keeps each child of it (probe).
 

@@ -1013,11 +1013,10 @@ value.
 ### Requirement: A change of a list keeps a child of the list that is no list item
 
 This requirement applies to each TinyMCE text editor with the settings of
-`cama_get_tinymce_settings`, for each role. The list plugin of TinyMCE reads each child of a `ul`
-or `ol` element as a list item. A loose child is a child of such an element that is no `li`, `ul`
-or `ol` element. Before a list command, the editor SHALL put each loose child into an `li`
-element. The same SHALL apply before a key that changes a list. A block SHALL get an `li` element
-of its own.
+`cama_get_tinymce_settings`, for each role. A loose child is a child of a `ul` or `ol` element
+that is no `li`, `ul` or `ol` element. Before a list command, the editor SHALL put each loose
+child in an outermost list that the selection touches into an `li` element. The same SHALL apply
+before a key that changes a list. A block SHALL get an `li` element of its own.
 
 #### Scenario: A link directly in a list and a list command
 
@@ -1043,6 +1042,7 @@ of its own.
 - **AND** two undo steps return the list as written
 - **AND** the Enter key in a `b` element that is directly in a list makes two `li` elements in
   one list
+- **AND** the Backspace key and the Delete key in such a link put the link into an `li` element
 - **AND** a letter key changes no element of the list
 
 #### Scenario: A text or a comment directly in a list for another role
@@ -1051,6 +1051,20 @@ of its own.
 - **WHEN** a user with a role that is not trusted runs the Indent command on such a list
 - **THEN** the command runs, and the text is in an `li` element
 - **AND** a comment directly in a list goes into the `li` element beside it
+
+#### Scenario: A child that shows nothing with no li element beside it
+
+- **GIVEN** a list whose last children are an inner list and then a comment
+- **WHEN** an administrator runs the Outdent command with the caret in the inner list
+- **THEN** the command runs, and the comment is in the nearest `li` element of the outer list
+- **AND** a list that holds only a `script` element keeps that element in an `li` element
+
+#### Scenario: A list in a form with a control that has the name parentNode
+
+- **GIVEN** a `form` element gives a control with the name `parentNode` as its `parentNode`
+  property
+- **WHEN** an author presses the Enter key in a paragraph before such a form that holds a list
+- **THEN** the editor adds the new paragraph, and does not stop
 
 #### Scenario: A list that the selection does not touch
 
