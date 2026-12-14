@@ -1443,6 +1443,7 @@ element. The editor SHALL keep one line feed directly after the start tag of a `
 - **WHEN** the content editor of a post gets `<div/class="k">t</div>`
 - **THEN** the editor returns a `div` element with the `class` attribute and the text `t`
 - **AND** the text `<i/c` with no `>` after it stays text
+- **AND** such a tag with a quote in it and with no `>` after it stays text too
 
 #### Scenario: An SVG element with a raw text name for that role
 

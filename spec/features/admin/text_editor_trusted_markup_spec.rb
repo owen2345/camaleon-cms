@@ -540,6 +540,10 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     unchanged = '<p>a<!-- <br/ > -->b &lt;i/c</p>'
     expect(through_the_editor(unchanged)).to eq(unchanged)
     expect(through_the_editor('<p>end <i/c')).to eq('<p>end &lt;i/c</p>')
+    # Such a tag with a quote and with no end is text. The pattern for the rest of a tag did not
+    # return for it.
+    expect(through_the_editor(%(<p>x</p><a/b "c>d" #{'x ' * 22})).delete("\n"))
+      .to eq(%(<p>x</p><p>&lt;a/b "c&gt;d" #{'x ' * 21}x</p>))
   end
 
   # A browser ignores a "/" before the end of the start tag of an element that is not void, and

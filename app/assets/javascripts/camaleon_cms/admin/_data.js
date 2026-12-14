@@ -1044,10 +1044,13 @@ function cama_get_tinymce_settings(settings){
                     var name = null;
                     if (found.index < (token ? token.index : markup.length)) {
                         var slash = found.index + found[0].length - 1;
-                        // Without a ">" after that place, the pattern can take very long.
+                        // No ">" after that place: no later place is a tag.
                         if (markup.indexOf('>', slash) < 0) break;
-                        var rest = restOfTag.exec(markup.slice(slash + 1));
-                        if (rest) {
+                        // As the parser, the pattern reads the markup with a ">" after it. Without
+                        // a ">" after the last value, the pattern can take very long. A tag that
+                        // needs the added ">" is text.
+                        var rest = restOfTag.exec(source.slice(slash + 1));
+                        if (rest && slash + 1 + rest[0].length <= markup.length) {
                             slashes.push(slash);
                             name = found[1];
                             at = slash + 1 + rest[0].length;

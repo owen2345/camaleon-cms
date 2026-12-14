@@ -576,6 +576,10 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
 - The second function writes a space in the place of that `/`, only where TinyMCE then reads a
   start tag. Text that is no tag for TinyMCE stays as it is. The text of a comment and of a
   raw text element stays too.
+- The second function runs the pattern of TinyMCE for the rest of a tag on the markup with a
+  `>` after it. The parser does the same. With no `>` after the last value, that pattern did
+  not return in 120 seconds for a short tag with a quote in it (probe). A tag that needs the
+  added `>` is text.
 - The paste plugin reads a paste with such a tag and no other markup as plain text, before the
   paste listeners. Such a paste goes in as text, for each role.
 - A second probe compared 600 random documents that hold such tags with a browser, for each of
