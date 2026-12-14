@@ -2131,8 +2131,10 @@ element of the paste stays, such as a `span` or a `b` element.
 - Markup that goes into a `pre` element holds a text that starts with `cama-in-` in the place
   of each group of white space. A paste listener after the listener of Camaleon reads that
   text, and so does a filter of `editor.parser`. The content of the editor does not hold that
-  text. For a role that is not trusted, a `pre` element that holds a `code` element has those
-  texts too. A filter of `editor.parser` or `editor.serializer` reads them there.
+  text.
+- For a role that is not trusted, a `pre` element that holds a `code` element has those texts
+  too. A filter of `editor.parser` or `editor.serializer` reads them there. So does a
+  `PreProcess` or `PostProcess` listener, in `e.node` and in `e.content`.
 
 ### A `data-mce-` attribute, a name with a dot or a value that the editor splits is refused at save
 

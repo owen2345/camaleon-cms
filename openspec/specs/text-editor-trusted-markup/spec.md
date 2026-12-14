@@ -784,6 +784,13 @@ keep each white-space character of a `pre` or `code` element that holds a `code`
   content
 - **AND** the editor of a role without `post_content_unfiltered_html` does the same
 
+#### Scenario: The events of the serializer
+
+- **GIVEN** a plugin with a `PreProcess` listener and a `PostProcess` listener
+- **WHEN** the editor of an administrator writes a `pre` element that holds a `code` element
+- **THEN** each listener reads a text of the editor in the place of each group of white space
+- **AND** the result of `getContent` holds no such text
+
 #### Scenario: An insert and a paste of such a pre element
 
 - **WHEN** an administrator inserts or pastes a `pre` element that holds a `code` element and
@@ -1656,3 +1663,4 @@ This SHALL apply at each read, at each save and at each paste.
 - **THEN** the filter reads a text that starts with `cama-in-` in the place of each group of
   white space
 - **AND** the content of the editor does not hold that text
+- **AND** a `PreProcess` listener and a `PostProcess` listener read those texts too

@@ -1164,6 +1164,49 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor("<pre>q\n</b><div>a</div></pre>")).to eq("<pre>q\n<div>a</div></pre>")
   end
 
+  # What a plugin reads while the editor writes its content: the markup of the PreProcess event, the
+  # content of the PostProcess event and the wbr elements that a serializer filter gets.
+  def marks_that_a_plugin_reads
+    page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), seen = { filter: 0 };
+        editor.on('PreProcess', function (e) { seen.pre = e.node.innerHTML; });
+        editor.on('PostProcess', function (e) { seen.post = e.content; });
+        editor.serializer.addNodeFilter('wbr', function (nodes) { seen.filter += nodes.length; });
+        editor.setContent('<div>t<br style="clear: both;" /></div><pre>\\n\\nx</pre><pre>a\\n  b<code>c</code>\\n  d</pre>');
+        seen.content = editor.getContent();
+        seen.raw = editor.getContent({ format: 'raw' });
+        return seen;
+      })()
+    JS
+  end
+
+  # The documents for a plugin developer name the readers of each mark. The data-cama-lf attribute
+  # is in the document, so the PreProcess event and the raw format hold it.
+  it 'gives its marks to a PreProcess listener, a PostProcess listener and a serializer filter' do
+    open_editor_as
+    seen = marks_that_a_plugin_reads
+
+    expect(seen['pre']).to include('data-cama-br=', 'cama-ws-', 'data-cama-lf=')
+    expect(seen['post']).to include('data-cama-br=', 'cama-ws-')
+    expect(seen['post']).not_to include('data-cama-lf=')
+    expect(seen['filter']).to be >= 1
+    expect(seen['raw']).to include('data-cama-lf=')
+    stored = %(<div>t<br style="clear: both;" /></div>\n<pre>\n\nx</pre>\n<pre>a\n  b<code>c</code>\n  d</pre>)
+    expect(seen['content']).to eq(stored)
+  end
+
+  it 'gives its marks to those three readers for a role without post_content_unfiltered_html' do
+    open_editor_as_writer
+    seen = marks_that_a_plugin_reads
+
+    expect(seen['pre']).to include('data-cama-br=', 'cama-in-', 'data-cama-lf=')
+    expect(seen['post']).to include('data-cama-br=', 'cama-in-')
+    expect(seen['filter']).to be >= 1
+    stored = %(<div>t<br style="clear: both;" /></div>\n<pre>\n\nx</pre>\n<pre>a\n  b<code>c</code>\n  d</pre>)
+    expect(seen['content']).to eq(stored)
+  end
+
   # TinyMCE gives a table element and an a element with no href value a class of its own in its
   # document, or removes that class. An empty class attribute of such an element then went.
   it 'keeps an empty class attribute on a table element and on an a element with no href value' do

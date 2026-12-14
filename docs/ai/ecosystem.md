@@ -467,9 +467,11 @@ Changes that look free from inside this repository and are not:
   - Markup that goes into a `pre` element keeps its white space when it holds no block element.
     A paste listener after the listener of Camaleon then reads a text that starts with
     `cama-in-` in the place of each group of white space. A filter of `editor.parser` reads
-    that text too. The content of the editor does not hold that text. For a role that is not
-    trusted, a `pre` element that holds a `code` element has those texts too. A filter of
-    `editor.parser` or `editor.serializer` reads them there.
+    that text too. The content of the editor does not hold that text.
+  - For a role that is not trusted, a `pre` element that holds a `code` element has those texts
+    too. A filter of `editor.parser` or `editor.serializer` reads them there. So does a
+    `PreProcess` or `PostProcess` listener, in `e.node` and in `e.content`. The `GetContent`
+    event and the result of `getContent` hold none.
   - `camaleon_editor` removes pasted scripts in a `PastePreProcess` listener after the listener of
     Camaleon. After the default choice, that listener reads the filtered markup, as before. After
     the keep choice, Camaleon inserts the paste as content, and that listener does not read it.
@@ -529,13 +531,15 @@ Changes that look free from inside this repository and are not:
     A comment that starts with `cama-br-` stands after a `br` element with an attribute, before
     an end tag or a block.
   - In the document of the editor of each role, a `table` or `a` element with an empty
-    `class` attribute has a `data-cama-class` attribute. A `pre` element whose markup has a line
-    feed directly after its start tag has a `data-cama-lf` attribute. Each editor removes those
-    two attributes at a save.
-  - Plugin code can read such a mark in a paste listener after the listener of Camaleon, and in
-    the `PostProcess` event. Plugin code can also read such a mark in a filter of
-    `editor.parser` or `editor.serializer`. The result of `getContent` holds none of those
-    marks.
+    `class` attribute has a `data-cama-class` attribute. A `pre` or `textarea` element whose
+    markup has a line feed directly after its start tag has a `data-cama-lf` attribute. In the
+    editor of a trusted role, a `div` element around a top-level inline element that holds a
+    block has a `data-cama-block` attribute. Each editor removes those attributes at a save.
+  - Plugin code can read such an attribute in a paste listener after the listener of Camaleon,
+    and in the `PreProcess` event. It can also read it in a filter of `editor.parser` or
+    `editor.serializer`. The `PostProcess` event holds none of those three attributes. The
+    result of `getContent` holds none with the default format, and holds them with the `raw`
+    format.
   - For a paste that holds the text `<script`, the paste listener of `camaleon_editor` writes the
     markup again with a parser of TinyMCE. That parser removes a last `br` element, also when it
     has an attribute.
