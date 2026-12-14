@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Feature:** Before a paste with an event handler, a script or another item that can run code, a text editor now asks the author. An administrator, or a role that the save scan trusts for the field, can keep the paste as it came. The text editor of such a role now also keeps each element, each attribute and each script URL of its content. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384).
+- **Feature:** Before a paste with an event handler, a script or another item that can run code, a text editor now asks the author. An administrator, or a role that the save scan trusts for the field, can keep the paste as it came. The editor of such a role now also keeps all markup of its content. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384).
   - [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-asks-before-a-paste-with-code) and the section after them.
 
 - **Fix:** A text editor no longer removes an empty first line of a `pre` or `textarea` element at a save. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-keeps-a-line-feed-at-the-start-of-a-pre-element).
