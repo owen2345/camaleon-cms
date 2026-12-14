@@ -430,6 +430,33 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
         .to eq('<p>x</p><p><a c="" @x="1&quot;&lt;br">y" text</a></p>')
     end
 
+    # The editor removes a data-mce-type attribute of the content. The tag could then have one
+    # white-space character before its end, and a character reference of the removed value went
+    # into the tag.
+    it 'keeps its attributes when the tag also has a data-mce-type attribute' do
+      open_editor_as
+
+      { '<p><span title="a>b" data-mce-type="c">x</span></p>' => '<p><span title="a&gt;b">x</span></p>',
+        '<div title="p>q" data-mce-type="a>b" >t</div>' => '<div title="p&gt;q">t</div>',
+        %(<div data-mce-type=a'b title='x>y' >t</div>) => '<div title="x&gt;y">t</div>',
+        '<div data-mce-type=a"onfocus=alert(1) title="x>y" >t</div>' =>
+          '<div title="x&gt;y">t</div>' }.each do |written, stored|
+        expect(through_the_editor(written)).to eq(stored)
+        expect(through_the_editor(stored)).to eq(stored)
+      end
+    end
+
+    # A browser ends a value with no quotes only at a white-space character of HTML. TinyMCE also
+    # ended it at U+00A0 or U+2028, and made an attribute of the rest of the value.
+    it 'keeps a value with no quotes that holds a character that is white space only for TinyMCE' do
+      open_editor_as
+
+      expect(through_the_editor("<p><a href=/p/a\u00A0b>x</a></p>")).to eq('<p><a href="/p/a&nbsp;b">x</a></p>')
+      expect(through_the_editor("<p><span id=a\u00A0b @c=\"1\">x</span></p>"))
+        .to eq('<p><span id="a&nbsp;b" @c="1">x</span></p>')
+      expect(through_the_editor("<p><span id=a\u2028b>x</span></p>")).to eq("<p><span id=\"a\u2028b\">x</span></p>")
+    end
+
     # TinyMCE read a start tag whose first attribute name starts with a quote as text.
     it 'reads many tags with a quote in a name as a browser reads them, in a short time' do
       open_editor_as

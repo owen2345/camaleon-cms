@@ -584,10 +584,10 @@ function cama_get_tinymce_settings(settings){
             var keepFirstInMarkup = function (written) {
                 if (!written) return written;
                 written = String(written);
-                var markup = carryNames(written);
+                var markup = carryNames(written, null, 'texts');
                 if (markup === written || wordContent(written)) return firstInMarkup(written);
                 var first = firstInMarkup(markup), restored = restoreNames(first);
-                return first !== markup && carryNames(restored) === first ? restored : written;
+                return first !== markup && carryNames(restored, null, 'texts') === first ? restored : written;
             };
             editor.on('paste', function (e) {
                 var data = e.clipboardData;
@@ -1681,6 +1681,8 @@ function cama_get_tinymce_settings(settings){
                     //   white-space element, the editor parses the markup again without them.
                     // - The paste filter gets those texts too, and no comment: it shows each
                     //   comment as an item. So a paste without its items keeps that white space.
+                    //   The paste filter parses one time: the parse function of the editor reads
+                    //   the paste again at the insert.
                     var shieldStart = 'cama-ws-' + paragraph_mark + '-';
                     var shielded = new RegExp(shieldStart + '([sntr]+)-', 'g'), whiteSpaceRun = /[ \t\r\n]+/g;
                     var shieldLetters = { ' ': 's', '\n': 'n', '\t': 't', '\r': 'r' }, shieldCharacters = { s: ' ', n: '\n', t: '\t', r: '\r' };
@@ -1709,10 +1711,7 @@ function cama_get_tinymce_settings(settings){
                         }
                         return false;
                     };
-                    parseForFilter = function (parse, markup, special) {
-                        var carried = carryNames(markup, special, 'texts'), root = parse(carried);
-                        return carried.indexOf(shieldStart) >= 0 && shieldOutside(root) ? parse(carryNames(markup, special)) : root;
-                    };
+                    parseForFilter = function (parse, markup, special) { return parse(carryNames(markup, special, 'texts')); };
                     var dropMarks = function (root) {
                         var marks = [], node, m;
                         for (node = root; node; node = node.walk()) {
@@ -1800,7 +1799,7 @@ function cama_get_tinymce_settings(settings){
                         // The namespace of each element (namespaces, above). In an svg or math
                         // element, a "/" before the end of a start tag ends the element, also
                         // for a browser.
-                        var spaces = namespaces(), voidElements = editor.schema.getShortEndedElements();
+                        var tracker = namespaces(), voidElements = editor.schema.getShortEndedElements();
                         // The white-space elements of the schema, and the number of them that are
                         // open. An outer one starts a group of white-space texts, and the group
                         // counts when the element holds an inner one (shield).
@@ -1862,7 +1861,7 @@ function cama_get_tinymce_settings(settings){
                                 var closed = match[6].slice(1).toLowerCase(), closedAt = text.indexOf('>', at);
                                 gapFrom = closedAt < 0 ? text.length : closedAt + 1;
                                 if ((closed === 'pre' || closed === 'code') && depth > 0) depth--;
-                                spaces.end(closed);
+                                tracker.end(closed);
                                 // TinyMCE reads an end tag only with a ">" directly after its name.
                                 var endAt = text.charAt(at) === '>' ? tags.lastIndexOf(closed) : -1;
                                 if (endAt < 0 && text.charAt(at) === '>' && headingName.test(closed)) {
@@ -1975,7 +1974,10 @@ function cama_get_tinymce_settings(settings){
                                 // ">" only at its end and a quote only around a value, and TinyMCE
                                 // reads it to that end. A browser reads the same attributes.
                                 // A "/" directly after the name of the element becomes a space.
-                                if (!agrees) {
+                                // A tag with a data-mce-type attribute gets that form too: the editor
+                                // removes that attribute (below), and the tag could then have only
+                                // one white-space character before its end.
+                                if (!agrees || (types.length && holdsEnd && at < text.length)) {
                                     var escapes = slashAt >= 0 ? [[slashAt, slashAt + 1, ' ']] : [], c, k;
                                     for (k = 0; k < values.length; k++) {
                                         for (c = text.indexOf('>', values[k][0]); c >= 0 && c < values[k][1]; c = text.indexOf('>', c + 1)) escapes.push([c, c + 1, '&gt;']);
@@ -1986,6 +1988,11 @@ function cama_get_tinymce_settings(settings){
                                             else if (text.charAt(c) === "'") escapes.push([c, c + 1, '&#39;']);
                                         }
                                     }
+                                    // A removed data-mce-type attribute needs no character reference.
+                                    escapes = escapes.filter(function (escape) {
+                                        for (var q = 0; q < types.length; q++) if (escape[0] >= types[q][0] && escape[0] < types[q][1]) return false;
+                                        return true;
+                                    });
                                     var changes = escapes.slice(), written = '', readAt = match.index;
                                     for (k = 0; k < types.length; k++) changes.push([types[k][0], types[k][1], '']);
                                     for (k = 0; k < names.length; k++) changes.push([names[k][0], names[k][1], carried(lowerCase(text.slice(names[k][0], names[k][1])))]);
@@ -2001,6 +2008,14 @@ function cama_get_tinymce_settings(settings){
                                         agrees = true;
                                         edits = escapes;
                                     }
+                                }
+                            }
+                            // A browser ends a value with no quotes only at a white-space character
+                            // of HTML. TinyMCE also ends it at each other white-space character, such
+                            // as U+00A0. So such a character becomes a character reference.
+                            for (var bb = 0; at < text.length && bb < bare.length; bb++) {
+                                for (var cc = bare[bb][0]; cc < bare[bb][1]; cc++) {
+                                    if (/[^\S\t\n\f\r ]/.test(text.charAt(cc))) edits.push([cc, cc + 1, '&#' + text.charCodeAt(cc) + ';']);
                                 }
                             }
                             for (var n = 0; agrees && n < names.length; n++) {
@@ -2027,7 +2042,7 @@ function cama_get_tinymce_settings(settings){
                             // - An HTML element in an svg or math element gets the same rule, such
                             //   as a div element in a foreignObject element (namespaces).
                             var isVoid = hasOwn(voidElements, element), isRaw = hasOwn(special, element);
-                            var ns = spaces.of(element, text.slice(match.index, at));
+                            var ns = tracker.of(element, text.slice(match.index, at));
                             var inValue = at < text.length && bare.length > 0 && bare[bare.length - 1][1] === at && text.charAt(at - 1) === '/';
                             var closing = inValue || (at < text.length && text.slice(tailFrom, at).indexOf('/') >= 0);
                             // For a browser, a "/" directly before the end of the tag ends an SVG
@@ -2064,7 +2079,7 @@ function cama_get_tinymce_settings(settings){
                             // An element that a browser reads with no content.
                             var staysEmpty = isVoid || (ns !== 'html' && slashEnd) || pastLimit;
                             if (!staysEmpty && !isRaw && at < text.length) {
-                                spaces.open(element, ns, text.slice(match.index, at));
+                                tracker.open(element, ns, text.slice(match.index, at));
                                 tags.push(element);
                             }
                             if (comments && at < text.length) {
@@ -2810,7 +2825,7 @@ function cama_get_tinymce_settings(settings){
                         if (placeholder.attr('data-mce-html') && mediaName !== 'embed') {
                             markup = markup.slice(0, -endTag.length) + unescape(placeholder.attr('data-mce-html')) + endTag;
                         }
-                        var rebuilt = parse(carryNames(markup, special));
+                        var rebuilt = parse(carryNames(markup, special, 'texts'));
                         while (rebuilt.firstChild) placeholder.parent.insert(rebuilt.firstChild, placeholder, true);
                         placeholder.remove();
                         changed = true;

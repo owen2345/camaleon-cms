@@ -228,6 +228,20 @@ an exception.
 - **THEN** the editor returns each attribute with its whole value
 - **AND** the name of the second attribute starts with U+00A0, as a browser reads it
 
+#### Scenario: A value with no quotes that holds such a character
+
+- **GIVEN** a browser ends a value with no quotes only at a white-space character of HTML
+- **WHEN** the editor of an administrator gets an `a` element whose `href` value has no quotes
+  and holds U+00A0
+- **THEN** the editor returns the `href` attribute with the whole value
+
+#### Scenario: A start tag with a ">" in a quoted value and a data-mce-type attribute
+
+- **GIVEN** the editor removes a `data-mce-type` attribute of the content
+- **WHEN** the editor of an administrator gets `<span title="a>b" data-mce-type="c">`
+- **THEN** the editor returns the `span` element with the whole `title` value
+- **AND** a `>` or a quote in the value of the `data-mce-type` attribute makes no attribute
+
 #### Scenario: A start tag with a ">" in a quoted value in the text of a token
 
 - **GIVEN** a comment, a CDATA section, a doctype or a processing instruction whose text holds a
