@@ -183,7 +183,7 @@ RSpec.describe 'The keep mark of the paste dialog box', type: :request do
       expect(field_group_panel['data-cama-paste-keep']).to eq('true')
     end
 
-    it 'marks no group for a role without that permission' do
+    it 'marks no group for a role without post_content_unfiltered_html' do
       grant(%w[edit create])
 
       field_groups_of_a_new_post

@@ -1091,7 +1091,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
   end
 
   # The editor of another role has a rule of its own for that white space.
-  it 'keeps that white space for a role without that permission' do
+  it 'keeps the white space of a pre element with a code element for a role without post_content_unfiltered_html' do
     open_editor_as_writer
 
     ["<pre>  a\n<code>b</code>\nc\n  d\n</pre>", "<pre>x<code>k</code>\n  y\n\tz\n</pre>",
