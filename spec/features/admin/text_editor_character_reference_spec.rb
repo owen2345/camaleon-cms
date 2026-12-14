@@ -207,6 +207,31 @@ RSpec.describe 'Character references in the text editor of a post', :js do
       .to eq(%(<p>written</p>\n<p title="Tom &amp; Jerry">t &rsquo;s</p>))
   end
 
+  # The paste plugin reads markup with only p, div, span and br tags as plain text, before the paste
+  # listener of Camaleon. So the first paste listener gives that markup the same form.
+  it 'reads a reference of a paste event that holds only markup of p elements as a browser reads it' do
+    pasted = page.evaluate_async_script(<<~JS)
+      var done = arguments[0], editor = tinymce.get('post_content');
+      editor.setContent('<p>one</p>');
+      editor.focus();
+      editor.selection.select(editor.getBody(), true);
+      editor.selection.collapse(false);
+      var clipboard = new DataTransfer();
+      clipboard.setData('text/html', '<p>x &#8217s y</p>');
+      editor.getBody().dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+      setTimeout(function () { done(editor.getContent()); }, 100);
+    JS
+
+    expect(pasted).to eq('<p>onex &rsquo;s y</p>')
+  end
+
+  # The media plugin makes a placeholder of a pasted media element with a parser of its own.
+  it 'reads a reference in the content of a pasted video element as TinyMCE does (a known limit)' do
+    pasted = paste_command('<video controls="controls"><source src="/a.mp4" title="Tom &amp Jerry" /></video>')
+
+    expect(pasted).to include('<source src="/a.mp4" title="Tom &amp;amp Jerry" />')
+  end
+
   # An editor of a page with its own setup has no parse function of Camaleon.
   it 'reads a reference as TinyMCE does in an editor of a page that gives its own setup (a known limit)' do
     start_editor_again('settings.setup = function () {};')

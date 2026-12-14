@@ -101,6 +101,19 @@ the caret and to a paste.
 - **WHEN** the paste command pastes `<p title="Tom &amp Jerry">t</p>`
 - **THEN** the content holds the paragraph with the `title` value `Tom &amp; Jerry`
 
+#### Scenario: A paste event with only markup of p elements
+
+- **GIVEN** the paste plugin reads markup with only `p`, `div`, `span` and `br` tags as plain
+  text
+- **WHEN** a paste event gives only the markup `<p>x &#8217s y</p>`
+- **THEN** the content holds `x &rsquo;s y`, with the letter `s`
+
+#### Scenario: A paste of a video element (a known limit)
+
+- **WHEN** the paste command pastes a `video` element that holds
+  `<source src="/a.mp4" title="Tom &amp Jerry">`
+- **THEN** the content holds the `source` element with the `title` value `Tom &amp;amp Jerry`
+
 #### Scenario: A reference to a carriage return (a known limit)
 
 - **GIVEN** TinyMCE writes the carriage return of `&#13;` as a character, and the document of the

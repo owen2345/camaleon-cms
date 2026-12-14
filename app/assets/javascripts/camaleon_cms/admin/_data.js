@@ -596,7 +596,10 @@ function cama_get_tinymce_settings(settings){
                     types: data.types, items: data.items, files: data.files,
                     getData: function (type) {
                         var value = data.getData(type);
-                        return /^text\/html$/i.test(type) ? keepFirstInMarkup(value) : value;
+                        // The paste plugin reads markup with only p, div, span and br tags as plain
+                        // text, before the PastePreProcess event. So that markup gets each character
+                        // reference here in the form that a browser reads (sameReferences, below).
+                        return /^text\/html$/i.test(type) ? sameReferences(keepFirstInMarkup(value)) : value;
                     }
                 };
             }, true);
