@@ -48,6 +48,12 @@ line feed, each indent and each empty line. Each character of the text SHALL sta
 - **WHEN** that user pastes plain text with three lines into a `pre` element
 - **THEN** the `pre` element holds the text with its line feeds
 
+#### Scenario: Text after a code element, for a role that is not trusted (a known limit)
+
+- **GIVEN** a `pre` element that holds a `code` element, and a caret after that `code` element
+- **WHEN** a user whose role is not trusted pastes two lines of plain text there
+- **THEN** a save stores the two lines as one line
+
 #### Scenario: Plain text outside a pre element
 
 - **WHEN** the author pastes plain text with three lines into a `p` element
@@ -87,6 +93,12 @@ block element.
   items
 - **THEN** the `pre` element holds the `span` element with the two lines
 - **AND** the `span` element has no `onclick` attribute
+
+#### Scenario: A code element in the markup, for a role that is not trusted (a known limit)
+
+- **WHEN** a user whose role is not trusted pastes a `code` element and then two lines of text
+  into a `pre` element
+- **THEN** a save stores the two lines as one line
 
 #### Scenario: Markup that goes into a p element
 
@@ -140,6 +152,12 @@ and the indent of each line. The cells of a table row SHALL be one line.
 - **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
 - **WHEN** that user pastes two `div` elements into a `pre` element
 - **THEN** the `pre` element holds the two lines
+
+#### Scenario: A code element in a line, for a role that is not trusted (a known limit)
+
+- **WHEN** a user whose role is not trusted pastes three `div` elements into a `pre` element,
+  and the first one holds a `code` element
+- **THEN** a save stores the three lines as one line
 
 #### Scenario: A list
 

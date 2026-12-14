@@ -146,6 +146,15 @@ RSpec.describe 'A paste of plain text into a pre element in the text editor of a
       .to eq("<pre>a<span class=\"k\">l1\n  l2</span>\nl3b</pre>")
   end
 
+  # The parser of TinyMCE ends its state for white space at the end tag of a code element in a pre
+  # element. Only the editor of a trusted role keeps the white space after that end tag.
+  it 'stores lines after a code element as one line for a role with no trust (a known limit)' do
+    open_editor_as_writer
+
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', "<code>k</code>\n  y\n  z"))
+      .to eq('<pre>a<code>k</code> y zb</pre>')
+  end
+
   it 'keeps the white space of markup that a command inserts' do
     open_editor_as
     page.execute_script(<<~JS)
