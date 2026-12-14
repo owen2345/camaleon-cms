@@ -123,6 +123,35 @@ RSpec.describe 'A paste of plain text into a pre element in the text editor of a
     expect(editor_content).to eq("<pre>ac1\n  c2b</pre>")
   end
 
+  # The paste plugin writes the blocks of pasted text with the forced_root_block setting of the
+  # page. The paste listener reads that setting to know a paste of plain text.
+  it 'pastes the text as text in an editor of a page with another forced_root_block setting' do
+    open_editor_as
+    paste_with = lambda do |id, settings|
+      page.execute_script(<<~JS, id, settings)
+        $('<textarea></textarea>').attr('id', arguments[0]).appendTo('body');
+        tinymce.init(cama_get_tinymce_settings($.extend({ selector: '#' + arguments[0] }, arguments[1])));
+      JS
+      wait_until do
+        page.evaluate_script('!!(tinymce.get(arguments[0]) && tinymce.get(arguments[0]).initialized)', id)
+      end
+      page.evaluate_async_script(<<~JS, id, lines)
+        var done = arguments[2], editor = tinymce.get(arguments[0]);
+        editor.setContent('<pre>ab</pre>');
+        editor.focus();
+        editor.selection.setCursorLocation(editor.getBody().querySelector('pre').firstChild, 1);
+        var clipboard = new DataTransfer();
+        clipboard.setData('text/plain', arguments[1]);
+        editor.getBody().dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+        setTimeout(function () { done(editor.getContent()); }, 100);
+      JS
+    end
+
+    expect(paste_with.call('div_editor', { forced_root_block: 'div', forced_root_block_attrs: { class: 'x' } }))
+      .to eq("<pre>al1\n  l2\n\n\tl3b</pre>")
+    expect(paste_with.call('no_block_editor', { forced_root_block: false })).to eq("<pre>al1\n  l2\n\n\tl3b</pre>")
+  end
+
   it 'keeps the rule of TinyMCE for plain text outside a pre element' do
     open_editor_as
 
