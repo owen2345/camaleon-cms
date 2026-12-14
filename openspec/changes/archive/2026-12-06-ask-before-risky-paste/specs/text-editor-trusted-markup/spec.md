@@ -1127,7 +1127,7 @@ has no attribute. A block that TinyMCE fills, such as `td`, SHALL keep an elemen
 
 - **GIVEN** an `em` element with no content, whose only attribute is a mark of TinyMCE or of a
   plugin
-- **AND** the name of that attribute starts with `data-mce-`
+- **AND** the name of that attribute starts with `data-mce-`, and is not `data-mce-tabindex`
 - **WHEN** the editor of an administrator gets that element
 - **THEN** the editor returns no `em` element
 
