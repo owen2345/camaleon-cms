@@ -2448,15 +2448,28 @@ function cama_get_tinymce_settings(settings){
                     // The time of an insert at the caret. Each insert has a time of its own: a
                     // listener of an insert can start another insert. The timer ends the time
                     // when the command stops with an error and gives no ExecCommand event.
+                    // - Only the insert of the paste ends the time of that paste. An insert of a
+                    //   later paste listener is another command of that time.
+                    // - The timer takes only its own insert out of the list. So an insert that
+                    //   stopped with an error does not stay after a later insert stopped too.
                     editor.on('BeforeExecCommand', function (e) {
                         if (String(e.command).toLowerCase() !== 'mceinsertcontent') { suspendPasteParse(); return; }
-                        endPasteParse();
-                        var started = insert = { outer: insert, paste: !!(e.value && e.value.paste === true) };
-                        tinymce.util.Delay.setEditorTimeout(editor, function () { if (insert === started) insert = started.outer; }, 0);
+                        var ofPaste = !!(e.value && e.value.paste === true);
+                        if (ofPaste) endPasteParse(); else suspendPasteParse();
+                        var started = insert = { outer: insert, paste: ofPaste };
+                        tinymce.util.Delay.setEditorTimeout(editor, function () {
+                            if (insert === started) { insert = started.outer; return; }
+                            for (var inner = insert; inner; inner = inner.outer) {
+                                if (inner.outer === started) { inner.outer = started.outer; return; }
+                            }
+                        }, 0);
                     });
                     editor.on('ExecCommand', function (e) {
                         if (String(e.command).toLowerCase() !== 'mceinsertcontent') resumePasteParse();
-                        else if (insert) insert = insert.outer;
+                        else if (insert) {
+                            if (!insert.paste) resumePasteParse();
+                            insert = insert.outer;
+                        }
                     });
                     // After an insert, TinyMCE empties the block of the caret when that block has no
                     // content, and removes the block when the caret can go to a later place. For

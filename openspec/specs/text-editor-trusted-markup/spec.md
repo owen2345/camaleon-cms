@@ -467,6 +467,19 @@ rules too.
 - **WHEN** an administrator pastes an `a` element that holds a `div` element
 - **THEN** the editor returns the `a` element with its `div` element
 
+#### Scenario: A paste when a later paste listener inserts content
+
+- **GIVEN** a paste listener of a plugin that runs after the listener of Camaleon, and that
+  inserts content with `insertContent`
+- **WHEN** an administrator pastes an `a` element that holds a `div` element
+- **THEN** the editor returns the `a` element with its `div` element
+
+#### Scenario: Two inserts that stop with an error in one task
+
+- **GIVEN** a listener of the `SetContent` event that stops each insert with an error
+- **WHEN** a script inserts content two times in one task, and a timer of 20 ms ends
+- **THEN** the editor answers `dom.isEmpty` as TinyMCE answers it, and not as in an insert
+
 #### Scenario: An insert when a listener of that insert inserts or parses markup
 
 - **GIVEN** a listener of the `BeforeSetContent` event that inserts markup at the caret, or that

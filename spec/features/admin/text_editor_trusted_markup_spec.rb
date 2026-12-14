@@ -1343,6 +1343,48 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(content).to eq('<p>one</p><a href="/x" class="card"><div class="body">card</div></a>')
   end
 
+  # An insert of a later paste listener is such a command too. Only the insert of the paste ends the
+  # time of the paste.
+  it 'keeps such an element in a paste when a later paste listener inserts content' do
+    open_editor_as
+    content = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.on('PastePreProcess', function () { editor.insertContent('<span class="note">n</span>'); });
+        editor.setContent('<p>one</p><p></p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.execCommand('mceInsertClipboardContent', false, { content: '<a href="/x" class="card"><div class="body">card</div></a>' });
+        return editor.getContent().replace(/\\n/g, '');
+      })()
+    JS
+
+    expect(content).to include('<a href="/x" class="card"><div class="body">card</div></a>')
+  end
+
+  # An insert that stops with an error gives no ExecCommand event, and a timer ends its time. After
+  # two such inserts in one task, the first one stayed in the list of the inserts.
+  it 'ends the time of each insert that stopped with an error' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      var editor = tinymce.get('post_content'), stop = function () { throw new Error('stop'); };
+      editor.setContent('<p>one</p>');
+      editor.on('SetContent', stop);
+      for (var i = 0; i < 2; i++) { try { editor.insertContent('<span>x</span>'); } catch (error) {} }
+      editor.off('SetContent', stop);
+    JS
+    page.evaluate_async_script('setTimeout(arguments[0], 20)')
+    empty = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        return editor.dom.isEmpty(editor.dom.create('div', {}, '<p><span class="x"></span></p>').firstChild);
+      })()
+    JS
+
+    expect(empty).to be(true)
+  end
+
   # A listener of an insert can start another insert. It can also call the parser before TinyMCE
   # removes the selected content. The first insert must keep its own rules in both cases.
   it 'keeps the rules of an insert when a listener of that insert inserts or parses markup' do
