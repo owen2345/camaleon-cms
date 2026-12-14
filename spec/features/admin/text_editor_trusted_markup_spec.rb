@@ -131,6 +131,16 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(content, editor: 'custom_editor').delete("\n")).to eq(content)
   end
 
+  # A plugin can also give an element a list of attributes after the setup. That call replaced the
+  # rule of the element, and the editor of a trusted role then removed each other attribute.
+  it 'keeps each attribute of an element that a plugin adds with a list of attributes' do
+    open_editor_as
+    page.execute_script("tinymce.get('post_content').schema.addValidElements('late-el[data-x],em[class]')")
+    content = '<p><late-el data-x="1" class="k" onclick="x()">t</late-el> <em class="c" onclick="y()">z</em></p>'
+
+    expect(through_the_editor(content)).to eq(content)
+  end
+
   # The schema of TinyMCE has no child rule for an element that it does not know. TinyMCE then
   # moved a p or li element with no end tag out of such an element, and the element lost it.
   it 'keeps a p or li element with no end tag in an element that the schema does not know' do

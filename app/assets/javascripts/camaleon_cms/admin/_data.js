@@ -1219,7 +1219,23 @@ function cama_get_tinymce_settings(settings){
                     editor.schema.addValidElements('*[*]');
                     var elements = editor.schema.elements, children = editor.schema.children;
                     var anywhere = ['base', 'meta', 'link', 'title', 'style', 'script'];
-                    for (var known in elements) (elements[known].attributePatterns = elements[known].attributePatterns || []).push({ pattern: /^/ });
+                    // A plugin can call schema.addValidElements for an element after this setup.
+                    // That call replaces the rule of the element, and with it this pattern. So
+                    // each element gets the pattern again after such a call.
+                    var anyAttribute = { pattern: /^/ };
+                    var allowEachAttribute = function () {
+                        for (var known in elements) {
+                            var patterns = elements[known].attributePatterns = elements[known].attributePatterns || [];
+                            if (patterns.indexOf(anyAttribute) < 0) patterns.push(anyAttribute);
+                        }
+                    };
+                    allowEachAttribute();
+                    var addValidElements = editor.schema.addValidElements;
+                    editor.schema.addValidElements = function () {
+                        var result = addValidElements.apply(this, arguments);
+                        allowEachAttribute();
+                        return result;
+                    };
                     for (var parent in children) for (var c = 0; c < anywhere.length; c++) children[parent][anywhere[c]] = {};
                     // The style parser of the editor removes a script URL and an SVG data: URL
                     // from a style attribute, and cuts a URL with no quotes at ";". For a trusted

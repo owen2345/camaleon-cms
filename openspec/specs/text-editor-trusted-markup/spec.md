@@ -91,6 +91,13 @@ an exception.
 - **WHEN** the editor of an administrator gets that custom element with a `class` attribute
 - **THEN** the editor returns the element with its attribute
 
+#### Scenario: An element that a plugin adds with a list of attributes
+
+- **GIVEN** a plugin calls `schema.addValidElements` with a list of attributes for an element,
+  after the setup of the editor
+- **WHEN** the editor of an administrator gets that element with an attribute outside the list
+- **THEN** the editor returns the element with each attribute
+
 #### Scenario: A role with the post content permission
 
 - **GIVEN** a user whose role has `post_content_unfiltered_html` for the post type
