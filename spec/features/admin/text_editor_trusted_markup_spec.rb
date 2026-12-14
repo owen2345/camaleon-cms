@@ -1577,6 +1577,29 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(page.evaluate_script(notes)).to eq(['The editor cannot do this format here. The content did not change.'])
   end
 
+  # TinyMCE shows the text of a notification as markup, and gives the same text to a screen reader
+  # as text. So an apostrophe of a translation must not become a character reference.
+  it 'gives a screen reader the message of a failed format command as the translation has it' do
+    site.set_admin_language('it')
+    open_editor_as
+    page.execute_script(<<~JS)
+      var editor = tinymce.get('post_content');
+      editor.setContent('<strong class="x"><p>block in strong</p></strong>');
+      editor.focus();
+      var text = editor.getBody().querySelector('strong p').firstChild, range = editor.dom.createRng();
+      range.setStart(text, 2);
+      range.setEnd(text, text.nodeValue.length);
+      editor.selection.setRng(range);
+      editor.execCommand('Bold');
+    JS
+    read = "[].map.call(document.querySelectorAll('.mce-notification [aria-live]'), " \
+           'function (n) { return n.textContent; })'
+
+    wait_until { page.evaluate_script(read).any?(&:present?) }
+    expect(page.evaluate_script(read))
+      .to eq(["L'editor non può applicare questo formato qui. Il contenuto non è cambiato."])
+  end
+
   # TinyMCE fires the NodeChange event in its format methods after the format is done. An error of
   # a listener of that event is no error of the format. The editor of a trusted role took the
   # format off again and showed the error only in the console.

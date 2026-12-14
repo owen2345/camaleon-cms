@@ -654,6 +654,13 @@ Each other format command SHALL work as before.
 - **AND** the administrator runs the Clear formatting command, or takes the code format off
 - **THEN** the editor returns the markup as it was
 
+#### Scenario: The message in a language with an apostrophe
+
+- **GIVEN** the admin language is Italian, and the message of that language holds an apostrophe
+- **WHEN** a format command stops with an error in the editor of an administrator
+- **THEN** a screen reader gets the message with that apostrophe, and not with a character
+  reference
+
 #### Scenario: A format command that TinyMCE can do
 
 - **GIVEN** the `strong` element of the first scenario, with the same selection

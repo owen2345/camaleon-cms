@@ -2569,7 +2569,11 @@ function cama_get_tinymce_settings(settings){
                                 // manager shows none.
                                 if (!failedNote && editor.notificationManager && editor.notificationManager.open) {
                                     var failed = typeof I18n === 'function' ? I18n('editor.format_failed', formatFailed) : formatFailed;
-                                    failedNote = editor.notificationManager.open({ text: editor.dom.encode(failed), type: 'warning', timeout: 8000 });
+                                    // TinyMCE shows the text as markup, and gives the same text to a
+                                    // screen reader as text. So only "&", "<" and ">" become character
+                                    // references, and a quote of a translation stays as it is.
+                                    var asMarkup = failed.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                                    failedNote = editor.notificationManager.open({ text: asMarkup, type: 'warning', timeout: 8000 });
                                     if (failedNote && failedNote.on) failedNote.on('close', function () { failedNote = null; });
                                     else failedNote = null;
                                 }
