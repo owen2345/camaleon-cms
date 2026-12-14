@@ -2153,13 +2153,29 @@ function cama_get_tinymce_settings(settings){
                     // the insert. The filter above makes a div element of the p element.
                     var insert = null, parseAsTinymce = editor.parser.parse, serializeAsTinymce = editor.serializer.serialize;
                     editor.parser.parse = function (markup, args) {
+                        // TinyMCE reads only a String. It stops with an error for each other value.
+                        if (typeof markup !== 'string') return parseAsTinymce.apply(this, arguments);
                         var parser = this, given = [].slice.call(arguments), strictNames = null;
                         var parse = function () { return parseAsTinymce.apply(parser, given); };
                         given[0] = carryNames(restoreAnchors(markup), null, true);
+                        // The schema has no child rule for an element that it does not know, such
+                        // as a custom element. TinyMCE then moved a p or li element with no end
+                        // tag out of such an element. So each such element of the markup gets the
+                        // child rule of a div element, and readRules makes the second set of it.
+                        // An element that ends a p element gets no such rule, such as search: the
+                        // editor makes a div element of a p element that holds it (closesParagraph).
+                        var tagNames = /<([A-Za-z][A-Za-z0-9\-_:.]*)/g, tagFound;
+                        while ((tagFound = tagNames.exec(given[0]))) {
+                            var lowered = tagFound[1].toLowerCase();
+                            if (!hasOwn(children, lowered) && !closesParagraph.test(lowered)) children[lowered] = tinymce.extend({}, children.div);
+                        }
                         // The names come from the parse that TinyMCE makes for the insert, which
                         // has a context. A listener of the insert can call the parser before it,
-                        // and before TinyMCE removes the selected content.
-                        if (insert && (insert.strictNames || (args && args.context))) {
+                        // and before TinyMCE removes the selected content. After that parse, the
+                        // names apply to the two other calls of TinyMCE for the insert: the call
+                        // for the selection, and the call with no arguments. A call of a listener
+                        // for other markup gets the rules for content.
+                        if (insert && ((args && args.context) || (insert.strictNames && (!args || args.selection)))) {
                             if (!insert.strictNames) {
                                 insert.strictNames = aroundTheCaret();
                                 insert.inParagraph = !!editor.dom.getParent(editor.selection.getNode(), 'p');

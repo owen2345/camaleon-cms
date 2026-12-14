@@ -131,6 +131,21 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(content, editor: 'custom_editor').delete("\n")).to eq(content)
   end
 
+  # The schema of TinyMCE has no child rule for an element that it does not know. TinyMCE then
+  # moved a p or li element with no end tag out of such an element, and the element lost it.
+  it 'keeps a p or li element with no end tag in an element that the schema does not know' do
+    open_editor_as
+
+    { '<my-widget><p>a<p>b</p></my-widget>' => '<my-widget><p>a</p><p>b</p></my-widget>',
+      '<my-widget><li>a<li>b</li></my-widget>' => '<my-widget><li>a</li><li>b</li></my-widget>',
+      '<my-widget><p>text<div>a</div></p></my-widget>' => '<my-widget><p>text</p><div>a</div></my-widget>',
+      '<p><svg><foreignObject><p>a<p>b</p></foreignObject></svg></p>' =>
+        '<p><svg><foreignobject><p>a</p><p>b</p></foreignobject></svg></p>' }.each do |written, stored|
+      expect(through_the_editor(written).delete("\n")).to eq(stored)
+      expect(through_the_editor(stored).delete("\n")).to eq(stored)
+    end
+  end
+
   # The parser of TinyMCE reads only letters, digits, "_", ":" and "-" in an attribute name. It made
   # "click" of "@click", and two attributes of "x-on:click.prevent".
   it 'keeps an attribute name with other characters, also after a second save' do
@@ -1417,6 +1432,54 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
     expect(nested).to eq('<div>start<em>n</em><a href="/x" class="k"><div>block</div></a></div>')
     expect(parsed).to eq('<p><em>a</em></p><div class="blk">BLOCK</div><p><em>bb</em></p>')
+  end
+
+  # After TinyMCE parsed an insert, a listener of that insert can read other markup with the
+  # parser. That call gets the rules for content, and not the names of the insert.
+  it 'reads other markup with the rules for content when a listener of an insert parses it' do
+    open_editor_as
+    outside, inside = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), inside = null;
+        var names = function (root) {
+          var list = [];
+          for (var node = root.firstChild; node; node = node.walk()) list.push(node.name);
+          return list.join(',');
+        };
+        var read = function () {
+          return names(editor.parser.parse('<strong class="s"><div>x</div></strong>', { isRootContent: true, forced_root_block: false }));
+        };
+        var outside = read(), listener = function () { inside = read(); };
+        editor.setContent('<p><strong>bold</strong> text</p>');
+        editor.focus();
+        editor.selection.setCursorLocation(editor.getBody().querySelector('strong').firstChild, 2);
+        editor.on('SetContent', listener);
+        editor.insertContent('<em>y</em>');
+        editor.off('SetContent', listener);
+        return [outside, inside];
+      })()
+    JS
+
+    expect(outside).to eq('strong,div,#text')
+    expect(inside).to eq(outside)
+  end
+
+  # TinyMCE reads only a String. The editor of a trusted role made the text "undefined" of another
+  # value, and a caller then got that text as content.
+  it 'gives a value that is no String to the parser of TinyMCE as it is' do
+    open_editor_as
+    result = page.evaluate_script(<<~JS)
+      (function () {
+        try {
+          tinymce.get('post_content').parser.parse(undefined);
+          return 'no error';
+        } catch (error) {
+          return 'error';
+        }
+      })()
+    JS
+
+    expect(result).to eq('error')
   end
 
   # After an insert, TinyMCE empties the block of the caret when it holds no content.

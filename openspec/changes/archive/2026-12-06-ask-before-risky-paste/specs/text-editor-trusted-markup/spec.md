@@ -486,6 +486,18 @@ rules too.
 - **THEN** the editor returns the `a` element with its `div` element
 - **AND** an insert of a block over a selection still splits the inline elements around it
 
+#### Scenario: A listener of an insert that parses other markup
+
+- **GIVEN** a listener of the `SetContent` event that parses a `strong` element with a `div`
+  element in it
+- **WHEN** a script inserts an `em` element at a caret in bold text
+- **THEN** the listener gets the tree that the parser returns for that markup outside an insert
+
+#### Scenario: A value that is no String
+
+- **WHEN** a script gives `undefined` to the parser of the editor of an administrator
+- **THEN** the parser stops with an error, as the parser of the editor of another role does
+
 #### Scenario: A block that a script inserts into bold text beside such an element
 
 - **GIVEN** a `div` element that holds an `a` element around a `div` element, and a paragraph
@@ -736,6 +748,14 @@ ignore SHALL keep the rules of TinyMCE. An example is an `li` element in an `li`
 - **WHEN** an administrator pastes it into the text of a list item
 - **THEN** the editor moves the `span` element out of the pasted list, as TinyMCE does
 - **AND** the list item holds the `span` element and the pasted list
+
+#### Scenario: A p element with no end tag in a custom element
+
+- **GIVEN** the schema of TinyMCE has no child rule for an element that it does not know
+- **WHEN** the editor of an administrator gets a custom element that holds two `p` elements, and
+  the first one has no end tag
+- **THEN** the editor returns the custom element with the two `p` elements in it
+- **AND** a `foreignObject` element in an `svg` element keeps two such `p` elements too
 
 ### Requirement: The text editor of a trusted role keeps the content of an a element with no href value
 
