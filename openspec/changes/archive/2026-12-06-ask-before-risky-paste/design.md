@@ -284,10 +284,10 @@ for an answer that the page already has.
 
 ### D7: The strings come from the JavaScript locale files
 
-The listener reads each string with `I18n()`, with the English text as the default. The nine files
-under `config/locales/camaleon_cms/admin/js` get the strings: de, en, es, it, nl, pt-BR, ru, uk and
-zh-CN. Another admin locale has no JavaScript locale file and shows the English text, as for each
-other JavaScript string.
+The listener reads each string with `I18n()`, with the English text as the default. The files
+under `config/locales/camaleon_cms/admin/js` get the strings, one file for each of nine locales.
+Another admin locale has no JavaScript locale file and shows the English text, as for each other
+JavaScript string.
 
 | Key | English text |
 |---|---|

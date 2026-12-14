@@ -1723,10 +1723,13 @@ each attribute value.
 ### A text editor asks before a paste with code
 
 The section above lists what a paste loses. Before the editor removes an item that can run code or
-hide markup, it now asks the author. Such an item is an `on*` attribute, a `script` element, a
-script URL, a `srcdoc` attribute, a `base` element, a `meta` refresh or a comment. A CDATA section,
-a processing instruction and a raw text element whose text holds `<` are items too. So is a `data:`
-URL of an SVG `use` element or of an SVG animation attribute.
+hide markup, it now asks the author. These are items:
+
+- An `on*` attribute, a script URL and a `srcdoc` attribute.
+- A `script` element, a `base` element and a `meta` refresh.
+- A comment, a CDATA section and a processing instruction.
+- A raw text element whose text holds `<`.
+- A `data:` URL of an SVG `use` element or of an SVG animation attribute.
 
 The editor then inserts nothing and opens a dialog. The dialog shows each item as text, for example
 `<div onclick="track()">`. A comment and a `script` element show their whole text. The dialog has

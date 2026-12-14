@@ -1274,7 +1274,7 @@ this requirement does not apply to it.
 #### Scenario: A style that the author changes
 
 - **GIVEN** a `p` element whose `style` attribute holds an SVG `data:` URL
-- **WHEN** an administrator centers the text of that element
+- **WHEN** an administrator centres the text of that element
 - **THEN** the editor returns the URL and the alignment
 
 #### Scenario: A URL with no quotes that holds a bracket after a backslash

@@ -7,7 +7,7 @@ author nothing (`text-editor-paste-filter`, PR #1381). An administrator who move
 `onclick` attribute thus loses the attribute and does not know it. The role is permitted to store
 that attribute, so the silent removal is too strict for that role.
 
-The maintainer decided on 2026-12-05 that the editor asks the author before such a paste. PR #1381
+So the editor now asks the author before such a paste (`design.md` holds the decision). PR #1381
 ships the silent removal as the safe default. This change must land before the 2.9.5 release.
 
 ## What Changes

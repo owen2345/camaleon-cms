@@ -7,7 +7,7 @@
   spec fails, because the page has no `data-cama-paste-keep` attribute and no layout value
 - [x] 1.2 Make the trust rules of `CamaleonCms::CustomFieldsRelationship` readable for a record
   through one class method, as `design.md` D6 says. The save scan calls the same method. Verify:
-  the specs of the custom field value scan pass with no change
+  the specs of the scan of a custom field value pass with no change
 - [x] 1.3 Add the view helper and the value in the admin layout (D6). Add the attribute in the
   post form and in the partial of the custom field groups. Verify: the spec of 1.1 passes
 - [x] 1.4 Describe the keep button and its roles in `docs/security/permissions.md`. Verify: the
