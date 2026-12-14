@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 # TinyMCE removes from the content what its rules do not permit, and it does so at each save too.
-# Examples are an onerror attribute of an img element, a script element and a javascript: URL. The
-# save scan lets some roles store such markup. So the editor of such a role removed markup that the
-# role wrote or chose to keep in a paste. The editor of a trusted role now keeps each element, each
-# attribute and each script URL. The editor of another role keeps its rules. The editor runs in the
-# browser, so a request spec cannot show this.
+# The save scan lets some roles store markup that can run, such as an onerror attribute, a script
+# element and a javascript: URL. So the editor of such a role removed markup that the role wrote or
+# chose to keep in a paste. The editor of a trusted role now keeps each element, each attribute and
+# each script URL. The editor of another role keeps its rules. The editor runs in the browser, so a
+# request spec cannot show this.
 RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
   let(:site) { CamaleonCms::Site.first }
   let(:post_type_id) { site.post_types.where(slug: :post).pick(:id) }
