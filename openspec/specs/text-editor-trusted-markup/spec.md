@@ -548,6 +548,8 @@ directly before a block in a `pre` or `code` element.
 - **GIVEN** a `pre` element that holds two `div` elements, with no line feed between them
 - **WHEN** the editor of an administrator gets it, and then gets its own result two times
 - **THEN** each time the editor returns the same markup, with no line feed in the `pre` element
+- **AND** a `code` element that holds two `div` elements gives the same result
+- **AND** a line feed that the author wrote after a `div` element in the `pre` element stays
 
 #### Scenario: A title element in an svg element
 
@@ -556,8 +558,6 @@ directly before a block in a `pre` or `code` element.
   element
 - **AND** the editor then gets its own result two times
 - **THEN** each time the editor returns the same markup, with no white space in the `svg` element
-- **AND** a `code` element that holds two `div` elements gives the same result
-- **AND** a line feed that the author wrote after a `div` element in the `pre` element stays
 
 #### Scenario: White space before a block in a pre element
 
