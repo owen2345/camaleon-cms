@@ -329,6 +329,12 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   `script`, `svg` and a custom element. The setup does not write the rule into
   `extended_valid_elements`: a plugin can read that setting.
 - At `PreInit`, each element that the schema knows takes each attribute.
+- A plugin can call `editor.schema.addValidElements` after the setup. That call replaces the
+  rule of an element, and with it the pattern for each attribute (probe). So the setup wraps
+  that method, and each element with an exact name gets the pattern again after the call.
+- A rule with a wildcard in its element name, such as `x-*[foo]`, is in a list that the setup
+  cannot read. So the setup also wraps `editor.schema.getElementRule`. Each rule that the
+  schema gives then gets the pattern, and keeps its other flags (probe).
 - At `PreInit`, each element takes a `base`, `meta`, `link`, `title`, `style` and `script` element
   as a child. The schema permits the first five only in the `head` element, and the editor
   removed them. The schema permits a `script` element in a `div` or a `p` element, and not in

@@ -97,6 +97,8 @@ an exception.
   after the setup of the editor
 - **WHEN** the editor of an administrator gets that element with an attribute outside the list
 - **THEN** the editor returns the element with each attribute
+- **AND** an element of a rule with a wildcard in its name, such as `x-*[foo]`, keeps each
+  attribute too
 
 #### Scenario: A role with the post content permission
 

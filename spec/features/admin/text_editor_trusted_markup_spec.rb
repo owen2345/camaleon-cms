@@ -141,6 +141,10 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     content = '<p><late-el data-x="1" class="k" onclick="x()">t</late-el> <em class="c" onclick="y()">z</em></p>'
 
     expect(through_the_editor(content)).to eq(content)
+    # A rule with a wildcard in its element name is in a list that the setup cannot read.
+    page.execute_script("tinymce.get('post_content').schema.addValidElements('x-*[foo]')")
+    wild = '<p><x-a foo="1" bar="2" onclick="x()">t</x-a></p>'
+    expect(through_the_editor(wild)).to eq(wild)
   end
 
   # The schema of TinyMCE has no child rule for an element that it does not know. TinyMCE then

@@ -1986,7 +1986,8 @@ What you must know:
 - For these rules, Camaleon wraps `editor.parser.parse`, `editor.serializer.serialize` and
   `editor.dom.isEmpty` of the editor of a trusted role. It also wraps the `addAttributeFilter`
   method of `editor.parser` and of `editor.serializer`, and the `addNodeFilter` method of
-  `editor.parser`.
+  `editor.parser`. It wraps `editor.schema.addValidElements` and `editor.schema.getElementRule`
+  too. So a list of attributes in a rule of a plugin limits no attribute in that editor.
 - TinyMCE cannot take a format off a format element that holds a block, when the selection ends
   at the end of that block. An example is the Bold command in `<strong><p>text</p></strong>`.
   Such a command now changes nothing. The author gets a message, and the console shows the

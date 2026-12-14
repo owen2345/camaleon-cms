@@ -1499,6 +1499,18 @@ function cama_get_tinymce_settings(settings){
                         allowEachAttribute();
                         return result;
                     };
+                    // A rule with a wildcard in its element name, such as "x-*[title]", is in a list
+                    // that this setup cannot read. So each rule that the schema gives for an element
+                    // gets the pattern at that time.
+                    var getElementRule = editor.schema.getElementRule;
+                    editor.schema.getElementRule = function () {
+                        var rule = getElementRule.apply(this, arguments);
+                        if (rule) {
+                            var rulePatterns = rule.attributePatterns = rule.attributePatterns || [];
+                            if (rulePatterns.indexOf(anyAttribute) < 0) rulePatterns.push(anyAttribute);
+                        }
+                        return rule;
+                    };
                     for (var parent in children) for (var c = 0; c < anywhere.length; c++) children[parent][anywhere[c]] = {};
                     // The style parser of the editor removes a script URL and an SVG data: URL from
                     // a style attribute. It also cuts a URL with no quotes at ";". For a trusted

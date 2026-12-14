@@ -544,6 +544,9 @@ Changes that look free from inside this repository and are not:
   - Camaleon adds the rule `*[*]` to the schema of the editor, and not to the
     `extended_valid_elements` setting. `camaleon_editor` reads that setting, and one of its
     examples compares it.
+  - No surveyed repository calls `editor.schema.addValidElements` (2026-12-14). Camaleon wraps
+    that method and `editor.schema.getElementRule` in the editor of a trusted role. So each
+    element keeps each attribute after such a call.
 - **The `CamaleonCms::MultipartEncodingGuard` middleware** (#1319) changes no surveyed consumer. It
   goes directly after `ActionDispatch::Executor` in the stack of each host. It answers a multipart
   request with a 400 when the param parser of Rack raises an encoding error. No surveyed consumer
