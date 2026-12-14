@@ -941,6 +941,54 @@ value.
   `ul` element
 - **THEN** the editor moves the inner list into the `li` element before it, as before
 
+### Requirement: A change of a list keeps a child of the list that is no list item
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`, for each role. The list plugin of TinyMCE reads each child of a `ul`
+or `ol` element as a list item. A loose child is a child of such an element that is no `li`, `ul`
+or `ol` element. Before a list command, the editor SHALL put each loose child into an `li`
+element. The same SHALL apply before a key that changes a list. A block SHALL get an `li` element
+of its own.
+
+#### Scenario: A link directly in a list and a list command
+
+- **GIVEN** the editor of an administrator with
+  `<ul class="nav"><a href="/x">one</a><a href="/y">two</a></ul>`
+- **WHEN** the administrator runs the Indent command with the caret in the first link
+- **THEN** one `li` element holds the two `a` elements with their `href` attributes
+- **AND** no `li` element has an `href` attribute
+
+#### Scenario: A block directly in a list
+
+- **GIVEN** the editor of an administrator with a `ul` element that directly holds two `div`
+  elements
+- **WHEN** the administrator runs the command for a numbered list
+- **THEN** each `div` element is in an `li` element of its own
+
+#### Scenario: The Tab key and the Enter key
+
+- **GIVEN** the editor of an administrator with `<ul><li>first</li><a href="/x">one</a></ul>`
+- **AND** the caret in the link
+- **WHEN** the administrator presses the Tab key
+- **THEN** the link is in an `li` element of a new list in the first `li` element
+- **AND** two undo steps return the list as written
+- **AND** the Enter key in a `b` element that is directly in a list makes two `li` elements in
+  one list
+- **AND** a letter key changes no element of the list
+
+#### Scenario: A text or a comment directly in a list for another role
+
+- **GIVEN** TinyMCE stopped a list command with an error for a list that directly holds a text
+- **WHEN** a user with a role that is not trusted runs the Indent command on such a list
+- **THEN** the command runs, and the text is in an `li` element
+- **AND** a comment directly in a list goes into the `li` element beside it
+
+#### Scenario: A list that the selection does not touch
+
+- **GIVEN** content with two lists that each hold a child that is no `li` element
+- **WHEN** an administrator runs a list command with the caret in the second list
+- **THEN** the first list stays as written
+
 ### Requirement: The text editor of a trusted role keeps an element with no content that has an attribute
 
 This requirement applies to each TinyMCE text editor with the settings of
@@ -1242,8 +1290,8 @@ content.
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. For a role that is not trusted, the editor SHALL apply the rules of
 TinyMCE as before. The same SHALL apply when the page does not tell the editor that the role is
-trusted. The rules of the last two requirements of this spec are exceptions, and so are the rules
-that other specs give each editor.
+trusted. The rules of the last two requirements of this spec are exceptions. So are the rule for
+a change of a list, and the rules that other specs give each editor.
 
 #### Scenario: A role without the post content permission
 

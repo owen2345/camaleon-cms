@@ -1128,6 +1128,35 @@ was.
 - A text with that mark starts with `cama-in-`. A `cama-in-` text is another text than the
   `cama-ws-` text of D10, because the parse function of each role puts a `cama-in-` text back.
 
+### D13: A change of a list puts each child of the list in a list item
+
+The list plugin of TinyMCE reads each child of a `ul` or `ol` element as a list item. It gave
+the name `li` to a child element with another name (probe). The editor of a trusted role keeps
+an inline element directly in a list (D10). So a list command on
+`<ul class="nav"><a href="/x">one</a></ul>` made `<li href="/x">one</li>`, and the link went. At
+a text or a comment directly in a list, the plugin stopped with an error, for each role (probe).
+
+**Decision** (the maintainer, 2026-12-14): the editor puts each such child into an `li` element
+before the plugin reads the list, for each role.
+
+- The listeners are the first ones of the `BeforeExecCommand` event and of the `keydown` event.
+  The commands are Indent, Outdent, RemoveList and the three commands that make a list.
+- The keys are Tab, Enter, Backspace and Delete. The plugin has a listener for three of them,
+  and TinyMCE splits the list at the Enter key (probe).
+- A block gets an `li` element of its own. Inline nodes that follow one another share one, as
+  they share one line of a page.
+- An `li` element that would show nothing gives its nodes to the `li` element beside it. Such
+  nodes are a comment, white space, and a `script`, `style` or `template` element.
+- The lists are those that the selection touches, each with its outer list and its inner lists.
+  The plugin reads the whole outer list for a command (probe).
+- The move of a node resets a range that ends in it, so the editor sets the selection again. An
+  undo level before the change keeps the list as written.
+- A `ul` or `ol` element directly in a list stays, because the plugin reads it as a list in a
+  list. A `dl` element stays as written too: the plugin keeps each child of it (probe).
+
+Two options lost. A refusal of the command, with a message, leaves the author with no list
+command for such a list. The rule of TinyMCE for a child of a list contradicts D10.
+
 ## Risks / Trade-offs
 
 - The pairs of the second set come from Chrome 158 (D10). Another browser can move an element

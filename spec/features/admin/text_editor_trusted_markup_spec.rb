@@ -1274,6 +1274,81 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<ul><li>a<ul><li>b</li></ul></li></ul>')
   end
 
+  # The list plugin of TinyMCE reads each child of a ul or ol element as a list item. It gave the
+  # name li to a child with another name, and stopped with an error at a text or a comment there.
+  describe 'a change of a list with a child that is no li element' do
+    # Puts the caret after the first character of the text, and runs the command, if any.
+    def in_the_list(content, text, command = nil)
+      page.evaluate_script(<<~JS, content, text, command)
+        (function (content, text, command) {
+          var editor = tinymce.get('post_content');
+          editor.setContent(content);
+          editor.undoManager.clear();
+          editor.undoManager.add();
+          editor.focus();
+          var walker = document.createTreeWalker(editor.getBody(), NodeFilter.SHOW_TEXT), node = walker.nextNode();
+          while (node && node.nodeValue !== text) node = walker.nextNode();
+          editor.selection.setCursorLocation(node, 1);
+          editor.nodeChanged();
+          if (command) editor.execCommand(command);
+          return editor.getContent().replace(/\\n/g, '');
+        })(arguments[0], arguments[1], arguments[2])
+      JS
+    end
+
+    def content_now
+      page.evaluate_script("tinymce.get('post_content').getContent().replace(/\\n/g, '')")
+    end
+
+    it 'puts such a child into an li element before a list command' do
+      open_editor_as
+      links = '<ul class="nav"><a href="/x">one</a><a href="/y">two</a></ul>'
+      item = '<li><a href="/x">one</a><a href="/y">two</a></li>'
+
+      expect(in_the_list(links, 'one', 'Indent'))
+        .to eq(%(<ul><li style="list-style-type: none;"><ul class="nav">#{item}</ul></li></ul>))
+      expect(in_the_list(links, 'one', 'InsertOrderedList')).to eq(%(<ol class="nav">#{item}</ol>))
+      %w[Outdent InsertUnorderedList RemoveList].each do |command|
+        expect(in_the_list(links, 'one', command)).to eq('<p><a href="/x">one</a><a href="/y">two</a></p>')
+      end
+      expect(in_the_list('<ul><div class="d">one</div><div>two</div></ul>', 'one', 'InsertOrderedList'))
+        .to eq('<ol><li><div class="d">one</div></li><li><div>two</div></li></ol>')
+      expect(in_the_list('<ul id="k"><li>keep</li><b>bold</b></ul><p>between</p><ul><a href="/x">one</a></ul>', 'one',
+                         'Indent'))
+        .to start_with('<ul id="k"><li>keep</li><strong>bold</strong></ul><p>between</p>')
+    end
+
+    # The keys go to the document of the editor, as the keys of an author do.
+    it 'puts such a child into an li element before a key that changes the list' do
+      open_editor_as
+      mixed = '<ul><li>first</li><a href="/x">one</a></ul>'
+
+      in_the_list(mixed, 'one')
+      page.driver.browser.action.send_keys(:tab).perform
+      expect(content_now).to eq('<ul><li>first<ul><li><a href="/x">one</a></li></ul></li></ul>')
+      page.execute_script("var manager = tinymce.get('post_content').undoManager; manager.undo(); manager.undo();")
+      expect(content_now).to eq(mixed)
+
+      # TinyMCE puts a caret mark of its own at the start of a link, so these keys go into a b element.
+      in_the_list('<ul class="nav"><b>one</b></ul>', 'one')
+      page.driver.browser.action.send_keys(:enter).perform
+      expect(content_now).to eq('<ul class="nav"><li><strong>o</strong></li><li><strong>ne</strong></li></ul>')
+
+      in_the_list('<ul><li>first</li><b>one</b></ul>', 'one')
+      page.driver.browser.action.send_keys('X').perform
+      expect(content_now).to eq('<ul><li>first</li><strong>oXne</strong></ul>')
+    end
+
+    it 'runs a list command on a list with a text or a comment for another role' do
+      open_editor_as_writer
+
+      expect(in_the_list('<ul>text<li>item</li></ul>', 'item', 'Indent'))
+        .to eq('<ul><li>text<ul><li>item</li></ul></li></ul>')
+      expect(in_the_list('<ul><!-- c --><li>one</li></ul>', 'one', 'Indent'))
+        .to eq('<ul><li style="list-style-type: none;"><ul><li><!-- c -->one</li></ul></li></ul>')
+    end
+  end
+
   # The media plugin shows a media element as a placeholder, and a browser moves that placeholder
   # out of an svg or math element. There, a browser reads a video element as an SVG element.
   it 'keeps a media element in an svg or math element in its place' do

@@ -121,6 +121,70 @@ function cama_get_tinymce_settings(settings){
                 if (level && typeof level.content === 'string') level.content = lineFeedForBrowser(level.content);
                 for (var f = 0; fragments && f < fragments.length; f++) fragments[f] = lineFeedForBrowser(fragments[f]);
             });
+            // The list plugin of TinyMCE reads each child of a ul or ol element as a list item. It gave
+            // the name li to a child element with another name, so <ul><a href="/x">one</a></ul> lost
+            // its link. At a text or a comment there, it stopped with an error. So before a list
+            // command, and before a key that changes a list, each such child goes into an li element.
+            // - A block gets an li element of its own. Inline nodes that follow one another share one.
+            // - Nodes that show nothing, such as a comment, go into the li element beside them.
+            // - The lists are those that the selection touches, each with its outer and inner lists.
+            var listChange = /^(indent|outdent|insertunorderedlist|insertorderedlist|insertdefinitionlist|removelist)$/i;
+            var isListOrItem = function (node) { return node.nodeType === 1 && /^(LI|UL|OL)$/.test(node.nodeName); };
+            var showsNothing = function (node) {
+                if (node.nodeType === 3) return !/[^ \t\r\n]/.test(node.nodeValue);
+                return node.nodeType !== 1 || /^(SCRIPT|STYLE|TEMPLATE)$/.test(node.nodeName) || node.getAttribute('data-mce-type') === 'bookmark';
+            };
+            var itemsOfList = function (list) {
+                var blocks = editor.schema.getBlockElements(), made = [], run = null, node = list.firstChild, next;
+                while (node) {
+                    next = node.nextSibling;
+                    if (isListOrItem(node)) run = null;
+                    else {
+                        var block = node.nodeType === 1 && blocks[node.nodeName];
+                        if (!run || block) { run = editor.dom.create('li'); list.insertBefore(run, node); made.push(run); }
+                        run.appendChild(node);
+                        if (block) run = null;
+                    }
+                    node = next;
+                }
+                for (var m = 0; m < made.length; m++) {
+                    var item = made[m], shows = false, before = item.previousSibling, after = item.nextSibling;
+                    for (node = item.firstChild; node && !shows; node = node.nextSibling) shows = !showsNothing(node);
+                    if (shows) continue;
+                    if (before && before.nodeName === 'LI') while (item.firstChild) before.appendChild(item.firstChild);
+                    else if (after && after.nodeName === 'LI') while (item.lastChild) after.insertBefore(item.lastChild, after.firstChild);
+                    else while (item.firstChild) list.insertBefore(item.firstChild, item);
+                    list.removeChild(item);
+                }
+            };
+            var itemsOfLists = function () {
+                var body = editor.getBody(), rng = editor.selection.getRng(), lists = body.querySelectorAll('ul,ol'), changed = [];
+                for (var i = 0; i < lists.length; i++) {
+                    var outer = lists[i], loose = false, node;
+                    for (node = lists[i].parentNode; node && node !== body; node = node.parentNode) if (isListOrItem(node) && node.nodeName !== 'LI') outer = node;
+                    for (node = lists[i].firstChild; node && !loose; node = node.nextSibling) loose = !isListOrItem(node);
+                    if (loose && rng.intersectsNode(outer)) changed.push(lists[i]);
+                }
+                if (!changed.length) return;
+                // The move of a node resets a range that ends in it. So the two ends are set again.
+                var end = function (container, offset) {
+                    return changed.indexOf(container) < 0 ? [container, offset] : [container, container.childNodes[offset] || null, true];
+                };
+                var from = end(rng.startContainer, rng.startOffset), to = end(rng.endContainer, rng.endOffset), again = editor.dom.createRng();
+                var place = function (saved, set, setBefore) {
+                    if (!saved[2]) set.call(again, saved[0], saved[1]);
+                    else if (saved[1]) setBefore.call(again, saved[1]);
+                    else set.call(again, saved[0], saved[0].childNodes.length);
+                };
+                editor.undoManager.add();
+                for (var c = 0; c < changed.length; c++) itemsOfList(changed[c]);
+                place(from, again.setStart, again.setStartBefore);
+                place(to, again.setEnd, again.setEndBefore);
+                editor.selection.setRng(again);
+            };
+            editor.on('BeforeExecCommand', function (e) { if (listChange.test(e.command)) itemsOfLists(); }, true);
+            // Tab, Enter, Backspace and Delete.
+            editor.on('keydown', function (e) { if (e.keyCode === 9 || e.keyCode === 13 || e.keyCode === 8 || e.keyCode === 46) itemsOfLists(); }, true);
 
             // An element can have two attributes with one name. The HTML parser keeps the first one, so
             // a page shows the first one and the save scan reads only the first one. TinyMCE reads a

@@ -2053,6 +2053,20 @@ element, as before.
 What you must do: write `<i class="fa fa-check"></i>` for an element with no content. A `/`
 before the end of the start tag does not end such an element on a page.
 
+### A list command keeps a child of a list that is no list item
+
+The list plugin of TinyMCE reads each child of a `ul` or `ol` element as a list item. So a list
+command gave the name `li` to a child with another name. In the editor of a trusted role,
+`<ul class="nav"><a href="/x">one</a></ul>` then lost its link. A text or a comment directly in
+a list stopped the command with an error, for each role.
+
+Now a text editor puts each such child into an `li` element before a list command, for each
+role. It does the same before the Tab, Enter, Backspace and Delete keys in such a list.
+
+- A block gets an `li` element of its own. Inline nodes that follow one another share one.
+- A comment, a `script` element or white space alone goes into the `li` element beside it.
+- A list that the selection does not touch stays as written, and so does a `dl` element.
+
 ### A paste of plain text into a `pre` element keeps its lines
 
 TinyMCE wrote a paste of plain text as markup, with a `br` element for each line feed. In a `pre`
