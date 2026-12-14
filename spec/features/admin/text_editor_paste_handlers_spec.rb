@@ -921,8 +921,6 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(dialog_items).to eq(['<style onload="a()">p{} a<b</style>'])
     end
 
-    # An attribute of an editor, such as data-mce-selected, and a helper element with no item are
-    # no items. The filter removes them with no question.
     # The parser of TinyMCE removes the on* attributes of a tag that holds the text data-mce-type.
     # The filter then found no item in such a tag. The editor of a trusted role hides that text
     # from the parser.
@@ -946,6 +944,8 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(editor_content).to include('<a href="/x" onclick="go()">pasted</a>')
     end
 
+    # An attribute of an editor, such as data-mce-selected, and a helper element with no item are
+    # no items. The filter removes them with no question.
     it 'does not open for a paste that holds only attributes and helper elements of an editor' do
       open_editor
 
