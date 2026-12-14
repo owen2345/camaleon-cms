@@ -164,6 +164,17 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p>start</p><p>x</p><p><noscript>plain text</noscript></p>')
   end
 
+  # TinyMCE marks each element of an insert, and takes the marks off the document after it. It does
+  # not read the content of a template element there, and its test for content does not either.
+  it 'keeps a template element of an insert, and stores no mark of TinyMCE in it' do
+    open_editor_as
+    alpine = '<div x-data="{ a: 1 }"><template x-for="i in [1, 2]"><span x-text="i"></span></template></div>'
+
+    expect(insert_at_caret('<p>one</p>', '<div><template><b>k</b></template></div>'))
+      .to eq('<p>one</p><div><template><strong>k</strong></template></div>')
+    expect(insert_at_caret('<p>one</p>', alpine)).to eq("<p>one</p>#{alpine}")
+  end
+
   # The schema of TinyMCE has no child rule for an element that it does not know. TinyMCE then
   # moved a p or li element with no end tag out of such an element, and the element lost it.
   it 'keeps a p or li element with no end tag in an element that the schema does not know' do

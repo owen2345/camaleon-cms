@@ -2962,10 +2962,29 @@ function cama_get_tinymce_settings(settings){
                     editor.dom.isEmpty = function (node) {
                         if (insert && node && node.nodeType === 1) {
                             var inside = Element.prototype.getElementsByTagName.call(node, '*');
-                            for (var e = 0; e < inside.length; e++) if (domHasAttribute(inside[e])) return false;
+                            for (var e = 0; e < inside.length; e++) {
+                                if (domHasAttribute(inside[e])) return false;
+                                // A template element keeps its children in a fragment of its own.
+                                if (inside[e].nodeName === 'TEMPLATE' && inside[e].content && inside[e].content.firstChild) return false;
+                            }
                         }
                         return domIsEmpty.apply(this, arguments);
                     };
+                    // TinyMCE marks each element of an insert with a data-mce-fragment attribute, and
+                    // takes the marks off the document after the insert. It does not read the
+                    // content of a template element there. So a save stored the mark of each element
+                    // of that content. The editor takes those marks off.
+                    editor.on('SetContent', function (e) {
+                        if (!e.selection) return;
+                        var hosts = [].slice.call(Element.prototype.querySelectorAll.call(editor.getBody(), 'template'));
+                        while (hosts.length) {
+                            var held = hosts.pop().content;
+                            if (!held) continue;
+                            var marked = held.querySelectorAll('[data-mce-fragment]');
+                            for (var m = 0; m < marked.length; m++) Element.prototype.removeAttribute.call(marked[m], 'data-mce-fragment');
+                            hosts = hosts.concat([].slice.call(held.querySelectorAll('template')));
+                        }
+                    });
                     // TinyMCE cannot take a format off a format element that holds a block, such as
                     // a strong element around a p element. The command stopped with an error after
                     // it cut the paragraph and removed the element. An undo did not put them back.

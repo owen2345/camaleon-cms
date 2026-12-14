@@ -1225,6 +1225,12 @@ has no attribute. A block that TinyMCE fills, such as `td`, SHALL keep an elemen
   an administrator
 - **THEN** the editor returns no `em` element
 
+#### Scenario: An insert of an element that holds only a template element
+
+- **WHEN** a script inserts a `div` element that holds only a `template` element with content
+- **THEN** the editor returns the `div` element with the `template` element and its content
+- **AND** no element in the `template` element has a `data-mce-fragment` attribute
+
 ### Requirement: The text editor of a trusted role keeps a last br element that has an attribute
 
 This requirement applies to each TinyMCE text editor with the settings of

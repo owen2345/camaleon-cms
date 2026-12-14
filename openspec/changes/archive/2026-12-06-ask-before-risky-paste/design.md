@@ -913,6 +913,11 @@ An insert at the caret:
   content there. The last block of an insert thus lost an element with an attribute and no
   content (probe). For the time of an insert, a wrapper of that method finds content in a block
   that holds an element with an attribute.
+- A `template` element keeps its children in a fragment of its own. So that wrapper also finds
+  content in a block that holds a `template` element with content (probe).
+- TinyMCE marks each element of an insert with a `data-mce-fragment` attribute, and takes the
+  marks off the document after the insert. It does not read the content of a `template`
+  element there, and a save stored those marks (probe). So the editor takes them off.
 - The time of an insert is from the `BeforeExecCommand` event of `mceInsertContent` to its
   `ExecCommand` event. A timer ends it when the command stops with an error.
 - A listener of an insert can start another insert, so each insert has a time of its own. In
