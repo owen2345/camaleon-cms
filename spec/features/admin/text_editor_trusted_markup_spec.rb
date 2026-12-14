@@ -891,6 +891,8 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     # A browser ignores such an end tag in a table cell of a table in the heading.
     expect(through_the_editor('<div><h2><table><tr><td>x</h3>y</td></tr></table></h2>z</div>').delete("\n"))
       .to eq('<div><h2><table><tbody><tr><td>xy</td></tr></tbody></table></h2>z</div>')
+    # The text after such an end tag is outside the heading. TinyMCE kept that text in the heading.
+    expect(through_the_editor('<h2>x</h5>y<div>z</div>').delete("\n")).to eq('<h2>x</h2><p>y</p><div>z</div>')
   end
 
   it 'keeps an element that holds a block where the rules of TinyMCE permit none' do

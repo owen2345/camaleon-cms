@@ -464,6 +464,7 @@ rules too.
 - **WHEN** the editor of an administrator gets `<h3>Title</h4>`, and then two `p` elements
 - **THEN** the editor returns the `h3` element with its text, and then the two `p` elements
 - **AND** such an end tag in a table cell ends no heading around the table, as for a browser
+- **AND** a text directly after such an end tag goes into a `p` element after the heading
 
 #### Scenario: A select element that holds a block
 
