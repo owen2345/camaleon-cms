@@ -140,6 +140,29 @@ an exception.
 - **WHEN** the editor of an administrator gets an `a` element with a `javascript:` URL
 - **THEN** the editor removes that URL, as the `text-editor-repeated-attributes` spec says
 
+#### Scenario: A page that gives element settings of TinyMCE
+
+- **GIVEN** a page that gives `invalid_elements: 'em'`, `valid_elements: 'p,strong'` and
+  `valid_children: '-p[strong]'` to `cama_get_tinymce_settings`
+- **WHEN** the editor of an administrator gets `<p>a <em>b</em> <strong>c</strong></p>`
+- **THEN** the editor returns that markup as written
+- **AND** the editor of another role removes the `em` element, as before
+
+#### Scenario: A rule of a page that TinyMCE still applies (an exception)
+
+- **GIVEN** a page whose `valid_elements` setting holds `img[!src|alt]` and `strong![class]`
+- **WHEN** the editor of an administrator gets an `img` element with no `src` attribute, and a
+  `strong` element with no attribute
+- **THEN** the editor returns no `img` element, and the text of the `strong` element alone
+
+#### Scenario: A span element with no rule of the page (an exception)
+
+- **GIVEN** TinyMCE gives the `span` element a rule that needs a `data-mce-type` attribute
+- **AND** it does so when the settings of a page have no rule for `span`, or put it in
+  `invalid_elements`
+- **WHEN** the editor of an administrator gets a `span` element with a `class` attribute
+- **THEN** the editor returns the text of the `span` element, and no `span` element
+
 #### Scenario: A start tag with a ">" in a quoted value
 
 - **GIVEN** a start tag whose last quoted value holds a `>`, with one white-space character before

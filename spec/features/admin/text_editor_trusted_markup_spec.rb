@@ -1257,6 +1257,48 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p><a id="open"></a>Open</p>')
   end
 
+  # Creates a second editor with the settings that a page gives.
+  def editor_of_a_page(id, settings_js)
+    page.execute_script(<<~JS)
+      $('<textarea id="#{id}"></textarea>').appendTo('body');
+      tinymce.init(cama_get_tinymce_settings({ selector: '##{id}', #{settings_js} }));
+    JS
+    wait_for_editor(id)
+  end
+
+  # A page can give element settings of TinyMCE. The schema of a trusted editor permits each
+  # element, so those settings remove none.
+  it 'keeps an element that a page excludes with valid_elements, invalid_elements and valid_children' do
+    open_editor_as
+    editor_of_a_page('settings_editor',
+                     "invalid_elements: 'em', valid_elements: 'p,strong', valid_children: '-p[strong]'")
+    content = '<p>a <em>b</em> <strong>c</strong></p>'
+
+    expect(through_the_editor(content, editor: 'settings_editor')).to eq(content)
+  end
+
+  it 'still applies the element settings of a page for a role without post_content_unfiltered_html' do
+    open_editor_as_writer
+    editor_of_a_page('settings_editor',
+                     "invalid_elements: 'em', valid_elements: 'p,strong', valid_children: '-p[strong]'")
+
+    expect(through_the_editor('<p>a <em>b</em> <strong>c</strong></p>', editor: 'settings_editor').delete("\n"))
+      .to eq('<p>a b</p><p><strong>c</strong></p>')
+  end
+
+  # A rule of TinyMCE with a required attribute, or for an element with no attribute, is no rule
+  # for the name of an element alone. TinyMCE gives the span element such a rule.
+  it 'still applies a rule of a page that needs an attribute, and the span rule of TinyMCE' do
+    open_editor_as
+    editor_of_a_page('rule_editor', "invalid_elements: 'span', valid_elements: 'img[!src|alt],strong![class],p'")
+
+    images = '<p><img alt="x" onerror="z()"> <img src="/favicon.ico" alt="y"></p>'
+    expect(through_the_editor(images, editor: 'rule_editor')).to eq('<p><img src="/favicon.ico" alt="y" /></p>')
+    expect(through_the_editor('<p><strong>a</strong> <strong class="k">b</strong></p>', editor: 'rule_editor'))
+      .to eq('<p>a <strong class="k">b</strong></p>')
+    expect(through_the_editor('<p>a <span class="s">b</span> c</p>', editor: 'rule_editor')).to eq('<p>a b c</p>')
+  end
+
   it 'still empties an a element with an id attribute for a role without post_content_unfiltered_html' do
     open_editor_as_writer
 

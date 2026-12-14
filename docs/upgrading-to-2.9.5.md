@@ -1828,8 +1828,15 @@ What you must know:
   the editor writes each attribute name in lower case.
 - A page can give the `valid_elements`, `invalid_elements` or `valid_children` setting. The
   editor of a trusted role keeps each element in its place, so those settings remove or move
-  no element there. One exception is a `span` element in `invalid_elements`, which TinyMCE
-  still removes. The editor of another role applies those settings as before.
+  no element there. The editor of another role applies those settings as before. In the editor
+  of a trusted role, TinyMCE still applies these rules:
+  - A rule of the page with a required attribute, such as `img[!src]`, removes an element that
+    does not have that attribute.
+  - A rule of the page such as `strong![class]` removes an element that has no attribute.
+  - TinyMCE gives the `span` element a rule that needs a `data-mce-type` attribute, when the
+    settings of the page have no rule for it. That applies to `span` in `invalid_elements`. It
+    also applies to a `valid_elements` list with no `span` rule, when the page gives an
+    `extended_valid_elements` value with no `span` rule too.
 - TinyMCE removes an element of some kinds when it has no content, for example a `strong`, `sub`
   or `table` element. The editor of a trusted role keeps such an element when it has an
   attribute, for example `<strong class="caret"></strong>`. It still removes such an element
