@@ -2401,6 +2401,16 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     )
   end
 
+  # The test for a declaration that TinyMCE kept read a name such as constructor from the prototype
+  # of the object. The editor then stored the text of a function as the value.
+  it 'keeps a declaration of a font element with a name of the Object prototype' do
+    open_editor_as
+    font = '<font style="constructor: expression(1); background: url(javascript:a)">x</font>'
+
+    expect(through_the_editor("<p>#{font}</p>"))
+      .to eq(%q(<p><span style="constructor: expression(1); background: url('javascript:a');">x</span></p>))
+  end
+
   # In a URL with no quotes, a backslash takes the next character, also a bracket. The editor ended
   # such a URL at that bracket, and the rest of the value went into the quoted URL.
   it 'keeps a URL with no quotes that holds a bracket after a backslash' do

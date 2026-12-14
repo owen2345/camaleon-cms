@@ -1323,6 +1323,12 @@ this requirement does not apply to it.
 - **WHEN** the editor of an administrator gets that element
 - **THEN** the editor returns a `span` element with both declarations in that sequence
 
+#### Scenario: A declaration of a font element with the name constructor
+
+- **WHEN** the editor of an administrator gets a `font` element whose `style` attribute holds
+  `constructor: expression(1)` and a `background` declaration with a script URL
+- **THEN** the editor returns a `span` element with both declarations as written
+
 #### Scenario: A style that the author changes
 
 - **GIVEN** a `p` element whose `style` attribute holds an SVG `data:` URL

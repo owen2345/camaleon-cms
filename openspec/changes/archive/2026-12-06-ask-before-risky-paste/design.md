@@ -648,6 +648,9 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   own. The setup wraps those node filters, and puts back each declaration that they removed. The
   declaration goes back at its place in the style: after a longhand such as `background-color`,
   the `background` shorthand resets that longhand.
+- The function tests each name as an own property of its list. A name such as `constructor` is
+  a property of each object, and the function stored the text of a function as its value
+  (probe).
 
 The maintainer decided on 2026-12-06 that the editor of a trusted role keeps the URLs of a
 `style` attribute too. No setting of TinyMCE 4.9.11 reaches the two style parsers. So the setup

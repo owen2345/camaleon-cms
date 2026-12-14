@@ -1566,11 +1566,11 @@ function cama_get_tinymce_settings(settings){
                                 var after = styles.parse(nodes[d].attr('style')), kept = {}, lost = false, property;
                                 for (property in before[d]) {
                                     var written = before[d][property];
-                                    var stays = property in after && (after[property] === written || !/url\(/i.test(written));
+                                    var stays = hasOwn(after, property) && (after[property] === written || !/url\(/i.test(written));
                                     kept[property] = stays ? after[property] : written;
                                     if (!stays) lost = true;
                                 }
-                                for (property in after) if (!(property in kept)) kept[property] = after[property];
+                                for (property in after) if (!hasOwn(kept, property)) kept[property] = after[property];
                                 if (lost) nodes[d].attr('style', styles.serialize(kept));
                             }
                         };
