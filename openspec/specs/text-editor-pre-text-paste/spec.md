@@ -39,6 +39,11 @@ line feed, each indent and each empty line. Each character of the text SHALL sta
 - **WHEN** the author uses the undo command one time
 - **THEN** the content is the content before the paste
 
+#### Scenario: A paste that is longer than the visible part of the editor
+
+- **WHEN** the author pastes 150 lines of text at a caret in a `pre` element
+- **THEN** the editor scrolls to the caret, as after each other paste
+
 #### Scenario: A role with no permission for markup that can run
 
 - **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type

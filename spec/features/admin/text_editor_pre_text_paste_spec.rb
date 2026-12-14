@@ -85,6 +85,24 @@ RSpec.describe 'A paste of plain text into a pre element in the text editor of a
     expect(editor_content).to eq('<pre>ab</pre>')
   end
 
+  # The call that puts the text into the document does not scroll. The caret of a long paste was
+  # then outside the visible part of the editor.
+  it 'scrolls to the caret after a paste of text that is longer than the visible part' do
+    open_editor_as
+    text = Array.new(150) { |number| "line #{number}" }.join("\n")
+
+    paste_at_caret('<pre>ab</pre>', 'pre', 'text/plain', text)
+    top, height, visible = page.evaluate_script(<<~JS)
+      (function () {
+        var view = tinymce.get('post_content').getDoc().scrollingElement;
+        return [view.scrollTop, view.scrollHeight, view.clientHeight];
+      })()
+    JS
+
+    expect(height).to be > visible * 2
+    expect(top).to be > height - (visible * 2)
+  end
+
   it 'pastes the text into a code element in a pre element' do
     open_editor_as
 

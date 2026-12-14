@@ -2896,6 +2896,15 @@ function cama_get_tinymce_settings(settings){
                 var pasteTextInPre = function (text) {
                     editor.undoManager.transact(function () {
                         editor.selection.setContent(text, { format: 'raw' });
+                        // That call does not scroll. So the editor scrolls to an element at the
+                        // caret, as an insert of TinyMCE does, and then removes that element.
+                        var range = editor.selection.getRng(), marker = editor.dom.create('span', { 'data-mce-type': 'bookmark' });
+                        range.insertNode(marker);
+                        editor.selection.scrollIntoView(marker);
+                        range.setStartBefore(marker);
+                        range.collapse(true);
+                        editor.dom.remove(marker);
+                        editor.selection.setRng(range);
                     });
                     editor.nodeChanged();
                 };
