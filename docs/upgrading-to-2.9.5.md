@@ -2182,7 +2182,8 @@ and the save scan did not read it.
 Now `cama_get_tinymce_settings` sets the TinyMCE setting `allow_script_urls` to true in its `setup`.
 The text editors thus remove no URL value, and they keep the first of two attributes with one
 name. The save scan still refuses a script URL of a role that it does not trust. A paste still
-loses such a value, because the paste plugin of TinyMCE removes it.
+loses such a value, because the paste plugin of TinyMCE removes it. A paste that a trusted role
+keeps holds the value.
 
 For a trusted role, such as an administrator, two things change:
 

@@ -440,7 +440,7 @@ Changes that look free from inside this repository and are not:
   name. The parser and the serializer of the editor then keep each URL value. The paste filter of
   `camaleon_editor` makes a parser with `editor.settings` for a paste that spells a script. That
   parser now keeps a script URL of such a paste. The paste filter of Camaleon and the paste
-  plugin still remove it. No surveyed repository sets or reads `allow_script_urls` on its default
+  plugin still remove it, unless a trusted role keeps the paste. No surveyed repository sets or reads `allow_script_urls` on its default
   branch.
 - **Asking the author before a paste loses an item that can run code** breaks three examples of
   the suite of `camaleon_editor`. A grep of the local checkouts of plugins, themes and host apps
