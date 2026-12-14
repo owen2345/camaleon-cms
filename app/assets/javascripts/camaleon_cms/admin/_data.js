@@ -433,7 +433,9 @@ function cama_get_tinymce_settings(settings){
                         feeds++;
                         started = true;
                     } else if (!inPre || element !== 'code') {
-                        if (name) newLines();
+                        // The paste plugin removes a meta element, so it starts no line. Chrome
+                        // puts such an element before each copied selection.
+                        if (name && name !== 'meta') newLines();
                         if (endTag instanceof RegExp) {
                             endTag.lastIndex = end;
                             var closed = endTag.exec(markup);
@@ -441,7 +443,7 @@ function cama_get_tinymce_settings(settings){
                         }
                         out += markup.slice(match.index, end);
                         // An element with no end tag, such as img, and raw text are content.
-                        if (endTag || (name && hasOwn(voidElements, name))) { started = true; feeds = 0; }
+                        if (endTag || (name && name !== 'meta' && hasOwn(voidElements, name))) { started = true; feeds = 0; }
                     }
                     afterBreak = block || cell || lineBreak;
                     index = end;

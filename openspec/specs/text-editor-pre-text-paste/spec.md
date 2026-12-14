@@ -106,6 +106,12 @@ and the indent of each line. The cells of a table row SHALL be one line.
   its indent
 - **AND** the content holds one `pre` element, and no `div` element
 
+#### Scenario: A meta element before the blocks
+
+- **GIVEN** Chrome puts a `meta` element before the markup of each copied selection
+- **WHEN** the author pastes that `meta` element and two `div` elements into a `pre` element
+- **THEN** the `pre` element holds one line for each `div` element, and no empty first line
+
 #### Scenario: An empty line
 
 - **WHEN** the author pastes three `div` elements into a `pre` element, and the second one holds

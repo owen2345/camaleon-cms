@@ -172,6 +172,15 @@ RSpec.describe 'A paste of plain text into a pre element in the text editor of a
       .to eq("<pre>al1\n\nl3\nb</pre>")
   end
 
+  # Chrome puts a meta element before the markup of each copied selection. The paste plugin removes
+  # that element, so it starts no line.
+  it 'starts no line for a meta element before the blocks of a paste' do
+    open_editor_as
+
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', "<meta charset='utf-8'><div>one</div><div>two</div>"))
+      .to eq("<pre>aone\ntwob</pre>")
+  end
+
   # The white space between the tags of two blocks is formatting of the markup.
   it 'gives a p element an empty line, and no line for white space between two blocks' do
     open_editor_as
