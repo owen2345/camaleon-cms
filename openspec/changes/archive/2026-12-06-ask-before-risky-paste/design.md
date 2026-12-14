@@ -570,7 +570,7 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   the end of the markup. Examples are `title` and `style`. A browser ends an SVG or a MathML
   element with such a name at a `/` before the end of its start tag. So `<title/>` in an
   `svg` element took the rest of the content as its text (probe). For a role that is not
-  trusted, the editor came up with no content for such markup (probe).
+  trusted, the editor showed no content for such markup (probe).
 - The maintainer decided on 2026-12-13 that each editor ends such an element as a browser ends
   it. Each of the two functions writes a space in the place of that `/`, and an end tag after
   the tag.

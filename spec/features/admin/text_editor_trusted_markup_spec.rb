@@ -586,7 +586,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(with_text).delete("\n")).to eq(with_text)
   end
 
-  # For such markup, the editor of that role came up with no content.
+  # For such markup, the editor of that role showed no content.
   it 'keeps the content after such an element for a role without that permission' do
     open_editor_as_writer
 

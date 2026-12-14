@@ -1911,7 +1911,7 @@ What you must know:
   as a browser ends it.
 - TinyMCE reads the content of a `title` or `style` element as raw text, to the end tag of that
   name. So `<title/>` in an `svg` element took the rest of the content as its text. The editor
-  of another role then came up with no content, and a save stored nothing. Each editor now
+  of another role then showed no content, and a save stored nothing. Each editor now
   ends such an element as a browser ends it.
 - TinyMCE removes the last `br` element of a block at each save. Each editor now keeps such a
   `br` element when it has an attribute, for each role
