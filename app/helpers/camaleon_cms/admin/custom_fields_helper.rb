@@ -88,7 +88,7 @@ module CamaleonCms
         CurrentRequest.custom_field_elements = r[:fields]
       end
 
-      # Before a paste with markup that can run, a text editor asks the author. The dialog has a
+      # Before a paste with markup that can run, a text editor asks the author. The dialog box has a
       # keep button only for a user that the save scan trusts (docs/security/permissions.md). The
       # scan trusts a user for the content of a post, or for the custom field values of another
       # record. This method gives the data-cama-paste-keep attribute for the element around the text

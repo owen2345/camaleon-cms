@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-# Before a paste with markup that can run, a text editor asks the author. The dialog has a keep
+# Before a paste with markup that can run, a text editor asks the author. The dialog box has a keep
 # button only for a role that the save scan lets store such markup in the field. The page tells the
 # editor: an element around the field has the data-cama-paste-keep attribute, or the admin layout
 # sets tinymce_global_settings.paste_keep for an administrator.
-RSpec.describe 'The keep mark of the paste dialog', type: :request do
+RSpec.describe 'The keep mark of the paste dialog box', type: :request do
   init_site
 
   let(:current_site) { Cama::Site.first.decorate }

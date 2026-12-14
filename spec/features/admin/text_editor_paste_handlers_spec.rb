@@ -9,7 +9,7 @@
 # editor of a post.
 #
 # Before the filter removes an item that can run code or hide markup, the editor asks the author in
-# a dialog. The paste helper of this spec takes the default choice of that dialog, which pastes
+# a dialog box. The paste helper of this spec takes the default choice of that dialog box, which pastes
 # without the items. A trusted role can also keep the paste as it came.
 RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   let(:post_type_id) { CamaleonCms::Site.first.post_types.where(slug: :post).pick(:id) }
@@ -50,7 +50,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   end
 
   # Pastes the markup at the end of the content with a paste event, as a browser sends it. When the
-  # dialog opens, the helper takes the given choice: :remove (the default button), :keep or :cancel.
+  # dialog box opens, the helper takes the given choice: :remove (the default button), :keep or :cancel.
   def paste(markup, choice: :remove, editor: 'post_content')
     start_paste(markup, editor: editor)
     choose(choice) if dialog_open?
@@ -96,14 +96,14 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     page.evaluate_script("!!document.querySelector('.mce-window .cama-paste-dialog')")
   end
 
-  # The text of each item that the dialog shows.
+  # The text of each item that the dialog box shows.
   def dialog_items
     page.evaluate_script(<<~JS)
       [].map.call(document.querySelectorAll('.mce-window .cama-paste-item'), function (item) { return item.textContent; })
     JS
   end
 
-  # The choices that the dialog has, in the sequence of its buttons.
+  # The choices that the dialog box has, in the sequence of its buttons.
   def dialog_choices
     page.evaluate_script(<<~JS)
       [].map.call(document.querySelectorAll('.mce-window .mce-foot .mce-btn'), function (button) {
@@ -112,7 +112,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     JS
   end
 
-  # Clicks a button of the dialog, and waits until the editor inserted the chosen markup.
+  # Clicks a button of the dialog box, and waits until the editor inserted the chosen markup.
   def choose(choice)
     page.execute_script("document.querySelector('.mce-window .mce-cama-paste-#{choice} button').click()")
     wait_for_the_choice
@@ -123,7 +123,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     wait_for_the_choice
   end
 
-  # The editor inserts the chosen markup in a timer, after the dialog closes. A timer that starts
+  # The editor inserts the chosen markup in a timer, after the dialog box closes. A timer that starts
   # later runs after it.
   def wait_for_the_choice
     wait_until { !page.evaluate_script("!!document.querySelector('.mce-window')") }
@@ -402,7 +402,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # The editor of a trusted role gives the parser of TinyMCE a name that starts with
   # data-cama-name- for an attribute name with a special character. A page can put a name of that
   # form on the clipboard, with the codes of "onclick". The editor made an onclick attribute of it,
-  # and no dialog opened.
+  # and no dialog box opened.
   it 'makes no on* attribute of a pasted attribute whose name starts with data-cama-name-' do
     open_editor
     name = "data-cama-name-zz-#{'onclick'.each_char.map { |char| char.ord.to_s(16) }.join('-')}"
@@ -857,7 +857,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(handler_ran).to be_nil
   end
 
-  describe 'the dialog before a paste with an item that can run code' do
+  describe 'the dialog box before a paste with an item that can run code' do
     let(:div) { '<div class="box" onmouseover="window.top.camaPasteRan = 40">div</div>' }
 
     it 'opens for an on* attribute that the editor keeps, and inserts nothing before the choice' do
@@ -899,7 +899,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     # A comment, a raw text element and the helper element of an editor can hide markup from the
-    # editor. The dialog shows them with their text.
+    # editor. The dialog box shows them with their text.
     it 'shows a comment, a raw text element with markup and a helper element that holds an item' do
       open_editor
 
@@ -969,7 +969,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
                                   '<meta http-equiv="refresh" content="0;url=/x">', '<iframe srcdoc="<b>x</b>">'])
     end
 
-    # The dialog is in the admin page. An item must not become markup there.
+    # The dialog box is in the admin page. An item must not become markup there.
     it 'shows an item that holds markup as text, and runs no handler of it' do
       open_editor
 
@@ -1030,7 +1030,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     # A paste filter of a page runs before the listener of Camaleon and can cancel a paste. The
-    # editor inserts nothing of that paste, so the dialog has nothing to ask.
+    # editor inserts nothing of that paste, so the dialog box has nothing to ask.
     it 'does not open for a paste that an earlier paste filter cancelled' do
       open_editor
       start_editor_again('settings.paste_preprocess = function (plugin, args) { args.preventDefault(); };')
@@ -1105,7 +1105,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
   end
 
-  describe 'the default choice of the dialog' do
+  describe 'the default choice of the dialog box' do
     it 'pastes without the items at the place of the paste, as one undo step' do
       open_editor
       page.execute_script(<<~JS, '<div onclick="window.top.camaPasteRan = 44">pasted</div>')
@@ -1173,7 +1173,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(editor_content).to eq("<pre>al1\n  l2b</pre>")
     end
 
-    # A paste that opens no dialog replaces the selected text, also with nothing.
+    # A paste that opens no dialog box replaces the selected text, also with nothing.
     it 'inserts nothing and keeps a selected text when the filter leaves nothing of the paste' do
       open_editor
       page.execute_script(<<~JS)
@@ -1277,7 +1277,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(paste('<div @a="1" @a="2" title="t">first</div>')).to include('<div @a="1" title="t">first</div>')
   end
 
-  describe 'the cancel choice of the dialog' do
+  describe 'the cancel choice of the dialog box' do
     it 'inserts nothing' do
       open_editor
 
@@ -1294,7 +1294,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
   end
 
-  describe 'the keep choice of the dialog' do
+  describe 'the keep choice of the dialog box' do
     it 'keeps an attribute name with other characters beside the items' do
       open_editor
 
@@ -1303,7 +1303,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(content).to include('<div @click="go()" onclick="h()">pasted</div>')
     end
 
-    it 'keeps the on* attributes that the dialog showed' do
+    it 'keeps the on* attributes that the dialog box showed' do
       open_editor
 
       content = paste('<div onclick="a()">div</div><p><a href="/x" onclick="b()">link</a></p>', choice: :keep)
@@ -1434,7 +1434,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(editor_content.delete("\n")).to eq('<p>one</p><p>two</p>')
     end
 
-    it 'keeps a comment, which the dialog showed with its text' do
+    it 'keeps a comment, which the dialog box showed with its text' do
       open_editor
       # TinyMCE pastes markup with only p, div, br and span elements as plain text, without a comment.
       markup = '<p>pasted <b>x</b></p><!-- a note -->'
@@ -1448,7 +1448,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     # The editor reads the markup after "<!--->" as the text of a comment, and a browser reads it as
-    # markup. The dialog shows that markup as the text of the comment. After the keep choice, it is
+    # markup. The dialog box shows that markup as the text of the comment. After the keep choice, it is
     # markup in the document of the editor (intended).
     it 'shows the markup that a comment hides, and the keep choice pastes it as it came' do
       open_editor
@@ -1462,7 +1462,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(paste(markup)).not_to match(/onclick|onmouseover|<!--/)
     end
 
-    it 'keeps a script element whose text holds markup, which the dialog showed with its text' do
+    it 'keeps a script element whose text holds markup, which the dialog box showed with its text' do
       open_editor
       markup = '<video controls><source src="x.mp4" onerror="a()"><script>if (a < b) track("<b>")</script></video>'
 
@@ -1474,7 +1474,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(paste(markup)).not_to match(/script|onerror/)
     end
 
-    it 'keeps a data: URL of a use element, which the dialog showed' do
+    it 'keeps a data: URL of a use element, which the dialog box showed' do
       open_editor
       markup = '<video controls><svg><use href="data:image/svg+xml,x#x"></use></svg></video>'
 
@@ -1541,9 +1541,9 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(content).to include('<p class="a" @click="go()">pasted</p>')
     end
 
-    # While the dialog is open, the editor inserts no other paste. A later paste listener still
+    # While the dialog box is open, the editor inserts no other paste. A later paste listener still
     # reads that paste, so the filter must run first.
-    it 'gives the filtered markup of a paste that the open dialog refuses to a later paste listener' do
+    it 'gives the filtered markup of a paste that the open dialog box refuses to a later paste listener' do
       open_editor
       start_editor_again(<<~JS)
         settings.init_instance_callback = function (editor) {
@@ -1563,7 +1563,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   end
 
   # For a role that the save scan does not trust, a kept handler runs in the editor before any save
-  # scan. It runs with the session of that role. So the dialog of that role has no keep button.
+  # scan. It runs with the session of that role. So the dialog box of that role has no keep button.
   describe 'the keep button and the role of the user' do
     let(:site) { CamaleonCms::Site.first }
     let(:role) { site.user_roles.create!(name: 'Writer', slug: 'paste_writer') }
@@ -1610,7 +1610,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     # The editor of a role with no keep button removes the onerror attribute of an img element, and
-    # a script element outside media content. The dialog has nothing to ask about.
+    # a script element outside media content. The dialog box has nothing to ask about.
     it 'does not open for a role with no keep button when the editor removes each item itself' do
       open_editor_as_writer
 
@@ -1677,7 +1677,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(content).not_to include('data-cama-name-')
     end
 
-    # The editor of a trusted role keeps such an item, so the dialog asks about it.
+    # The editor of a trusted role keeps such an item, so the dialog box asks about it.
     it 'opens for an administrator when the paste holds such an item' do
       open_editor
 

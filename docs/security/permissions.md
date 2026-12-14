@@ -195,11 +195,11 @@ The pieces that implement the rule:
   as `style`, whose text holds `<`. An SVG `use` element and an SVG animation lose a `data:` URL
   (`text-editor-paste-filter`). Content that the author writes is not changed.
 - **A trusted role can keep a paste as it came.** Before the paste filter removes an item that can
-  run code or hide markup, the editor shows each such item as text in a dialog. The default button
-  pastes without the items. The keep button pastes the markup of the paste event, and no later
-  paste filter changes it. The code does not judge that markup: the list informs the author, and
-  it is no guarantee of what runs.
-- **The keep button of that dialog follows the save scan.** Only a role that the save scan lets
+  run code or hide markup, the editor shows each such item as text in a dialog box. The default
+  button pastes without the items. The keep button pastes the markup of the paste event, and no
+  later paste filter changes it. The code does not judge that markup: the list informs the author,
+  and it is no guarantee of what runs.
+- **The keep button of that dialog box follows the save scan.** Only a role that the save scan lets
   store such markup in the field gets the button. For another role, a kept handler runs in the
   editor with the session of that role, before any save scan. The save scan still decides what a
   role stores.
@@ -210,7 +210,7 @@ The pieces that implement the rule:
   - An administrator: each text editor.
   - The page tells the editor with a `data-cama-paste-keep="true"` attribute on an element around
     the field (`cama_paste_keep_attribute`). For an administrator, the admin layout sets
-    `tinymce_global_settings.paste_keep` to `true`. Without both, the dialog has no keep button.
+    `tinymce_global_settings.paste_keep` to `true`. Without both, the dialog box has no keep button.
 - **The text editor of a trusted role keeps all markup.** For the same roles and fields, the
   editor keeps each element, each attribute and each script URL of its content
   (`text-editor-trusted-markup`). Before, TinyMCE removed such markup at each save, for example

@@ -447,14 +447,14 @@ Changes that look free from inside this repository and are not:
   ran on 2026-12-06. The suite of `camaleon_editor` ran against the branch on that date.
   - The editors of `cama_subscriber`, `camaleon-ecommerce`, `cama-ecommerce-theme`,
     `camaleon-cms-efashion`, the `sky` and `e_shop` themes of `camaleon_website` and the grid
-    editor of `camaleon_editor` get the dialog. Their pages do not mark the field, so only an
+    editor of `camaleon_editor` get the dialog box. Their pages do not mark the field, so only an
     administrator gets the keep button there.
   - `data-cama-paste-keep="true"` on a field, or on an element around it, is a contract. It gives
     each user of that page the keep button, which pastes the markup with no filter, and the
     editor rules of the next item. A plugin sets it only when its save stores markup that can run
     from that user. `tinymce_global_settings.paste_keep` is the value for an administrator.
   - No surveyed repository calls `mceInsertClipboardContent`, which now returns before the insert
-    when the dialog opens. None sets `paste_preprocess` or `paste_postprocess`.
+    when the dialog box opens. None sets `paste_preprocess` or `paste_postprocess`.
   - A paste of plain text with the caret in a `pre` element goes in as text. The listener of
     Camaleon cancels that `PastePreProcess` event and inserts the text. A later paste listener
     gets the cancelled event, and the paste plugin sends no `PastePostProcess` event for that
@@ -474,7 +474,7 @@ Changes that look free from inside this repository and are not:
     Camaleon. After the default choice, that listener reads the filtered markup, as before. After
     the keep choice, Camaleon inserts the paste as content, and that listener does not read it.
   - Three examples of `text_editor_scripts_spec.rb` of `camaleon_editor` paste a script as an
-    administrator and read the content in the same call. The paste now waits for the dialog, so
+    administrator and read the content in the same call. The paste now waits for the dialog box, so
     they fail. The plugin must choose the default button in its paste helper. The examples are:
     - "takes the scripts out of pasted markup"
     - "takes out a pasted script that carries the id of a text editor, and leaves that editor in

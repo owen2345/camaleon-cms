@@ -72,7 +72,7 @@ what theme/plugin developers should know.
 | Lets a role without `media_unfiltered_upload`, or a visitor through a contact form, upload SVG, XML, XHTML, XSL or HTML files | The upload scan now reads the content of the DTD of such a file. List the stored files that the scan now refuses ([details](#the-upload-scan-reads-the-content-of-a-dtd)). The scan also refuses a file with a fatal XML error ([details](#an-upload-that-is-not-well-formed-xml-is-refused)), a file with an `xml-stylesheet` instruction and an XSLT stylesheet ([details](#an-upload-with-a-stylesheet-instruction-or-an-xslt-stylesheet-is-refused)). In a file of each type, the scan also refuses a blocked URI scheme that a named reference such as `&colon;` completes ([details](#the-upload-scan-reads-a-named-reference-in-a-uri-scheme)). It also reads an HTML file as a browser parses it ([details](#the-upload-scan-reads-an-html-file-as-a-browser-parses-it)) |
 | Has authors who save a `video`, `audio`, `iframe` or `object` element in a text editor, or a page that needs the HTML filter of the TinyMCE media plugin | The text editors no longer filter the content of such an element, so its scripts and `on*` attributes stay. A page that needs the filter gives `media_filter_html: true` to `cama_get_tinymce_settings`. A `tinymce_global_settings["settings"]` handler turns it on for the editors of Camaleon ([details](#the-text-editors-keep-the-content-of-a-media-element)) |
 | Has authors who paste markup with event handlers, such as `onclick`, into a text editor | A paste now loses its `on*` attributes, scripts, comments, `srcdoc` attributes, script URLs and `data-mce-` attributes. It also loses `base` elements, `meta` refreshes, raw text elements whose text holds `<`, and `data:` URLs of SVG `use` elements. A drop of dragged markup is a paste too. Content that an author writes does not change ([details](#a-paste-loses-its-event-handlers-and-scripts)) |
-| Has authors who paste markup with event handlers into a text editor, or a plugin with a text editor of its own | Before such a paste, the editor now asks the author in a dialog. An administrator, and a role that is permitted to store such markup, can keep the paste as it came. A script that calls `mceInsertClipboardContent` gets the insert only after the choice of the author, or none ([details](#a-text-editor-asks-before-a-paste-with-code)) |
+| Has authors who paste markup with event handlers into a text editor, or a plugin with a text editor of its own | Before such a paste, the editor now asks the author in a dialog box. An administrator, and a role that is permitted to store such markup, can keep the paste as it came. A script that calls `mceInsertClipboardContent` gets the insert only after the choice of the author, or none ([details](#a-text-editor-asks-before-a-paste-with-code)) |
 | Has administrators, or roles that the save scan trusts for unfiltered markup, who write scripts or event handlers in a text editor | The text editor of such a role now keeps each element, each attribute and each script URL. Before, TinyMCE removed some of them at each save. A handler that needs no action, such as `onerror` of an image, now runs in the editor of such a role ([details](#the-text-editor-of-a-trusted-role-keeps-all-markup)) |
 | Has a role other than an administrator that stores content with a `data-mce-` attribute, such as `data-mce-src`, or with a `data-*` or `aria-*` name that holds a dot, or with an attribute value with no quotes that holds a quote or a no-break space, or with a tag that TinyMCE reads in another way than the browser, or with a character reference such as `&#106q;` or `&ltp;`, or the character U+FEFF, in an attribute value | The save of such a value is now refused, unless the role is trusted for the owner of the value, as for other markup outside the allowlist. Run the scan task ([details](#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save)) |
 | Has content with two attributes of one name on an element, such as two `style` attributes | A save in a text editor now keeps the first one, as a browser shows it. Before, it kept the second `style`, `href` or `src` ([details](#a-text-editor-keeps-the-first-of-two-attributes-with-one-name)) |
@@ -1731,9 +1731,9 @@ hide markup, it now asks the author. These are items:
 - A raw text element whose text holds `<`.
 - A `data:` URL of an SVG `use` element or of an SVG animation attribute.
 
-The editor then inserts nothing and opens a dialog. The dialog shows each item as text, for example
-`<div onclick="track()">`. A comment and a `script` element show their whole text. The dialog has
-these buttons:
+The editor then inserts nothing and opens a dialog box. The dialog box shows each item as text, for
+example `<div onclick="track()">`. A comment and a `script` element show their whole text. The
+dialog box has these buttons:
 
 - **Paste without them** pastes without the items, as the section above says. It is the default
   button, and the Enter key chooses it. When nothing stays of the paste, the editor inserts nothing,
@@ -1744,16 +1744,16 @@ these buttons:
   ([next section](#the-text-editor-of-a-trusted-role-keeps-all-markup)).
 - **Cancel** pastes nothing. The Escape key and the close button do the same.
 
-A paste with no item opens no dialog. For a role with no keep button, a paste opens no dialog
-either when the filter changes nothing that the editor inserts. For example, the editor removes
+A paste with no item opens no dialog box. For a role with no keep button, a paste opens no dialog
+box either when the filter changes nothing that the editor inserts. For example, the editor removes
 the `onerror` attribute of a pasted `img` element itself. With an attribute of an editor in the
-paste, such as `data-mce-selected`, that role can still get the dialog. The filter removes an
+paste, such as `data-mce-selected`, that role can still get the dialog box. The filter removes an
 attribute with a `data-mce-` name, and the editor keeps it at the insert.
 
 After **Keep them**, Camaleon does not judge the paste. The list tells the author what the filter
 found, and it is no guarantee of what runs. For example, a browser reads the markup after `<!--->`
-as markup, and the dialog shows it as the text of a comment. Read the list before you keep a paste
-from a page that you do not trust.
+as markup, and the dialog box shows it as the text of a comment. Read the list before you keep a
+paste from a page that you do not trust.
 
 Two steps run before the dialog box, so they also apply to a kept paste:
 
@@ -1783,26 +1783,26 @@ copied markup.
 
 **For plugin and theme developers.**
 
-- An editor with the settings of `cama_get_tinymce_settings` gets the dialog. On your page, only
+- An editor with the settings of `cama_get_tinymce_settings` gets the dialog box. On your page, only
   an administrator gets the keep button.
 - To give the button to a role that your save trusts, add `data-cama-paste-keep="true"`. Put it
   on the field or on an element around it. Do this only when your save stores such markup from
   that role.
-- `mceInsertClipboardContent` returns before the insert when the dialog opens. A script that reads
-  the content directly after the command then reads the content before the paste.
+- `mceInsertClipboardContent` returns before the insert when the dialog box opens. A script that
+  reads the content directly after the command then reads the content before the paste.
 - After the default choice, Camaleon pastes the filtered markup with that command. A
   `paste_preprocess` filter thus runs two times for such a paste, and Camaleon does not use its
   second result. A `PastePreProcess` listener that you add after the start of the editor reads
-  the filtered markup. It also reads the first paste event, which waits for the dialog. So it
+  the filtered markup. It also reads the first paste event, which waits for the dialog box. So it
   runs also for a paste that the author then cancels or keeps, and two times for a paste of the
   default choice.
 - After **Keep them**, Camaleon inserts the markup of the paste event with `insertContent`. A
   change that a `paste_preprocess` filter, a `PastePreProcess` listener or a `paste_postprocess`
   filter makes does not reach a kept paste. A plugin that removes something from each paste does
   not remove it from a kept paste.
-- While the dialog is open, the editor inserts no other paste.
+- While the dialog box is open, the editor inserts no other paste.
 - A paste filter that runs before the listener of Camaleon, such as a `paste_preprocess` filter,
-  can cancel a paste with `preventDefault`. The editor then inserts nothing and opens no dialog.
+  can cancel a paste with `preventDefault`. The editor then inserts nothing and opens no dialog box.
 
 ### The text editor of a trusted role keeps all markup
 

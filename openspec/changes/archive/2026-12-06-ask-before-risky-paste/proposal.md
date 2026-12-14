@@ -14,10 +14,11 @@ ships the silent removal as the safe default. This change must land before the 2
 
 - An item is a part of a paste that the filter removes and that can run code or hide markup.
   Examples are an `on*` attribute, a `script` element, a script URL and a comment. Before the
-  filter removes an item, the editor inserts nothing and opens a dialog.
-- The dialog shows each item as plain text, for example `<div onmouseover="track()">`. It does not
-  show the other pasted markup.
-- The dialog has three choices: paste without the items (the default button), keep them, or cancel.
+  filter removes an item, the editor inserts nothing and opens a dialog box.
+- The dialog box shows each item as plain text, for example `<div onmouseover="track()">`. It does
+  not show the other pasted markup.
+- The dialog box has three choices: paste without the items (the default button), keep them, or
+  cancel.
 - The keep button pastes the markup of the paste event, and no later paste filter changes it. The
   code does not judge what that markup holds: the choice is of the author. A trusted role thus
   keeps each item that the dialog box shows.
@@ -30,18 +31,18 @@ ships the silent removal as the safe default. This change must land before the 2
 - Only a role that the save scan lets store such markup in that field gets the keep button. For
   another role, a kept handler runs in the editor with the session of that role, before any save
   scan.
-- A paste with no item opens no dialog. For a role with no keep button, the same applies when the
-  filter changes nothing that the editor inserts. For example, the editor removes the `onerror`
+- A paste with no item opens no dialog box. For a role with no keep button, the same applies when
+  the filter changes nothing that the editor inserts. For example, the editor removes the `onerror`
   attribute of an `img` element itself.
-- A drop of dragged markup and the `mceInsertClipboardContent` command open the same dialog. The
-  command returns before the insert when the dialog opens.
+- A drop of dragged markup and the `mceInsertClipboardContent` command open the same dialog box. The
+  command returns before the insert when the dialog box opens.
 
 Non-goals:
 
 - No change of the save scan or of a permission.
-- No new permission. The dialog reads the permissions that the save scan reads.
-- No dialog and no filter for an editor that gives its own `setup`, as before.
-- No promise that the list of the dialog holds each thing that can run after the keep choice
+- No new permission. The dialog box reads the permissions that the save scan reads.
+- No dialog box and no filter for an editor that gives its own `setup`, as before.
+- No promise that the list of the dialog box holds each thing that can run after the keep choice
   (`design.md` D2).
 
 ## Capabilities
@@ -57,7 +58,7 @@ Non-goals:
 
 ### Modified Capabilities
 
-- `text-editor-paste-filter`: new requirements for the dialog and its three choices. They also
+- `text-editor-paste-filter`: new requirements for the dialog box and its three choices. They also
   say which role gets the keep button, and what the keep button pastes.
 - `text-editor-character-references`: a paste now reads a character reference as a browser reads
   it.
@@ -65,16 +66,16 @@ Non-goals:
 ## Impact
 
 - `cama_get_tinymce_settings` in `app/assets/javascripts/camaleon_cms/admin/_data.js` holds the
-  dialog, in the paste listener of its `setup`.
+  dialog box, in the paste listener of its `setup`.
 - The post form, the custom field groups and the admin layout tell the editor if the role gets the
   keep button. A new view helper reads the trust rules of `CamaleonCms::CustomFieldsRelationship`.
 - The JavaScript locale files under `config/locales/camaleon_cms/admin/js` get the strings of the
-  dialog.
-- An editor of a plugin or a theme with the settings of Camaleon gets the dialog. There, only an
+  dialog box.
+- An editor of a plugin or a theme with the settings of Camaleon gets the dialog box. There, only an
   administrator gets the keep button and the wider rules, unless the page marks the field
   (`design.md` D6).
 - Eight examples of the suite of `camaleon_editor` fail against this change. Three paste examples
-  now meet the dialog, and five rely on a removal by the editor of an administrator
+  now meet the dialog box, and five rely on a removal by the editor of an administrator
   (`docs/ai/ecosystem.md`). The open PR #32 of the plugin takes the change of its specs, after
   this change is on `master`.
 - The spec is `spec/features/admin/text_editor_paste_handlers_spec.rb`.

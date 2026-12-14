@@ -14,7 +14,7 @@ with the schema of the editor, removes each `meta` element, and calls `insertCon
 The maintainer (texpert) made these decisions on 2026-12-05 and 2026-12-06. This design does not
 open them again.
 
-- The editor asks before a risky paste, in a dialog that shows what the paste holds.
+- The editor asks before a risky paste, in a dialog box that shows what the paste holds.
 - The choices are: paste without the items (the default), keep them, or cancel.
 - Only a role that the save scan lets store such content gets the keep choice.
 - The keep choice pastes the markup as it came. The code does not judge that markup (D2).
@@ -32,8 +32,9 @@ A probe in headless Chrome 158 gave the facts that D1, D3, D4, D5 and D9 name.
 
 **Non-Goals:**
 
-- No promise that the list of the dialog holds each thing that can run after the keep choice (D2).
-- No dialog for content that the author writes in the editor or in the source view.
+- No promise that the list of the dialog box holds each thing that can run after the keep choice
+  (D2).
+- No dialog box for content that the author writes in the editor or in the source view.
 
 ## Decisions
 
@@ -54,17 +55,17 @@ The other removed parts are no items: an attribute with a `data-mce-` name and n
 helper element with no item. A paste from another text editor holds many of them, and a question
 about them tells the author nothing.
 
-For a trusted role, the listener opens the dialog when the filter removed an item. The editor of
+For a trusted role, the listener opens the dialog box when the filter removed an item. The editor of
 that role keeps the items (D9).
 
 For a role with no keep button, a second condition applies: the default choice must change the
 content. The listener parses the paste as it came, and the filtered paste. It parses them as the
 paste plugin does after the event: with the schema of the editor and without `meta` elements. When
-the two results are the same, the editor removes each item itself, and no dialog opens. The editor
-of such a role removes the `onerror` attribute of an `img` element and a `script` element outside
-media content (probe).
+the two results are the same, the editor removes each item itself, and no dialog box opens. The
+editor of such a role removes the `onerror` attribute of an `img` element and a `script` element
+outside media content (probe).
 
-A part that the filter removes and the editor keeps makes the two results differ, so the dialog
+A part that the filter removes and the editor keeps makes the two results differ, so the dialog box
 opens. An example is the `data-mce-selected` attribute beside an item that the editor removes
 itself (probe).
 
@@ -94,11 +95,11 @@ Two steps run before that event, so they also change a kept paste (probe):
 A scan of the clipboard text before the Word filter was not chosen. Markup from Word holds
 conditional comments, so each paste from Word then opened the dialog box (probe).
 
-The first version of this decision inserted the markup as it came to the main listener of
-Camaleon, after the earlier paste filters. A kept paste then lost its `style` attributes in
-Chrome. The maintainer decided on 2026-12-06 that the keep choice inserts the markup of the paste
-event. The list of the dialog still comes from the markup after the earlier paste filters. A part
-that an earlier filter removed comes back with the keep choice, and the list does not show it.
+The first version of this decision inserted the markup as it came to the main listener of Camaleon,
+after the earlier paste filters. A kept paste then lost its `style` attributes in Chrome. The
+maintainer decided on 2026-12-06 that the keep choice inserts the markup of the paste event. The
+list of the dialog box still comes from the markup after the earlier paste filters. A part that an
+earlier filter removed comes back with the keep choice, and the list does not show it.
 
 The insert does not have the `paste` flag of TinyMCE. With that flag, the paste plugin removes an
 image with a `data:` URL.
@@ -114,19 +115,19 @@ The code does not judge what the kept markup holds (intended). The reasons of th
   the source view, which is no paste and has no filter.
 - A rule that removes markup from a trusted role also removes markup that the role needs.
 
-The first version of this change kept only the items that the dialog showed, and applied each
+The first version of this change kept only the items that the dialog box showed, and applied each
 other rule of the filter with each choice. It always removed a `script` element whose text holds
 `<`, and a `data:` URL of a `use` element. The maintainer refused those removals on 2026-12-06.
 
-So the list of the dialog informs the author, and it is no guarantee. The list shows what the
+So the list of the dialog box informs the author, and it is no guarantee. The list shows what the
 filter found. The editor and a browser can read the kept markup in another way than the filter:
 
 - The editor reads the markup after `<!--->` as the text of a comment, and a browser reads it as
-  markup. The dialog shows that markup as the text of the comment. After the keep choice, it is
+  markup. The dialog box shows that markup as the text of the comment. After the keep choice, it is
   markup in the document of the editor, and its handlers can run.
 - In the content of a `video` element, the editor ends that content at the first `</video` of the
   text of a `script` element. It reads the text after that as markup.
-- The document of a `data:` URL holds handlers, and the dialog shows only the URL.
+- The document of a `data:` URL holds handlers, and the dialog box shows only the URL.
 - The parser of the filter can skip an element whose first attribute is `data-mce-bogus="all"`
   (F-D7). The list does not show an item inside such an element.
 - The parser of TinyMCE reads some character references in another way than a browser. For
@@ -150,8 +151,8 @@ choice when the two readings differ. Both alternatives still remove markup from 
 ### D3: Cancel the paste, ask, then paste the filtered markup with the paste command
 
 When it must ask (D1), the listener calls `preventDefault`. It keeps the selection, the `internal`
-flag and the two markups: the paste as the paste event gave it, and the filtered paste. It opens the dialog. The
-probe confirmed that the content and the undo levels do not change then.
+flag and the two markups: the paste as the paste event gave it, and the filtered paste. It opens the
+dialog box. The probe confirmed that the content and the undo levels do not change then.
 
 After each choice, the listener puts the selection back. After the keep choice, it inserts the
 paste as D2 says. After the default choice, it runs `mceInsertClipboardContent` with the filtered
@@ -159,8 +160,8 @@ markup.
 
 When the filtered paste holds nothing that the editor inserts, the listener runs no command after
 the default choice. A selected text thus stays. The author chose a paste without the items, and a
-delete of the selected text is no paste. A paste that opens no dialog still replaces the selected
-text with nothing, as before this change (intended).
+delete of the selected text is no paste. A paste that opens no dialog box still replaces the
+selected text with nothing, as before this change (intended).
 
 For that test, the listener reads the filtered paste as the paste plugin reads it (D1). That
 plugin removes each `meta` element, and Chrome puts such an element before copied markup (D2). A
@@ -191,22 +192,22 @@ second time, and a filter that is not made for its own output can damage it.
 
 - The listener keeps a copy of the selection range at the first event. Before the insert, it gives
   the focus to the editor and sets that range. The probe confirmed that the range is the same after
-  the dialog closes.
-- The insert of the chosen markup makes one undo level, as a paste without a dialog does.
+  the dialog box closes.
+- The insert of the chosen markup makes one undo level, as a paste without a dialog box does.
 - For a drop, the paste plugin sets the selection to the drop point before the event. The range
   that the listener keeps is thus the drop point. After the cancel choice, the content is as before
   the drop.
-- While the dialog of an editor is open, that editor inserts no other paste. The listener cancels
-  a second paste, with or without items. A second insert moves the content under the range
+- While the dialog box of an editor is open, that editor inserts no other paste. The listener
+  cancels a second paste, with or without items. A second insert moves the content under the range
   that the listener keeps.
 - TinyMCE still calls each later paste listener for that second paste. So the listener of Camaleon
   filters each paste before it cancels one.
 - An earlier listener, such as the `paste_preprocess` filter of a page, can cancel a paste.
-  TinyMCE still calls the listener of Camaleon, which then opens no dialog. The editor inserts
+  TinyMCE still calls the listener of Camaleon, which then opens no dialog box. The editor inserts
   nothing of that paste.
-- When the editor is removed while the dialog is open, the listener inserts nothing.
-- `mceInsertClipboardContent` returns before the insert when the dialog opens. A script that reads
-  the content directly after the command reads the content before the paste.
+- When the editor is removed while the dialog box is open, the listener inserts nothing.
+- `mceInsertClipboardContent` returns before the insert when the dialog box opens. A script that
+  reads the content directly after the command reads the content before the paste.
 - The parser of TinyMCE stops with an error for some markup, for example an `li` element before
   a `ul` element with no content. The test of D3 for the filtered paste then counts that paste
   as content, and the paste command gets it. Without this, the error left the dialog box open
@@ -217,10 +218,10 @@ second time, and a filter that is not made for its own output can damage it.
 - The filter adds the items of one element to the list one by one. One call with each item as
   an argument stopped with a `RangeError` for about 125,000 items of one element (probe).
 
-### D5: A dialog of the TinyMCE window manager
+### D5: A dialog box of the TinyMCE window manager
 
-The dialog is a window of `editor.windowManager`. It shows a short text, the list of the items and
-the buttons.
+The dialog box is a window of `editor.windowManager`. It shows a short text, the list of the items
+and the buttons.
 
 - An attribute item shows the start tag of its element with only that attribute and its value. A
   `script`, a `base` and a `meta` element show the whole start tag. A `script` element and a raw
@@ -234,7 +235,7 @@ the buttons.
   that an item with the text `<img src=x onerror=…>` makes no element in the admin page.
 - The list shows each value in full, in a box of a fixed size that scrolls. A cut value hides code
   from the author. Without a fixed size, the window takes the width of the longest item.
-- The dialog also works for an editor inside a Bootstrap modal, such as the settings of a menu
+- The dialog box also works for an editor inside a Bootstrap modal, such as the settings of a menu
   item. A probe with an editor in such a modal confirmed the three buttons and the Enter and
   Escape keys. The modal stayed open.
 - The first button is "Paste without them". It is the primary button and has the focus, so the
@@ -267,13 +268,13 @@ the save scan uses, so the two cannot disagree:
   looks for the attribute on the field of the editor and on the elements around it.
 - For an administrator, the admin layout sets `tinymce_global_settings.paste_keep` to `true`. An
   administrator thus gets the keep button in each editor, also in an editor of a plugin.
-- Without the attribute and without the layout value, the dialog has no keep button.
+- Without the attribute and without the layout value, the dialog box has no keep button.
 - The setup of the editor reads the answer one time, for the keep button and for the rules of D9.
   The field of the editor is in the page at that time (probe).
 
-A role without the keep button gets the same dialog with two buttons. The dialog tells that role
-what the paste loses. The save scan refuses the same items from that role, so the keep choice has
-no use there.
+A role without the keep button gets the same dialog box with two buttons. The dialog box tells that
+role what the paste loses. The save scan refuses the same items from that role, so the keep choice
+has no use there.
 
 The attribute is no security control of its own. The save scan still decides what a role stores.
 The attribute decides only if a handler can run in the editor of that role before a save.
@@ -305,9 +306,9 @@ JavaScript string.
 ### D8: An editor with its own setup, and the editors of plugins and themes
 
 - A page that gives its own `setup` replaces the setup of Camaleon. It gets no filter and no
-  dialog, as before. No surveyed caller does this (`docs/ai/ecosystem.md`).
-- An editor of a plugin or a theme with the settings of Camaleon gets the dialog. Its page has no
-  `data-cama-paste-keep` attribute, so only an administrator gets the keep button there.
+  dialog box, as before. No surveyed caller does this (`docs/ai/ecosystem.md`).
+- An editor of a plugin or a theme with the settings of Camaleon gets the dialog box. Its page has
+  no `data-cama-paste-keep` attribute, so only an administrator gets the keep button there.
 - A plugin whose save trusts a role for unfiltered markup can put the attribute on its field. An
   example is `cama_contact_form` with `contact_form_unfiltered_html`. `docs/ai/ecosystem.md`
   records the attribute as a contract.
@@ -599,7 +600,7 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
 - Content of another role, and a paste, can hold a name of that form with the codes of any text.
   The save scan permits such a `data-` name. The first code put back a name with any mark, and
   wrote the text of its codes into the markup. The codes of `onerror` thus gave an `onerror`
-  attribute with no dialog, and codes with a `>` gave a `script` element (probe).
+  attribute with no dialog box, and codes with a `>` gave a `script` element (probe).
 - So the editor puts back only a name with its own mark. The mark is a new random value for each
   editor, so markup from another role or from another page does not hold it. The codes must also
   give one attribute name that the parser of TinyMCE cannot read. Such a name has no white
@@ -1254,7 +1255,7 @@ One option lost: the stated limit, which stored pasted lines on one line.
   administrator. A plugin that relies on a removal by the editor loses that removal there. Eight
   examples of the suite of `camaleon_editor` fail against this change (`docs/ai/ecosystem.md`).
 
-- The list of the dialog is no guarantee (D2). After the keep choice, markup that the list shows
+- The list of the dialog box is no guarantee (D2). After the keep choice, markup that the list shows
   as text, or does not show, can run in the editor and on the page. The design accepts this risk.
   The default button removes the items, and only a role that is permitted to store such markup
   gets the keep button.
@@ -1264,14 +1265,14 @@ One option lost: the stated limit, which stored pasted lines on one line.
   each item in full and has no limit.
 - After the keep choice, a kept handler can run in the editor of the trusted role. That role is
   permitted to store the handler, and it then runs on each page that shows the content.
-- A paste with a comment now opens the dialog, also for a role without the keep button. The paste
-  before this change gave no sign.
+- A paste with a comment now opens the dialog box, also for a role without the keep button. The
+  paste before this change gave no sign.
 - TinyMCE pastes markup with only `p`, `div`, `br` and `span` elements as plain text. Such a paste
-  loses its comments before the filter, and opens no dialog.
+  loses its comments before the filter, and opens no dialog box.
 - The paste plugin filters a paste with a mark of Word before the paste event (D2). Such a paste
   loses its items with no dialog box, also for a trusted role, as before this change.
-- The paste filters before the listener of Camaleon run two times for a paste with a dialog (D3).
-  A `paste_preprocess` filter of a page with an effect outside the markup has that effect two
+- The paste filters before the listener of Camaleon run two times for a paste with a dialog box
+  (D3). A `paste_preprocess` filter of a page with an effect outside the markup has that effect two
   times.
 - A script that calls `mceInsertClipboardContent` and reads the content in the same call reads the
-  old content when the dialog opens (D4).
+  old content when the dialog box opens (D4).

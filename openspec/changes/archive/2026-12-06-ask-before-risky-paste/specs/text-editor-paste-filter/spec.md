@@ -56,28 +56,28 @@ editor changes for TinyMCE SHALL differ.
 
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. An item is a part of a paste that this spec removes, and that can run
-code or hide markup. When a paste holds an item, the editor SHALL insert nothing and SHALL open a
-dialog. A paste with no item, and a paste that an earlier paste filter cancelled, SHALL open no
-dialog. For a role with no keep button, a paste SHALL also open no dialog when the filter changes
-nothing that the editor inserts.
+code or hide markup. When a paste holds an item, the editor SHALL insert nothing and open a dialog
+box. A paste with no item, and a paste that an earlier paste filter cancelled, SHALL open no dialog
+box. For a role with no keep button, the same SHALL apply when the filter changes nothing that
+the editor inserts.
 
 #### Scenario: A paste with an on* attribute that the editor keeps
 
 - **WHEN** the author pastes a `div` element with an `onmouseover` attribute
-- **THEN** the dialog opens
-- **AND** the content does not change while the dialog is open
+- **THEN** the dialog box opens
+- **AND** the content does not change while the dialog box is open
 
 #### Scenario: A paste with nothing to remove
 
 - **WHEN** the author pastes a `p` element with a `class` attribute
-- **THEN** no dialog opens, and the content holds the `p` element
+- **THEN** no dialog box opens, and the content holds the `p` element
 
 #### Scenario: A paste with items that the editor of a role with no keep button removes itself
 
 - **GIVEN** a user whose role gets no keep button
 - **WHEN** the user pastes an `img` element with an `onerror` attribute, and a `script` element
   outside media content
-- **THEN** no dialog opens
+- **THEN** no dialog box opens
 - **AND** the content holds the `img` element without the `onerror` attribute, and no `script`
   element
 
@@ -86,42 +86,42 @@ nothing that the editor inserts.
 - **GIVEN** a user whose role gets no keep button, and the caret in a `pre` element
 - **WHEN** the user pastes two `div` elements, and one holds an `img` element with an `onerror`
   attribute
-- **THEN** no dialog opens
+- **THEN** no dialog box opens
 - **AND** the `pre` element holds the two lines and the `img` element without the `onerror`
   attribute
 
 #### Scenario: The same paste for an administrator
 
 - **WHEN** an administrator pastes an `img` element with an `onerror` attribute
-- **THEN** the dialog opens and shows the `img` item
+- **THEN** the dialog box opens and shows the `img` item
 
 #### Scenario: A paste with only attributes and helper elements of an editor
 
 - **WHEN** the author pastes a `p` element with a `data-mce-selected` attribute, and a helper
   element with no item
-- **THEN** no dialog opens, and the content holds the `p` element without that attribute
+- **THEN** no dialog box opens, and the content holds the `p` element without that attribute
 
 #### Scenario: A drop of dragged markup
 
 - **WHEN** the author drops dragged markup with a `div` element that has an `onclick` attribute
-- **THEN** the dialog opens
+- **THEN** the dialog box opens
 
 #### Scenario: The paste command
 
 - **WHEN** a script runs `mceInsertClipboardContent` with a `div` element that has an `onclick`
   attribute
-- **THEN** the dialog opens, and the command returns before the insert
+- **THEN** the dialog box opens, and the command returns before the insert
 
-#### Scenario: A second paste while the dialog is open
+#### Scenario: A second paste while the dialog box is open
 
-- **WHEN** the dialog is open, and a script runs `mceInsertClipboardContent` with other markup
-- **THEN** the editor does not insert that markup, and no second dialog opens
+- **WHEN** the dialog box is open, and a script runs `mceInsertClipboardContent` with other markup
+- **THEN** the editor does not insert that markup, and no second dialog box opens
 
 #### Scenario: A paste that an earlier paste filter cancelled
 
 - **GIVEN** a `paste_preprocess` filter of the page that cancels each paste
 - **WHEN** an administrator pastes a `div` element with an `onclick` attribute
-- **THEN** no dialog opens, and the editor inserts nothing
+- **THEN** no dialog box opens, and the editor inserts nothing
 
 #### Scenario: An element with very many items
 
@@ -135,10 +135,10 @@ nothing that the editor inserts.
 - **WHEN** the author pastes markup with an item, and then pastes markup with no item
 - **THEN** the editor inserts the second paste
 
-### Requirement: The dialog shows each item as plain text
+### Requirement: The dialog box shows each item as plain text
 
 This requirement applies to each TinyMCE text editor with the settings of
-`cama_get_tinymce_settings`. The dialog SHALL show each item that the default choice removes. It
+`cama_get_tinymce_settings`. The dialog box SHALL show each item that the default choice removes. It
 SHALL show an attribute with the start tag of its element and the full value. It SHALL show a
 `script` element, a comment and a raw text element with their whole text. It SHALL show each item
 as plain text, and SHALL NOT put pasted markup into the admin page.
@@ -152,58 +152,58 @@ as plain text, and SHALL NOT put pasted markup into the admin page.
 #### Scenario: An on* attribute
 
 - **WHEN** the author pastes `<div class="box" onmouseover="track()">text</div>`
-- **THEN** the dialog shows the text `<div onmouseover="track()">`
+- **THEN** the dialog box shows the text `<div onmouseover="track()">`
 
 #### Scenario: Two items of one element
 
 - **WHEN** the author pastes a `div` element with an `onclick` attribute before an `onmouseover`
   attribute
-- **THEN** the dialog shows the `onclick` item before the `onmouseover` item
+- **THEN** the dialog box shows the `onclick` item before the `onmouseover` item
 
 #### Scenario: An item that holds markup
 
 - **WHEN** the author pastes a `div` element whose `onclick` value holds an `img` tag with an
   `onerror` attribute
-- **THEN** the dialog shows that value as text
+- **THEN** the dialog box shows that value as text
 - **AND** the admin page gets no `img` element from it, and no pasted handler runs
 
 #### Scenario: Items in media content
 
 - **WHEN** the author pastes a `video` element whose content has a `source` element with an
   `onerror` attribute, and a `script` element
-- **THEN** the dialog shows the `source` item and the `script` item
+- **THEN** the dialog box shows the `source` item and the `script` item
 
 #### Scenario: An item that the editor removes itself, beside an item that it keeps
 
 - **WHEN** the author pastes a `div` element with an `onclick` attribute, and an `img` element
   with an `onerror` attribute
-- **THEN** the dialog shows both items
+- **THEN** the dialog box shows both items
 
 #### Scenario: A comment that hides markup
 
 - **WHEN** the author pastes a `div` element with an `onmouseover` attribute after `<!--->`,
   which the editor reads as a comment
-- **THEN** the dialog shows the comment with the markup of that `div` element as its text
+- **THEN** the dialog box shows the comment with the markup of that `div` element as its text
 
 #### Scenario: A raw text element with markup, and a helper element with an item
 
 - **GIVEN** a paste with a `style` element whose text holds a `div` tag
 - **AND** a helper element that holds a `b` element with an `onclick` attribute
 - **WHEN** the author pastes it
-- **THEN** the dialog shows the `style` element with its text, and the helper element with its
+- **THEN** the dialog box shows the `style` element with its text, and the helper element with its
   markup
 
 #### Scenario: A data: URL of a use element
 
 - **WHEN** the author pastes a `video` element whose content has a `use` element with a `data:`
   URL
-- **THEN** the dialog shows the `use` element with that URL
+- **THEN** the dialog box shows the `use` element with that URL
 
 ### Requirement: The default choice pastes without the items
 
 This requirement applies to each TinyMCE text editor with the settings of
-`cama_get_tinymce_settings`. The first button of the dialog SHALL be the default button. When the
-author chooses it, the editor SHALL insert the paste as the other requirements of this spec say,
+`cama_get_tinymce_settings`. The first button of the dialog box SHALL be the default button. When
+the author chooses it, the editor SHALL insert the paste as the other requirements of this spec say,
 at the place of the paste. Each scenario of this spec that names no choice takes this choice.
 
 When the filtered paste holds nothing that the editor inserts, the editor SHALL insert nothing,
@@ -218,7 +218,7 @@ and a selected text SHALL stay.
 
 #### Scenario: The Enter key
 
-- **WHEN** the dialog opens, and the author presses the Enter key
+- **WHEN** the dialog box opens, and the author presses the Enter key
 - **THEN** the content holds the pasted elements without the items
 
 #### Scenario: A filtered paste that the parser of TinyMCE cannot read
@@ -250,10 +250,10 @@ and a selected text SHALL stay.
 
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. The page tells the editor when the save scan trusts the role for the
-field of the editor. The dialog SHALL then have a keep button. When the author chooses it, the editor
-SHALL insert the paste as the `PastePreProcess` event gave it, as content at the place of the
-paste. No later rule of this spec, and no later paste filter of TinyMCE, of the page or of a
-plugin, SHALL change it.
+field of the editor. The dialog box SHALL then have a keep button. When the author chooses it, the
+editor SHALL insert the paste as the `PastePreProcess` event gave it, as content at the place of the
+paste. No later rule of this spec, and no later paste filter of TinyMCE, of the page or of a plugin,
+SHALL change it.
 
 #### Scenario: An administrator keeps on* attributes
 
@@ -354,27 +354,27 @@ plugin, SHALL change it.
 - **GIVEN** a user whose role has `post_content_unfiltered_html` for the post type
 - **WHEN** the user pastes an item into the content of a post, or into an `editor` custom field
   of that post
-- **THEN** the dialog has the keep button
+- **THEN** the dialog box has the keep button
 
 #### Scenario: A role that the save scan trusts for a custom field of another record
 
 - **WHEN** a user whose role has the `settings` permission pastes an item into an `editor` custom
   field of a category
-- **THEN** the dialog has the keep button
+- **THEN** the dialog box has the keep button
 
 ### Requirement: A role that is not trusted gets no keep button
 
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. From some roles, the save scan refuses unfiltered markup in the field
-of the editor. For such a role, the dialog SHALL have no keep button. The same SHALL apply when
-the page does not tell the editor that the role is trusted. The dialog SHALL keep its other two
+of the editor. For such a role, the dialog box SHALL have no keep button. The same SHALL apply when
+the page does not tell the editor that the role is trusted. The dialog box SHALL keep its other two
 choices.
 
 #### Scenario: A role without the post content permission
 
 - **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
 - **WHEN** the user pastes a `div` element with an `onclick` attribute into the content of a post
-- **THEN** the dialog shows the item, and has the default button and the cancel button only
+- **THEN** the dialog box shows the item, and has the default button and the cancel button only
 
 #### Scenario: The default choice of that role
 
@@ -386,18 +386,18 @@ choices.
 
 - **WHEN** a user who is not an administrator pastes an item into an editor whose page has no
   `data-cama-paste-keep` attribute around the field
-- **THEN** the dialog has no keep button
+- **THEN** the dialog box has no keep button
 
 #### Scenario: An administrator on a page that does not mark its field
 
 - **WHEN** an administrator pastes an item into such an editor
-- **THEN** the dialog has the keep button
+- **THEN** the dialog box has the keep button
 
 ### Requirement: The cancel choice inserts nothing
 
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. When the author chooses the cancel button, presses the Escape key or
-closes the dialog, the editor SHALL insert nothing of the paste. The content SHALL be as it was
+closes the dialog box, the editor SHALL insert nothing of the paste. The content SHALL be as it was
 before the paste.
 
 #### Scenario: The cancel button
@@ -408,7 +408,7 @@ before the paste.
 
 #### Scenario: The Escape key
 
-- **WHEN** the dialog opens, and the author presses the Escape key
+- **WHEN** the dialog box opens, and the author presses the Escape key
 - **THEN** the content is as it was before the paste
 
 #### Scenario: A cancelled drop
@@ -431,9 +431,9 @@ listener SHALL also get the filtered markup of a paste that the editor does not 
   button
 - **THEN** both get the `div` element without the `onclick` attribute
 
-#### Scenario: A paste that the editor refuses while the dialog is open
+#### Scenario: A paste that the editor refuses while the dialog box is open
 
 - **GIVEN** a paste listener after the listener of Camaleon
-- **WHEN** the dialog is open, and a script runs `mceInsertClipboardContent` with a `b` element
+- **WHEN** the dialog box is open, and a script runs `mceInsertClipboardContent` with a `b` element
   that has an `onclick` attribute
 - **THEN** the listener gets the `b` element without the `onclick` attribute

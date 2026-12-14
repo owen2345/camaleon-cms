@@ -381,7 +381,7 @@ media placeholder.
 
 - **WHEN** an administrator pastes a `div` element with an attribute whose name holds the codes
   of `onclick`
-- **THEN** no dialog opens
+- **THEN** no dialog box opens
 - **AND** the content holds the attribute under the same name, and no `onclick` attribute
 
 #### Scenario: The codes of a plain name in a media placeholder
@@ -497,10 +497,10 @@ rules too.
   with no content
 - **THEN** the editor returns the `a` element with its `div` element
 
-#### Scenario: Such an element with an item, after the default choice of the paste dialog
+#### Scenario: Such an element with an item, after the default choice of the paste dialog box
 
 - **WHEN** an administrator pastes an `a` element with an `onclick` attribute that holds a `div`
-  element, and chooses the default button of the paste dialog
+  element, and chooses the default button of the paste dialog box
 - **THEN** the editor returns the `a` element with its `div` element, without the `onclick`
   attribute
 

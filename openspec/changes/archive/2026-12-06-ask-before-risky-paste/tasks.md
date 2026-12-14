@@ -13,26 +13,26 @@
 - [x] 1.4 Describe the keep button and its roles in `docs/security/permissions.md`. Verify: the
   text names the attribute, the layout value and the permissions
 
-## 2. The dialog and the paste flow
+## 2. The dialog box and the paste flow
 
 - [x] 2.1 Change `spec/features/admin/text_editor_paste_handlers_spec.rb`. Its paste helper takes
-  the default choice when the dialog opens. Add examples for the three choices, for the role
+  the default choice when the dialog box opens. Add examples for the three choices, for the role
   without the keep button and for the Enter and Escape keys. Add examples for a drop, the paste
   command and an item that holds markup. Add examples for the rules that the keep choice does not
   lift. Verify: the new examples fail
 - [x] 2.2 Find the items for the list, and build the two markups (`design.md` D1, D2). Verify: the
-  examples of the list of the dialog pass
-- [x] 2.3 Cancel the paste, open the dialog and paste the chosen markup with the paste command
+  examples of the list of the dialog box pass
+- [x] 2.3 Cancel the paste, open the dialog box and paste the chosen markup with the paste command
   (D3, D4, D5). Verify: the examples of the three choices, the drop and the undo step pass
 - [x] 2.4 Read the attribute and the layout value for the keep button (D6). Verify: the examples
   of the roles pass
-- [x] 2.5 Add the strings of D7 to the nine JavaScript locale files. Verify: the dialog shows the
-  German strings when the admin locale is `de`
-- [x] 2.6 Open the dialog for an editor inside a Bootstrap modal, as in the settings of a menu
+- [x] 2.5 Add the strings of D7 to the nine JavaScript locale files. Verify: the dialog box shows
+  the German strings when the admin locale is `de`
+- [x] 2.6 Open the dialog box for an editor inside a Bootstrap modal, as in the settings of a menu
   item. Verify: the three buttons and the Enter and Escape keys work, and `design.md` D5 records
   the result
 - [x] 2.7 Change the Purpose of `openspec/specs/text-editor-paste-filter/spec.md` so that it names
-  the dialog. Verify: `openspec validate --all --strict` passes
+  the dialog box. Verify: `openspec validate --all --strict` passes
 - [x] 2.8 Describe the change in `docs/upgrading-to-2.9.5.md` and in `docs/ai/ecosystem.md`. The
   ecosystem note records the `data-cama-paste-keep` attribute and the surveyed editors. Verify:
   the guide tells a plugin author how to give the keep button to a field
@@ -44,8 +44,8 @@
   changed examples fail with the first version of the listener
 - [x] 3.2 Make the keep choice paste the markup as it came, and record each removed item for the
   list (`design.md` D1 and D2). Verify: the spec passes
-- [x] 3.3 Change the two strings of the dialog in the nine locale files, and the documents of 1.4
-  and 2.8. Verify: the upgrade guide says that the list is no guarantee
+- [x] 3.3 Change the two strings of the dialog box in the nine locale files, and the documents of
+  1.4 and 2.8. Verify: the upgrade guide says that the list is no guarantee
 
 ## 4. The editor of a trusted role keeps all markup
 

@@ -1508,7 +1508,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<div><dt class="t">x</dt><dd>y</dd></div>')).to eq('<div>xy</div>')
   end
 
-  # An insert at the caret is what the keep choice of the paste dialog does.
+  # An insert at the caret is what the keep choice of the paste dialog box does.
   it 'keeps such an element in the markup that a script puts in at the caret' do
     open_editor_as
     card = '<a href="/x" class="card" onclick="c()"><div class="body">card</div></a>'

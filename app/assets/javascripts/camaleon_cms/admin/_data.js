@@ -2838,7 +2838,7 @@ function cama_get_tinymce_settings(settings){
             // The markup of a paste as the PastePreProcess event gives it. This listener runs first,
             // before the other listeners of that event: those of TinyMCE, of the page and of a plugin.
             // In Chrome, such a listener of the paste plugin removes each style attribute of a paste
-            // from another page. The keep choice of the dialog inserts this markup. Chrome puts a
+            // from another page. The keep choice of the dialog box inserts this markup. Chrome puts a
             // meta element with the charset before copied markup, and a kept paste stores that
             // element (intended).
             // - Two steps run before that event, so they also change a kept paste. The rule above
@@ -2860,13 +2860,13 @@ function cama_get_tinymce_settings(settings){
             // - In media content, a paste keeps a link, a plaintext and a style element (intended).
             // - With a PastePostProcess listener of a page, an old browser writes "<" in an attribute
             //   value as it is. The filter does not guard against that (intended).
-            // - Before the filter removes an item that can run code or hide markup, a dialog shows
+            // - Before the filter removes an item that can run code or hide markup, a dialog box shows
             //   each such item as text. The author pastes without the items, or cancels. A trusted
             //   role can also keep the paste as it came, with no paste filter (intended).
             editor.on('PreInit', function () {
                 // Filters the markup of a paste. The result holds the new markup, or null when the
                 // filter changed nothing. It also holds the text of each removed item that can run
-                // code or hide markup, for the dialog.
+                // code or hide markup, for the dialog box.
                 var filterPaste = function (content, asGiven) {
                     var schema = new tinymce.html.Schema(editor.settings);
                     // The elements whose content is raw text for the editor and markup for a browser.
@@ -2899,7 +2899,7 @@ function cama_get_tinymce_settings(settings){
                     // does not always skip the same element. So a paste with the text data-mce-bogus, in
                     // any form, is always written again.
                     var removed = [], unwrapped = [], changed = /data-mce-bogus/i.test(content);
-                    // found: the removed items for the dialog. Each one has the node from which the
+                    // found: the removed items for the dialog box. Each one has the node from which the
                     // search for a removed element around it starts.
                     var found = [];
                     var remove = function (node, text, helperElement) {
@@ -2943,7 +2943,7 @@ function cama_get_tinymce_settings(settings){
                         for (var child = node.firstChild; child; child = child.next) text += child.value || '';
                         return text;
                     };
-                    // The start tag of an element, for the dialog. Each value is the value that the
+                    // The start tag of an element, for the dialog box. Each value is the value that the
                     // parser of TinyMCE reads, with its character references decoded. The paste
                     // listener gives the filter the paste from sameReferences, so that value is the
                     // value that a browser reads. The walk keeps the start tag of an element before
@@ -3023,7 +3023,7 @@ function cama_get_tinymce_settings(settings){
                             keepFirstAttributes(node);
                             if (node.attributes.length !== count) changed = true;
                             node.camaStartTag = startTag(node);
-                            // The loop goes from the last attribute to the first, and the dialog
+                            // The loop goes from the last attribute to the first, and the dialog box
                             // lists the items of an element in the sequence of its attributes. So
                             // the items of the element go to the list from the last one that the
                             // loop found. One call with each item as an argument stopped with an
