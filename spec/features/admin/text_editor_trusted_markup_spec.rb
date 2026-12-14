@@ -1117,6 +1117,23 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(seen.last).to eq("<pre>x<code>k</code>\n  y</pre>")
   end
 
+  # The serialize function of that role writes texts and wbr elements of its own in its copy of the
+  # document. A result in the tree format holds none of them.
+  it 'returns a tree with no mark of the editor for a role without post_content_unfiltered_html' do
+    open_editor_as_writer
+    written = %(<pre>a\n  b<code>c</code>\n  d</pre><p>x<br class="k" /></p>)
+
+    tree = page.evaluate_script(<<~JS, written)
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent(markup);
+        return new tinymce.html.Serializer({}, editor.schema).serialize(editor.getContent({ format: 'tree' }));
+      })(arguments[0])
+    JS
+
+    expect(tree).to eq(written)
+  end
+
   # An end tag with no open element of its name ends nothing for TinyMCE, and a code element with no
   # end tag ends with its pre element. The counts of the open elements followed neither rule.
   it 'keeps the lines of a pre element beside an end tag with no open element' do
