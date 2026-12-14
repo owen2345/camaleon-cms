@@ -1529,8 +1529,14 @@ function cama_get_tinymce_settings(settings){
                                     if (end < 0) {
                                         noEnd = true;
                                     } else {
-                                        var last = end;
-                                        while (space.test(text.charAt(last - 1))) last--;
+                                        // The white space before the bracket is no part of the URL. A
+                                        // white-space character after a backslash is: the two stay.
+                                        var last = end, slashes = 0;
+                                        while (last > j && space.test(text.charAt(last - 1))) {
+                                            for (slashes = 0; text.charAt(last - 2 - slashes) === '\\'; slashes++);
+                                            if (slashes % 2) break;
+                                            last--;
+                                        }
                                         var url = text.slice(j, last).replace(/\\[\s\S]|'/g, function (part) { return part === "'" ? "\\'" : part; });
                                         out += text.slice(from, i) + "url('" + url + "')";
                                         i = from = end + 1;

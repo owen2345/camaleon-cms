@@ -1335,6 +1335,13 @@ this requirement does not apply to it.
   `background: url(img\(1\).png) no-repeat; color: red`
 - **THEN** the editor returns that URL in quotes, with both brackets, and the `color` declaration
 
+#### Scenario: A URL with no quotes that ends with a space after a backslash
+
+- **WHEN** the editor of an administrator gets a `div` element with the `style` value
+  `background:url(a\ ); color: red`
+- **THEN** the editor returns the URL in quotes with the backslash and the space, and the
+  `color` declaration
+
 ### Requirement: The text editor of a trusted role keeps the other rules of TinyMCE
 
 This requirement applies to each TinyMCE text editor with the settings of

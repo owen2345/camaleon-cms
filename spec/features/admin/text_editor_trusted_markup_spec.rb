@@ -2412,6 +2412,17 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(stored)).to eq(stored)
   end
 
+  # A backslash before a white-space character takes that character into the URL. The editor
+  # trimmed the character and kept the backslash, which then took the closing quote.
+  it 'keeps a white-space character after a backslash at the end of a URL with no quotes' do
+    open_editor_as
+
+    expect(through_the_editor('<div style="background:url(a\ ); color: red">x</div>'))
+      .to eq(%q(<div style="background: url('a\ '); color: red;">x</div>))
+    expect(through_the_editor('<div style="background: url(a\\\\ ); color: red;">x</div>'))
+      .to eq(%q(<div style="background: url('a\\\\'); color: red;">x</div>))
+  end
+
   # A CSS string can hold a quote after a backslash, and then the text "url(". That text is no URL.
   it 'returns a CSS string that holds an escaped quote and the text of a URL as written' do
     open_editor_as
