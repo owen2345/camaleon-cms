@@ -1730,6 +1730,7 @@ hide markup, it now asks the author. These are items:
 - A comment, a CDATA section and a processing instruction.
 - A raw text element whose text holds `<`.
 - A `data:` URL of an SVG `use` element or of an SVG animation attribute.
+- A helper element of an editor, with a `data-mce-bogus` attribute, that holds one of these items.
 
 The editor then inserts nothing and opens a dialog box. The dialog box shows each item as text, for
 example `<div onclick="track()">`. A comment and a `script` element show their whole text. The
