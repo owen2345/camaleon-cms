@@ -169,6 +169,14 @@ an exception.
 - **THEN** the editor returns the `div` element with the attribute `x="a&quot;b"`, and the `p`
   element after it
 
+#### Scenario: A start tag with a quote in a name and a quote in a value with no quotes
+
+- **GIVEN** the content `<div a'b n=x"y>z" w>text</div>`, in which TinyMCE read the two quotes as
+  one quoted value after the name got its new name
+- **WHEN** the editor of an administrator gets that content
+- **THEN** the editor returns the `div` element with the attributes `a'b` and `n="x&quot;y"`
+- **AND** the text `z" w>text` stays the text of that element
+
 #### Scenario: A start tag with a "/" directly after the name of its element
 
 - **GIVEN** a browser reads a `/` directly after the name of the element as white space, unless
@@ -246,6 +254,8 @@ an exception.
 - **WHEN** the editor of an administrator gets `<span title="a>b" data-mce-type="c">`
 - **THEN** the editor returns the `span` element with the whole `title` value
 - **AND** a `>` or a quote in the value of the `data-mce-type` attribute makes no attribute
+- **AND** a character such as U+00A0 in a value of that attribute with no quotes makes no
+  attribute
 
 #### Scenario: A start tag with a ">" in a quoted value in the text of a token
 

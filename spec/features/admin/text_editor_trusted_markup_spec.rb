@@ -442,6 +442,17 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
         .to eq('<p>x</p><p><a c="" @x="1&quot;&lt;br">y" text</a></p>')
     end
 
+    # A quote in a name can pair with a quote in a value with no quotes for TinyMCE. The new name
+    # of that attribute has no quote, so TinyMCE then read the tag to a later quote.
+    it 'reads a tag with a quote in a name and a quote in a value with no quotes to its end' do
+      open_editor_as
+
+      expect(through_the_editor(%(<div a'b n=x"y>z" w>text</div>)))
+        .to eq(%(<div a'b="" n="x&quot;y">z" w&gt;text</div>))
+      expect(through_the_editor('<div q"r a=1"><p>keep</p></div><div q"r a=1">second</div>').delete("\n"))
+        .to eq('<div q"r="" a="1&quot;"><p>keep</p></div><div q"r="" a="1&quot;">second</div>')
+    end
+
     # The editor removes a data-mce-type attribute of the content. The tag could then have one
     # white-space character before its end, and a character reference of the removed value went
     # into the tag.
@@ -456,6 +467,16 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
         expect(through_the_editor(written)).to eq(stored)
         expect(through_the_editor(stored)).to eq(stored)
       end
+    end
+
+    # The editor writes U+00A0 in a value with no quotes as a character reference. In a removed
+    # data-mce-type attribute, the rest of the value after that reference became attributes.
+    it 'removes a data-mce-type attribute whose value holds a character that is white space only for TinyMCE' do
+      open_editor_as
+
+      expect(through_the_editor("<div data-mce-type=a\u00A0b class=\"c\">z</div>")).to eq('<div class="c">z</div>')
+      expect(through_the_editor("<p><img data-mce-type=a\u00A0onerror=x(1) src=\"/favicon.ico\"></p>"))
+        .to eq('<p><img src="/favicon.ico" /></p>')
     end
 
     # A browser ends a value with no quotes only at a white-space character of HTML. TinyMCE also

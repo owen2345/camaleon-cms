@@ -1980,6 +1980,11 @@ function cama_get_tinymce_settings(settings){
                         // Such a search took very long for many such tags.
                         var sameTag = /(<[A-Za-z][A-Za-z0-9\-_\:\.]*(?:(?:\s+[^"'>]+(?:(?:"[^"]*")|(?:'[^']*')|[^>]*))*|\/|\s+)>)|[\s\S]/g;
                         special = special || editor.schema.getSpecialElements();
+                        // True for a place in one of the ranges.
+                        var within = function (ranges, place) {
+                            for (var q = 0; q < ranges.length; q++) if (place >= ranges[q][0] && place < ranges[q][1]) return true;
+                            return false;
+                        };
                         while ((match = tagStart.exec(text))) {
                             var at = tagStart.lastIndex, kind = 1;
                             readGap(match.index);
@@ -2107,16 +2112,22 @@ function cama_get_tinymce_settings(settings){
                                 }
                                 // A quote outside a quoted value can start a value for TinyMCE,
                                 // which then reads the tag with another end. Such a quote is in a
-                                // name, or in a value with no quotes. For such a tag, each ">" of a
-                                // quoted value and each quote of a value with no quotes becomes a
-                                // character reference. Each name gets its new name. The tag then
-                                // holds a ">" only at its end and a quote only around a value, and
-                                // TinyMCE reads it to that end. A browser reads the same
-                                // attributes. A "/" directly after the name of the element becomes
-                                // a space. A tag with a data-mce-type attribute gets that form too.
-                                // The editor removes that attribute (below), and the tag could then
-                                // have only one white-space character before its end.
-                                if (!agrees || (types.length && holdsEnd && at < text.length)) {
+                                // name, or in a value with no quotes. For such a tag:
+                                // - Each ">" of a quoted value and each quote of a value with no
+                                //   quotes becomes a character reference. Each name gets its new
+                                //   name.
+                                // - The tag then holds a ">" only at its end and a quote only
+                                //   around a value, and TinyMCE reads it to that end. A browser
+                                //   reads the same attributes.
+                                // - A "/" directly after the name of the element becomes a space.
+                                // Two other kinds of tag get that form too:
+                                // - A tag with a data-mce-type attribute. The editor removes that
+                                //   attribute (below), and the tag can then have only one
+                                //   white-space character before its end.
+                                // - A tag with a quote in a value with no quotes. A quote in a name
+                                //   can pair with that quote for TinyMCE, and the new name of that
+                                //   attribute has no quote.
+                                if (!agrees || stray || (types.length && holdsEnd && at < text.length)) {
                                     var escapes = slashAt >= 0 ? [[slashAt, slashAt + 1, ' ']] : [], c, k;
                                     for (k = 0; k < values.length; k++) {
                                         for (c = text.indexOf('>', values[k][0]); c >= 0 && c < values[k][1]; c = text.indexOf('>', c + 1)) escapes.push([c, c + 1, '&gt;']);
@@ -2128,10 +2139,7 @@ function cama_get_tinymce_settings(settings){
                                         }
                                     }
                                     // A removed data-mce-type attribute needs no character reference.
-                                    escapes = escapes.filter(function (escape) {
-                                        for (var q = 0; q < types.length; q++) if (escape[0] >= types[q][0] && escape[0] < types[q][1]) return false;
-                                        return true;
-                                    });
+                                    escapes = escapes.filter(function (escape) { return !within(types, escape[0]); });
                                     var changes = escapes.slice(), written = '', readAt = match.index;
                                     for (k = 0; k < types.length; k++) changes.push([types[k][0], types[k][1], '']);
                                     for (k = 0; k < names.length; k++) changes.push([names[k][0], names[k][1], carried(lowerCase(text.slice(names[k][0], names[k][1])))]);
@@ -2151,10 +2159,12 @@ function cama_get_tinymce_settings(settings){
                             }
                             // A browser ends a value with no quotes only at a white-space character
                             // of HTML. TinyMCE also ends it at each other white-space character, such
-                            // as U+00A0. So such a character becomes a character reference.
+                            // as U+00A0. So such a character becomes a character reference. A removed
+                            // data-mce-type attribute needs none: two edits of one place wrote the
+                            // rest of the removed value again, as attributes.
                             for (var bb = 0; at < text.length && bb < bare.length; bb++) {
                                 for (var cc = bare[bb][0]; cc < bare[bb][1]; cc++) {
-                                    if (/[^\S\t\n\f\r ]/.test(text.charAt(cc))) edits.push([cc, cc + 1, '&#' + text.charCodeAt(cc) + ';']);
+                                    if (/[^\S\t\n\f\r ]/.test(text.charAt(cc)) && !within(types, cc)) edits.push([cc, cc + 1, '&#' + text.charCodeAt(cc) + ';']);
                                 }
                             }
                             for (var n = 0; agrees && n < names.length; n++) {
@@ -2165,9 +2175,7 @@ function cama_get_tinymce_settings(settings){
                             while (typeAt >= 0 && typeAt < match.index) typeAt = text.indexOf(typeText, typeAt + 1);
                             for (n = 0; at < text.length && n < types.length; n++) edits.push([types[n][0], types[n][1], '']);
                             for (; typeAt >= 0 && typeAt < at; typeAt = text.indexOf(typeText, typeAt + typeText.length)) {
-                                var inName = false;
-                                for (n = 0; agrees && n < names.length; n++) if (typeAt >= names[n][0] && typeAt < names[n][1]) inName = true;
-                                for (n = 0; n < types.length; n++) if (typeAt >= types[n][0] && typeAt < types[n][1]) inName = true;
+                                var inName = (agrees && within(names, typeAt)) || within(types, typeAt);
                                 if (!ofTinymce && !inName && at < text.length) edits.push([typeAt, typeAt + typeText.length, typeMask]);
                             }
                             // The comment before a block in a pre or code element (spaceMark).

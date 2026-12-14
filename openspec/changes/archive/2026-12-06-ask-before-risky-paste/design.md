@@ -509,6 +509,11 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
 - A browser reads the same attributes in the changed tag as in the tag of the author. The
   function tests the changed tag alone against the pattern, so the cost is one pass over the
   tag.
+- A quote in a name can pair with a quote in a value with no quotes. TinyMCE then read the
+  tag of the author to its end, and the function left that value as it was. The new name has
+  no quote, so TinyMCE read the changed tag to a later quote. The markup after the tag then
+  became attributes (probe). So each tag with a quote in a value with no quotes gets those
+  references.
 - A browser reads a `/` directly after the name of the element as white space, unless the tag
   ends there. TinyMCE read such a tag as text, for example `<div/class="k">` (probe). The
   maintainer decided on 2026-12-12 that the editor of a trusted role reads it as a browser
@@ -709,6 +714,10 @@ The text `data-mce-type` in a start tag:
 - A `data-mce-type` attribute with another value comes from a copy of an editor document. The
   function that puts the names in removes that attribute at the read. The element then keeps
   its other attributes. TinyMCE removes a `data-mce-type` attribute at each save.
+- The function writes a character such as U+00A0 in a value with no quotes as a character
+  reference. It writes none in the value of a removed `data-mce-type` attribute. With that
+  reference, the function wrote the rest of the removed value again, and TinyMCE read that
+  rest as attributes (probe).
 - The editor does not store a `data-mce-type` attribute. In the editor of another role, an
   element with that attribute skips the attribute rules of TinyMCE. Without the media plugin,
   a script in the `srcdoc` attribute of an `iframe` element then ran in that editor (probe).
