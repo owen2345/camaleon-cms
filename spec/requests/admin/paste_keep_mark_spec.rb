@@ -101,6 +101,16 @@ RSpec.describe 'The keep mark of the paste dialog', type: :request do
       expect(field_group_panel.key?('data-cama-paste-keep')).to be(false)
     end
 
+    # The form asks for the content field and for the custom field groups.
+    it 'asks the trust question one time for the record of the form' do
+      sign_in_admin
+      expect(CamaleonCms::CustomFieldsRelationship).to receive(:trusts_request_author?).once.and_call_original
+
+      new_post_form
+
+      expect(field_group_panel['data-cama-paste-keep']).to eq('true')
+    end
+
     it 'marks the form of a saved post as the form of a new post' do
       grant(%w[edit create post_content_unfiltered_html])
       saved = create(:post, post_type: post_type, owner: user)

@@ -20,5 +20,5 @@ class CurrentRequest < ActiveSupport::CurrentAttributes
             :frontend_visited_profile, :frontend_user,
             :admin_menu_items, :custom_field_elements, :extra_models_for_fields,
             :shortcodes, :shortcodes_template, :shortcodes_descr,
-            :post_decorator_warnings
+            :post_decorator_warnings, :paste_keep_answers
 end

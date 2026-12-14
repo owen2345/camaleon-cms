@@ -98,9 +98,13 @@ module CamaleonCms
       end
 
       # True when the save scan trusts the user of the request for the record. False after an error.
+      # A form asks two times for one record, so the request keeps each answer.
       def cama_paste_keep?(record)
         record = record.object if record.is_a?(Draper::Decorator)
-        CamaleonCms::CustomFieldsRelationship.trusts_request_author?(record)
+        answers = (CurrentRequest.paste_keep_answers ||= {}.compare_by_identity)
+        answers.fetch(record) do
+          answers[record] = CamaleonCms::CustomFieldsRelationship.trusts_request_author?(record)
+        end
       rescue StandardError
         false
       end
