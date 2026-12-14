@@ -524,7 +524,7 @@ rules too.
 #### Scenario: Such an element with an item, after the default choice of the paste dialog box
 
 - **WHEN** an administrator pastes an `a` element with an `onclick` attribute that holds a `div`
-  element, and chooses the default button of the paste dialog box
+  element, and chooses the default button of the dialog box
 - **THEN** the editor returns the `a` element with its `div` element, without the `onclick`
   attribute
 

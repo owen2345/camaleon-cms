@@ -115,7 +115,7 @@ The code does not judge what the kept markup holds (intended). The reasons of th
   the source view, which is no paste and has no filter.
 - A rule that removes markup from a trusted role also removes markup that the role needs.
 
-The first version of this change kept only the items that the dialog box showed, and applied each
+The first version of this change kept only the items that the dialog box showed. It applied each
 other rule of the filter with each choice. It always removed a `script` element whose text holds
 `<`, and a `data:` URL of a `use` element. The maintainer refused those removals on 2026-12-06.
 

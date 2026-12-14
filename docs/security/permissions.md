@@ -195,7 +195,7 @@ The pieces that implement the rule:
   as `style`, whose text holds `<`. An SVG `use` element and an SVG animation lose a `data:` URL
   (`text-editor-paste-filter`). Content that the author writes is not changed.
 - **A trusted role can keep a paste as it came.** Before the paste filter removes an item that can
-  run code or hide markup, the editor shows each such item as text in a dialog box. The default
+  run code or hide markup, a dialog box shows each such item as text. The default
   button pastes without the items. The keep button pastes the markup of the paste event, and no
   later paste filter changes it. The code does not judge that markup: the list informs the author,
   and it is no guarantee of what runs.

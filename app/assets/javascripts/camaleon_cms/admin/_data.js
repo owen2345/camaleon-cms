@@ -3302,7 +3302,7 @@ function cama_get_tinymce_settings(settings){
                             keepFirstAttributes(node);
                             if (node.attributes.length !== count) changed = true;
                             node.camaStartTag = startTag(node);
-                            // The loop goes from the last attribute to the first, and the dialog box
+                            // The loop goes from the last attribute to the first. The dialog box
                             // lists the items of an element in the sequence of its attributes. So
                             // the items of the element go to the list from the last one that the
                             // loop found. One call with each item as an argument stopped with an
