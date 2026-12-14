@@ -613,8 +613,8 @@ and a selected text SHALL stay.
 ### Requirement: A trusted role can keep the paste as it came
 
 This requirement applies to each TinyMCE text editor with the settings of
-`cama_get_tinymce_settings`. For a role that the save scan lets store unfiltered markup in the
-field of the editor, the dialog SHALL have a keep button. When the author chooses it, the editor
+`cama_get_tinymce_settings`. The page tells the editor when the save scan trusts the role for the
+field of the editor. The dialog SHALL then have a keep button. When the author chooses it, the editor
 SHALL insert the paste as the `PastePreProcess` event gave it, as content at the place of the
 paste. No later rule of this spec, and no later paste filter of TinyMCE, of the page or of a
 plugin, SHALL change it.
