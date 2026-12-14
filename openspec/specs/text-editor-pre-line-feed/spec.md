@@ -29,6 +29,8 @@ element. A paste through a document of the paste plugin SHALL keep those line fe
 - **WHEN** a text editor gets a `pre` element with one line feed directly after its start tag
 - **THEN** the editor returns the `pre` element with that line feed, also after a second save
 - **AND** the editor of a role without `post_content_unfiltered_html` does the same
+- **AND** a line feed that the markup writes as a carriage return and a line feed stays, also
+  before a `code` element
 
 #### Scenario: A line feed before an element
 

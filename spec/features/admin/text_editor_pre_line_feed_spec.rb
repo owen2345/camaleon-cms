@@ -64,6 +64,14 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
     end
   end
 
+  # A line feed can come as a carriage return and a line feed. Before a code element, the editor of
+  # a trusted role reads that line feed from a text of its own, and tested only one letter of it.
+  it 'keeps one line feed that a carriage return starts, before a code element in a pre element' do
+    open_editor_as
+
+    expect(through_the_editor("<pre>\r\n<code>x</code>\n y</pre>")).to eq("<pre>\n<code>x</code>\n y</pre>")
+  end
+
   # A browser keeps a line feed directly after the start tag of an SVG or a MathML element. With one
   # more line feed at each save, the text of such an element got a new line each time.
   it 'adds no line feed to a textarea element in an svg or math element' do

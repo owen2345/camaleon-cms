@@ -1094,6 +1094,9 @@ was.
 - The parser of each editor gives a `pre` element with that line feed a `data-cama-lf`
   attribute with the mark of the editor. The serializer then writes one line feed at the start
   of that element. Each editor removes a `data-cama-lf` attribute at a save.
+- The line feed can come as a carriage return, with or without a line feed after it. In a `pre`
+  element that holds a white-space element, the parser reads a text of the editor in the place
+  of that white space. The test of each role reads both letters of that text (probe).
 - A format command can give a marked `pre` element another name, such as `p`. So each editor
   removes that attribute from each element, and not only from a `pre` element.
 - A browser keeps the line feed after the start tag of an SVG or a MathML element with the

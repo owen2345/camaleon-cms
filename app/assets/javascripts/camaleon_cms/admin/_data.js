@@ -1951,7 +1951,9 @@ function cama_get_tinymce_settings(settings){
                             return run;
                         });
                     };
-                    startsWithLineFeed = function (value) { return value.charAt(0) === '\n' || value.indexOf(shieldStart + 'n') === 0; };
+                    startsWithLineFeed = function (value) {
+                        return value.charAt(0) === '\n' || (value.indexOf(shieldStart) === 0 && /[nr]/.test(value.charAt(shieldStart.length)));
+                    };
                     // True when TinyMCE read a text with the mark outside each white-space element.
                     var shieldOutside = function (root) {
                         var whiteSpace = editor.schema.getWhiteSpaceElements();
