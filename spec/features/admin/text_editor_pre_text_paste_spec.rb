@@ -209,6 +209,15 @@ RSpec.describe 'A paste of plain text into a pre element in the text editor of a
       .to eq("<pre>aa = 1;\n  b = <span class=\"n\">2</span>;\nb</pre>")
   end
 
+  # The editor of a trusted role writes the white space of a pre element that holds a code element
+  # as texts with a mark. The editor makes the lines of a paste from the markup without those texts.
+  it 'adds no empty line between two pasted pre elements that hold a code element' do
+    open_editor_as
+    code = "<pre><code>l1\nl2\n</code></pre><pre><code>l3\n</code></pre>"
+
+    expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', code)).to eq("<pre>al1\nl2\nl3\nb</pre>")
+  end
+
   it 'pastes a list, a table and a heading as lines' do
     open_editor_as
     list = "<ul class=\"a\">\n  <li>one</li>\n  <li>two <b>2</b></li>\n</ul>"

@@ -81,6 +81,15 @@ nothing that the editor inserts.
 - **AND** the content holds the `img` element without the `onerror` attribute, and no `script`
   element
 
+#### Scenario: Such a paste of block elements into a pre element
+
+- **GIVEN** a user whose role gets no keep button, and the caret in a `pre` element
+- **WHEN** the user pastes two `div` elements, and one holds an `img` element with an `onerror`
+  attribute
+- **THEN** no dialog opens
+- **AND** the `pre` element holds the two lines and the `img` element without the `onerror`
+  attribute
+
 #### Scenario: The same paste for an administrator
 
 - **WHEN** an administrator pastes an `img` element with an `onerror` attribute

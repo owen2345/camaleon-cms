@@ -156,6 +156,12 @@ and the indent of each line. The cells of a table row SHALL be one line.
 - **THEN** the `pre` element of the content holds the two lines with the indent
 - **AND** the content holds one `pre` element, and no `code` element
 
+#### Scenario: Two pre elements with a code element, for a trusted role
+
+- **WHEN** an administrator pastes two `pre` elements into a `pre` element, and each one holds a
+  `code` element whose text ends with a line feed
+- **THEN** the `pre` element holds the lines of both, with no empty line between them
+
 #### Scenario: A heading and a paragraph
 
 - **WHEN** the author pastes an `h2` element and a `p` element into a `pre` element

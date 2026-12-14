@@ -1591,6 +1591,26 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(handler_ran).to be_nil
     end
 
+    # A paste with a block element goes into a pre element as lines, with or without the filter. So
+    # the editor compares the lines.
+    it 'does not open for such a role when a paste of blocks into a pre element loses only such items' do
+      open_editor_as_writer
+
+      page.execute_script(<<~JS)
+        var editor = tinymce.get('post_content');
+        editor.setContent('<pre>ab</pre>');
+        editor.focus();
+        editor.selection.setCursorLocation(editor.getBody().firstChild.firstChild, 1);
+        var clipboard = new DataTransfer();
+        clipboard.setData('text/html', '<div>one <img src="x.png" alt="" onerror="window.top.camaPasteRan = 43"></div><div>two</div>');
+        editor.getBody().dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+      JS
+
+      expect(dialog_open?).to be(false)
+      expect(editor_content).to eq("<pre>aone <img src=\"x.png\" alt=\"\" />\ntwob</pre>")
+      expect(handler_ran).to be_nil
+    end
+
     # One element can hold very many items. The filter gave all the items of an element to one
     # function call, which stopped with an error for about 125,000 items.
     it 'removes 150,000 on* attributes of one element' do

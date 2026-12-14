@@ -2901,7 +2901,7 @@ function cama_get_tinymce_settings(settings){
                 };
 
                 editor.on('PastePreProcess', function (e) {
-                    if (chosen !== null) { e.content = forPasteDocument(forPreElement(carryNames(chosen, null, true))); beforePasteParse(); return; }
+                    if (chosen !== null) { e.content = forPasteDocument(forPreElement(carryNames(chosen, null, true, !!preOfSelection()))); beforePasteParse(); return; }
                     if (!asking && !e.internal && !e.isDefaultPrevented() && preOfSelection()) {
                         var lines = plainTextOf(e.content);
                         if (lines !== null) {
@@ -2917,7 +2917,7 @@ function cama_get_tinymce_settings(settings){
                     // of the dialog box shows the value that a kept paste holds.
                     var asItCame = e.content, asBrowser = sameReferences(asItCame), without = filterPaste(asBrowser);
                     // The paste plugin parses the paste after this listener (carryNames).
-                    e.content = forPasteDocument(forPreElement(carryNames(without.content !== null ? without.content : asBrowser, null, true)));
+                    e.content = forPasteDocument(forPreElement(carryNames(without.content !== null ? without.content : asBrowser, null, true, !!preOfSelection())));
                     // A second insert moves the content under the place of the first paste.
                     if (asking) { e.preventDefault(); return; }
                     // No question about a paste that an earlier listener cancelled, such as the
@@ -2926,8 +2926,10 @@ function cama_get_tinymce_settings(settings){
                     if (without.items.length === 0) { beforePasteParse(); return; }
                     // For a role with no keep button, no question when the filter changes nothing
                     // that the editor inserts: the editor then removes each item itself. The
-                    // editor of a trusted role keeps the items.
-                    if (!trusted && asTheEditorReads(asBrowser) === asTheEditorReads(unmarkGroups(without.content))) return;
+                    // editor of a trusted role keeps the items. A paste into a pre element goes
+                    // in as lines, with or without the filter (forPreElement). So the test
+                    // reads the lines of the paste as it came.
+                    if (!trusted && asTheEditorReads(unmarkGroups(forPreElement(asBrowser))) === asTheEditorReads(unmarkGroups(without.content))) return;
                     e.preventDefault();
                     ask(without.items, without.content, pasteAsGiven, e.internal);
                 });
