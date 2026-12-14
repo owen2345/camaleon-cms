@@ -1944,7 +1944,8 @@ What you must know:
   in a `pre` or `code` element as content. So each save added line feeds to a `pre` or `code`
   element that holds a block. The editor of a trusted role now adds no line feed there. A
   `PostProcess` listener, and a filter of `editor.serializer`, find a `wbr` element with a
-  `data-cama-indent` attribute beside a block in a `pre` or `code` element.
+  `data-cama-indent` attribute beside a block in a `pre` or `code` element. They also find it
+  beside an element such as `title` or `style` in an `svg` or `math` element.
 - TinyMCE removes the white space directly before a block, also in a `pre` or `code` element,
   where a browser shows it. The editor of a trusted role now keeps the white space before a
   block in a `pre` or `code` element. This applies to content, to an insert and to a paste. For
