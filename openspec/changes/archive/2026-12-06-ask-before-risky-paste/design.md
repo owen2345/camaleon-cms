@@ -643,8 +643,8 @@ content, and a page showed no empty line for such a paragraph (probe).
 The maintainer decided on 2026-12-13 that the editor of a trusted role stores no such copy. The
 copy holds only a `br` element of TinyMCE, which an element of the author does not hold. The
 serializer gets the content with that `br` element in the place of the format element. The
-paragraph is then empty, as for another role. For another role, TinyMCE still keeps such a copy
-of a `span` element with a `style` attribute.
+paragraph is then empty. For another role, TinyMCE gives that result only for a kind that it
+removes when empty, such as `strong`. It still keeps such a copy of a `span` or a `code` element.
 
 The maintainer decided on 2026-12-07 that a wrapper of `isEmpty` keeps such an element.
 Alternative: the rule off in the schema, and node filters that remove such an element when it

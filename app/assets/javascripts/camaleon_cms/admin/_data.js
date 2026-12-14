@@ -1308,8 +1308,9 @@ function cama_get_tinymce_settings(settings){
                     //   element. For the same reason, a part of an element of the other kinds
                     //   then has content only when it holds an element of the insert with an
                     //   attribute. TinyMCE marks each element of an insert.
-                    // - After the Enter key, the editor copies a format element with its attributes.
-                    //   That copy stays, as a span element with a style attribute does (intended).
+                    // - After the Enter key, TinyMCE copies a format element with its attributes. A
+                    //   save stores no such copy when the author types nothing in it
+                    //   (onlyPlaceholder, below).
                     // An attribute of the content is an attribute that the editor writes at a save.
                     // These are no attributes of the content:
                     // - The mark of the paragraph filter above, and the mark of a div element below.
@@ -2385,7 +2386,8 @@ function cama_get_tinymce_settings(settings){
                     // trusted role keeps an element with an attribute, so a save stored that
                     // copy with no content. A page shows no empty line for such a paragraph.
                     // - In the copy for the serializer, the br element of TinyMCE takes the place
-                    //   of such a format element. The block is then empty, as for another role.
+                    //   of such a format element. The block is then empty. For another role,
+                    //   TinyMCE gives that result only for a kind that it removes when empty.
                     // - An element that the author wrote with no content holds no such br
                     //   element, and stays.
                     var onlyPlaceholder = function (element) {

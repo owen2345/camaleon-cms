@@ -1984,7 +1984,8 @@ What you must know:
   not valid CSS, and the editor still cuts it.
 - After the Enter key, TinyMCE copies a format element with its attributes into the new
   paragraph. The editor of a trusted role does not store that copy when the author types
-  nothing in it. A save then stores the new paragraph as an empty line, as for another role.
+  nothing in it. A save then stores the new paragraph as an empty line. For another role,
+  TinyMCE does so only for a kind that it removes when empty, such as `strong`.
 - The editor also keeps a `base` element and a `meta` element with a refresh, and they act in the
   editor. A `base` element changes the URLs of the document of the editor. A refresh loads another
   page into the editor, and the author cannot change the content there. A save still stores the
