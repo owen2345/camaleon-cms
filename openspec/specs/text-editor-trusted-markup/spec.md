@@ -279,6 +279,13 @@ an exception.
   `<a href="/x" title="a > b" >`
 - **THEN** the editor cuts the value at the `>`, as before
 
+#### Scenario: An insert that ends with a noscript element
+
+- **GIVEN** TinyMCE puts a marker after an insert, and can move that marker into a last block
+- **WHEN** a script inserts a `p` element and then a `noscript` element at the caret
+- **THEN** the editor returns the `noscript` element with its text, and no marker of TinyMCE
+- **AND** the editor of a role without `post_content_unfiltered_html` does the same
+
 ### Requirement: The text editor of a trusted role keeps each attribute name
 
 This requirement applies to each TinyMCE text editor with the settings of

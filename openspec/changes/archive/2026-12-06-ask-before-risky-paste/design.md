@@ -922,6 +922,10 @@ An insert at the caret:
   the parser before that parse, and before TinyMCE removes the selected content.
   `camaleon_editor` has such a listener. The names then came from the selection as it was
   before that removal, and a block went into an inline element (probe).
+- TinyMCE puts a marker after the markup of an insert. It moves the marker into the last block
+  when a `span` element is a valid child there. A document reads the content of a `noscript`
+  element as text, so the marker stayed in that text, and a save stored it (probe). So a
+  `span` element is no valid child of a `noscript` element, for each role.
 
 A media element in an `svg` or `math` element:
 

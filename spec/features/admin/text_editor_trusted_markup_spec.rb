@@ -147,6 +147,23 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(wild)).to eq(wild)
   end
 
+  # TinyMCE puts a marker after an insert, and moves it into the last block when a span element is
+  # a valid child there. A document reads the content of a noscript element as text, so a save
+  # stored the marker.
+  it 'stores no marker of TinyMCE after an insert that ends with a noscript element' do
+    open_editor_as
+
+    expect(insert_at_caret('<p>start</p>', '<p>x</p><noscript>plain text</noscript>'))
+      .to eq('<p>start</p><p>x</p><p><noscript>plain text</noscript></p>')
+  end
+
+  it 'stores no such marker for a role without post_content_unfiltered_html' do
+    open_editor_as_writer
+
+    expect(insert_at_caret('<p>start</p>', '<p>x</p><noscript>plain text</noscript>'))
+      .to eq('<p>start</p><p>x</p><p><noscript>plain text</noscript></p>')
+  end
+
   # The schema of TinyMCE has no child rule for an element that it does not know. TinyMCE then
   # moved a p or li element with no end tag out of such an element, and the element lost it.
   it 'keeps a p or li element with no end tag in an element that the schema does not know' do

@@ -241,6 +241,13 @@ function cama_get_tinymce_settings(settings){
             };
             editor.on('PreInit', function () {
                 var parser = editor.parser, parse = parser.parse;
+                // TinyMCE puts a marker after markup that goes in at the caret. It moves the marker
+                // into the last block of that markup when a span element is a valid child there. A
+                // noscript element is such a block, and the document reads its content as text. So
+                // the marker stayed in that text, and a save stored it. A span element is thus no
+                // valid child of a noscript element, and the marker stays after that element.
+                var noscriptRule = editor.schema.children.noscript;
+                if (noscriptRule) delete noscriptRule.span;
                 var filtered = Object.create(null), added = null, tagStart = /<([A-Za-z][A-Za-z0-9\-_:.]*)/g;
                 // Gives the filter to a name one time. TinyMCE raises an error when a name that each
                 // object has, such as "constructor", gets a filter.
