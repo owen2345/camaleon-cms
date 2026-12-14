@@ -210,7 +210,8 @@ The pieces that implement the rule:
   - An administrator: each text editor.
   - The page tells the editor with a `data-cama-paste-keep="true"` attribute on an element around
     the field (`cama_paste_keep_attribute`). For an administrator, the admin layout sets
-    `tinymce_global_settings.paste_keep` to `true`. Without both, the dialog box has no keep button.
+    `tinymce_global_settings.paste_keep` to `true`. With neither of them, the dialog box has no
+    keep button.
 - **The text editor of a trusted role keeps all markup.** For the same roles and fields, the
   editor keeps each element, each attribute and each script URL of its content
   (`text-editor-trusted-markup`). Before, TinyMCE removed such markup at each save, for example
