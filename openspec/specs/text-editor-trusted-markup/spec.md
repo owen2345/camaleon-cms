@@ -765,6 +765,8 @@ keep each white-space character of a `pre` or `code` element that holds a `code`
 - **WHEN** an administrator inserts or pastes a `pre` element that holds a `code` element and
   then text with white space
 - **THEN** the content holds that white space as the author wrote it
+- **AND** a paste of a table with such a `pre` element into a table cell leaves no text of the
+  editor in the document
 
 #### Scenario: A paste of such a pre element without its items
 

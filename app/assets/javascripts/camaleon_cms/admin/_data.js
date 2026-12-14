@@ -3115,6 +3115,16 @@ function cama_get_tinymce_settings(settings){
             //   dialog box.
             var pasteAsGiven = null;
             editor.on('PastePreProcess', function (e) { pasteAsGiven = e.content; }, true);
+            // The paste listener gives the paste plugin markup that holds marks of the editor (below),
+            // and the parse function of the editor takes them out. A plugin can put a paste into the
+            // document with no parse: the table plugin does so for a table that goes into a table
+            // cell. The marks then stayed in the document. So the insert of a paste gets its markup
+            // without the marks, and the parse function writes them again.
+            editor.on('BeforeSetContent', function (e) {
+                if (e.selection === true && e.paste === true && typeof e.content === 'string') {
+                    e.content = unmarkGroups(withoutComments(restoreNames(e.content)));
+                }
+            }, true);
 
             // A paste brings markup from another page. The author did not write it and does not see it.
             // A pasted on* attribute ran in the document of the editor, which has the origin of the

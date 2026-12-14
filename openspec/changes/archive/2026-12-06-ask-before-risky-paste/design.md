@@ -1005,6 +1005,10 @@ The line feeds of the serializer:
   tag is directly before the next tag for the parser, and the comment goes there too (probe).
 - The paste listener of Camaleon puts the same comments into the markup that the paste plugin
   parses. The paste filter gets those comments too, and shows none of them as an item.
+- A plugin can put a paste into the document with no parse. The table plugin does so for a
+  table that goes into a table cell. The texts and the comments then stayed in the document
+  (probe). So the insert of a paste gets its markup without them, and the parse function
+  writes them again.
 - The parser of TinyMCE has one state for the white space of a `pre` element and of the other
   white-space elements of its schema. A `code` element is one of them. The end tag of each
   white-space element sets that state off, also inside another white-space element. After an

@@ -164,6 +164,26 @@ RSpec.describe 'A paste of plain text into a pre element in the text editor of a
       .to match(%r{<code>k</code>1\n2\n3})
   end
 
+  # The table plugin puts a pasted table into a table cell with no parse. So the texts of the editor
+  # for the white space of the paste stayed in the document.
+  it 'leaves no text of the editor in the document after a paste of a table into a table cell' do
+    open_editor_as
+    table = "<table><tbody><tr><td><pre>a\n<code>b</code>\n  c</pre></td></tr></tbody></table>"
+
+    expect(paste_at_caret('<table><tbody><tr><td>cell</td></tr></tbody></table>', 'td', 'text/html', table))
+      .to include("<pre>a\n<code>b</code>\n  c</pre>")
+    expect(page.evaluate_script("tinymce.get('post_content').getBody().innerHTML")).not_to match(/cama-(ws|in)-/)
+  end
+
+  it 'leaves no text of the editor after a paste of a table into a table cell for a role that is not trusted' do
+    open_editor_as_writer
+    table = "<table><tbody><tr><td><pre>a\n<code>b</code>\n  c</pre></td></tr></tbody></table>"
+
+    expect(paste_at_caret('<table><tbody><tr><td>cell</td></tr></tbody></table>', 'td', 'text/html', table))
+      .to include("<pre>a\n<code>b</code>\n  c</pre>")
+    expect(page.evaluate_script("tinymce.get('post_content').getBody().innerHTML")).not_to match(/cama-(ws|in)-/)
+  end
+
   it 'keeps the white space of markup that a command inserts' do
     open_editor_as
     page.execute_script(<<~JS)
