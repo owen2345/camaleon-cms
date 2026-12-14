@@ -78,17 +78,22 @@ function cama_get_tinymce_settings(settings){
                 editor.serializer.addAttributeFilter('data-cama-class', function (nodes, name) {
                     for (var i = 0; i < nodes.length; i++) emptyClassOf(nodes[i], name);
                 });
-                // A browser ignores one line feed directly after the start tag of a pre, textarea
-                // or listing element. The serializer wrote the text of such an element as the
-                // document holds it, so each save removed one line feed from the start of that
-                // text. The serializer now writes one more line feed before such a text.
+                // A browser ignores one line feed directly after the start tag of a pre or textarea
+                // element. The serializer wrote the text of such an element as the document holds
+                // it, so each save removed one line feed from the start of that text. The
+                // serializer now writes one more line feed before such a text.
                 // - The parser marks an element whose markup has a line feed directly after the
                 //   start tag (below). The serializer writes that line feed again, and removes
                 //   the mark.
-                editor.serializer.addNodeFilter('pre,textarea,listing', function (nodes) {
+                // - A browser keeps that line feed in an SVG or a MathML element with one of those
+                //   names, so such an element gets no line feed (notHtml, below).
+                // - A command can give a marked element another name, such as p. So the mark goes
+                //   from each element.
+                editor.serializer.addNodeFilter('pre,textarea', function (nodes) {
                     for (var i = 0; i < nodes.length; i++) {
                         var node = nodes[i], first = node.firstChild, marked = node.attr('data-cama-lf') === paragraph_mark;
                         if (node.attr('data-cama-lf') !== undefined) node.attr('data-cama-lf', null);
+                        if (notHtml(node)) continue;
                         if (first && first.type === 3) {
                             if (marked || startsWithLineFeed(first.value)) first.value = '\n' + first.value;
                         } else if (marked) {
@@ -99,9 +104,22 @@ function cama_get_tinymce_settings(settings){
                         }
                     }
                 });
+                editor.serializer.addAttributeFilter('data-cama-lf', function (nodes, name) {
+                    for (var i = 0; i < nodes.length; i++) nodes[i].attr(name, null);
+                });
             });
             editor.on('PostProcess', function (e) {
                 e.content = e.content.split('<p' + paragraph_mark_text + '></p>').join('<br />').split(paragraph_mark_text).join('');
+            });
+            // TinyMCE keeps each undo level as the markup of its document, and a browser reads that
+            // markup again at an undo or a redo. A browser ignores one line feed directly after the
+            // start tag of a pre or textarea element. So an undo removed one line feed from an empty
+            // first line of such an element. Each undo level now gets one more line feed there
+            // (lineFeedForBrowser, below).
+            editor.on('BeforeAddUndo', function (e) {
+                var level = e.level, fragments = level && level.fragments;
+                if (level && typeof level.content === 'string') level.content = lineFeedForBrowser(level.content);
+                for (var f = 0; fragments && f < fragments.length; f++) fragments[f] = lineFeedForBrowser(fragments[f]);
             });
 
             // An element can have two attributes with one name. The HTML parser keeps the first one, so
@@ -174,11 +192,11 @@ function cama_get_tinymce_settings(settings){
                 };
                 for (var name in editor.schema.elements) filterTag(name);
                 putFiltersFirst();
-                // A browser ignores one line feed directly after the start tag of a pre, textarea
-                // or listing element, so the document of the editor does not hold it. The parser
-                // gives such an element an attribute with the mark of the editor, and the
-                // serializer then writes that line feed again (above).
-                parser.addNodeFilter('pre,textarea,listing', function (nodes) {
+                // A browser ignores one line feed directly after the start tag of a pre or textarea
+                // element, so the document of the editor does not hold it. The parser gives such
+                // an element an attribute with the mark of the editor, and the serializer then
+                // writes that line feed again (above).
+                parser.addNodeFilter('pre,textarea', function (nodes) {
                     for (var i = 0; i < nodes.length; i++) {
                         var first = nodes[i].firstChild;
                         if (first && first.type === 3 && startsWithLineFeed(first.value.replace(/^\r\n?/, '\n'))) {
@@ -760,6 +778,20 @@ function cama_get_tinymce_settings(settings){
             // A font element with one of these attributes is such an HTML element too.
             var fontBreaksOut = /\s(?:color|face|size)(?=[\s=\/>])/i;
             var encodingOfTag = /\sencoding\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]*))/i;
+            // True when a browser reads the element as an SVG or a MathML element.
+            var notHtml = function (node) {
+                var chain = [], space = 'html', n;
+                for (n = node; n && n.type === 1; n = n.parent) chain.push(n);
+                for (var i = chain.length - 1; i >= 0; i--) {
+                    var name = chain[i].name, parent = chain[i + 1];
+                    if (name === 'svg' || name === 'math') space = name;
+                    else if (space === 'html') continue;
+                    else if (breaksOut.test(name)) space = 'html';
+                    else if (space === 'svg' ? svgHoldsHtml.test(parent.name) : mathHoldsHtml.test(parent.name) ||
+                             (parent.name === 'annotation-xml' && htmlEncoding.test(parent.attr('encoding') || ''))) space = 'html';
+                }
+                return space !== 'html';
+            };
             var namespaces = function () {
                 var open = [];
                 // True when a browser reads the start tag of the element in that entry as HTML.
@@ -898,6 +930,43 @@ function cama_get_tinymce_settings(settings){
                         out += markup.slice(index, end - 2) + ' ></' + match[1] + '>';
                         index = end;
                         endTag = null;
+                    }
+                    if (endTag instanceof RegExp) {
+                        endTag.lastIndex = end;
+                        var rawEnd = endTag.exec(markup);
+                        markupToken.lastIndex = rawEnd ? rawEnd.index + rawEnd[0].length : markup.length;
+                    }
+                }
+                return index ? out + markup.slice(index) : markup;
+            };
+            // The markup with one more line feed directly after each start tag of a pre or textarea
+            // element that a line feed follows. A browser that reads this markup then keeps the
+            // line feeds of the given markup: it ignores one line feed after such a start tag.
+            // - The tags are those that the parser of TinyMCE reads (markupToken). The text of a
+            //   raw text element stays, and a textarea element is such an element.
+            // - A browser keeps that line feed in an SVG or a MathML element with one of those
+            //   names, so such an element gets no line feed (namespaces).
+            var keepsFirstLine = /^(pre|textarea)$/, lineFeedAfterTag = /^(?:\r\n?|\n)/;
+            var lineFeedForBrowser = function (markup) {
+                if (!/<(?:pre|textarea)/i.test(markup)) return markup;
+                var rawText = editor.schema.getSpecialElements(), voidElements = editor.schema.getShortEndedElements();
+                var source = markup + '>', out = '', index = 0, match, spaces = namespaces();
+                markupToken.lastIndex = 0;
+                while ((match = markupToken.exec(source))) {
+                    var tag = match[0], end = match.index + tag.length;
+                    // As the parser: a token that needs the added ">" is text.
+                    if (end > markup.length) break;
+                    if (tag.charAt(1) === '/') { spaces.end(tag.slice(2, -1).toLowerCase()); continue; }
+                    if (!match[1]) continue;
+                    var name = match[1].toLowerCase(), attributes = match[2] || '', ns = spaces.of(name, tag);
+                    var endTag = hasOwn(rawText, name) && rawText[name];
+                    var closed = attributes.charAt(attributes.length - 1) === '/';
+                    if (ns === 'html' && keepsFirstLine.test(name) && lineFeedAfterTag.test(markup.substr(end, 2))) {
+                        out += markup.slice(index, end) + '\n';
+                        index = end;
+                    }
+                    if (!hasOwn(voidElements, name) && !endTag && (ns === 'html' || !closed || valueWithNoQuotesAtEnd.test(attributes))) {
+                        spaces.open(name, ns, tag);
                     }
                     if (endTag instanceof RegExp) {
                         endTag.lastIndex = end;
@@ -2040,20 +2109,6 @@ function cama_get_tinymce_settings(settings){
                     // - A browser moves an element with one of the breaksOut names out of an svg
                     //   or math element, so the content of such an element is HTML.
                     var mediaNames = /^(video|audio|iframe|object)$/;
-                    // True when a browser reads the element as an SVG or a MathML element.
-                    var notHtml = function (node) {
-                        var chain = [], space = 'html', n;
-                        for (n = node; n && n.type === 1; n = n.parent) chain.push(n);
-                        for (var i = chain.length - 1; i >= 0; i--) {
-                            var name = chain[i].name, parent = chain[i + 1];
-                            if (name === 'svg' || name === 'math') space = name;
-                            else if (space === 'html') continue;
-                            else if (breaksOut.test(name)) space = 'html';
-                            else if (space === 'svg' ? svgHoldsHtml.test(parent.name) : mathHoldsHtml.test(parent.name) ||
-                                     (parent.name === 'annotation-xml' && htmlEncoding.test(parent.attr('encoding') || ''))) space = 'html';
-                        }
-                        return space !== 'html';
-                    };
                     var onlyHtml = function (filter) {
                         return function (nodes, name, args) {
                             if (!mediaNames.test(name)) return filter.apply(this, arguments);
@@ -2821,37 +2876,15 @@ function cama_get_tinymce_settings(settings){
 
                 // With a PastePostProcess listener of a page or a plugin, the paste plugin puts a
                 // paste into a document of its own, and reads the markup back from that document.
-                // A browser ignores one line feed directly after the start tag of a pre, textarea
-                // or listing element. So such a paste lost one line feed at the start of that
-                // element: an empty first line, or the one line feed that a browser ignores.
+                // A browser ignores one line feed directly after the start tag of a pre or textarea
+                // element. So such a paste lost one line feed at the start of that element: an
+                // empty first line, or the one line feed that a browser ignores.
                 // - For such a paste, one more line feed goes directly after each such start tag
-                //   that a line feed follows. The markup that the paste plugin reads back then
-                //   holds the line feeds of the paste.
-                // - The tags are those that the parser of TinyMCE reads (markupToken). The text of
-                //   a raw text element stays, and a textarea element is such an element.
+                //   that a line feed follows (lineFeedForBrowser). The markup that the paste plugin
+                //   reads back then holds the line feeds of the paste.
                 // - A paste with no such listener does not go through that document, and stays.
-                var keepsFirstLine = /^(pre|textarea|listing)$/, lineFeedAfterTag = /^(?:\r\n?|\n)/;
                 var forPasteDocument = function (markup) {
-                    if (!editor.hasEventListeners('PastePostProcess') || !/<(?:pre|textarea|listing)/i.test(markup)) return markup;
-                    var rawText = editor.schema.getSpecialElements(), source = markup + '>', out = '', index = 0, match;
-                    markupToken.lastIndex = 0;
-                    while ((match = markupToken.exec(source))) {
-                        var end = match.index + match[0].length, name = match[1] && match[1].toLowerCase();
-                        // As the parser: a token that needs the added ">" is text.
-                        if (end > markup.length) break;
-                        if (!name) continue;
-                        if (keepsFirstLine.test(name) && lineFeedAfterTag.test(markup.substr(end, 2))) {
-                            out += markup.slice(index, end) + '\n';
-                            index = end;
-                        }
-                        var endTag = hasOwn(rawText, name) && rawText[name];
-                        if (endTag instanceof RegExp) {
-                            endTag.lastIndex = end;
-                            var closed = endTag.exec(markup);
-                            markupToken.lastIndex = closed ? closed.index + closed[0].length : markup.length;
-                        }
-                    }
-                    return index ? out + markup.slice(index) : markup;
+                    return editor.hasEventListeners('PastePostProcess') ? lineFeedForBrowser(markup) : markup;
                 };
 
                 // The paste plugin writes a paste of plain text as markup: a br element for each

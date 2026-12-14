@@ -1,7 +1,7 @@
 ## Purpose
 
-A browser ignores one line feed directly after the start tag of a `pre`, `textarea` or `listing`
-element. TinyMCE writes the text of such an element as its document holds it. So a save in a text
+A browser ignores one line feed directly after the start tag of a `pre` or `textarea` element.
+TinyMCE writes the text of such an element as its document holds it. So a save in a text
 editor removed one line feed from the start of that text. The TinyMCE text editors of Camaleon
 keep that line feed.
 
@@ -10,7 +10,7 @@ keep that line feed.
 ### Requirement: A text editor keeps a line feed at the start of a pre element
 
 This requirement applies to each TinyMCE text editor with the settings of
-`cama_get_tinymce_settings`, for each role. The text of a `pre`, `textarea` or `listing` element
+`cama_get_tinymce_settings`, for each role. The text of a `pre` or `textarea` element
 can start with a line feed. The editor SHALL then write one more line feed at the start of that
 element. The editor SHALL also keep one line feed directly after the start tag of such an
 element. A paste through a document of the paste plugin SHALL keep those line feeds too.
@@ -71,3 +71,23 @@ element. A paste through a document of the paste plugin SHALL keep those line fe
 - **AND** the text of that `b` element starts with a line feed
 - **WHEN** a text editor gets the `pre` element
 - **THEN** the editor adds no line feed
+
+#### Scenario: A marked pre element that a command changes to a paragraph
+
+- **GIVEN** a `pre` element whose markup has one line feed directly after its start tag
+- **WHEN** the author changes that element to a paragraph with a format command
+- **THEN** the editor returns a `p` element with no attribute of the editor
+
+#### Scenario: A textarea element in an svg element
+
+- **GIVEN** a browser keeps a line feed directly after the start tag of an SVG element
+- **AND** an `svg` element that holds a `textarea` element with one line feed after its start tag
+- **WHEN** the editor of an administrator gets that element, and then gets its own result
+- **THEN** each time the editor returns the `textarea` element with that one line feed
+
+#### Scenario: An undo of another change
+
+- **GIVEN** TinyMCE keeps each undo level as the markup of its document
+- **WHEN** the author changes a paragraph beside a `pre` element with an empty first line, and
+  then uses the undo command and the redo command
+- **THEN** each time the editor returns the `pre` element with its empty first line

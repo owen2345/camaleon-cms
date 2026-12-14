@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# A browser ignores one line feed directly after the start tag of a pre, textarea or listing
-# element. TinyMCE wrote the text of such an element as its document holds it. So a save in a text
+# A browser ignores one line feed directly after the start tag of a pre or textarea element.
+# TinyMCE wrote the text of such an element as its document holds it. So a save in a text
 # editor removed one line feed from the start of that text, and an empty first line went from the
 # page. The setup of Camaleon now writes one more line feed there. The editor runs in the browser,
 # so a request spec cannot show this.
@@ -87,6 +87,62 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
       expect(stored).to eq(content)
       expect(through_the_editor(stored)).to eq(content)
     end
+  end
+
+  # A browser keeps a line feed directly after the start tag of an SVG or a MathML element. With one
+  # more line feed at each save, the text of such an element got a new line each time.
+  it 'adds no line feed to a textarea element in an svg or math element' do
+    open_editor_as
+
+    ["<p><svg><textarea>\nq</textarea></svg></p>", "<p><math><textarea>\nq</textarea></math></p>"].each do |content|
+      stored = through_the_editor(content)
+
+      expect(stored).to eq(content)
+      expect(through_the_editor(stored)).to eq(content)
+    end
+  end
+
+  # The Formats menu gives the pre element another name and keeps its attributes.
+  it 'leaves no mark of the editor when a format command changes the pre element to a paragraph' do
+    open_editor_as_writer
+    stored = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<pre>\\nabc</pre>');
+        editor.focus();
+        editor.selection.setCursorLocation(editor.getBody().firstChild.firstChild, 1);
+        editor.execCommand('FormatBlock', false, 'p');
+        return editor.getContent();
+      })()
+    JS
+
+    expect(stored).to eq('<p>abc</p>')
+  end
+
+  # TinyMCE keeps each undo level as the markup of its document, and a browser reads that markup
+  # again at an undo. So an undo of another change removed one line feed from an empty first line.
+  it 'keeps an empty first line of a pre element after an undo and a redo of another change' do
+    open_editor_as_writer
+    after_undo, after_redo = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), results = [];
+        editor.setContent('<pre>\\n\\nabc</pre><p>x</p>');
+        editor.undoManager.clear();
+        editor.undoManager.add();
+        editor.focus();
+        editor.selection.setCursorLocation(editor.getBody().querySelector('p').firstChild, 1);
+        editor.insertContent('Z');
+        editor.undoManager.add();
+        editor.undoManager.undo();
+        results.push(editor.getContent());
+        editor.undoManager.redo();
+        results.push(editor.getContent());
+        return results;
+      })()
+    JS
+
+    expect(after_undo).to eq("<pre>\n\nabc</pre>\n<p>x</p>")
+    expect(after_redo).to eq("<pre>\n\nabc</pre>\n<p>xZ</p>")
   end
 
   it 'keeps two line feeds at the start of a textarea element' do

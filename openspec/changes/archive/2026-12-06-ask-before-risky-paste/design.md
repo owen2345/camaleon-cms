@@ -1016,8 +1016,8 @@ was.
 
 ### D11: A text editor keeps a line feed at the start of a pre element
 
-- A browser ignores one line feed directly after the start tag of a `pre`, `textarea` or
-  `listing` element. The serializer of TinyMCE writes the text of such an element as the
+- A browser ignores one line feed directly after the start tag of a `pre` or `textarea`
+  element. The serializer of TinyMCE writes the text of such an element as the
   document holds it. So a load and a save removed one line feed from the start of that text
   (probe). That loss applied to each role, and also to plain text.
 - The maintainer decided on 2026-12-12 that this line feed stays. A node filter of the
@@ -1032,14 +1032,23 @@ was.
 - The parser of each editor gives a `pre` element with that line feed a `data-cama-lf`
   attribute with the mark of the editor. The serializer then writes one line feed at the start
   of that element. Each editor removes a `data-cama-lf` attribute at a save.
+- A format command can give a marked `pre` element another name, such as `p`. So each editor
+  removes that attribute from each element, and not only from a `pre` element.
+- A browser keeps the line feed after the start tag of an SVG or a MathML element with the
+  name `textarea`. So the serializer adds no line feed to such an element.
+- TinyMCE keeps each undo level as the markup of its document, and a browser reads that markup
+  again at an undo. So an undo removed one line feed from an empty first line (probe). Each
+  undo level now gets one more line feed after such a start tag.
+- The rule does not name the `listing` element. TinyMCE removes that element for a role that is
+  not trusted, and makes one space of its white space for a trusted role (probe).
 - A page or a plugin can have a `PastePostProcess` listener. The paste plugin then puts a paste
   into a document of its own, and reads the markup back. Such a paste lost one line feed at the
   start of a `pre` element (probe). That line feed was an empty first line, or the one line
   feed that a browser ignores.
 - The maintainer decided on 2026-12-13 that a paste through that document keeps a line feed at
   the start of a `pre` element. The paste listener of Camaleon writes one more line feed in
-  the text of the paste. That line feed goes directly after each start tag of a `pre`,
-  `textarea` or `listing` element that a line feed follows. The markup that the paste plugin
+  the text of the paste. That line feed goes directly after each start tag of a `pre` or
+  `textarea` element that a line feed follows. The markup that the paste plugin
   reads back then holds the line feeds of the paste.
 - The paste listener adds that line feed only when a page or a plugin has a `PastePostProcess`
   listener. Without such a listener, a paste does not go through the document of the paste
