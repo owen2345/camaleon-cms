@@ -171,6 +171,25 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(insert_at_caret('<p>ab</p>', "<p>x</p>#{script}", caret: 'p')).to include("#{script}b</p>")
   end
 
+  # camaleon_editor gives the schema an object of its own for the end of a script element. That object has
+  # the exec method of a pattern, and it is no RegExp. The editor then read the text of a script as markup.
+  it 'keeps the text of a script element when a plugin gives its own object for the end of that text' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      tinymce.get('post_content').schema.getSpecialElements().script = {
+        lastIndex: 0,
+        exec: function (markup) {
+          var end = /<\\/script[^>]*>/gi;
+          end.lastIndex = this.lastIndex;
+          return end.exec(markup);
+        }
+      };
+    JS
+    content = %(<p>a</p><script>var s = "<pre><code>x</code></pre><div class='a' />text";</script>)
+
+    expect(through_the_editor(content).delete("\n")).to eq(content)
+  end
+
   # TinyMCE marks each element of an insert, and takes the marks off the document after it. It does
   # not read the content of a template element there, and its test for content does not either.
   it 'keeps a template element of an insert, and stores no mark of TinyMCE in it' do
@@ -250,6 +269,20 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     content = "<div>#{(1..300).map { |i| "<el-#{i} class=\"k\">t</el-#{i}>" }.join}</div>"
 
     expect(through_the_editor(content)).to eq(content)
+  end
+
+  # For the name "constructor", the schema of TinyMCE gives the Object function of the page as the rule.
+  # The editor then wrote its attribute pattern to that function. TinyMCE stops with an error for the tag.
+  it 'changes no function of the page for a tag with the name constructor' do
+    open_editor_as
+    changed = page.evaluate_script(<<~JS)
+      (function () {
+        try { tinymce.get('post_content').setContent('<constructor>x</constructor>'); } catch (error) {}
+        return Object.prototype.hasOwnProperty.call(Object, 'attributePatterns');
+      })()
+    JS
+
+    expect(changed).to be(false)
   end
 
   # TinyMCE puts a p element around a top-level node that is no block for it, at each change of the

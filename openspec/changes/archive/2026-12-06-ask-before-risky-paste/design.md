@@ -335,6 +335,8 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
 - A rule with a wildcard in its element name, such as `x-*[foo]`, is in a list that the setup
   cannot read. So the setup also wraps `editor.schema.getElementRule`. Each rule that the
   schema gives then gets the pattern, and keeps its other flags (probe).
+- For the name `constructor`, that method gives the `Object` function of the page, which is no rule. The
+  wrapper leaves it as it is.
 - A page can give `valid_elements`, `invalid_elements` or `valid_children`. Those settings then
   remove or move no element in the editor of a trusted role, because the schema permits each
   element. A rule of the page that needs an attribute still removes an element (probe). So does

@@ -184,7 +184,7 @@ function cama_get_tinymce_settings(settings){
                 while (!block && (found = markupToken.exec(source)) && markupToken.lastIndex <= value.length) {
                     var name = found[1] ? found[1].toLowerCase() : '', endTag = hasOwn(rawText, name) && rawText[name];
                     block = hasOwn(blocks, name);
-                    if (endTag instanceof RegExp) {
+                    if (isEndPattern(endTag)) {
                         endTag.lastIndex = markupToken.lastIndex;
                         var closed = endTag.exec(value);
                         markupToken.lastIndex = closed ? closed.index + closed[0].length : value.length;
@@ -562,6 +562,10 @@ function cama_get_tinymce_settings(settings){
             // code below adds a ">" after the markup. Without it, the pattern takes very long for a
             // tag that the markup leaves open.
             var markupToken = /<(?:!--[\s\S]*?--!?>|!\[CDATA\[[\s\S]*?\]\]>|!DOCTYPE[\s\S]*?>|\?[^\s\/<>]+ ?[\s\S]*?[?\/]>|\/[A-Za-z][A-Za-z0-9\-_:.]*>|([A-Za-z][A-Za-z0-9\-_:.]*)((?:\s+[^"'>]+(?:"[^"]*"|'[^']*'|[^>]*))*|\/|\s+)>)/g;
+            // TinyMCE reads the raw text of some elements to the place that a pattern of the schema gives,
+            // and it calls only the exec method of that pattern. A plugin can give an object of its own
+            // with that method, as camaleon_editor does for a script element.
+            var isEndPattern = function (pattern) { return !!pattern && typeof pattern.exec === 'function'; };
             // TinyMCE parses markup that goes in at the caret two times, and the second time with
             // no element around it. So an insert at a caret in a pre element got one space for each
             // group of white space. Lines of pasted code became one line.
@@ -634,7 +638,7 @@ function cama_get_tinymce_settings(settings){
                     if (name && Object.prototype.hasOwnProperty.call(blocks, name)) return null;
                     textTo(match.index);
                     var endTag = name && Object.prototype.hasOwnProperty.call(rawText, name) && rawText[name];
-                    if (endTag instanceof RegExp) {
+                    if (isEndPattern(endTag)) {
                         endTag.lastIndex = end;
                         var closed = endTag.exec(markup);
                         end = markupToken.lastIndex = closed ? closed.index + closed[0].length : markup.length;
@@ -692,7 +696,7 @@ function cama_get_tinymce_settings(settings){
                         }
                     }
                     if (!endTag && !empty) opened.push(name);
-                    if (endTag instanceof RegExp) {
+                    if (isEndPattern(endTag)) {
                         endTag.lastIndex = end;
                         var rawEnd = endTag.exec(markup);
                         gapFrom = markupToken.lastIndex = rawEnd ? rawEnd.index + rawEnd[0].length : markup.length;
@@ -806,7 +810,7 @@ function cama_get_tinymce_settings(settings){
                         // The paste plugin removes a meta element, so it starts no line. Chrome
                         // puts such an element before each copied selection.
                         if (name && name !== 'meta') newLines();
-                        if (endTag instanceof RegExp) {
+                        if (isEndPattern(endTag)) {
                             endTag.lastIndex = end;
                             var closed = endTag.exec(markup);
                             end = markupToken.lastIndex = closed ? closed.index + closed[0].length : markup.length;
@@ -898,7 +902,7 @@ function cama_get_tinymce_settings(settings){
                                 tag = '<' + name + attributes + '>';
                             }
                             var endTag = name && rawText[name.toLowerCase()];
-                            if (endTag instanceof RegExp) {
+                            if (isEndPattern(endTag)) {
                                 endTag.lastIndex = end;
                                 var closed = endTag.exec(markup);
                                 var contentEnd = closed ? closed.index + closed[0].length : markup.length;
@@ -1092,7 +1096,7 @@ function cama_get_tinymce_settings(settings){
                         }
                         edited += sameText(markup.slice(index, match.index)) + tag;
                         var endTag = name && rawText[name.toLowerCase()];
-                        if (endTag instanceof RegExp) {
+                        if (isEndPattern(endTag)) {
                             endTag.lastIndex = end;
                             var closed = endTag.exec(markup);
                             var contentEnd = closed ? closed.index + closed[0].length : markup.length;
@@ -1282,7 +1286,7 @@ function cama_get_tinymce_settings(settings){
                         at = token.index + token[0].length;
                     }
                     var endTag = name && hasOwn(rawText, name.toLowerCase()) && rawText[name.toLowerCase()];
-                    if (endTag instanceof RegExp) {
+                    if (isEndPattern(endTag)) {
                         endTag.lastIndex = at;
                         var rawEnd = endTag.exec(markup);
                         at = rawEnd ? rawEnd.index + rawEnd[0].length : markup.length;
@@ -1372,7 +1376,7 @@ function cama_get_tinymce_settings(settings){
                         index = end;
                         endTag = null;
                     }
-                    if (endTag instanceof RegExp) {
+                    if (isEndPattern(endTag)) {
                         endTag.lastIndex = end;
                         var rawEnd = endTag.exec(markup);
                         markupToken.lastIndex = rawEnd ? rawEnd.index + rawEnd[0].length : markup.length;
@@ -1410,7 +1414,7 @@ function cama_get_tinymce_settings(settings){
                     if (!hasOwn(voidElements, name) && !endTag && (ns === 'html' || !closed || valueWithNoQuotesAtEnd.test(attributes))) {
                         spaces.open(name, ns, tag);
                     }
-                    if (endTag instanceof RegExp) {
+                    if (isEndPattern(endTag)) {
                         endTag.lastIndex = end;
                         var rawEnd = endTag.exec(markup);
                         markupToken.lastIndex = rawEnd ? rawEnd.index + rawEnd[0].length : markup.length;
@@ -1438,7 +1442,7 @@ function cama_get_tinymce_settings(settings){
                         out += markup.slice(index, nameEnd) + firstMark;
                         index = nameEnd;
                     }
-                    if (endTag instanceof RegExp) {
+                    if (isEndPattern(endTag)) {
                         endTag.lastIndex = end;
                         var rawEnd = endTag.exec(markup);
                         markupToken.lastIndex = rawEnd ? rawEnd.index + rawEnd[0].length : markup.length;
@@ -1486,7 +1490,7 @@ function cama_get_tinymce_settings(settings){
                         }
                     }
                     var endTag = hasOwn(rawText, name) && rawText[name];
-                    if (endTag instanceof RegExp) {
+                    if (isEndPattern(endTag)) {
                         endTag.lastIndex = end;
                         var rawEnd = endTag.exec(markup);
                         markupToken.lastIndex = rawEnd ? rawEnd.index + rawEnd[0].length : markup.length;
@@ -1663,7 +1667,7 @@ function cama_get_tinymce_settings(settings){
                     if (tag.charAt(1) === '/') parts.endTag(tag.slice(2, -1).toLowerCase());
                     else if (name && match[2] && emptyMark(match[2])) parts.endTag(name);
                     var endTag = name && hasOwn(rawText, name) && rawText[name];
-                    if (endTag instanceof RegExp) {
+                    if (isEndPattern(endTag)) {
                         endTag.lastIndex = end;
                         var closed = endTag.exec(markup);
                         end = markupToken.lastIndex = closed ? closed.index + closed[0].length : markup.length;
@@ -2069,7 +2073,8 @@ function cama_get_tinymce_settings(settings){
                     var getElementRule = editor.schema.getElementRule;
                     editor.schema.getElementRule = function () {
                         var rule = getElementRule.apply(this, arguments);
-                        if (rule) {
+                        // For the name "constructor", TinyMCE gives the Object function.
+                        if (rule && typeof rule === 'object') {
                             var rulePatterns = rule.attributePatterns = rule.attributePatterns || [];
                             if (rulePatterns.indexOf(anyAttribute) < 0) rulePatterns.push(anyAttribute);
                         }

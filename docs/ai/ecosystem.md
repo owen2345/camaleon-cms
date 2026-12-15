@@ -571,6 +571,8 @@ Changes that look free from inside this repository and are not:
   - A node filter of `editor.parser` for the `pre` element can read an attribute whose name starts
     with `data-cama-first-`. Before each parse, Camaleon writes it into a `pre` start tag that
     another tag follows directly. The parser filter of Camaleon removes it in the same parse.
+  - `camaleon_editor` gives `editor.schema.getSpecialElements().script` an object of its own with an
+    `exec` method. Camaleon calls that method to find the end of the text of a script, as TinyMCE does.
   - For a paste that holds the text `<script`, the paste listener of `camaleon_editor` writes the
     markup again with a parser of TinyMCE. That parser removes a last `br` element, also when it
     has an attribute.

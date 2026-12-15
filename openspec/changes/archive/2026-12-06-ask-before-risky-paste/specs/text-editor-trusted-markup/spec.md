@@ -366,6 +366,14 @@ an exception.
   an administrator
 - **THEN** the editor returns the `script` element with its own text, and no marker of TinyMCE in it
 
+#### Scenario: A script element when a plugin gives its own object for the end of the text
+
+- **GIVEN** a plugin that gives `schema.getSpecialElements().script` an object with an `exec` method,
+  which is no `RegExp`
+- **WHEN** the editor of an administrator gets a `script` element whose text holds
+  `"<pre><code>x</code></pre>"`
+- **THEN** the editor returns the text of the script as written
+
 #### Scenario: A script element at the top level
 
 - **GIVEN** TinyMCE puts a `p` element around a top-level element that is no block for it
