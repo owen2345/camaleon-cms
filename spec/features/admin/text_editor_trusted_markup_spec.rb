@@ -133,6 +133,25 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(content, editor: 'custom_editor').delete("\n")).to eq(content)
   end
 
+  # A change of the child rules while the second set of rules applies went into that set. The rules
+  # of TinyMCE lost it when the set ended.
+  it 'keeps a child rule that a plugin adds in a node filter or in a PreProcess listener' do
+    open_editor_as
+    valid = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), schema = editor.schema;
+        editor.parser.addNodeFilter('x-trigger', function () { schema.addValidChildren('+strong[div]'); });
+        editor.on('PreProcess', function () { schema.addCustomElements('late-block'); });
+        editor.setContent('<p>a</p><x-trigger>t</x-trigger>');
+        editor.getContent();
+        var valid = function (parent, child) { return schema.isValidChild(parent, child); };
+        return [valid('strong', 'div'), valid('div', 'late-block'), valid('span', 'late-block')];
+      })()
+    JS
+
+    expect(valid).to eq([true, true, false])
+  end
+
   # A plugin can also give an element a list of attributes after the setup. That call replaced the
   # rule of the element, and the editor of a trusted role then removed each other attribute.
   it 'keeps each attribute of an element that a plugin adds with a list of attributes' do

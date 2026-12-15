@@ -91,6 +91,13 @@ an exception.
 - **WHEN** the editor of an administrator gets that custom element with a `class` attribute
 - **THEN** the editor returns the element with its attribute
 
+#### Scenario: A child rule that a plugin adds in a listener
+
+- **GIVEN** a plugin that calls `schema.addValidChildren` in a node filter of `editor.parser`
+- **WHEN** the editor of an administrator reads content that runs that filter
+- **THEN** the schema keeps that child rule after the read
+- **AND** a call of `schema.addCustomElements` in a `PreProcess` listener keeps its rules too
+
 #### Scenario: An element that a plugin adds with a list of attributes
 
 - **GIVEN** a plugin calls `schema.addValidElements` with a list of attributes for an element,

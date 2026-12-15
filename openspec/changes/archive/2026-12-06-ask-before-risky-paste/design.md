@@ -848,6 +848,13 @@ The rules:
 - The parse function gives the rule of a `div` element to each element name that the schema
   does not know. One second rule serves all those names. With a second rule for each name, the
   two sets had the square of the number of names, and 8,000 names took 40 seconds (probe).
+- A plugin can also change the child rules while the second set applies. Examples are a paste
+  listener, a `PreProcess` listener and a node filter. The change then went into the second
+  set, and the rules of TinyMCE lost it when that set ended (probe). The maintainer decided on
+  2026-12-15 that such a call keeps its change.
+- So the setup wraps `addValidChildren` and `addCustomElements` of the schema. Such a call
+  runs against the rules of TinyMCE, and the setup makes the two sets again after it. A copy
+  of the change of the second set gave rules that TinyMCE does not have (probe).
 - The second set applies while the editor reads content, writes content or inserts at the caret.
   For this, the setup wraps `editor.parser.parse` and `editor.serializer.serialize` of that
   editor. At other times the rules of TinyMCE apply, so the commands of the editor do not change.

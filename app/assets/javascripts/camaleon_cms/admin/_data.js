@@ -1829,6 +1829,20 @@ function cama_get_tinymce_settings(settings){
                         setRules(strictNames);
                         try { return call(); } finally { setRules(before); }
                     };
+                    // A plugin can change the child rules while the second set applies, for example
+                    // in a paste listener or in a node filter. The change then went into the second
+                    // set, and the rules of TinyMCE lost it when the second set ended. So such a
+                    // call runs against the rules of TinyMCE: the second set stops for the call,
+                    // and setRules makes both sets again after it.
+                    tinymce.each(['addValidChildren', 'addCustomElements'], function (name) {
+                        var change = editor.schema[name];
+                        editor.schema[name] = function () {
+                            if (rulesNow === null) return change.apply(this, arguments);
+                            var names = rulesNow;
+                            setRules(null);
+                            try { return change.apply(this, arguments); } finally { setRules(names); }
+                        };
+                    });
                     // The paste plugin of TinyMCE parses each paste with a parser of its own, after
                     // the paste listeners. Its rules removed an element that holds a block from a
                     // paste. So the second set of rules applies from the paste listener of Camaleon
