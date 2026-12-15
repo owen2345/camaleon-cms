@@ -1066,8 +1066,12 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(editor_content.delete("\n")).to eq('<p>written</p><p>word</p>')
     end
 
+    # The keys come from the JavaScript. So a key that the JavaScript writes in another way than the
+    # locale files fails here: the JavaScript then shows its English default, with no error.
     it 'shows its strings in the admin language' do
-      keys = %w[title intro keep_hint no_keep_hint remove keep cancel]
+      script = Rails.root.join('../../app/assets/javascripts/camaleon_cms/admin/_data.js').read
+      keys = script.scan(/\blabel\('(\w+)'/).flatten.uniq
+      expect(keys.size).to eq(7)
       files = Rails.root.glob('../../config/locales/camaleon_cms/admin/js/*.yml')
       expect(files).not_to be_empty
       files.each do |file|
@@ -1083,6 +1087,8 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
       expect(page).to have_css('.mce-window .mce-title', text: 'Einfügen mit Code')
       expect(page).to have_css('.mce-window .mce-cama-paste-remove', text: 'Ohne sie einfügen')
+      expect(page).to have_css('.mce-window .mce-cama-paste-keep', text: 'Behalten')
+      expect(page).to have_css('.mce-window .mce-cama-paste-cancel', text: 'Abbrechen')
     end
 
     # The settings of a menu item show a text editor in a Bootstrap modal.
