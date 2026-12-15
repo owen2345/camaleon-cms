@@ -1372,6 +1372,23 @@ function cama_get_tinymce_settings(settings){
                 mark.setAttribute('data-cama-br', paragraph_mark);
                 Node.prototype.insertBefore.call(last.parentNode, mark, last.nextSibling);
             };
+            // Takes those wbr elements from the result of the serializer, a String or a tree.
+            var breakMarks = new RegExp('<wbr data-cama-br="' + paragraph_mark + '" ?/?>', 'g');
+            var dropBreakMarks = function (result) {
+                if (typeof result === 'string') return result.replace(breakMarks, '');
+                var marks = [];
+                for (var node = result; node; node = node.walk()) {
+                    if (node.name === 'wbr' && node.attr('data-cama-br') === paragraph_mark) marks.push(node);
+                }
+                for (var m = 0; m < marks.length; m++) marks[m].remove();
+                return result;
+            };
+            // The names of the white-space elements of the schema, as a selector.
+            var whiteSpaceSelector = function () {
+                var names = [], map = editor.schema.getWhiteSpaceElements();
+                for (var name in map) if (hasOwn(map, name) && /^[a-z][a-z0-9-]*$/.test(name)) names.push(name);
+                return names.join(',');
+            };
             // Gives the node to the function, which returns the node or a copy of it for the
             // serializer. TinyMCE also serializes a DocumentFragment, and the functions below read an
             // element. So they get a div element with a copy of the nodes of a fragment.
@@ -1387,7 +1404,6 @@ function cama_get_tinymce_settings(settings){
             if (!trusted) {
                 editor.on('PreInit', function () {
                     var serialize = editor.serializer.serialize;
-                    var breakMarks = new RegExp('<wbr data-cama-br="' + paragraph_mark + '" ?/?>', 'g');
                     // True for a br element with an attribute that the editor writes at a save. TinyMCE
                     // keeps a tabindex attribute under the name data-mce-tabindex. It writes no other
                     // data-mce- name, and no class that holds only its own mce-item- names.
@@ -1399,12 +1415,6 @@ function cama_get_tinymce_settings(settings){
                             if (name !== 'class' || !value || value.replace(/(?:^|\s)mce-item-\w+(?!\S)/g, '').length > 0) return true;
                         }
                         return false;
-                    };
-                    // The names of the white-space elements of the schema, as a selector.
-                    var innerSelector = function () {
-                        var names = [], map = editor.schema.getWhiteSpaceElements();
-                        for (var name in map) if (hasOwn(map, name) && /^[a-z][a-z0-9-]*$/.test(name)) names.push(name);
-                        return names.join(',');
                     };
                     // Writes the texts of markInPre (above) in each pre element that holds a
                     // white-space element.
@@ -1423,7 +1433,7 @@ function cama_get_tinymce_settings(settings){
                     // The node, or a copy of it with the marks and the texts when it needs them.
                     var withMarks = function (node) {
                         if (!node || node.nodeType !== 1) return node;
-                        var copy = null, copies, breaks = Element.prototype.querySelectorAll.call(node, 'br'), selector = innerSelector();
+                        var copy = null, copies, breaks = Element.prototype.querySelectorAll.call(node, 'br'), selector = whiteSpaceSelector();
                         var makeCopy = function () {
                             copy = document.implementation.createHTMLDocument('').importNode(node, true);
                             copies = Element.prototype.querySelectorAll.call(copy, 'br');
@@ -1444,12 +1454,8 @@ function cama_get_tinymce_settings(settings){
                         given[0] = copyForSerializer(node, withMarks);
                         var result = serialize.apply(this, given);
                         if (given[0] === node) return result;
-                        if (typeof result === 'string') return unmarkGroups(result.replace(breakMarks, ''));
-                        var marks = [], m;
-                        for (var walked = result; walked; walked = walked.walk()) {
-                            if (walked.name === 'wbr' && walked.attr('data-cama-br') === paragraph_mark) marks.push(walked);
-                        }
-                        for (m = 0; m < marks.length; m++) marks[m].remove();
+                        result = dropBreakMarks(result);
+                        if (typeof result === 'string') return unmarkGroups(result);
                         unmarkTree(result);
                         return result;
                     };
@@ -2141,14 +2147,13 @@ function cama_get_tinymce_settings(settings){
                     // - The paste filter gets those texts too, so a paste without its items keeps
                     //   that white space.
                     var shieldStart = 'cama-ws-' + paragraph_mark + '-';
-                    var shielded = new RegExp(shieldStart + '([sntr]+)-', 'g'), whiteSpaceRun = /[ \t\r\n]+/g;
-                    var shieldCharacters = { s: ' ', n: '\n', t: '\t', r: '\r' };
+                    var shielded = new RegExp(shieldStart + '([sntr]+)-', 'g');
                     var shield = function (run) { return shieldStart + lettersOf(run) + '-'; };
                     var unshield = function (text) {
                         if (text.indexOf(shieldStart) < 0) return text;
                         return text.replace(shielded, function (all, letters) {
                             var run = '';
-                            for (var c = 0; c < letters.length; c++) run += shieldCharacters[letters.charAt(c)];
+                            for (var c = 0; c < letters.length; c++) run += characterOf[letters.charAt(c)];
                             return run;
                         });
                     };
@@ -2851,7 +2856,6 @@ function cama_get_tinymce_settings(settings){
                     // - The copy is in a document with no window. Such a copy loads no image and
                     //   runs no handler of the content.
                     // - The wbr elements go from the markup or the tree that the serializer returns.
-                    var breakMark = new RegExp('<wbr data-cama-br="' + paragraph_mark + '" ?/?>', 'g');
                     // The serializer of TinyMCE writes a line feed before and after some elements,
                     // such as a div element (the indent_before and indent_after settings). A pre
                     // and a code element keep each line feed, and the second set of rules keeps
@@ -2976,8 +2980,6 @@ function cama_get_tinymce_settings(settings){
                         for (var e = 0; e < inside.length; e++) add(inside[e]);
                         return found;
                     };
-                    // True for a block in a pre or code element that has white space directly
-                    // before it (spaceMark). The search for the pre or code element ends at root.
                     // The parent of a node. For a node directly in the content of a template
                     // element, the answer is that template element.
                     var upOf = function (node, hosts) {
@@ -2985,6 +2987,8 @@ function cama_get_tinymce_settings(settings){
                         for (var h = 0; up && up.nodeType === 11 && hosts && h < hosts.length; h++) if (hosts[h].content === up) return hosts[h];
                         return up;
                     };
+                    // True for a block in a pre or code element that has white space directly
+                    // before it (spaceMark). The search for the pre or code element ends at root.
                     var afterSpace = function (element, root, hosts) {
                         var before = previousOf(element);
                         // An insert of TinyMCE can leave an empty text node after the white space.
@@ -3014,12 +3018,6 @@ function cama_get_tinymce_settings(settings){
                         if (!other) other = parentOf(element) === root ? null : parentOf(element);
                         return !!other && other.nodeType === 1 && !tinymceBlock(String(other.nodeName).toLowerCase());
                     };
-                    // The names of the white-space elements of the schema, as a selector.
-                    var whiteSpaceSelector = function () {
-                        var names = [], map = editor.schema.getWhiteSpaceElements();
-                        for (var name in map) if (hasOwn(map, name) && /^[a-z][a-z0-9-]*$/.test(name)) names.push(name);
-                        return names.join(',');
-                    };
                     // True for an outer white-space element that holds an inner one (shield). The
                     // search for an outer element ends at root. An element with raw text holds
                     // no element.
@@ -3044,7 +3042,7 @@ function cama_get_tinymce_settings(settings){
                             for (var c = 0; c < nodes.length; c++) {
                                 var child = nodes[c];
                                 if (child.nodeType === 3) {
-                                    if (/[ \t\r\n]/.test(child.nodeValue)) child.nodeValue = child.nodeValue.replace(whiteSpaceRun, shield);
+                                    if (/[ \t\r\n]/.test(child.nodeValue)) child.nodeValue = child.nodeValue.replace(whiteSpaceGroup, shield);
                                 } else if (child.nodeType === 1 && !hasOwn(special, String(child.nodeName).toLowerCase())) {
                                     open.push(child);
                                 }
@@ -3148,15 +3146,9 @@ function cama_get_tinymce_settings(settings){
                         return copy;
                     };
                     var asWritten = function (result) {
-                        if (typeof result === 'string') {
-                            return restoreNames(result.replace(breakMark, '').replace(indentMarks, '').split(spaceComment).join(''));
-                        }
+                        result = dropBreakMarks(result);
+                        if (typeof result === 'string') return restoreNames(result.replace(indentMarks, '').split(spaceComment).join(''));
                         dropMarks(result);
-                        var marks = [];
-                        for (var node = result; node; node = node.walk()) {
-                            if (node.name === 'wbr' && node.attr('data-cama-br') === paragraph_mark) marks.push(node);
-                        }
-                        for (var m = 0; m < marks.length; m++) marks[m].remove();
                         restoreTree(result);
                         return result;
                     };
