@@ -12,30 +12,12 @@
 # a dialog box. The paste helper of this spec takes the default choice of that dialog box, which pastes
 # without the items. A trusted role can also keep the paste as it came.
 RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
-  let(:post_type_id) { CamaleonCms::Site.first.post_types.where(slug: :post).pick(:id) }
+  include_context 'with the content editor of a post'
+
   let(:handlers) do
     '<div onmouseover="window.top.camaPasteRan = 1">div</div>' \
       '<p onclick="window.top.camaPasteRan = 2"><span onmouseover="window.top.camaPasteRan = 3">span</span>' \
       '<a href="/x" onclick="window.top.camaPasteRan = 4">link</a></p>'
-  end
-
-  def wait_until(seconds = 10)
-    Timeout.timeout(seconds) { sleep(0.1) until yield }
-  end
-
-  def wait_for_content_editor
-    wait_until { page.evaluate_script(<<~JS) }
-      (function () {
-        var editor = window.tinymce && tinymce.get('post_content');
-        return !!(editor && editor.initialized);
-      })()
-    JS
-  end
-
-  def open_editor
-    admin_sign_in
-    visit "#{cama_root_relative_path}/admin/post_type/#{post_type_id}/posts/new"
-    wait_for_content_editor
   end
 
   # Creates the content editor again with the settings that a page gives.
@@ -46,7 +28,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       #{settings_js}
       tinymce.init(settings);
     JS
-    wait_for_content_editor
+    wait_for_editor
   end
 
   # Pastes the markup at the end of the content with a paste event, as a browser sends it. When the
@@ -171,7 +153,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   end
 
   it 'takes the on* attributes out of pasted markup, and runs no pasted handler' do
-    open_editor
+    open_editor_as
 
     content = paste("<p>pasted</p>#{handlers}")
     hover_and_click_everything
@@ -187,7 +169,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # first ">". An attribute whose name starts with data-mce- is written back under another name: the
   # media plugin writes data-mce-p-onerror as onerror.
   it 'takes the on* attributes out of media content, and out of markup that the editor reads as text' do
-    open_editor
+    open_editor_as
     handler = 'onerror="window.top.camaPasteRan = 5"'
     markups = [
       %(<p>pasted</p><object data="x.swf"><img src="x.png" alt="" #{handler}></object>),
@@ -214,7 +196,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # the raw text of an iframe or a style element. The markup after that end tag is then live in the
   # editor, but a browser reads it inside the element.
   it 'takes the on* attributes out of markup after a media end tag in an attribute or in raw text' do
-    open_editor
+    open_editor_as
     markups = [
       %(<p>pasted</p><video controls><a title="</video><div onmouseover='window.top.camaPasteRan = 20'>x</div>">) +
         'y</a></video>',
@@ -239,7 +221,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # content of a video, an audio or an object element, so that markup stayed there. A video inside
   # an element with a data-ephox-embed-iri attribute gets no placeholder: its content is live.
   it 'takes the markup out of raw text that a browser reads as markup in an svg or a math element' do
-    open_editor
+    open_editor_as
     markups = [
       %(<p>pasted</p><div data-ephox-embed-iri="x"><video controls><svg><style>) +
         %(<div onmouseover="window.top.camaPasteRan = 23">x</div></style></svg></video></div>),
@@ -265,7 +247,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # A browser uses the first of two attributes with the same name. The filter removes each copy that
   # it removes alone: each on* copy, and the href copy with a script URL.
   it 'takes each copy of a repeated on* attribute out of pasted markup' do
-    open_editor
+    open_editor_as
 
     content = paste('<p>pasted</p><div onmouseover="window.top.camaPasteRan = 18" onmouseover="x">div</div>' \
                     '<object data="x.swf"><a href="javascript:window.top.camaPasteRan = 19" href="/x">x</a></object>')
@@ -282,7 +264,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # A srcdoc document has the origin of the page. The browser removes white space and control
   # characters from a URL, and the editor decodes %-escapes. The filter reads a URL the same way.
   it 'takes script URLs and srcdoc attributes out of pasted markup' do
-    open_editor
+    open_editor_as
     markups = [
       '<p>pasted</p><video controls><a href="javascript:window.top.camaPasteRan = 13">x</a></video>',
       '<p>pasted</p><video controls><source src="javascript:window.top.camaPasteRan = 14"></video>',
@@ -315,7 +297,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # href. The filter removes no other attribute because of its data: URL. The last paste holds one
   # in the poster of a video element, and it stays.
   it 'takes data: URLs out of the SVG use elements of pasted markup' do
-    open_editor
+    open_editor_as
     target = "data:image/svg+xml,&lt;svg xmlns='http://www.w3.org/2000/svg'&gt;" \
              "&lt;image id='x' href='1' onerror='top.camaPasteRan = 31'/&gt;&lt;/svg&gt;#x"
     markups = [
@@ -342,7 +324,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # of a script, against the base. A meta element with a refresh sends the visitor to another page.
   # A browser uses the first of two http-equiv attributes.
   it 'takes base elements and meta elements with a refresh out of pasted markup' do
-    open_editor
+    open_editor_as
     markups = [
       '<p>pasted</p><video controls><base href="https://other.example/"></video>',
       '<p>pasted</p><object data="x.swf"><meta http-equiv="Refresh" content="0;url=https://other.example/"></object>',
@@ -360,7 +342,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # A meta element with no refresh stays in media content. Outside media content, the paste plugin
   # of TinyMCE removes each meta element.
   it 'keeps a meta element with no refresh in pasted media content' do
-    open_editor
+    open_editor_as
 
     content = paste('<p>pasted</p><video controls><meta itemprop="name" content="x"></video>')
 
@@ -371,7 +353,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # audio, object, embed or iframe element is a placeholder of the media plugin, with data-mce-
   # attributes. The filter makes the media element from its placeholder again, and then filters it.
   it 'keeps the media element of a pasted media placeholder, without its on* attributes' do
-    open_editor
+    open_editor_as
     markup = page.evaluate_script(<<~JS)
       (function () {
         var editor = tinymce.get('post_content');
@@ -404,7 +386,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # form on the clipboard, with the codes of "onclick". The editor made an onclick attribute of it,
   # and no dialog box opened.
   it 'makes no on* attribute of a pasted attribute whose name starts with data-cama-name-' do
-    open_editor
+    open_editor_as
     name = "data-cama-name-zz-#{'onclick'.each_char.map { |char| char.ord.to_s(16) }.join('-')}"
 
     content = paste(%(<div #{name}="window.top.camaPasteRan = 30">pasted</div>))
@@ -418,7 +400,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # A media placeholder from another editor has the mark of that editor in the name that it keeps
   # for such an attribute.
   it 'keeps an attribute name with a special character of a pasted media placeholder from another editor' do
-    open_editor
+    open_editor_as
     markup = page.evaluate_script(<<~JS)
       (function () {
         var editor = tinymce.get('post_content');
@@ -439,7 +421,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # The parser of the editor removes such an element and keeps its content. It removes the element
   # with its content when the value is "all", or when the content is raw text.
   it 'takes the helper elements of an editor out of pasted markup, as the editor does' do
-    open_editor
+    open_editor_as
 
     content = paste('<p>pasted <span data-mce-bogus="1" class="mce-nbsp">kept</span> ' \
                     '<span class="mce-match-marker" data-mce-bogus="1"><b onclick="x">found</b></span></p>' \
@@ -456,7 +438,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # skip it. The filter thus writes a paste with the text data-mce-bogus again, without the skipped
   # content.
   it 'takes the markup out of a pasted element that the parser of the filter skips' do
-    open_editor
+    open_editor_as
     markups = [
       '<p>pasted</p><foo a="b"></foo><bar data-mce-bogus="all">' \
       '<div onmouseover="window.top.camaPasteRan = 32">x</div></bar>',
@@ -477,7 +459,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # A page can keep scripts in a text editor, as the camaleon_editor plugin does. A placeholder of
   # the media plugin can also name a script element.
   it 'takes the scripts out of pasted markup in an editor that keeps scripts' do
-    open_editor
+    open_editor_as
     start_editor_again("settings.extended_valid_elements += ',script[*]';")
 
     content = paste('<p>pasted</p><script>window.top.camaPasteRan = 9;</script>' \
@@ -491,7 +473,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
   # The filter of a page (paste_preprocess) runs before the filter of Camaleon.
   it 'takes the on* attributes out of the markup that the filter of the page gives' do
-    open_editor
+    open_editor_as
     start_editor_again(<<~JS)
       settings.paste_preprocess = function (plugin, args) { args.content += '<div onclick="window.top.camaPasteRan = 11">page</div>'; };
     JS
@@ -505,7 +487,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # The paste plugin parses a paste with a parser of its own, and wrote the last of two attributes
   # with one name. A browser uses the first one.
   it 'keeps the first of two attributes with one name in pasted markup' do
-    open_editor
+    open_editor_as
 
     expect(paste('<a href="/safe" href="/other">link</a>')).to include('<a href="/safe">link</a>')
     expect(paste('<p title="first" title="second">text</p>')).to include('<p title="first">text</p>')
@@ -515,7 +497,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # The paste plugin gives a paste with a mark of Word, such as the class MsoNormal, to its Word
   # filter first. That filter wrote the last of two attributes with one name.
   it 'keeps the first of two attributes with one name in a paste with a mark of Word' do
-    open_editor
+    open_editor_as
     markup = '<a href="/safe" href="/other" class="MsoNormal">link</a>'
 
     expect(paste(markup)).to include('<a href="/safe">link</a>')
@@ -525,7 +507,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # The paste plugin removes a list mark of Word and a final br element with expressions on the
   # text of the paste. So the editor changes only the tag that has the two attributes.
   it 'leaves the other markup of a paste with two attributes with one name as it was' do
-    open_editor
+    open_editor_as
     list = '<p %<title>s class=MsoListParagraph style="mso-list:l0 level1 lfo1"><![if !supportLists]>' \
            '<span style="mso-list:Ignore">1.<span>&nbsp;&nbsp;</span></span><![endif]>Item one</p>'
 
@@ -539,7 +521,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # The parser of TinyMCE reads the content of a style element as text. The editor reads it in the
   # same way before the paste plugin gets the paste.
   it 'keeps the first of two attributes in a paste that also has a tag in the text of a style element' do
-    open_editor
+    open_editor_as
     markup = '<a href="/safe" href="/other" class="MsoNormal">link</a><style><b x=1 x=2></style>'
 
     expect(paste(markup)).to include('<a href="/safe">link</a>')
@@ -548,7 +530,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # TinyMCE drops the href of an element whose attributes hold the text data-mce-type. Without the
   # second title attribute, TinyMCE keeps that href. So the editor does not change this paste.
   it 'leaves a paste as it was when the parser of TinyMCE reads the changed markup in another way' do
-    open_editor
+    open_editor_as
 
     content = paste('<a href="/safe" title="a" title="data-mce-type" class="MsoNormal">link</a>')
 
@@ -558,7 +540,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
   # An expression of the editor took very long for a tag that the paste leaves open.
   it 'pastes markup with a tag that the markup leaves open' do
-    open_editor
+    open_editor_as
 
     expect(paste("<p>pasted</p><a#{' x' * 22}")).to include('pasted')
   end
@@ -566,7 +548,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # The parser of TinyMCE raises an error for a tag with the name "constructor". The paste plugin
   # then gets the paste as it was.
   it 'gives the paste plugin a paste as it was when the parser of TinyMCE raises an error' do
-    open_editor
+    open_editor_as
     start_editor_again(<<~JS)
       settings.paste_preprocess = function (plugin, args) { window.camaPasteBefore = args.content; };
     JS
@@ -581,7 +563,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # of TinyMCE then ends the tag at a ">" in that value. A value with no quotes ends at white
   # space. So the editor puts two spaces in the place of a later attribute.
   it 'keeps a tag as one tag for the parser of TinyMCE when it removes a later attribute' do
-    open_editor
+    open_editor_as
     pastes = ['<a class="MsoNormal" href="/a>b" href="/other">link</a>',
               '<a class="MsoNormal" href="/a>b" href="/other" >link</a>',
               '<a class="MsoNormal" href=/safe href="/other"title=t>link</a>']
@@ -597,7 +579,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # The parser of TinyMCE reads width=2/ before the end of a tag as a value, and as the mark of an
   # empty element. So the editor keeps that mark when it removes the later attribute.
   it 'keeps the mark of an empty element when it removes a later attribute that holds the mark' do
-    open_editor
+    open_editor_as
 
     content = paste('<table class=MsoNormal><tr><td width=1 width=2/>x</tr></table>')
 
@@ -609,7 +591,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # the end of the tag is the first one, and the parser of TinyMCE reads an empty element. So the
   # editor puts a space after that "/".
   it 'keeps a tag open when it removes a later attribute with the first "/" of the tag' do
-    open_editor
+    open_editor_as
     cell = '<table class=MsoNormal><tr><td width=1 width=9/9 colspan=%<colspan>s>x</td></tr></table>'
 
     ['2/', '2 /', '"2"/'].each do |colspan|
@@ -624,7 +606,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # white space in the place of the later one, the parser of TinyMCE gives the "=" and its value to
   # the attribute before. So the editor puts a comma in that place.
   it 'keeps an attribute with no value as it was when it removes a later attribute before an "="' do
-    open_editor
+    open_editor_as
 
     link = paste('<a class=MsoNormal href="/safe" name href="/other"="x">link</a>')
     cell = paste('<table class=MsoNormal><tr><td width=1 rowspan width="9" ="3">x</td></tr></table>')
@@ -639,7 +621,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # attribute, the next quotes can pair in another way, and the tag then ends at another place. So
   # the editor tries again and leaves the quotes of the later attribute in its place.
   it 'leaves the quotes of a later attribute when the tag ends at another place without them' do
-    open_editor
+    open_editor_as
 
     link = paste('<a class=MsoNormal href="/safe" name href="/other"="a>b">link</a>')
     cell = paste('<table class=MsoNormal><tr><td width=1 width="9""a>b">x</td></tr></table>')
@@ -655,7 +637,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # place. So the editor tries a third time, and puts a comma in the place of each other character
   # of that attribute.
   it 'keeps the place of the tag end when the quotes of a later attribute alone do not keep it' do
-    open_editor
+    open_editor_as
 
     link = paste(%(<a class=MsoNormal href="/safe" href=x'y'z title="a>b">link</a>))
     after_quote = paste(%(<p class=MsoNormal title='t>y</p><a href="/safe" 'href="/other">link</a>))
@@ -669,7 +651,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # The Word filter of the paste plugin removes the text of an img tag after the editor read the
   # paste. The a tag then has two href attributes, and that filter writes the last one.
   it 'keeps the last attribute of a tag that the paste plugin makes after the editor read the paste (intended)' do
-    open_editor
+    open_editor_as
 
     content = paste('<a href="/safe" <img> href="/other" class="MsoNormal">link</a>')
 
@@ -680,7 +662,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # The editor reads that content. For the editor, the processing instruction there ends in the br
   # tag, so the a tag is a part of that instruction.
   it 'keeps the last attribute of a tag after an element with data-mce-bogus all (intended)' do
-    open_editor
+    open_editor_as
 
     content = paste('<p class="MsoNormal">k</p><div data-mce-bogus="all"><?x ]]></div>' \
                     '<a href="/safe" href="/other">link</a><br/>')
@@ -691,7 +673,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # A browser uses the first of two href attributes, which is a script URL here. So the filter
   # removes the script URL, and the later address does not take its place.
   it 'removes each later attribute when the first one is a script URL' do
-    open_editor
+    open_editor_as
 
     content = paste('<a href="javascript:alert(1)" href="/other">link</a>')
 
@@ -702,7 +684,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # The paste plugin parses a paste with a parser of its own, which has the URL filter of TinyMCE.
   # The setup of Camaleon turns that filter off only for the parser and the serializer of the editor.
   it 'removes a data: URL that is no image from pasted markup' do
-    open_editor
+    open_editor_as
     markup = '<p><a href="data:text/html,x">link</a></p>'
 
     expect(paste(markup)).to include('<a>link</a>')
@@ -712,7 +694,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # A placeholder of the media plugin holds the attributes of its media element in data-mce-p-
   # attributes. The filter makes the media element from the first copy of each attribute.
   it 'keeps the first of two attributes with one name of a pasted media placeholder' do
-    open_editor
+    open_editor_as
     placeholder = '<img class="mce-object mce-object-video" data-mce-object="video" width="320" width="111" ' \
                   'height="240" data-mce-p-src="/a.mp4" data-mce-p-src="/b.mp4">'
 
@@ -726,7 +708,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # filter gets each copy of an attribute. The first data-mce-object says if the element is a
   # placeholder, and of what.
   it 'makes the media element of a pasted placeholder from its first data-mce-object attribute' do
-    open_editor
+    open_editor_as
     placeholder = '<p>pasted</p><img class="mce-object mce-object-video" data-mce-object="%<first>s" ' \
                   'data-mce-p-src="/a.mp4" data-mce-object="%<last>s" width="320" height="240">'
 
@@ -744,7 +726,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # filter itself removes the later attributes: before it removes a script URL, and from the
   # preview of an iframe, which has the size.
   it 'removes the later attributes in the filter when the paste still has them' do
-    open_editor
+    open_editor_as
     preview = '<p>pasted</p><span class="mce-preview-object mce-object-iframe" data-mce-object="iframe" ' \
               'data-mce-p-src="about:blank"><iframe src="about:blank" width="100" width="999" height="50" ' \
               'height="777"></iframe><span class="mce-shim"></span></span>'
@@ -763,7 +745,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # not change another paste. The filter of the page runs before the filter of Camaleon. A listener
   # that the page adds at the start of the editor runs after it.
   it 'does not change a paste with nothing to remove' do
-    open_editor
+    open_editor_as
     start_editor_again(<<~JS)
       settings.paste_preprocess = function (plugin, args) { window.camaPasteBefore = args.content; };
       settings.init_instance_callback = function (editor) {
@@ -789,7 +771,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # The filter writes a paste with a video element again only in an editor with the media plugin,
   # which makes the content of that element raw text.
   it 'does not change a paste with a video element in an editor without the media plugin' do
-    open_editor
+    open_editor_as
     start_editor_again(<<~JS)
       settings.plugins = settings.plugins.replace(' media', '');
       settings.paste_preprocess = function (plugin, args) { window.camaPasteBefore = args.content; };
@@ -809,7 +791,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # The editor keeps the on* attributes that the author writes on the elements that get all
   # attributes.
   it 'keeps the on* attributes of content that is not pasted' do
-    open_editor
+    open_editor_as
 
     content = page.evaluate_script(<<~JS, handlers)
       (function (markup) {
@@ -826,7 +808,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # browser. Then it moves the mouse over the pasted text. The page has no copy handler: the browser
   # writes the selection with its on* attributes.
   it 'runs no handler of a selection copied from a page and pasted through the clipboard' do
-    open_editor
+    open_editor_as
     page.execute_script(<<~JS)
       var source = document.createElement('div');
       source.id = 'copied_source';
@@ -861,7 +843,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     let(:div) { '<div class="box" onmouseover="window.top.camaPasteRan = 40">div</div>' }
 
     it 'opens for an on* attribute that the editor keeps, and inserts nothing before the choice' do
-      open_editor
+      open_editor_as
 
       start_paste("<p>pasted</p>#{div}")
 
@@ -872,7 +854,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     it 'does not open for a paste with nothing to remove' do
-      open_editor
+      open_editor_as
 
       start_paste('<p class="a">pasted</p>')
 
@@ -881,7 +863,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     it 'shows each item that the default button removes' do
-      open_editor
+      open_editor_as
 
       start_paste("#{div}<img src=\"x.png\" alt=\"\" onerror=\"x()\"><p><a href=\"javascript:y()\">link</a></p>" \
                   '<form action="javascript:z()"><button>go</button></form>')
@@ -891,7 +873,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     it 'shows the items of one element in the sequence of its attributes' do
-      open_editor
+      open_editor_as
 
       start_paste('<p>pasted</p><div onclick="a()" title="t" onmouseover="b()">div</div>')
 
@@ -901,7 +883,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # A comment, a raw text element and the helper element of an editor can hide markup from the
     # editor. The dialog box shows them with their text.
     it 'shows a comment, a raw text element with markup and a helper element that holds an item' do
-      open_editor
+      open_editor_as
 
       start_paste('<p>pasted</p><!---><div onmouseover="b()">hidden</div>-->' \
                   '<video controls><svg><style><div onmouseover="c()">x</div></style></svg></video>' \
@@ -914,7 +896,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
     # The filter removes the on* attribute of a raw text element before its text removes the element.
     it 'shows a removed raw text element with its on* attribute' do
-      open_editor
+      open_editor_as
 
       start_paste('<p>pasted</p><style onload="a()">p{} a<b</style>')
 
@@ -925,7 +907,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # The filter then found no item in such a tag. The editor of a trusted role hides that text
     # from the parser.
     it 'shows an on* attribute of a tag that holds the text data-mce-type, for a trusted role' do
-      open_editor
+      open_editor_as
       start_paste('<p><a href="/x" title="the data-mce-type attribute" onclick="go()">link</a></p>')
 
       expect(dialog_items).to eq(['<a onclick="go()">'])
@@ -936,7 +918,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # TinyMCE read an element with a data-mce-type attribute as its own, and removed its on*
     # attributes before the filter. The editor of a trusted role removes that attribute first.
     it 'shows an on* attribute of an element with a data-mce-type attribute, for a trusted role' do
-      open_editor
+      open_editor_as
       start_paste('<p><a href="/x" data-mce-type="x" onclick="go()">pasted</a></p>')
 
       expect(dialog_items).to eq(['<a onclick="go()">'])
@@ -947,7 +929,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # An attribute of an editor, such as data-mce-selected, and a helper element with no item are
     # no items. The filter removes them with no question.
     it 'does not open for a paste that holds only attributes and helper elements of an editor' do
-      open_editor
+      open_editor_as
 
       start_paste('<p data-mce-selected="1">pasted <span data-mce-bogus="1">mark</span></p>' \
                   '<div id="mceResizeHandlenw" data-mce-bogus="all">gone</div>')
@@ -958,7 +940,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     it 'shows the items of media content, and a script element with its text' do
-      open_editor
+      open_editor_as
 
       start_paste('<video controls><source src="x.mp4" onerror="a()"><script src="/x.js">track()</script>' \
                   '<base href="https://other.example/"><meta http-equiv="refresh" content="0;url=/x">' \
@@ -971,7 +953,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
     # The dialog box is in the admin page. An item must not become markup there.
     it 'shows an item that holds markup as text, and runs no handler of it' do
-      open_editor
+      open_editor_as
 
       start_paste(%(<div onclick="x('<img src=x.png onerror=window.top.camaPasteRan=43>')">div</div>))
 
@@ -983,7 +965,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     it 'opens for a drop of dragged markup, and a cancel leaves the content as it was' do
-      open_editor
+      open_editor_as
       page.execute_script(<<~JS, "<p>dropped</p>#{div}")
         var editor = tinymce.get('post_content');
         editor.setContent('<p>written here</p>');
@@ -1000,7 +982,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     it 'opens for the paste command, which returns before the insert' do
-      open_editor
+      open_editor_as
 
       content = page.evaluate_script(<<~JS, div)
         (function (markup) {
@@ -1016,7 +998,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     it 'inserts no other paste while it is open' do
-      open_editor
+      open_editor_as
       start_paste(div)
 
       page.execute_script(<<~JS)
@@ -1032,7 +1014,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # A paste filter of a page runs before the listener of Camaleon and can cancel a paste. The
     # editor inserts nothing of that paste, so the dialog box has nothing to ask.
     it 'does not open for a paste that an earlier paste filter cancelled' do
-      open_editor
+      open_editor_as
       start_editor_again('settings.paste_preprocess = function (plugin, args) { args.preventDefault(); };')
 
       start_paste(div)
@@ -1044,7 +1026,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # A theme with no window manager cannot open the dialog box. The editor then kept its mark of
     # an open dialog box, and inserted no later paste.
     it 'inserts a later paste after a dialog box that could not open' do
-      open_editor
+      open_editor_as
       page.execute_script(<<~JS)
         var manager = tinymce.get('post_content').windowManager, open = manager.open;
         manager.open = function () { manager.open = open; throw new Error('no window manager'); };
@@ -1058,7 +1040,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # The paste plugin gives a paste with a mark of Word to its Word filter before the paste
     # event. That filter removes each item, so the dialog box has nothing to ask.
     it 'does not open for a paste that the paste plugin reads as content of Word' do
-      open_editor
+      open_editor_as
 
       start_paste('<p class="MsoNormal" onclick="window.top.camaPasteRan = 47">word</p><script>x()</script>')
 
@@ -1081,7 +1063,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
         expect(strings['editor']&.keys).to eq(['format_failed']), file.to_s
       end
       CamaleonCms::Site.first.set_admin_language('de')
-      open_editor
+      open_editor_as
 
       start_paste(div)
 
@@ -1093,7 +1075,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
     # The settings of a menu item show a text editor in a Bootstrap modal.
     def open_editor_in_a_modal
-      open_editor
+      open_editor_as
       page.execute_script(<<~JS)
         $('<div class="modal" id="paste_modal"><div class="modal-dialog"><div class="modal-content">' +
           '<div class="modal-body"><textarea id="modal_editor"></textarea></div></div></div></div>')
@@ -1128,7 +1110,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
   describe 'the default choice of the dialog box' do
     it 'pastes without the items at the place of the paste, as one undo step' do
-      open_editor
+      open_editor_as
       page.execute_script(<<~JS, '<div onclick="window.top.camaPasteRan = 44">pasted</div>')
         var editor = tinymce.get('post_content');
         editor.setContent('<p>one</p><p>two</p>');
@@ -1152,7 +1134,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # The paste filter reads the paste with a parser of TinyMCE. After the end tag of a code element
     # in a pre element, that parser made one space of each line feed and each indent.
     it 'keeps the lines of a pasted pre element that holds a code element, for a trusted role' do
-      open_editor
+      open_editor_as
       start_paste(%(<pre onclick="x()">  a\n<code>b</code>\nc\n  d\n</pre>))
       wait_until { dialog_open? }
 
@@ -1164,7 +1146,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # The paste filter writes a paste again when it removes an item. Its parser then made one line
     # of the lines of markup that goes into a pre element.
     it 'keeps the lines of markup that goes into a pre element, without the items' do
-      open_editor
+      open_editor_as
       page.execute_script(<<~JS, %(<span class="k" onclick="x()">l1\n  l2</span>\nl3))
         var editor = tinymce.get('post_content');
         editor.setContent('<pre>ab</pre>');
@@ -1180,7 +1162,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # A paste with div elements becomes lines in a pre element, and the lines do not hold the tags
     # of those elements. The dialog box still shows an item of such a tag.
     it 'shows an item of a div tag of a paste that becomes lines in a pre element' do
-      open_editor
+      open_editor_as
       page.execute_script(<<~JS, %(<div class="a" onclick="x()">l1</div><div>  l2</div>))
         var editor = tinymce.get('post_content');
         editor.setContent('<pre>ab</pre>');
@@ -1196,7 +1178,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
     # A paste that opens no dialog box replaces the selected text, also with nothing.
     it 'inserts nothing and keeps a selected text when the filter leaves nothing of the paste' do
-      open_editor
+      open_editor_as
       page.execute_script(<<~JS)
         var editor = tinymce.get('post_content');
         editor.setContent('<p>one</p><p>two</p>');
@@ -1214,7 +1196,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # each meta element. With that element in the filtered paste, the default choice deleted the
     # selected text.
     it 'inserts nothing and keeps a selected text when the filter leaves only a meta element or white space' do
-      open_editor
+      open_editor_as
 
       ["<meta charset='utf-8'><script>x()</script>", "<!-- comment -->\n"].each do |markup|
         page.execute_script(<<~JS, markup)
@@ -1232,7 +1214,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     it 'is the choice of the Enter key' do
-      open_editor
+      open_editor_as
       start_paste('<div onclick="x()">pasted</div>')
 
       press_in_dialog(:enter)
@@ -1243,7 +1225,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # The parser of TinyMCE stops with an error for an li element before a ul element with no
     # content. That error left the dialog box open after the default choice.
     it 'closes the dialog box when the parser of TinyMCE cannot read the filtered paste' do
-      open_editor
+      open_editor_as
       start_paste('<li>a</li><ul><script>x()</script></ul>')
 
       choose(:remove)
@@ -1254,7 +1236,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # The editor of a trusted role keeps an element that holds a block. The default choice removes
     # only the items of that element.
     it 'keeps an element that holds a block, without its items, for a trusted role' do
-      open_editor
+      open_editor_as
 
       content = paste('<a href="/x" class="card" onclick="c()"><div class="body">card</div></a>')
 
@@ -1264,7 +1246,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # The parser of TinyMCE reads only letters, digits, "_", ":" and "-" in an attribute name. The
     # editor of a trusted role keeps each other name, also in a paste.
     it 'keeps an attribute name with other characters, without the items, for a trusted role' do
-      open_editor
+      open_editor_as
 
       content = paste('<div @click="go()" onclick="h()" x-on:a.b="c">pasted</div>')
 
@@ -1277,7 +1259,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # one white-space character stands between the value and the end of the tag. The editor of a
   # trusted role reads such a tag as a browser reads it.
   it 'keeps the attributes of a pasted start tag with a ">" in a quoted value, for a trusted role' do
-    open_editor
+    open_editor_as
     kept = '<div @click="go()" :class="{ open: n &gt; 0 }">pasted</div>'
 
     expect(paste('<div @click="go()" :class="{ open: n > 0 }" >pasted</div>')).to include(kept)
@@ -1289,7 +1271,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # parser of TinyMCE, "@click.outside" and "@click" are two attributes with the name "click". The
   # editor of a trusted role keeps both names, so it must not remove the second one.
   it 'keeps two attribute names that share a part in a paste, for a trusted role' do
-    open_editor
+    open_editor_as
     alpine = '<div @click.outside="open = false" @click="open = true">pasted</div>'
     with_item = '<p onclick="h()" x-on:click.prevent="a()" x-on:click.away="b()">kept</p>'
 
@@ -1300,13 +1282,13 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
   describe 'the cancel choice of the dialog box' do
     it 'inserts nothing' do
-      open_editor
+      open_editor_as
 
       expect(paste('<div onclick="x()">pasted</div>', choice: :cancel)).to eq('<p>written</p>')
     end
 
     it 'is the choice of the Escape key' do
-      open_editor
+      open_editor_as
       start_paste('<div onclick="x()">pasted</div>')
 
       press_in_dialog(:escape)
@@ -1317,7 +1299,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
   describe 'the keep choice of the dialog box' do
     it 'keeps an attribute name with other characters beside the items' do
-      open_editor
+      open_editor_as
 
       content = paste('<div @click="go()" onclick="h()">pasted</div>', choice: :keep)
 
@@ -1325,7 +1307,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     it 'keeps the on* attributes that the dialog box showed' do
-      open_editor
+      open_editor_as
 
       content = paste('<div onclick="a()">div</div><p><a href="/x" onclick="b()">link</a></p>', choice: :keep)
 
@@ -1333,7 +1315,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     it 'keeps a script in media content' do
-      open_editor
+      open_editor_as
 
       content = paste('<video controls><source src="x.mp4" onerror="a()"><script>track()</script></video>',
                       choice: :keep)
@@ -1344,7 +1326,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # The keep button inserts the markup as it came to the filter. The code does not judge it: the
     # choice is of the author. The editor of a trusted role keeps each element and each attribute.
     it 'keeps the paste as it came, also what the paste plugin removes' do
-      open_editor
+      open_editor_as
 
       content = paste('<div onclick=a()>div</div><p><img src="/favicon.ico" alt="" onerror="b()">' \
                       '<a href="javascript:c()">link</a></p><meta itemprop="name" content="x">', choice: :keep)
@@ -1356,7 +1338,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # The filters of the TinyMCE paste plugin run before the listener of Camaleon. In Chrome, one of
     # them removes each style attribute of a paste. A kept paste is the markup of the paste event.
     it 'keeps the style attributes, which a filter of the paste plugin removes' do
-      open_editor
+      open_editor_as
       markup = '<div onclick="a()" style="color: red;">div</div>'
 
       expect(paste(markup, choice: :keep)).to include('<div onclick="a()" style="color: red;">div</div>')
@@ -1366,7 +1348,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # Chrome puts a meta element with the charset before copied markup. The keep button removes
     # nothing, so a kept paste stores that element (intended).
     it 'keeps the meta element that a browser puts before copied markup' do
-      open_editor
+      open_editor_as
       markup = '<meta charset="utf-8"><div onclick="a()">div</div>'
 
       expect(paste(markup, choice: :keep)).to include('<meta charset="utf-8" />', '<div onclick="a()">div</div>')
@@ -1375,7 +1357,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
     # A page can turn the URL filter of TinyMCE on. That filter then also reads a kept paste.
     it 'keeps no script URL of a kept paste on a page that gives allow_script_urls: false' do
-      open_editor
+      open_editor_as
       start_editor_again('settings.allow_script_urls = false;')
 
       content = paste('<p onclick="a()"><a href="javascript:b()">link</a></p>', choice: :keep)
@@ -1385,7 +1367,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
     # A page can turn the HTML filter of the media plugin on. That filter then also reads a kept paste.
     it 'keeps no script in a media element of a kept paste on a page that gives media_filter_html: true' do
-      open_editor
+      open_editor_as
       start_editor_again('settings.media_filter_html = true;')
       markup = '<p onclick="a()">pasted</p><video controls><source src="x.mp4"><script>track()</script></video>'
 
@@ -1398,7 +1380,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # The editor removes the later attributes of a paste before the paste event, so a kept paste
     # holds only the first one.
     it 'keeps only the first of two attributes with one name in a kept paste' do
-      open_editor
+      open_editor_as
 
       content = paste('<div onclick="a()" title="first" title="second">kept</div>', choice: :keep)
 
@@ -1409,7 +1391,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # The filter gets the paste with each such reference written again. So the dialog box shows
     # the value that a kept paste holds.
     it 'shows a character reference as a browser reads it, and keeps the same value' do
-      open_editor
+      open_editor_as
       start_paste('<div onclick="&#97lert(1)">x</div>')
 
       expect(dialog_items).to eq(['<div onclick="alert(1)">'])
@@ -1418,14 +1400,14 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     it 'pastes each other value as a browser reads it, without the items' do
-      open_editor
+      open_editor_as
 
       expect(paste('<div onclick="x()" title="Tom &amp Jerry">x</div>'))
         .to include('<div title="Tom &amp; Jerry">x</div>')
     end
 
     it 'keeps the paste as the paste event gave it, before the paste_preprocess filter of a page' do
-      open_editor
+      open_editor_as
       start_editor_again(<<~JS)
         settings.paste_preprocess = function (plugin, args) { args.content = args.content.replace('div<', 'changed<'); };
       JS
@@ -1436,7 +1418,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     it 'inserts the kept paste at the place of the paste, as one undo step' do
-      open_editor
+      open_editor_as
       page.execute_script(<<~JS, '<div onclick="a()">pasted</div>')
         var editor = tinymce.get('post_content');
         editor.setContent('<p>one</p><p>two</p>');
@@ -1456,7 +1438,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     it 'keeps a comment, which the dialog box showed with its text' do
-      open_editor
+      open_editor_as
       # TinyMCE pastes markup with only p, div, br and span elements as plain text, without a comment.
       markup = '<p>pasted <b>x</b></p><!-- a note -->'
 
@@ -1472,7 +1454,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # markup. The dialog box shows that markup as the text of the comment. After the keep choice, it is
     # markup in the document of the editor (intended).
     it 'shows the markup that a comment hides, and the keep choice pastes it as it came' do
-      open_editor
+      open_editor_as
       markup = '<div onclick="a()">shown</div><!---><div onmouseover="b()">hidden</div>-->'
 
       start_paste(markup)
@@ -1484,7 +1466,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     it 'keeps a script element whose text holds markup, which the dialog box showed with its text' do
-      open_editor
+      open_editor_as
       markup = '<video controls><source src="x.mp4" onerror="a()"><script>if (a < b) track("<b>")</script></video>'
 
       start_paste(markup)
@@ -1496,7 +1478,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     it 'keeps a data: URL of a use element, which the dialog box showed' do
-      open_editor
+      open_editor_as
       markup = '<video controls><svg><use href="data:image/svg+xml,x#x"></use></svg></video>'
 
       start_paste(markup)
@@ -1510,7 +1492,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # A kept paste goes in as content. No paste filter of TinyMCE, of the page or of a plugin reads
     # it, also not the listener of camaleon_editor that removes pasted scripts.
     it 'gives the kept paste to no later paste listener and to no paste_postprocess filter' do
-      open_editor
+      open_editor_as
       start_editor_again(<<~JS)
         settings.paste_postprocess = function (plugin, args) { window.camaPostProcess = args.node.innerHTML; };
         settings.init_instance_callback = function (editor) {
@@ -1529,7 +1511,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # A plugin can add a paste listener after the listener of Camaleon, as camaleon_editor does to
     # remove pasted scripts. That listener reads the filtered markup.
     it 'gives the filtered markup to a later paste listener and to the paste_postprocess filter' do
-      open_editor
+      open_editor_as
       start_editor_again(<<~JS)
         settings.paste_postprocess = function (plugin, args) { window.camaPostProcess = args.node.innerHTML; };
         settings.init_instance_callback = function (editor) {
@@ -1548,7 +1530,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # such as "@click". A later paste listener reads that name, also in a paste with nothing to
     # remove. The content holds the name of the author.
     it 'gives a later paste listener the data-cama-name- name of a paste with nothing to remove' do
-      open_editor
+      open_editor_as
       start_editor_again(<<~JS)
         settings.init_instance_callback = function (editor) {
           editor.on('PastePreProcess', function (e) { window.camaPasteAfter = e.content; });
@@ -1565,7 +1547,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     # While the dialog box is open, the editor inserts no other paste. A later paste listener still
     # reads that paste, so the filter must run first.
     it 'gives the filtered markup of a paste that the open dialog box refuses to a later paste listener' do
-      open_editor
+      open_editor_as
       start_editor_again(<<~JS)
         settings.init_instance_callback = function (editor) {
           editor.on('PastePreProcess', function (e) { window.camaPasteAfter = e.content; });
@@ -1586,7 +1568,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # The paste filter got the markup with no comment of the editor. So a paste with an item lost the
   # white space that those comments keep.
   it 'keeps the white space beside a style element and before a block in a paste with an item' do
-    open_editor
+    open_editor_as
 
     expect(paste('<p onclick="x()">a <style>s{}</style> b</p>')).to include('<p>a <style>s{}</style> b</p>')
     expect(paste("<pre>a\n<div>x</div></pre><b onclick=\"x()\">k</b>")).to include("<pre>a\n<div>x</div></pre>")
@@ -1595,26 +1577,75 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
   # For a role that the save scan does not trust, a kept handler runs in the editor before any save
   # scan. It runs with the session of that role. So the dialog box of that role has no keep button.
   describe 'the keep button and the role of the user' do
-    let(:site) { CamaleonCms::Site.first }
-    let(:role) { site.user_roles.create!(name: 'Writer', slug: 'paste_writer') }
-    let(:writer) { create(:user, role: role.slug, site: site) }
-
-    def open_editor_as_writer(*permissions)
-      role.set_meta("_post_type_#{site.id}", %w[edit create].concat(permissions).index_with { [post_type_id] })
-      admin_sign_in(writer.username, '12345678')
-      visit "#{cama_root_relative_path}/admin/post_type/#{post_type_id}/posts/new"
-      wait_for_content_editor
-    end
-
     # An editor on a page that does not tell if the role is trusted.
     def add_editor_without_mark
       page.execute_script(<<~JS)
         $('<textarea id="unmarked_editor"></textarea>').appendTo('body');
         tinymce.init(cama_get_tinymce_settings({ selector: '#unmarked_editor' }));
       JS
-      wait_until do
-        page.evaluate_script("!!(tinymce.get('unmarked_editor') && tinymce.get('unmarked_editor').initialized)")
+      wait_for_editor('unmarked_editor')
+    end
+
+    # The id of the text editor of the custom field on the open form.
+    def custom_field_editor
+      id = "(tinymce.editors.filter(function (editor) { return editor.id !== 'post_content'; })[0] || {}).id"
+      wait_until { page.evaluate_script(id) }
+      page.evaluate_script(id).tap { |found| wait_for_editor(found) }
+    end
+
+    def add_custom_field_editor(kind)
+      site.post_types.find(post_type_id).add_custom_field_group({ name: 'Extra', slug: "paste-#{kind.downcase}" }, kind)
+          .add_manual_field({ name: 'Body', slug: 'paste_body' }, { field_key: 'editor' })
+    end
+
+    # The paste filter is the same for each role. These pastes of an administrator have their examples
+    # above.
+    it 'takes the items out of each kind of pasted markup for a role without post_content_unfiltered_html' do
+      open_editor_as_writer
+
+      expect(paste(handlers)).to include('<div>div</div>', '<span>span</span>', '<a href="/x">link</a>')
+      { '<p><a href="javascript:a()">link</a></p>' => '<a>link</a>',
+        '<p><a onclick="a()" onclick="b()" title="t">link</a></p>' => '<a title="t">link</a>',
+        '<p title="a" title="b">first</p>' => '<p title="a">first</p>',
+        '<p>text<!-- note --></p>' => 'text</p>',
+        '<video controls><source src="x.mp4" onerror="a()"></video>' => 'x.mp4',
+        '<p data-mce-selected="1">selected</p>' => 'selected</p>' }.each do |markup, kept|
+        expect(paste(markup)).to include(kept)
+        expect(editor_content).not_to match(/ on\w+=|javascript:|<!--|data-mce-/)
       end
+      hover_and_click_everything
+      expect(handler_ran).to be_nil
+    end
+
+    it 'gives the keep button in a custom field of a post to a role with post_content_unfiltered_html' do
+      add_custom_field_editor('Post')
+      open_editor_as_writer('post_content_unfiltered_html')
+
+      content = paste('<div onclick="a()">div</div>', choice: :keep, editor: custom_field_editor)
+
+      expect(content).to include('<div onclick="a()">div</div>')
+    end
+
+    it 'gives no keep button in a custom field of a post to a role without post_content_unfiltered_html' do
+      add_custom_field_editor('Post')
+      open_editor_as_writer
+
+      start_paste('<div onclick="a()">div</div>', editor: custom_field_editor)
+
+      expect(dialog_choices).to eq(%w[remove cancel])
+    end
+
+    it 'gives the keep button in a custom field of a category to a role with the settings permission' do
+      add_custom_field_editor('Category')
+      category = site.post_types.find(post_type_id).categories.create!(name: 'Cat', slug: 'cat-paste')
+      role.set_meta("_post_type_#{site.id}", { 'manage_categories' => [post_type_id] })
+      role.set_meta("_manager_#{site.id}", { 'settings' => 1 })
+      admin_sign_in(writer.username, '12345678')
+      visit "#{cama_root_relative_path}/admin/post_type/#{post_type_id}/categories/#{category.id}/edit"
+
+      content = paste('<div onclick="a()">div</div>', choice: :keep, editor: custom_field_editor)
+
+      expect(content).to include('<div onclick="a()">div</div>')
     end
 
     # The paste filter and the paste plugin read a paste with parsers of their own. So the paste
@@ -1720,7 +1751,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
     # The editor of a trusted role keeps such an item, so the dialog box asks about it.
     it 'opens for an administrator when the paste holds such an item' do
-      open_editor
+      open_editor_as
 
       start_paste('<p>pasted <img src="/favicon.ico" alt="" onerror="a()"></p>')
 
@@ -1740,7 +1771,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     it 'gives the keep button to an administrator in a field that is not marked' do
-      open_editor
+      open_editor_as
       add_editor_without_mark
 
       content = paste('<div onclick="a()">div</div>', choice: :keep, editor: 'unmarked_editor')

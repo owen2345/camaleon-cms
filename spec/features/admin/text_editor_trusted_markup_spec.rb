@@ -7,10 +7,8 @@
 # each script URL. The editor of another role keeps its rules. The editor runs in the browser, so a
 # request spec cannot show this.
 RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
-  let(:site) { CamaleonCms::Site.first }
-  let(:post_type_id) { site.post_types.where(slug: :post).pick(:id) }
-  let(:role) { site.user_roles.create!(name: 'Writer', slug: 'markup_writer') }
-  let(:writer) { create(:user, role: role.slug, site: site) }
+  include_context 'with the content editor of a post'
+
   let(:markup) do
     '<p>text <b>bold</b> <img src="/favicon.ico" alt="" onerror="a()" /></p><script>b()</script>' \
       '<p><a href="javascript:c()">link</a></p>' \
@@ -27,39 +25,6 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
   # Each text editor keeps a script URL of an attribute (text-editor-repeated-attributes), so the
   # editor of another role keeps it too. The save scan refuses it from that role.
   let(:removed) { /onerror|<script|srcdoc|<style|onclick|<svg|custom-el/ }
-
-  def wait_until(seconds = 10)
-    Timeout.timeout(seconds) { sleep(0.1) until yield }
-  end
-
-  def wait_for_editor(id = 'post_content')
-    wait_until do
-      page.evaluate_script('!!(window.tinymce && tinymce.get(arguments[0]) && tinymce.get(arguments[0]).initialized)',
-                           id)
-    end
-  end
-
-  def open_editor_as(username = 'admin', password = 'admin123')
-    admin_sign_in(username, password)
-    visit "#{cama_root_relative_path}/admin/post_type/#{post_type_id}/posts/new"
-    wait_for_editor
-  end
-
-  def open_editor_as_writer(*permissions)
-    role.set_meta("_post_type_#{site.id}", %w[edit create].concat(permissions).index_with { [post_type_id] })
-    open_editor_as(writer.username, '12345678')
-  end
-
-  # The content that the editor returns after it gets the markup: what a save stores.
-  def through_the_editor(content, editor: 'post_content')
-    page.evaluate_script(<<~JS, content, editor)
-      (function (markup, id) {
-        var editor = tinymce.get(id);
-        editor.setContent(markup);
-        return editor.getContent();
-      })(arguments[0], arguments[1])
-    JS
-  end
 
   # The content after a script puts the markup in at the caret. The caret is at the end of the
   # content, or after the first character of the element that the selector finds.
@@ -781,21 +746,26 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
     expect(page.evaluate_script(count, "<p>#{'<i class="fa fa-check" /> x ' * 6000}</p>", '<i class="fa fa-check">'))
       .to eq(6000)
+    # The p element and 511 i elements are open at the limit. Each later tag ends its element.
+    expect(page.evaluate_script(count, "<p>#{'<i class="fa" /> x ' * 6000}</p>",
+                                '<i class="fa"></i>')).to eq(6000 - 511)
     # The limit counts the open elements, and not the tags of the content.
     expect(page.evaluate_script(count, '<p><i class="fa" /> A</p>' * 700, '<i class="fa"> A</i>')).to eq(700)
   end
 
   it 'reads 6,000 such start tags with no error for a role without that permission' do
     open_editor_as_writer
-    count = <<~JS
+    counts = <<~JS
       (function (markup) {
         var editor = tinymce.get('post_content');
         editor.setContent(markup);
-        return editor.getContent().split('<i class="fa fa-check">').length - 1;
+        var content = editor.getContent();
+        return [content.split('<i class="fa">').length - 1, content.split('<i class="fa"></i>').length - 1];
       })(arguments[0])
     JS
 
-    expect(page.evaluate_script(count, "<p>#{'<i class="fa fa-check" /> x ' * 6000}</p>")).to eq(6000)
+    # The p element and 511 i elements are open at the limit. Each later tag ends its element.
+    expect(page.evaluate_script(counts, "<p>#{'<i class="fa" /> x ' * 6000}</p>")).to eq([6000, 6000 - 511])
   end
 
   # A second p start tag ends the open p element, so 600 of them keep one element open. The count
@@ -1803,6 +1773,15 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
                              '</foreignobject></svg></p>'])
   end
 
+  # TinyMCE reads the content of a title element as raw text, so the media plugin gets no element.
+  it 'shows no placeholder for a video element in a title element of an svg element' do
+    open_editor_as
+    content = '<p><svg><title><video src="/favicon.ico"></video></title></svg></p>'
+
+    expect(through_the_editor(content)).to eq(content)
+    expect(page.evaluate_script("tinymce.get('post_content').getBody().querySelectorAll('img').length")).to eq(0)
+  end
+
   # The HTML parser of a browser moves some elements out of their parent. The rules of TinyMCE stay
   # for those elements.
   it 'still applies the rules of TinyMCE to an element that a browser moves' do
@@ -1881,6 +1860,14 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
     expect(result[0]).to include('data-cama-block')
     expect(result[1].delete("\n")).to eq('<a href="/x"><div>block</div></a>')
+  end
+
+  # A copy from the editor of a trusted role can bring its marks to the editor of another role.
+  it 'removes a mark of another editor from a div or p element for a role that is not trusted' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<div data-cama-block="x">a</div><p data-cama-root="y">b</p>').delete("\n"))
+      .to eq('<div>a</div><p>b</p>')
   end
 
   # The HTML parser of a browser moves a block out of some elements. The rules of TinyMCE stay for
@@ -2316,6 +2303,40 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     JS
 
     expect(result).to eq(['Error: listener', '<p><strong>one</strong> two</p>'])
+  end
+
+  # During a format command, the editor of a trusted role has its own nodeChanged method, which tells
+  # if the format is done. After the command, the editor has the earlier method again.
+  it 'puts the nodeChanged method of the editor back after a format command' do
+    open_editor_as
+    methods = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), results = [], ofClass = editor.nodeChanged;
+        var bold = function (markup, selector) {
+          editor.setContent(markup);
+          editor.focus();
+          var text = editor.getBody().querySelector(selector).firstChild, range = editor.dom.createRng();
+          range.setStart(text, 1);
+          range.setEnd(text, text.nodeValue.length);
+          editor.selection.setRng(range);
+          editor.execCommand('Bold');
+        };
+        var asBefore = function () {
+          return editor.nodeChanged === ofClass && !Object.prototype.hasOwnProperty.call(editor, 'nodeChanged');
+        };
+        bold('<p>one</p>', 'p');
+        results.push(asBefore());
+        bold('<strong class="x"><p>block</p></strong>', 'strong p');
+        results.push(asBefore());
+        var ofPage = editor.nodeChanged = function () { return ofClass.apply(this, arguments); };
+        bold('<p>one</p>', 'p');
+        results.push(editor.nodeChanged === ofPage);
+        delete editor.nodeChanged;
+        return results;
+      })()
+    JS
+
+    expect(methods).to eq([true, true, true])
   end
 
   # A script can give the editor a selection that holds the html element. The format methods

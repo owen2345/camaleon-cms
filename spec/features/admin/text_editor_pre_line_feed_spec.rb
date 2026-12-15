@@ -8,17 +8,6 @@
 RSpec.describe 'A line feed at the start of a pre element in the text editor of a post', :js do
   include_context 'with the content editor of a post'
 
-  # The content that the editor returns after it gets the markup: what a save stores.
-  def through_the_editor(content)
-    page.evaluate_script(<<~JS, content)
-      (function (markup) {
-        var editor = tinymce.get('post_content');
-        editor.setContent(markup);
-        return editor.getContent();
-      })(arguments[0])
-    JS
-  end
-
   it 'keeps an empty first line of a pre element, also after a second save' do
     open_editor_as
     content = "<pre>\n\nabc</pre>"
@@ -167,6 +156,28 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
 
     expect(after_undo).to eq("<pre>\n\nabc</pre>\n<p>x</p>")
     expect(after_redo).to eq("<pre>\n\nabc</pre>\n<p>xZ</p>")
+  end
+
+  # A browser keeps a line feed at the start of a textarea element in an svg element. So the markup
+  # of an undo level gets no second one there.
+  it 'adds no line feed to a textarea element in an svg element at an undo of another change' do
+    open_editor_as
+    after_undo = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p><svg><textarea>\\nq</textarea></svg></p><p>x</p>');
+        editor.undoManager.clear();
+        editor.undoManager.add();
+        editor.focus();
+        editor.selection.setCursorLocation(editor.getBody().lastChild.firstChild, 1);
+        editor.insertContent('Z');
+        editor.undoManager.add();
+        editor.undoManager.undo();
+        return editor.getContent();
+      })()
+    JS
+
+    expect(after_undo).to eq("<p><svg><textarea>\nq</textarea></svg></p>\n<p>x</p>")
   end
 
   it 'keeps two line feeds at the start of a textarea element' do
