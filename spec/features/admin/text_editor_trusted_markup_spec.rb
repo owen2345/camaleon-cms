@@ -568,6 +568,17 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
         .to eq('<p><img src="/favicon.ico" /></p>')
     end
 
+    # A browser ends the name of an element only at a white-space character of HTML. TinyMCE also
+    # ended it at U+00A0, and read the rest of the name as attributes with a handler.
+    it 'keeps an element whose name holds a character that is white space only for TinyMCE' do
+      open_editor_as
+      name = "img\u00A0src=x\u00A0onerror=x(1)"
+      handlers = "tinymce.get('post_content').getBody().querySelectorAll('[onerror]').length"
+
+      expect(through_the_editor("<p><#{name}>after</p>")).to eq("<p><#{name}>after</#{name}></p>")
+      expect(page.evaluate_script(handlers)).to eq(0)
+    end
+
     # A browser ends a value with no quotes only at a white-space character of HTML. TinyMCE also
     # ended it at U+00A0 or U+2028, and made an attribute of the rest of the value.
     it 'keeps a value with no quotes that holds a character that is white space only for TinyMCE' do

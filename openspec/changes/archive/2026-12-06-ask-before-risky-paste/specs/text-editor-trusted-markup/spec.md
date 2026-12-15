@@ -284,6 +284,15 @@ an exception.
   and holds U+00A0
 - **THEN** the editor returns the `href` attribute with the whole value
 
+#### Scenario: An element name that holds such a character
+
+- **GIVEN** a browser ends the name of an element only at a white-space character of HTML
+- **AND** TinyMCE also ended it at a character such as U+00A0, and read the rest as attributes
+- **WHEN** the editor of an administrator gets a start tag whose name holds U+00A0 and then the
+  text `onerror=x(1)`
+- **THEN** the editor returns one element with that whole name, and with no `onerror` attribute
+- **AND** the document of the editor holds no element with a handler
+
 #### Scenario: A start tag with a ">" in a quoted value and a data-mce-type attribute
 
 - **GIVEN** the editor removes a `data-mce-type` attribute of the content

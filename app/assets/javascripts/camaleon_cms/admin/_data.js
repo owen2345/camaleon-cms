@@ -2172,9 +2172,33 @@ function cama_get_tinymce_settings(settings){
                     // editor removes the text from the result.
                     var emptyUrl = 'data-cama-empty-' + paragraph_mark;
                     var unmasked = function (text) { return text.split(typeMask).join(typeText).split(emptyUrl).join(''); };
+                    // A browser ends the name of an element only at a white-space character of HTML,
+                    // at "/" or at ">". TinyMCE also ends it at a character such as U+00A0, and reads
+                    // the rest of the name as attributes. So a tag with such a name was an element
+                    // with no attribute for a browser, and an img element with a handler for
+                    // TinyMCE. The parser of TinyMCE gets another name for such an element: this
+                    // start, the mark of the editor and the code of each character. The editor puts
+                    // the name of the author back, as for an attribute name.
+                    var tagStartText = 'cama-tag-' + paragraph_mark + '-';
+                    var shorterName = /^[A-Za-z][A-Za-z0-9\-_:.]*[^\S\t\n\f\r ]/;
+                    var ownTag = new RegExp('cama-tag-' + paragraph_mark + '((?:-[0-9a-f]+)+)', 'g');
+                    var ownWholeTag = new RegExp('^cama-tag-' + paragraph_mark + '((?:-[0-9a-f]+)+)$');
+                    var carriedTag = function (name) {
+                        var codes = [];
+                        for (var i = 0; i < name.length; i++) codes.push(name.charCodeAt(i).toString(16));
+                        return tagStartText + codes.join('-');
+                    };
+                    // The codes give a name only when it is one such element name.
+                    var writtenTag = function (codes) {
+                        var name = '';
+                        codes = codes.slice(1).split('-');
+                        for (var i = 0; i < codes.length; i++) name += String.fromCharCode(parseInt(codes[i], 16));
+                        return shorterName.test(name) && !/[\t\n\f\r \/>]/.test(name) ? name : null;
+                    };
                     restoreNames = function (text) {
                         if (text.indexOf(paragraph_mark) < 0) return text;
-                        return unshield(unmasked(text.replace(ownName, function (all, codes) { return writtenName(codes) || anchorNames[all] || all; })));
+                        text = text.replace(ownName, function (all, codes) { return writtenName(codes) || anchorNames[all] || all; });
+                        return unshield(unmasked(text.replace(ownTag, function (all, codes) { return writtenTag(codes) || all; })));
                     };
                     // spaces: true for the comments and for the texts in the place of white space,
                     // "texts" for those texts only. plain: true for the comments only.
@@ -2292,6 +2316,7 @@ function cama_get_tinymce_settings(settings){
                             }
                             if (match[6]) {
                                 var closed = match[6].slice(1).toLowerCase(), closedAt = text.indexOf('>', at);
+                                if (shorterName.test(match[6].slice(1))) tagEdits.push([match.index + 2, at, carriedTag(lowerCase(match[6].slice(1)))]);
                                 gapFrom = closedAt < 0 ? text.length : closedAt + 1;
                                 if (comments) {
                                     inlineBefore = !tinymceBlock(closed);
@@ -2316,6 +2341,7 @@ function cama_get_tinymce_settings(settings){
                                 continue;
                             }
                             if (!match[5]) continue;
+                            if (shorterName.test(match[5])) tagEdits.push([match.index + 1, at, carriedTag(lowerCase(match[5]))]);
                             var names = [], values = [], bare = [], holdsEnd = false, ofTinymce = false;
                             // Each attribute with the name data-mce-type: its start, its end and its value.
                             var types = [];
@@ -2605,6 +2631,8 @@ function cama_get_tinymce_settings(settings){
                     var restoreTree = function (root) {
                         for (var node = root.firstChild; node; node = node.walk()) {
                             if (typeof node.value === 'string') node.value = restoreNames(node.value);
+                            var ownElement = node.type === 1 && ownWholeTag.exec(node.name);
+                            if (ownElement && writtenTag(ownElement[1])) node.name = writtenTag(ownElement[1]);
                             for (var i = 0; node.attributes && i < node.attributes.length; i++) {
                                 var attribute = node.attributes[i], own = ownWholeName.exec(attribute.name);
                                 var name = unmasked((own && (writtenName(own[1]) || anchorNames[attribute.name])) || attribute.name);
@@ -2730,7 +2758,7 @@ function cama_get_tinymce_settings(settings){
                             root = strictNames ? withRules(strictNames, parse) : parse();
                         }
                         if (given[0].indexOf(spaceMark) >= 0 || given[0].indexOf(breakComment) >= 0) dropMarks(root);
-                        if (given[0].indexOf(nameStart) >= 0 || given[0].indexOf(typeMask) >= 0 || given[0].indexOf(shieldStart) >= 0) restoreTree(root);
+                        if (given[0].indexOf(nameStart) >= 0 || given[0].indexOf(typeMask) >= 0 || given[0].indexOf(shieldStart) >= 0 || given[0].indexOf(tagStartText) >= 0) restoreTree(root);
                         if (insert && insert.inParagraph && args && args.context && !args.invalid && holdsBlock(root)) args.invalid = true;
                         return root;
                     };
@@ -2973,7 +3001,7 @@ function cama_get_tinymce_settings(settings){
                         for (i = 0; i < all.length; i++) {
                             if (lastBreak(all[i]) || otherNames(all[i]) || emptyUrls(all[i]).length || (i > 0 && afterSpace(all[i], node, all.hosts)) ||
                                 (i > 0 && onlyPlaceholder(all[i])) || (i > 0 && (spaceBeside(all[i], false, node) || spaceBeside(all[i], true, node))) ||
-                                outerWhiteSpace(all[i], node, selector)) changed.push(i);
+                                outerWhiteSpace(all[i], node, selector) || (i > 0 && shorterName.test(lowerCase(nodeNameOf(all[i]))))) changed.push(i);
                         }
                         if (!changed.length) return node;
                         // The page gives the document for the copy, as for TinyMCE. An img element
@@ -3027,6 +3055,16 @@ function cama_get_tinymce_settings(settings){
                             }
                             if (outerWhiteSpace(written, node, selector)) shieldTexts(copied);
                             if (changed[i] > 0 && lastBreak(written)) markAfterBreak(copied);
+                        }
+                        // An element whose name TinyMCE reads in another way gets its other name
+                        // (carriedTag). The new element takes the attributes and the children.
+                        for (i = changed.length - 1; i > 0 || (i === 0 && changed[0] > 0); i--) {
+                            var named = copies[changed[i]], itsName = lowerCase(nodeNameOf(named));
+                            if (!shorterName.test(itsName)) continue;
+                            var other = inert.createElement(carriedTag(itsName)), held = [].slice.call(attributesOf(named));
+                            for (a = 0; a < held.length; a++) attributesOf(other).setNamedItem(held[a].cloneNode());
+                            while (named.firstChild) Node.prototype.appendChild.call(other, named.firstChild);
+                            Node.prototype.replaceChild.call(parentOf(named), other, named);
                         }
                         return copy;
                     };

@@ -1871,6 +1871,9 @@ What you must know:
 - A browser ends an open heading at a heading end tag of each level, such as `</h4>` after
   `<h3>`. The editor of a trusted role now ends the heading there too. Before, TinyMCE ignored
   such an end tag, and the text after it stayed in that heading.
+- A browser ends the name of an element only at a white-space character of HTML. TinyMCE also
+  ended it at a character such as U+00A0, and made attributes of the rest of the name. The
+  editor of a trusted role now keeps such an element with its whole name.
 - In its document, the editor puts a `div` element with a `data-cama-block` attribute around a
   top-level inline element that holds a block. A save stores no such attribute. It stores the
   `div` element only when the inline element has text beside it, or another inline element that

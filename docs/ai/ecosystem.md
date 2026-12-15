@@ -521,6 +521,10 @@ Changes that look free from inside this repository and are not:
     `data-mce-type` in a start tag. The text `data-cama-empty-` is the value of an empty `href`
     or `src` attribute at a save. A text that starts with `cama-ws-` stands for a group of white
     space in a `pre` element that holds a `code` element.
+  - An element name can hold a character such as U+00A0. The parser and the serializer of that
+    editor then get a name that starts with `cama-tag-`. The `PreProcess` and `PostProcess`
+    events give that name, and so do the filters of `editor.parser` and `editor.serializer`. The
+    document and the result of `getContent` hold the name of the author.
   - A `wbr` element with a `data-cama-indent` attribute stands beside a block in a `pre` or `code`
     element at a save. It also stands beside an element such as `title` or `style` in an `svg`
     or `math` element.

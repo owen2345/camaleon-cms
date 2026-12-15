@@ -750,6 +750,18 @@ The text `data-mce-type` in a start tag:
 - A `/` before a removed last `data-mce-type` attribute then stands directly before the end of
   the tag. TinyMCE reads it there as the end of the element (probe). So the test for such a
   `/` reads the tag without the removed attributes.
+- A browser also ends the name of an element only at a white-space character of HTML. TinyMCE
+  ended it at a character such as U+00A0, and read the rest of the name as attributes. A
+  browser reads such a tag as one element with no attribute. A save by a trusted role made a
+  live `img` element with a handler of it (probe).
+- The maintainer decided on 2026-12-15 that the editor keeps such a name. The parser and the
+  serializer of TinyMCE get another name for the element, which starts with `cama-tag-`. The
+  editor puts the name of the author back, as for an attribute name. The document of the
+  editor holds the name of the author.
+- The codes of a `cama-tag-` name give a name only when it is one such element name. Each other
+  name of that form stays as it is.
+- Each other element name that TinyMCE cannot read stays text, as before. An example is
+  `<user@example.com>` (probe).
 - The editor does not store a `data-mce-type` attribute. In the editor of another role, an
   element with that attribute skips the attribute rules of TinyMCE. Without the media plugin,
   a script in the `srcdoc` attribute of an `iframe` element then ran in that editor (probe).
