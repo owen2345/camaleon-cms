@@ -2247,12 +2247,15 @@ function cama_get_tinymce_settings(settings){
                         for (var i = 0; i < name.length; i++) codes.push(name.charCodeAt(i).toString(16));
                         return tagStartText + codes.join('-');
                     };
+                    // - The serializer of TinyMCE makes a span element of each font element, also of an
+                    //   SVG font element, which a browser then moves out of the svg element. So the
+                    //   serializer gets such a name for an SVG or a MathML font element too.
                     // The codes give a name only when it is one such element name.
                     var writtenTag = function (codes) {
                         var name = '';
                         codes = codes.slice(1).split('-');
                         for (var i = 0; i < codes.length; i++) name += String.fromCharCode(parseInt(codes[i], 16));
-                        return shorterName.test(name) && !/[\t\n\f\r \/>]/.test(name) ? name : null;
+                        return name === 'font' || (shorterName.test(name) && !/[\t\n\f\r \/>]/.test(name)) ? name : null;
                     };
                     restoreNames = function (text) {
                         if (text.indexOf(paragraph_mark) < 0) return text;
@@ -2729,10 +2732,12 @@ function cama_get_tinymce_settings(settings){
                     //   media element there is a media element, and gets its placeholder.
                     // - A browser moves an element with one of the breaksOut names out of an svg or
                     //   math element. So the content of such an element is HTML.
+                    // - TinyMCE has a node filter that makes a span element of a font element. That
+                    //   filter does not get an SVG or a MathML font element either.
                     var mediaNames = /^(video|audio|iframe|object)$/;
                     var onlyHtml = function (filter) {
                         return function (nodes, name, args) {
-                            if (!mediaNames.test(name)) return filter.apply(this, arguments);
+                            if (!mediaNames.test(name) && name !== 'font') return filter.apply(this, arguments);
                             var html = [];
                             for (var i = 0; i < nodes.length; i++) if (!notHtml(nodes[i])) html.push(nodes[i]);
                             if (html.length) filter.call(this, html, name, args);
@@ -2741,7 +2746,7 @@ function cama_get_tinymce_settings(settings){
                     // A plugin adds its node filters before or after this setup. An old TinyMCE 4,
                     // such as 4.7.4, cannot give the filters that it has.
                     for (f = 0; f < nodeFilters.length; f++) {
-                        if (!mediaNames.test(nodeFilters[f].name)) continue;
+                        if (!mediaNames.test(nodeFilters[f].name) && nodeFilters[f].name !== 'font') continue;
                         for (w = 0; w < nodeFilters[f].callbacks.length; w++) {
                             if (nodeFilters[f].callbacks[w] !== keepFirstOfEach) nodeFilters[f].callbacks[w] = onlyHtml(nodeFilters[f].callbacks[w]);
                         }
@@ -3031,6 +3036,11 @@ function cama_get_tinymce_settings(settings){
                             if (first.nodeName === 'BR') return Element.prototype.getAttribute.call(first, 'data-mce-bogus') === '1';
                         }
                     };
+                    // True for an element that the serializer gets under another name (carriedTag).
+                    var otherTag = function (element) {
+                        var name = lowerCase(nodeNameOf(element));
+                        return shorterName.test(name) || (name === 'font' && element.namespaceURI !== 'http://www.w3.org/1999/xhtml');
+                    };
                     var forTheSerializer = function (node) {
                         if (!node || node.nodeType !== 1) return node;
                         var all = elementsOf(node), changed = [], i, a;
@@ -3043,7 +3053,7 @@ function cama_get_tinymce_settings(settings){
                         for (i = 0; i < all.length; i++) {
                             if (lastBreak(all[i]) || otherNames(all[i]) || emptyUrls(all[i]).length || (i > 0 && afterSpace(all[i], node, all.hosts)) ||
                                 (i > 0 && onlyPlaceholder(all[i])) || (i > 0 && (spaceBeside(all[i], false, node) || spaceBeside(all[i], true, node))) ||
-                                outerWhiteSpace(all[i], node, selector) || (i > 0 && shorterName.test(lowerCase(nodeNameOf(all[i]))))) changed.push(i);
+                                outerWhiteSpace(all[i], node, selector) || (i > 0 && otherTag(all[i]))) changed.push(i);
                         }
                         if (!changed.length) return node;
                         // The page gives the document for the copy, as for TinyMCE. An img element
@@ -3102,7 +3112,7 @@ function cama_get_tinymce_settings(settings){
                         // (carriedTag). The new element takes the attributes and the children.
                         for (i = changed.length - 1; i > 0 || (i === 0 && changed[0] > 0); i--) {
                             var named = copies[changed[i]], itsName = lowerCase(nodeNameOf(named));
-                            if (!shorterName.test(itsName)) continue;
+                            if (!otherTag(named)) continue;
                             var other = inert.createElement(carriedTag(itsName)), held = [].slice.call(attributesOf(named));
                             for (a = 0; a < held.length; a++) attributesOf(other).setNamedItem(held[a].cloneNode());
                             while (named.firstChild) Node.prototype.appendChild.call(other, named.firstChild);

@@ -765,6 +765,12 @@ The text `data-mce-type` in a start tag:
 - A `cama-tag-` name ends with the code of each character of the name of the author. The editor
   puts a name back only when those codes give an element name that holds a character such as
   U+00A0. Each other name that starts with `cama-tag-` stays as it is.
+- TinyMCE writes each `font` element as a `span` element, in the parser and in the serializer. A
+  browser moves a `span` element out of an `svg` or `math` element, with each element after it
+  (probe). A browser reads a `font` element there as an SVG or a MathML element, unless it has a
+  `color`, `face` or `size` attribute.
+- So the `font` filter of the parser does not get such an element. A page cannot change the
+  filters of the serializer. The serializer thus gets such an element under a `cama-tag-` name.
 - Each other element name that TinyMCE cannot read stays text, as before. An example is
   `<user@example.com>` (probe).
 - The editor does not store a `data-mce-type` attribute. In the editor of another role, an

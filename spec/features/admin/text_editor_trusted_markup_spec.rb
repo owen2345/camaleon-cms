@@ -1775,6 +1775,20 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
                              '</foreignobject></svg></p>'])
   end
 
+  # TinyMCE makes a span element of a font element, and a browser moves a span element out of an svg
+  # element. The elements after it then left the svg element too.
+  it 'keeps a font element in an svg or math element in its place' do
+    open_editor_as
+
+    ['<p><svg><font class="k">t<use href="#a"></use></font><g></g></svg></p>',
+     '<p><svg><font><font>a</font>b</font></svg></p>', '<p><math><font>t</font></math></p>'].each do |content|
+      expect(through_the_editor(content)).to eq(content)
+    end
+    expect(through_the_editor('<p><font color="red">t</font> <svg><desc><font size="3">u</font></desc></svg></p>'))
+      .to eq('<p><span style="color: red;">t</span> ' \
+             '<svg><desc><span style="font-size: medium;">u</span></desc></svg></p>')
+  end
+
   # TinyMCE reads the content of a title element as raw text, so the media plugin gets no element.
   it 'shows no placeholder for a video element in a title element of an svg element' do
     open_editor_as

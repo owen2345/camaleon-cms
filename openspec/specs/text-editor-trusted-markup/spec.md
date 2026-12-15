@@ -31,6 +31,16 @@ an exception.
 - **WHEN** the editor of an administrator gets that content
 - **THEN** the editor returns each of them
 
+#### Scenario: A font element in an svg element
+
+- **GIVEN** TinyMCE writes a `font` element as a `span` element, and a browser moves a `span`
+  element out of an `svg` element
+- **AND** an `svg` element with a `font` element that has no `color`, `face` or `size` attribute, and
+  then a `g` element
+- **WHEN** the editor of an administrator gets that `svg` element
+- **THEN** the editor returns the `font` element and the `g` element in the `svg` element
+- **AND** a `font` element outside an `svg` or `math` element still becomes a `span` element
+
 #### Scenario: The text data-mce-type in a start tag
 
 - **GIVEN** TinyMCE removes the URL attributes and the `on*` attributes of an element whose
