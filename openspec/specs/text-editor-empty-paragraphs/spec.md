@@ -74,10 +74,28 @@ The editor SHALL NOT return it while it has no content.
 - **WHEN** the author presses the Enter key in it
 - **THEN** the editor returns the empty lines of the author
 
+#### Scenario: The Enter key in another paragraph after a horizontal line
+
+- **GIVEN** the empty paragraph after an inserted `hr` element
+- **WHEN** the author presses the Enter key in a paragraph before the `hr` element
+- **THEN** the editor returns no empty paragraph after the `hr` element
+
 #### Scenario: An empty paragraph that a script inserts
 
 - **WHEN** a script inserts an `hr` element and an empty `p` element
 - **THEN** the editor returns a `<br />` after the `hr` element, as before
+
+#### Scenario: A non-breaking space after an inserted block
+
+- **WHEN** a script inserts a `div` element and then `&nbsp;` at the end of the content
+- **THEN** the editor returns a paragraph with the non-breaking space after the `div` element
+
+#### Scenario: The Bold command in the empty paragraph after a horizontal line
+
+- **GIVEN** the empty paragraph after an inserted `hr` element
+- **WHEN** the author runs the Bold command in it and types nothing
+- **THEN** the editor returns no empty paragraph after the `hr` element
+- **AND** a text that the author types after the command stays
 
 ### Requirement: The empty paragraph rule keeps markup that the editor keeps as text
 

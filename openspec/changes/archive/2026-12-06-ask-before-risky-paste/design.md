@@ -1438,6 +1438,13 @@ with a mark, and a save removes it.
 - At a save, a `p` element with the mark and no other attribute goes when it holds only such
   elements. Else only the mark goes, for example after the author typed text into it.
 - A `p` element of the author that holds only a `script` element has no mark, and stays.
+- With the `forced_root_block` setting off, TinyMCE puts no element there, and the listener puts none
+  either. The first version put a `p` element into a line of text, and a save then removed the white
+  space beside the `script` element (probe).
+- The Enter key copies the mark too. The author wants the new line, so the editor removes the marks of
+  D10 and of this decision from each new block (probe). An insert of a horizontal line after a `script`
+  element copies the mark into the empty paragraph after the line. After the Enter key there, that
+  paragraph loses the mark too.
 - Each editor removes the mark at a save, because a copy can bring it there.
 
 Two options lost. The `block_elements` setting makes `dom.isBlock` true for those five
@@ -1457,8 +1464,14 @@ and a save does not store it.
 - After the insert, the empty paragraph gets a `data-cama-rest` attribute with the mark of the
   editor. At a save, a paragraph with that mark goes when it holds nothing, only white space or
   only one `br` element. Else only the mark goes, for example when the insert put a comment there.
-- The Enter key copies the attributes of a paragraph. The author then wants the empty lines, so the
-  editor removes the mark from each paragraph at the `NewBlock` event.
+- A non-breaking space is content. The first version read it as white space, and a save removed the
+  paragraph that a script inserted as `&nbsp;` after a block (probe).
+- After a command such as Bold, TinyMCE puts an element of its own at the caret. That element is no
+  content. The text that the author then types goes into it, and that text is content (probe).
+- The Enter key copies the attributes of a paragraph. The author then wants the empty lines. So at the
+  `NewBlock` event, the editor removes the mark from the new paragraph and from the one before it.
+- The first version removed the mark from each paragraph. After the Enter key at another place, a
+  save then stored the empty line after a horizontal line again (probe).
 - When the inserted markup itself ends with an empty `p` element, the paragraph gets no mark. The
   caller of the insert wants that empty line.
 

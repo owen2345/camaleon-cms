@@ -147,37 +147,67 @@ function cama_get_tinymce_settings(settings){
             // stored that part as an empty line after the block.
             // - So that part gets an attribute with the mark of the editor. A save does not store a
             //   part with the mark and no content.
-            // - At the Enter key, TinyMCE copies the attributes of a paragraph. The author then
-            //   wants the empty line, so the mark goes from each paragraph.
-            // True for a node with no content, or with only one br element or white space.
-            var holdsNothing = function (node) {
+            // - At the Enter key, TinyMCE copies the attributes of a block into the new block. The
+            //   author then wants each empty line. So a new block gets no mark that a save reads to
+            //   remove the block, and the mark of the empty part before it goes too.
+            // True for a node with no content, or with only white space or one br element.
+            // - A comment, a non-breaking space and a br element with an attribute are content.
+            // - TinyMCE puts an element of its own at the caret, for example after the Bold command, and
+            //   such an element is no content. The text that the author then types goes into it, and that
+            //   text is content. So the test reads the nodes of that element (ofCaret).
+            var holdsNothing = function (node, ofCaret) {
                 for (var child = node.firstChild, breaks = 0; child; child = child.next) {
-                    // A comment is content too.
-                    if (child.type !== 3 && (child.name !== 'br' || ++breaks > 1)) return false;
-                    if (child.type === 3 && /\S/.test(child.value)) return false;
+                    if (child.type === 3) {
+                        if (/[^ \t\r\n]/.test(child.value)) return false;
+                    } else if (child.type === 1 && !child.shortEnded && (ofCaret || 'data-mce-type' in child.attributes.map)) {
+                        if (!holdsNothing(child, true)) return false;
+                    } else if (child.name !== 'br' || child.attributes.length || ++breaks > 1) {
+                        return false;
+                    }
                 }
                 return true;
             };
-            var endsWithParagraph = /<p(?:\s[^>]*)?>(?:\s|&nbsp;|<br[^>]*>)*<\/p>\s*$/i, startTags = /<([A-Za-z][A-Za-z0-9\-]*)/g;
+            // True for markup that ends with a p element with no content. The pattern reads the markup
+            // from its last "<p" on. A search from each "<p" took very long for markup with many of them.
+            var emptyParagraph = /^<p(?:\s[^>]*)?>(?:\s|&nbsp;|<br[^>]*>)*<\/p>\s*$/i;
+            var endsWithParagraph = function (markup) {
+                var last = Math.max(markup.lastIndexOf('<p'), markup.lastIndexOf('<P'));
+                return last >= 0 && emptyParagraph.test(markup.slice(last));
+            };
             editor.on('ExecCommand', function (e) {
                 if (String(e.command).toLowerCase() !== 'mceinsertcontent') return;
                 var value = e.value && typeof e.value === 'object' ? e.value.content : e.value;
-                if (typeof value !== 'string' || endsWithParagraph.test(value)) return;
-                var blocks = editor.schema.getBlockElements(), found, block = false;
-                startTags.lastIndex = 0;
-                while (!block && (found = startTags.exec(value))) block = Object.prototype.hasOwnProperty.call(blocks, found[1].toLowerCase());
+                if (typeof value !== 'string' || endsWithParagraph(value)) return;
+                var blocks = editor.schema.getBlockElements(), rawText = editor.schema.getSpecialElements();
+                var source = value + '>', found, block = false;
+                markupToken.lastIndex = 0;
+                while (!block && (found = markupToken.exec(source)) && markupToken.lastIndex <= value.length) {
+                    var name = found[1] ? found[1].toLowerCase() : '', endTag = hasOwn(rawText, name) && rawText[name];
+                    block = hasOwn(blocks, name);
+                    if (endTag instanceof RegExp) {
+                        endTag.lastIndex = markupToken.lastIndex;
+                        var closed = endTag.exec(value);
+                        markupToken.lastIndex = closed ? closed.index + closed[0].length : value.length;
+                    }
+                }
                 var rest = editor.dom.getParent(editor.selection.getStart(), editor.dom.isBlock);
                 if (!block || !rest || rest.nodeName !== 'P') return;
-                if (!rest.previousSibling || rest.nextSibling || /\S/.test(rest.textContent)) return;
+                if (!rest.previousSibling || rest.nextSibling || /[^ \t\r\n]/.test(rest.textContent)) return;
                 if (Element.prototype.querySelector.call(rest, ':not(br)') || Element.prototype.querySelectorAll.call(rest, 'br').length > 1) return;
                 rest.setAttribute('data-cama-rest', withMark(rest.getAttribute('data-cama-rest')));
             });
-            editor.on('NewBlock', function () {
-                editor.$('p[data-cama-rest]').each(function (i, paragraph) {
-                    var value = authorValue(paragraph.getAttribute('data-cama-rest'));
-                    if (value === undefined) paragraph.removeAttribute('data-cama-rest');
-                    else paragraph.setAttribute('data-cama-rest', value);
-                });
+            editor.on('NewBlock', function (e) {
+                var takeOff = function (block, name) {
+                    if (!block || block.nodeType !== 1 || !isMarked(block.getAttribute(name))) return;
+                    var value = authorValue(block.getAttribute(name));
+                    if (value === undefined) block.removeAttribute(name);
+                    else block.setAttribute(name, value);
+                };
+                tinymce.each(['data-cama-rest', 'data-cama-root', 'data-cama-block'], function (name) { takeOff(e.newBlock, name); });
+                var before = e.newBlock && e.newBlock.previousSibling;
+                takeOff(before, 'data-cama-rest');
+                // That part can also be a copy of the p element of the editor around a script element.
+                if (before && before.nodeType === 1 && !Element.prototype.querySelector.call(before, ':not(br)')) takeOff(before, 'data-cama-root');
             });
             // TinyMCE keeps each undo level as the markup of its document, and a browser reads that
             // markup again at an undo or a redo. A browser ignores one line feed directly after the
@@ -2291,9 +2321,9 @@ function cama_get_tinymce_settings(settings){
                         return node.type === 1 && ('data-mce-type' in node.attributes.map || 'data-mce-bogus' in node.attributes.map);
                     };
                     // A comment with a mark of the editor (spaceMark and breakComment, below) is no
-                    // content either.
+                    // content either. A non-breaking space is content.
                     var blank = function (node) {
-                        return (node.type === 3 && !/\S/.test(unshield(node.value))) || (node.type === 8 && (node.value === spaceMark || node.value === breakComment));
+                        return (node.type === 3 && !/[^ \t\r\n]/.test(unshield(node.value))) || (node.type === 8 && (node.value === spaceMark || node.value === breakComment));
                     };
                     var onlyTheInsert = function (node) {
                         for (var child = node.firstChild; child; child = child.next) {
@@ -2347,6 +2377,8 @@ function cama_get_tinymce_settings(settings){
                     // - Each editor removes the mark at a save, because a copy can bring it there.
                     var looseAtTop = /^(script|style|title|meta|param)$/i;
                     editor.on('NodeChange', function () {
+                        // With the forced_root_block setting off, TinyMCE puts no element there.
+                        if (!editor.settings.forced_root_block) return;
                         var body = editor.getBody(), node = body && body.firstChild, run = null, next;
                         for (; node; node = next) {
                             next = nextOf(node);

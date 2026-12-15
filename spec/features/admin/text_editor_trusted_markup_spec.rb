@@ -213,6 +213,16 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p class="lead">one</p><hr /><p class="lead">two</p>')
     expect(content_after_a_line("editor.fire('keydown', { keyCode: 13 });"))
       .to eq('<p class="lead">one</p><hr /><p class="lead"></p><p class="lead"></p>')
+    # A non-breaking space is content, also after a block.
+    expect(insert_at_caret('<p>one</p>', '<div>two</div>&nbsp;')).to eq('<p>one</p><div>two</div><p>&nbsp;</p>')
+    # TinyMCE puts an element for the caret there, and the text that the author types goes into it.
+    expect(content_after_a_line("editor.execCommand('Bold');")).to eq('<p class="lead">one</p><hr />')
+    typed = "editor.execCommand('Bold'); editor.dom.select('#_mce_caret strong')[0].firstChild.nodeValue += 'two';"
+    expect(content_after_a_line(typed)).to eq('<p class="lead">one</p><hr /><p class="lead"><strong>two</strong></p>')
+    # The Enter key in another paragraph does not make the empty paragraph a line of the author.
+    enter = "editor.selection.setCursorLocation(editor.getBody().firstChild.firstChild, 3);\n" \
+            "editor.fire('keydown', { keyCode: 13 });"
+    expect(content_after_a_line(enter)).to eq('<p class="lead">one</p><p class="lead"></p><hr />')
   end
 
   it 'stores no empty paragraph that an insert of a block leaves at the end' do
@@ -227,6 +237,10 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     open_editor_as_writer
 
     expect_no_stored_paragraph_after_an_insert
+    # TinyMCE removes this span element. Its attribute value holds the tag of a block, and the insert
+    # holds no block, so the empty paragraph of the author stays.
+    expect(insert_at_caret('<p>a</p><p></p>', '<span title="<div>"></span>')).to eq('<p>a</p><br />')
+    expect(insert_at_caret('<p>a</p><p></p>', '<script>var a = "<div>";</script>')).to eq('<p>a</p><br />')
   end
 
   # Each element name that the schema does not know got a second rule of its own. The two sets of
@@ -257,6 +271,62 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(state).to eq([2, content])
     # A p element of the author that holds only a script element stays.
     expect(through_the_editor("<p>\n<script>x()</script>\n</p>")).to eq("<p>\n<script>x()</script>\n</p>")
+  end
+
+  it 'keeps a non-breaking space beside a top-level script element in a paragraph' do
+    open_editor_as
+    stored = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<script>a()</script>');
+        editor.focus();
+        editor.nodeChanged();
+        editor.selection.select(editor.getBody().firstChild, true);
+        editor.selection.collapse(false);
+        editor.insertContent('&nbsp;');
+        return editor.getContent();
+      })()
+    JS
+
+    expect(stored.delete("\n")).to eq('<p><script>a()</script>&nbsp;</p>')
+    expect(through_the_editor(stored)).to eq(stored)
+  end
+
+  # TinyMCE copies the attributes of a paragraph at the Enter key, and so the mark of the editor. A save
+  # then removed the empty lines of the author as the p element of the editor.
+  it 'keeps the empty lines that the author makes after a top-level script element' do
+    open_editor_as
+    stored = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<script>a()</script>');
+        editor.focus();
+        editor.nodeChanged();
+        editor.selection.select(editor.getBody().firstChild, true);
+        editor.selection.collapse(false);
+        editor.fire('keydown', { keyCode: 13 });
+        editor.fire('keydown', { keyCode: 13 });
+        return editor.getContent();
+      })()
+    JS
+
+    expect(stored).to eq("<script>a()</script>\n<br />\n<br />")
+
+    # After a horizontal line, the empty part is a copy of that p element too.
+    stored = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<script>a()</script>');
+        editor.focus();
+        editor.nodeChanged();
+        editor.selection.select(editor.getBody().firstChild, true);
+        editor.selection.collapse(false);
+        editor.insertContent('<hr>');
+        editor.fire('keydown', { keyCode: 13 });
+        return editor.getContent();
+      })()
+    JS
+    expect(stored).to eq("<script>a()</script><hr />\n<br />\n<br />")
   end
 
   # The schema of TinyMCE has no child rule for an element that it does not know. TinyMCE then
@@ -1466,6 +1536,24 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       tinymce.init(cama_get_tinymce_settings({ selector: '##{id}', #{settings_js} }));
     JS
     wait_for_editor(id)
+  end
+
+  # With that setting, TinyMCE puts no p element around a text at the top level. The editor put one around
+  # a script element in such a text, and a save then removed the white space beside the script element.
+  it 'keeps the white space beside a top-level script element on a page with no forced_root_block' do
+    open_editor_as
+    editor_of_a_page('no_root_editor', 'forced_root_block: false')
+    content = 'Hello <strong>w</strong> <script>x()</script> world'
+    stored = page.evaluate_script(<<~JS, content)
+      (function (markup) {
+        var editor = tinymce.get('no_root_editor');
+        editor.setContent(markup);
+        editor.nodeChanged();
+        return editor.getContent();
+      })(arguments[0])
+    JS
+
+    expect(stored).to eq(content)
   end
 
   # A page can give element settings of TinyMCE. The schema of a trusted editor permits each
