@@ -614,6 +614,35 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(page.evaluate_script(handlers)).to eq(0)
     end
 
+    # TinyMCE gets another name for such an element. The editor tested how TinyMCE reads the tag with the
+    # name of the author, and an end tag that the editor adds in an svg element had that name too.
+    it 'reads the attributes and the end of an element with such a name as a browser reads them' do
+      open_editor_as
+      { '<div><em /class="a">x</em ></div>' => '<div><em  class="a">x</em ></div>',
+        '<div><span "q @click="go()">x</span "q></div>' =>
+          '<div><span "q @click="go()">x</span "q></div>',
+        '<p><svg><foo  href="/x"/><g></g></svg></p>' =>
+          '<p><svg><foo  href="/x"></foo ><g></g></svg></p>' }.each do |written, stored|
+        expect(through_the_editor(written)).to eq(stored)
+        expect(through_the_editor(stored)).to eq(stored)
+      end
+    end
+
+    # TinyMCE puts a br element of its own into an empty format element. A save puts that br element in
+    # the place of the element, and then found no parent for the new name of the element.
+    it 'saves an element with such a name that holds only a br element of TinyMCE' do
+      open_editor_as
+      stored = page.evaluate_script(<<~JS)
+        (function () {
+          var editor = tinymce.get('post_content');
+          editor.getBody().innerHTML = '<p>a</p><div><x\\u00A0y><br data-mce-bogus="1"></x\\u00A0y></div>';
+          return editor.getContent();
+        })()
+      JS
+
+      expect(stored).to eq("<p>a</p>\n<div></div>")
+    end
+
     # A browser ends a value with no quotes only at a white-space character of HTML. TinyMCE also
     # ended it at U+00A0 or U+2028, and made an attribute of the rest of the value.
     it 'keeps a value with no quotes that holds a character that is white space only for TinyMCE' do

@@ -321,6 +321,13 @@ an exception.
 - **THEN** the editor returns one element with that whole name, and with no `onerror` attribute
 - **AND** the document of the editor holds no element with a handler
 
+#### Scenario: A paste of an element whose name also holds the text data-mce-type
+
+- **GIVEN** a start tag whose name holds U+00A0, the text `data-mce-type` and then the text
+  `onmouseover=x`
+- **WHEN** an administrator pastes an element with that start tag and takes the default choice
+- **THEN** the content holds one element with that whole name, and no `onmouseover` attribute
+
 #### Scenario: A start tag with a ">" in a quoted value and a data-mce-type attribute
 
 - **GIVEN** the editor removes a `data-mce-type` attribute of the content
@@ -508,6 +515,13 @@ media placeholder.
 - **WHEN** an administrator pastes that placeholder
 - **THEN** the content holds the media element with the `@play` attribute, also after the keep
   choice
+
+#### Scenario: A pasted element name that holds a "<"
+
+- **GIVEN** a start tag whose name holds U+00A0 and then a `<`, with a `/` directly after the name
+- **AND** an `img` element after it, with an attribute whose name is `onerror` and U+00A0
+- **WHEN** an administrator pastes that markup
+- **THEN** the content holds no `onerror` attribute, as a browser reads no handler there
 
 ### Requirement: The text editor of a trusted role keeps an element that holds a block
 

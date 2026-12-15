@@ -1776,7 +1776,8 @@ function cama_get_tinymce_settings(settings){
             // and no href value. The editor of a trusted role gives it a body (below).
             var carryAnchor = function () { return false; };
             // True for the text of a comment that is a mark of this editor, and the markup without
-            // each such comment. Only the editor of a trusted role has such comments (below).
+            // each such comment and each text in the place of white space. Only the editor of a trusted
+            // role has such comments (below).
             var editorComment = function () { return false; }, withoutComments = function (markup) { return markup; };
 
             // The editor of a trusted role keeps each element, each attribute and each script URL.
@@ -2395,7 +2396,7 @@ function cama_get_tinymce_settings(settings){
                     parseForFilter = function (parse, markup, special) { return parse(carryNames(markup, special, true)); };
                     editorComment = function (value) { return value === spaceMark || value === breakComment; };
                     withoutComments = function (markup) {
-                        return String(markup).split(spaceComment).join('').split('<!--' + breakComment + '-->').join('');
+                        return unshield(String(markup).split(spaceComment).join('').split('<!--' + breakComment + '-->').join(''));
                     };
                     var dropMarks = function (root) {
                         var marks = [], node, m;
@@ -2653,7 +2654,9 @@ function cama_get_tinymce_settings(settings){
                                 continue;
                             }
                             if (!match[5]) continue;
-                            if (shorterName.test(match[5])) tagEdits.push([match.index + 1, at, carriedTag(lowerCase(match[5]))]);
+                            // The element name that TinyMCE gets, and the place after the name.
+                            var otherName = shorterName.test(match[5]), tagName = otherName ? carriedTag(lowerCase(match[5])) : match[5], tagNameEnd = at;
+                            if (otherName) tagEdits.push([match.index + 1, at, tagName]);
                             var names = [], values = [], bare = [], holdsEnd = false, ofTinymce = false;
                             // Each attribute with the name data-mce-type: its start, its end and its value.
                             var types = [];
@@ -2714,12 +2717,14 @@ function cama_get_tinymce_settings(settings){
                             // A quote in a value with no quotes can also give TinyMCE another end.
                             var agrees = false, edits = [], stray = false;
                             for (var b = 0; b < bare.length && !stray; b++) stray = /["']/.test(text.slice(bare[b][0], bare[b][1]));
-                            if ((names.length || holdsEnd || stray || slashAt >= 0) && at < text.length) {
+                            if ((names.length || holdsEnd || stray || slashAt >= 0 || otherName) && at < text.length) {
                                 sameTag.lastIndex = match.index;
                                 var same = sameTag.exec(ended === null ? (ended = text + '>') : ended);
-                                agrees = !!same && same[1] !== undefined && sameTag.lastIndex === at + 1;
+                                // TinyMCE does not get such an element with the name of the author. So the test
+                                // of the written tag (below) decides for it.
+                                agrees = !otherName && !!same && same[1] !== undefined && sameTag.lastIndex === at + 1;
                                 var agreed = agrees;
-                                if (holdsEnd && (!agrees || names.length)) {
+                                if (holdsEnd && !otherName && (!agrees || names.length)) {
                                     // The tag goes to TinyMCE with no white-space character before
                                     // its end, and with a space after each quoted value that
                                     // another character follows (above).
@@ -2773,7 +2778,7 @@ function cama_get_tinymce_settings(settings){
                                     }
                                     // A removed data-mce-type attribute needs no character reference.
                                     escapes = escapes.filter(function (escape) { return !within(types, escape[0]); });
-                                    var changes = escapes.slice(), written = '', readAt = match.index;
+                                    var changes = escapes.slice(), written = '<' + tagName, readAt = tagNameEnd;
                                     for (k = 0; k < types.length; k++) changes.push([types[k][0], types[k][1], '']);
                                     for (k = 0; k < names.length; k++) changes.push([names[k][0], names[k][1], carried(lowerCase(text.slice(names[k][0], names[k][1])))]);
                                     changes.sort(function (a, b) { return a[0] - b[0]; });
@@ -2783,7 +2788,7 @@ function cama_get_tinymce_settings(settings){
                                     }
                                     written += text.slice(readAt, at + 1);
                                     sameTag.lastIndex = 0;
-                                    same = changes.length && sameTag.exec(written);
+                                    same = (changes.length || otherName) && sameTag.exec(written);
                                     if (same && same[1] !== undefined && same[0].length === written.length) {
                                         agrees = true;
                                         edits = escapes;
@@ -2803,12 +2808,12 @@ function cama_get_tinymce_settings(settings){
                             for (var n = 0; agrees && n < names.length; n++) {
                                 edits.push([names[n][0], names[n][1], carried(lowerCase(text.slice(names[n][0], names[n][1])))]);
                             }
-                            // The mask for each "data-mce-type" text of the tag, but not in a
+                            // The mask for each "data-mce-type" text of the attributes, but not in a
                             // name that gets a new name.
                             while (typeAt >= 0 && typeAt < match.index) typeAt = text.indexOf(typeText, typeAt + 1);
                             for (n = 0; at < text.length && n < types.length; n++) edits.push([types[n][0], types[n][1], '']);
                             for (; typeAt >= 0 && typeAt < at; typeAt = text.indexOf(typeText, typeAt + typeText.length)) {
-                                var inName = (agrees && within(names, typeAt)) || within(types, typeAt);
+                                var inName = typeAt < tagNameEnd || (agrees && within(names, typeAt)) || within(types, typeAt);
                                 if (!ofTinymce && !inName && at < text.length) edits.push([typeAt, typeAt + typeText.length, typeMask]);
                             }
                             // The comment before a block in a pre or code element (spaceMark).
@@ -2849,10 +2854,10 @@ function cama_get_tinymce_settings(settings){
                             // - A "/" at the end of a value with no quotes is an end only for TinyMCE.
                             //   A space then goes after that value.
                             var rawEnd = ns !== 'html' && isRaw && slashEnd;
-                            if (rawEnd) edits.push([at - 1, at, ' '], [at + 1, at + 1, '</' + match[5] + '>']);
+                            if (rawEnd) edits.push([at - 1, at, ' '], [at + 1, at + 1, '</' + tagName + '>']);
                             if (ns !== 'html' && !isVoid && !isRaw) {
                                 if (inValue) edits.push([at, at, ' ']);
-                                else if (slashEnd && text.indexOf('/', match.index) < at - 1) edits.push([at - 1, at, ' '], [at + 1, at + 1, '</' + match[5] + '>']);
+                                else if (slashEnd && text.indexOf('/', match.index) < at - 1) edits.push([at - 1, at, ' '], [at + 1, at + 1, '</' + tagName + '>']);
                             }
                             // An element that a browser reads with no content.
                             var staysEmpty = isVoid || (ns !== 'html' && slashEnd) || pastLimit;
@@ -2925,6 +2930,9 @@ function cama_get_tinymce_settings(settings){
                         for (var t = 0, g = 0; t < tagEdits.length || g < kept.length;) {
                             var first = g >= kept.length || (t < tagEdits.length && (tagEdits[t][0] - kept[g][0] || tagEdits[t][1] - kept[g][1]) <= 0);
                             var step = first ? tagEdits[t++] : kept[g++];
+                            // Two edits of one place write the text after it two times, and TinyMCE can read
+                            // attributes in the second copy. So the second edit goes.
+                            if (step[0] < from) continue;
                             out += text.slice(from, step[0]) + step[2];
                             from = step[1];
                         }
@@ -3336,7 +3344,9 @@ function cama_get_tinymce_settings(settings){
                         // (carriedTag). The new element takes the attributes and the children.
                         for (i = changed.length - 1; i > 0 || (i === 0 && changed[0] > 0); i--) {
                             var named = copies[changed[i]], itsName = lowerCase(nodeNameOf(named));
-                            if (!otherTag(named)) continue;
+                            // The br element of TinyMCE took the place of some elements (above). Such an
+                            // element is in no parent.
+                            if (!otherTag(named) || !parentOf(named)) continue;
                             var other = inert.createElement(carriedTag(itsName)), held = [].slice.call(attributesOf(named));
                             for (a = 0; a < held.length; a++) attributesOf(other).setNamedItem(held[a].cloneNode());
                             while (named.firstChild) Node.prototype.appendChild.call(other, named.firstChild);
@@ -3510,10 +3520,14 @@ function cama_get_tinymce_settings(settings){
             // document with no parse. The table plugin does so for a table that goes into a table
             // cell. The marks then stayed in the document. So the insert of a paste gets its markup
             // without the marks, and the parse function writes them again.
+            // - TinyMCE can read a tag as text, and a name of the author can hold a "<". In such a text, that
+            //   name makes a tag of its own. So the markup gets the names of the author only when the parse
+            //   function reads it in the same way with them. Else the names stay, and the parse function
+            //   puts them back in its tree (restoreTree).
             editor.on('BeforeSetContent', function (e) {
-                if (e.selection === true && e.paste === true && typeof e.content === 'string') {
-                    e.content = unmarkGroups(withoutComments(restoreNames(e.content)));
-                }
+                if (e.selection !== true || e.paste !== true || typeof e.content !== 'string') return;
+                var named = unmarkGroups(withoutComments(e.content)), restored = restoreNames(named);
+                e.content = restored === named || carryNames(restored) === carryNames(named) ? restored : named;
             }, true);
 
             // A paste brings markup from another page. The author did not write it and does not see it.

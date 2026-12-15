@@ -764,6 +764,16 @@ The text `data-mce-type` in a start tag:
 - A `cama-tag-` name ends with the code of each character of the name of the author. The editor
   puts a name back only when those codes give an element name that holds a character such as
   U+00A0. Each other name that starts with `cama-tag-` stays as it is.
+- Such a name can hold the text `data-mce-type` too. The first version changed that text in the name,
+  and it also gave the element its new name. The two changes of one place wrote the text after the
+  name two times, and TinyMCE read the second copy as attributes. After the default choice of the
+  dialog box, a pasted element then had a live `onmouseover` attribute (probe). Now the function
+  changes that text only in the attributes of a start tag.
+- The function tests a start tag in the form that TinyMCE gets, with the `cama-tag-` name. With the
+  name of the author, that test gave another result. TinyMCE then read a tag with a `/` directly
+  after the name as text, and it made `click` of `@click` (probe).
+- TinyMCE removes each U+FEFF from its undo levels. So an undo also removes that character from such a
+  name (a limit of TinyMCE, probe).
 - TinyMCE writes each `font` element as a `span` element, in the parser and in the serializer. A
   browser moves a `span` element out of an `svg` or `math` element, with each element after it
   (probe). A browser reads a `font` element there as an SVG or a MathML element, unless it has a
@@ -1072,6 +1082,13 @@ The line feeds of the serializer:
   table that goes into a table cell. The texts and the comments then stayed in the document
   (probe). So the insert of a paste gets its markup without them, and the parse function
   writes them again.
+- TinyMCE can read a start tag as text, and a name of the author can hold a `<`. In the first version,
+  such a text got the name as it is, and that name then made a tag of its own. The parse function read
+  the next start tag in another way. TinyMCE then made an `onerror` attribute of a name that is no
+  handler for a browser, and no dialog box opened (probe).
+- So the listener gives both forms of the markup to the function that puts the names in. The insert of a
+  paste gets the names of the author only when the two results are the same. Else the names of the
+  editor stay in the markup, and the parse function puts the names of the author back in its tree.
 - The parser of TinyMCE has one state for the white space of a `pre` element and of the other
   white-space elements of its schema. A `code` element is one of them. The end tag of each
   white-space element sets that state off, also inside another white-space element. After an

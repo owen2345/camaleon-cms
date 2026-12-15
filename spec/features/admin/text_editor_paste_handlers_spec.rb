@@ -399,6 +399,38 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(handler_ran).to be_nil
   end
 
+  # TinyMCE reads a start tag as text when a "/" follows a name that it cannot read. The editor then put the
+  # name into that text as it is, and a "<" of the name made a tag of its own. TinyMCE read the next tag
+  # in another way than a browser, and made an onerror attribute of its name with U+00A0.
+  it 'makes no handler of a pasted attribute after an element name that holds a "<"' do
+    open_editor_as
+    markup = '<p><i x</y><img src="/favicon.ico" alt="" onerror ="window.top.camaPasteRan=63"></p>'
+
+    expect(on_attributes_as_a_browser_reads(markup)).to eq(['onerror '])
+    content = paste(markup)
+    handlers = "tinymce.get('post_content').getBody().querySelectorAll('[onerror]').length"
+
+    expect(page.evaluate_script(handlers)).to eq(0)
+    expect(on_attributes_as_a_browser_reads(content)).to eq(['onerror '])
+    expect(handler_ran).to be_nil
+  end
+
+  # A browser reads one element with a long name and no attribute. The editor changed that name in two
+  # ways at one place, and the text after the name went into the markup two times. TinyMCE read the
+  # second copy as attributes, and the default choice of the dialog box kept them.
+  it 'makes no attribute of a pasted element name that holds U+00A0 and the text data-mce-type' do
+    open_editor_as
+    ['x data-mce-type tabindex=0 onmouseover=window.top.camaPasteRan=61;a',
+     'data-mce-type tabindex=0 autofocus onfocus=window.top.camaPasteRan=62;a'].each do |name|
+      content = paste("<div><#{name}>text</div><p onclick=\"x()\">item</p>")
+      hover_and_click_everything
+
+      expect(content).to include("<div><#{name.downcase}>text</#{name.downcase}></div>")
+      expect(on_attributes_as_a_browser_reads(content)).to be_empty
+      expect(handler_ran).to be_nil
+    end
+  end
+
   # A media placeholder from another editor has the mark of that editor in the name that it keeps
   # for such an attribute.
   it 'keeps an attribute name with a special character of a pasted media placeholder from another editor' do
