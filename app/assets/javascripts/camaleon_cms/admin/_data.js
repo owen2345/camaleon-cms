@@ -1457,7 +1457,7 @@ function cama_get_tinymce_settings(settings){
             // The editor of a role that is not trusted also removes most of these elements. So "ab"
             // stayed of a word, a script element, a space and a word.
             // - For that editor, a text with the mark of the editor takes the place of that white
-            //   space in the markup (gapMark). unmarkGroups makes one space of it again.
+            //   space in the markup (gapMark). The unmarkGroups function makes one space of it again.
             // - The text takes the place only between two texts or inline elements. The tags beside
             //   it can be such elements too, also with a comment between them.
             // - The editor of a trusted role has this rule in carryNames (spaceMark, below).
@@ -1560,8 +1560,8 @@ function cama_get_tinymce_settings(settings){
                 return false;
             };
             // A browser ends a p element before a block. With a child rule of a plugin, such as
-            // +p[article], the parser of TinyMCE keeps a block in a p element, and the document then
-            // got an empty p element before and after the block.
+            // +p[article], the parser of TinyMCE keeps a block in a p element. The document then got an
+            // empty p element before and after the block.
             // - So a p element that holds a block becomes a div element. A p element with no attribute
             //   goes from content, when each of its children is a block or holds one. In a paste it
             //   stays as a div element, so that its block does not join the paragraph at the caret.
@@ -2462,9 +2462,9 @@ function cama_get_tinymce_settings(settings){
                         for (var i = 0; i < name.length; i++) codes.push(name.charCodeAt(i).toString(16));
                         return tagStartText + codes.join('-');
                     };
-                    // - The serializer of TinyMCE makes a span element of each font element, also of an
-                    //   SVG font element, which a browser then moves out of the svg element. So the
-                    //   serializer gets such a name for an SVG or a MathML font element too.
+                    // - The serializer of TinyMCE makes a span element of each font element, also in an
+                    //   svg element. A browser then moves that span element out. So the serializer gets
+                    //   such a name for an SVG or a MathML font element too.
                     // The codes give a name only when it is one such element name.
                     var writtenTag = function (codes) {
                         var name = '';
