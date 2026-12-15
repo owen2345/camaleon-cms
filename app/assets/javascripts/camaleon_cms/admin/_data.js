@@ -63,10 +63,10 @@ function cama_get_tinymce_settings(settings){
             var paragraph_mark = Math.random().toString(36).slice(2);
             var paragraph_mark_text = ' data-cama-paragraph="' + paragraph_mark + '"';
             // Some elements of the document get a mark of the editor, in an attribute such as
-            // data-cama-block. A save takes each mark off, also the mark of another editor, which a
+            // data-cama-block. A save removes each mark, also the mark of another editor, which a
             // copy can bring.
-            // - A mark is a value that starts with "cama-mark-". An attribute with such a name and
-            //   another value is of the author, and stays.
+            // - The value of a mark is "cama-mark-" and then lower-case letters and digits. An
+            //   attribute with such a name and another value is of the author, and stays.
             // - When the editor marks an element that has the attribute of the author, the mark holds
             //   the value of the author after a ":".
             var editorMark = 'cama-mark-' + paragraph_mark, anyMark = /^cama-mark-[0-9a-z]+(?::([\s\S]*))?$/;
@@ -1891,7 +1891,8 @@ function cama_get_tinymce_settings(settings){
                             makeCopy();
                             markPreTexts(copy, selector);
                         }
-                        // The editor of that role keeps a noscript element.
+                        // The editor of a role that is not trusted keeps a noscript element, and
+                        // TinyMCE removes the white space beside it (gapParts).
                         if (Element.prototype.querySelector.call(node, 'noscript')) {
                             if (!copy) makeCopy();
                             markGapsOfTree(copy);
@@ -2338,7 +2339,7 @@ function cama_get_tinymce_settings(settings){
                     };
                     // The open times of the rules, in the sequence of their start. The last one
                     // gives the rules that apply. A listener can end the time of a paste during a
-                    // save. So the end of a time takes only that time out of the list.
+                    // save. So the end of a time removes only that time from the list.
                     var ruleTimes = [];
                     var startRules = function (strictNames) {
                         var time = { names: strictNames };
@@ -2360,7 +2361,7 @@ function cama_get_tinymce_settings(settings){
                     // call runs against the rules of TinyMCE: the second set stops for the call,
                     // and setRules makes both sets again after it.
                     // - The setValidElements method removes each rule of the schema, and puts the
-                    //   child rules of TinyMCE back. So the rules of this setup are added again.
+                    //   child rules of TinyMCE back. So the wrapper adds the rules of this setup again.
                     var setValidElements = editor.schema.setValidElements;
                     editor.schema.setValidElements = function () {
                         setValidElements.apply(this, arguments);
@@ -2725,10 +2726,11 @@ function cama_get_tinymce_settings(settings){
                         for (var i = 0; i < name.length; i++) codes.push(name.charCodeAt(i).toString(16));
                         return tagStartText + codes.join('-');
                     };
-                    // - The serializer of TinyMCE makes a span element of each font element, also in an
-                    //   svg element. A browser then moves that span element out. So the serializer gets
-                    //   such a name for an SVG or a MathML font element too.
-                    // The codes give a name only when it is one such element name.
+                    // The serializer of TinyMCE makes a span element of each font element, also in an
+                    // svg element, and a browser then moves that span element out. So the serializer gets a
+                    // cama-tag- name for an SVG or a MathML font element too.
+                    // The element name that the codes of a cama-tag- name give. Null when the codes give
+                    // another text, which content of another role can hold.
                     var writtenTag = function (codes) {
                         var name = '';
                         codes = codes.slice(1).split('-');
@@ -3284,10 +3286,10 @@ function cama_get_tinymce_settings(settings){
                         // tag out of such an element. So each such element of the markup gets the
                         // child rule of a div element (addUnknown), and readRules makes the second
                         // set of it.
-                        // An element that ends a p element gets no such rule, such as search. The
-                        // editor makes a div element of a p element that holds it (closesParagraph).
-                        // An element with raw text, such as script, gets none either. TinyMCE moves
-                        // the marker of an insert into an element that permits a span element.
+                        // - An element that ends a p element gets no such rule, such as search. The
+                        //   editor makes a div element of a p element that holds it (closesParagraph).
+                        // - An element with raw text, such as script, gets none either. TinyMCE moves
+                        //   the marker of an insert into an element that permits a span element.
                         var tagNames = /<([A-Za-z][A-Za-z0-9\-_:.]*)/g, rawNames = editor.schema.getSpecialElements(), tagFound;
                         while ((tagFound = tagNames.exec(given[0]))) {
                             var lowered = tagFound[1].toLowerCase();

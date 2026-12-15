@@ -925,8 +925,8 @@ The rules:
   That insert ended the second set for the paste, and the end of the save then started that set
   again. The rules of TinyMCE did not come back (probe).
 - So the setup keeps a list with one entry for each open paste, save, parse and command. The last
-  entry gives the rules that apply. The end of a paste, or of a save, takes only its own entry
-  out of the list.
+  entry gives the rules that apply. The end of a paste, or of a save, removes only its own entry
+  from the list.
 - TinyMCE joins a pasted list with the list of the caret, and takes only the `li` elements of
   the pasted list. With the second set, a pasted list kept a child that is no `li` element.
   TinyMCE then lost that child, or stopped with an error and split the list item (probe). So
@@ -1518,6 +1518,9 @@ and a save does not store it.
   save then stored the empty line after a horizontal line again (probe).
 - When the inserted markup itself ends with an empty `p` element, the paragraph gets no mark. The
   caller of the insert wants that empty line.
+- The paragraph is not in the stored content. So it goes when the author opens the content again, and
+  also after a save of the Source code dialog box (probe). The author then uses the menu item "New line
+  at the end".
 
 One option lost: no empty paragraph in the document. The author then has no place to type after a
 horizontal line at the end of the content.

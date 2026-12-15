@@ -79,7 +79,7 @@ an exception.
 
 - **GIVEN** the editor gives some elements of its document a `data-cama-block`, `data-cama-root`,
   `data-cama-rest`, `data-cama-class` or `data-cama-lf` attribute
-- **AND** the value of such an attribute starts with `cama-mark-`
+- **AND** the value of such an attribute is `cama-mark-` and then lower-case letters and digits
 - **WHEN** the editor of an administrator gets an element with one of those attributes and the value
   `hero`
 - **THEN** the editor returns the element with that attribute and that value, for each of the names
@@ -868,10 +868,10 @@ Between such an element and a block, the line feed of TinyMCE SHALL stay.
 ### Requirement: The text editor of a trusted role keeps the white space of a pre element that holds a code element
 
 This requirement applies to each TinyMCE text editor with the settings of
-`cama_get_tinymce_settings`. In a `pre` element, the parser of TinyMCE keeps the white space only
-to the end tag of an inner element whose white space it also keeps. Examples are a `code`, a `pre`
-and a `script` element. The editor of a trusted role SHALL keep each white-space character of a
-`pre` or `code` element that holds such an element.
+`cama_get_tinymce_settings`. The parser of TinyMCE keeps the white space of some elements, such as
+`pre`, `code` and `script`. In a `pre` element, it stops at the end tag of such an inner element. The
+editor of a trusted role SHALL keep each white-space character of a `pre` or `code` element that
+holds such an element.
 
 #### Scenario: A code element in a pre element
 
@@ -1631,8 +1631,8 @@ a change of a list, and the rules that other specs give each editor.
 
 #### Scenario: A mark of another editor in the content of that role
 
-- **GIVEN** the editor of a trusted role gives some elements of its document a `data-cama-block` or
-  a `data-cama-root` attribute, with a value that starts with `cama-mark-`
+- **GIVEN** the editor of a trusted role marks some elements of its document with a `data-cama-block`
+  or a `data-cama-root` attribute
 - **AND** a copy can bring that attribute to another editor
 - **WHEN** the editor of a role that is not trusted gets a `div` element with such an attribute
 - **THEN** the editor returns the `div` element without that attribute

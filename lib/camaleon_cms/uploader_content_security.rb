@@ -49,10 +49,10 @@ module CamaleonCms
     # Leading bytes of a gzip member. Used to decide whether trailing bytes after one member begin
     # another, so every member is decompressed rather than only the first.
     GZIP_MAGIC = "\x1f\x8b".b.freeze
-    # Whether the current uploader may skip the malicious-content scan. Mirrors
-    # CustomFieldsRelationship.trusts_request_author?: read the request context, fail closed (scan) when
-    # either half is missing -- background jobs, rake tasks and the console have no request
-    # user, and an upload from there must be scanned rather than exempted.
+    # True when the upload of the current user needs no scan for malicious content. As for
+    # CustomFieldsRelationship.trusts_request_author?, the answer comes from the request. With no user or
+    # no site, the answer is false, and the scan runs. Background jobs, rake tasks and the console have
+    # no user of a request, so each upload from there gets the scan.
     #
     # Deliberately not memoized. The crop flow evaluates this twice, which costs two role-meta
     # lookups on an operation already doing file I/O; an ivar memo would have to be invalidated

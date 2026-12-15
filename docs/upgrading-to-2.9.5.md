@@ -1891,8 +1891,9 @@ What you must know:
   top-level `script`, `style`, `title`, `meta` or `param` element. A save stores no such `p`
   element.
 - The editor marks elements of its document with attributes such as `data-cama-block` and
-  `data-cama-root`. The value of such a mark starts with `cama-mark-`, and a save removes only the
-  marks. An attribute of the author with another value stays, for example `data-cama-block="hero"`.
+  `data-cama-root`. The value of such a mark is `cama-mark-` and then lower-case letters and digits.
+  A save removes only the marks. An attribute of the author with another value stays, for example
+  `data-cama-block="hero"`.
 - After an insert, TinyMCE empties the last block of the insert when it holds only elements with
   no content. The editor of a trusted role keeps that block when it holds an element with an
   attribute, for example `<p><i class="icon"></i></p>`.
@@ -2111,6 +2112,10 @@ then keeps an empty paragraph for the caret. A save stored that paragraph as a `
 
 Now a save does not store that paragraph while it is empty, for each role. The author can still type
 in it. An empty line that the author makes with the Enter key stays.
+
+The paragraph is not in the stored content. So it goes when the author opens the content again, and
+also after a save of the Source code dialog box. To type after the block then, the author selects
+**Insert > New line at the end**.
 
 In the document of the editor, that paragraph has a `data-cama-rest` attribute. A save removes it.
 

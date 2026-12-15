@@ -1691,9 +1691,9 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(paste('<div class="b" onclick="x()" />pasted</div>')).to include('<div class="b">pasted</div>')
     end
 
-    # After a code element in a pre element, the parsers of the paste filter and of the paste plugin
-    # make one space of each group of white space. So the paste listener gives them the texts of the
-    # editor in the place of that white space.
+    # The parsers of the paste filter and of the paste plugin read a pre element that holds a code element.
+    # After the code element, they make one space of each group of white space. So the paste listener
+    # gives them the texts of the editor in the place of that white space.
     it 'keeps the lines after a code element in a pasted pre element for a role that is not trusted' do
       open_editor_as_writer
 
