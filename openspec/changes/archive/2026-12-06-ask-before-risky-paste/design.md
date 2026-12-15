@@ -1326,6 +1326,28 @@ too.
 
 One option lost: the stated limit, which stored pasted lines on one line.
 
+### D16: The editor of a trusted role stores no p element around a top-level script element
+
+TinyMCE puts a `p` element around each top-level node that is no block for it, at each change
+of the selection. The editor of a trusted role keeps a `script`, `style`, `title`, `meta` or
+`param` element at the top level (D9). So a save stored a `p` element around such an element
+(probe). TinyMCE also set the selection again with the offsets from before its change. With
+two such elements side by side, Select all then stopped with an error (probe).
+
+**Decision** (the maintainer, 2026-12-15): the document of the editor keeps that `p` element,
+with a mark, and a save removes it.
+
+- A listener of the `NodeChange` event runs before the listener of TinyMCE. It puts each run
+  of such elements into a `p` element with a `data-cama-root` attribute. TinyMCE then finds no
+  node to move, so it sets no selection again.
+- At a save, a `p` element with the mark and no other attribute goes when it holds only such
+  elements. Else only the mark goes, for example after the author typed text into it.
+- A `p` element of the author that holds only a `script` element has no mark, and stays.
+- Each editor removes the mark at a save, because a copy can bring it there.
+
+Two options lost. The `block_elements` setting makes `dom.isBlock` true for those five
+elements, which a plugin can see. A stated limit keeps the `p` element in the stored content.
+
 ## Risks / Trade-offs
 
 - The pairs of the second set come from Chrome 158 (D10). Another browser can move an element

@@ -184,6 +184,27 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(content)).to eq(content)
   end
 
+  # TinyMCE puts a p element around a top-level node that is no block for it, at each change of the
+  # selection. A save stored that p element, and Select all stopped with an error.
+  it 'stores no p element around a top-level script, style or meta element' do
+    open_editor_as
+    content = ['<script src="/a.js"></script>', '<script>init()</script>', '<p>Text</p>', '<style>.a{}</style>',
+               '<meta name="m" content="c" />'].join("\n")
+    state = page.evaluate_script(<<~JS, content)
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent(markup);
+        editor.execCommand('SelectAll');
+        editor.nodeChanged();
+        return [editor.getBody().querySelectorAll('p[data-cama-root]').length, editor.getContent()];
+      })(arguments[0])
+    JS
+
+    expect(state).to eq([2, content])
+    # A p element of the author that holds only a script element stays.
+    expect(through_the_editor("<p>\n<script>x()</script>\n</p>")).to eq("<p>\n<script>x()</script>\n</p>")
+  end
+
   # The schema of TinyMCE has no child rule for an element that it does not know. TinyMCE then
   # moved a p or li element with no end tag out of such an element, and the element lost it.
   it 'keeps a p or li element with no end tag in an element that the schema does not know' do

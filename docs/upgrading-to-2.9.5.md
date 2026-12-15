@@ -1876,6 +1876,9 @@ What you must know:
   `div` element only when the inline element has text beside it, or another inline element that
   holds no block. After an insert of such an element into the text of a paragraph, that
   paragraph is a `div` element.
+- In its document, the editor puts a `p` element with a `data-cama-root` attribute around a
+  top-level `script`, `style`, `title`, `meta` or `param` element. A save stores no such `p`
+  element.
 - After an insert, TinyMCE empties the last block of the insert when it holds only elements with
   no content. The editor of a trusted role keeps that block when it holds an element with an
   attribute, for example `<p><i class="icon"></i></p>`.

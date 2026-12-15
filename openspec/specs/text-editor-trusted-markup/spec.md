@@ -310,6 +310,15 @@ an exception.
 - **THEN** the editor returns the `noscript` element with its text, and no marker of TinyMCE
 - **AND** the editor of a role without `post_content_unfiltered_html` does the same
 
+#### Scenario: A script element at the top level
+
+- **GIVEN** TinyMCE puts a `p` element around a top-level element that is no block for it
+- **WHEN** the editor of an administrator gets two `script` elements and then a `p` element,
+  and the author selects all
+- **THEN** the editor returns the content as written, with no `p` element around the `script`
+  elements
+- **AND** a `p` element of the author that holds only a `script` element stays
+
 ### Requirement: The text editor of a trusted role keeps each attribute name
 
 This requirement applies to each TinyMCE text editor with the settings of

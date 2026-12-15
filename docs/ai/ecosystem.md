@@ -534,10 +534,12 @@ Changes that look free from inside this repository and are not:
     `class` attribute has a `data-cama-class` attribute. A `pre` or `textarea` element whose
     markup has a line feed directly after its start tag has a `data-cama-lf` attribute. In the
     editor of a trusted role, a `div` element around a top-level inline element that holds a
-    block has a `data-cama-block` attribute. Each editor removes those attributes at a save.
+    block has a `data-cama-block` attribute. There, a `p` element around a top-level `script`,
+    `style`, `title`, `meta` or `param` element has a `data-cama-root` attribute. Each editor
+    removes those attributes at a save.
   - Plugin code can read such an attribute in a paste listener after the listener of Camaleon,
     and in the `PreProcess` event. It can also read it in a filter of `editor.parser` or
-    `editor.serializer`. The `PostProcess` event holds none of those three attributes. The
+    `editor.serializer`. The `PostProcess` event holds none of those four attributes. The
     result of `getContent` holds none with the default format, and holds them with the `raw`
     format.
   - For a paste that holds the text `<script`, the paste listener of `camaleon_editor` writes the

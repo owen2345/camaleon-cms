@@ -73,6 +73,10 @@ function cama_get_tinymce_settings(settings){
                 editor.serializer.addAttributeFilter('data-cama-block', function (nodes, name) {
                     for (var i = 0; i < nodes.length; i++) nodes[i].attr(name, null);
                 });
+                // The mark that the editor of a trusted role gives a p element (below).
+                editor.serializer.addAttributeFilter('data-cama-root', function (nodes, name) {
+                    for (var i = 0; i < nodes.length; i++) nodes[i].attr(name, null);
+                });
                 // The mark of an element with an empty class attribute (below). At a save, it
                 // becomes that attribute again.
                 editor.serializer.addAttributeFilter('data-cama-class', function (nodes, name) {
@@ -1682,7 +1686,7 @@ function cama_get_tinymce_settings(settings){
                     //   keeps the style attribute.
                     var ofContent = function (name, value, copy, element) {
                         if (name === 'data-mce-tabindex') return true;
-                        if (name.indexOf('data-mce-') === 0 || name === 'data-cama-block') return false;
+                        if (name.indexOf('data-mce-') === 0 || name === 'data-cama-block' || name === 'data-cama-root') return false;
                         if (name === 'data-cama-paragraph') return value !== paragraph_mark;
                         if (name === 'class') return !value || value.replace(/(?:^|\s)mce-item-\w+(?!\S)/g, '').length > 0;
                         return name !== 'style' || !!(copy || styles.serialize(styles.parse(value), element));
@@ -1923,6 +1927,43 @@ function cama_get_tinymce_settings(settings){
                             // The indent marks of an element that the save does not write (below).
                             if (indentMarkOf(block.prev) === indentStart) block.prev.remove();
                             if (indentMarkOf(block.next) === indentEnd) block.next.remove();
+                            block.unwrap();
+                        }
+                    });
+                    // TinyMCE puts a p element around each top-level node that is no block for it, at
+                    // each change of the selection. The editor of a trusted role keeps a script,
+                    // style, title, meta or param element at the top level, and a save then stored
+                    // that p element. TinyMCE also set the selection again with the offsets from
+                    // before its change, which stopped with an error for two such elements.
+                    // - So this listener runs before the listener of TinyMCE. It puts each run of
+                    //   such elements into a p element with a mark, and TinyMCE finds none to move.
+                    // - At a save, a p element with the mark and no other attribute goes when it
+                    //   holds only such elements. Else only the mark goes.
+                    // - Each editor removes the mark at a save, because a copy can bring it there.
+                    var looseAtTop = /^(script|style|title|meta|param)$/i;
+                    editor.on('NodeChange', function () {
+                        var body = editor.getBody(), node = body && body.firstChild, run = null, next;
+                        for (; node; node = next) {
+                            next = nextOf(node);
+                            if (nodeTypeOf(node) !== 1 || !looseAtTop.test(nodeNameOf(node))) { run = null; continue; }
+                            if (!run) {
+                                run = editor.dom.create('p', { 'data-cama-root': paragraph_mark });
+                                Node.prototype.insertBefore.call(body, run, node);
+                            }
+                            Node.prototype.appendChild.call(run, node);
+                        }
+                    }, true);
+                    editor.serializer.addNodeFilter('p', function (nodes) {
+                        nextRoot: for (var i = 0; i < nodes.length; i++) {
+                            var block = nodes[i], a, child;
+                            if (!block.parent || block.attr('data-cama-root') !== paragraph_mark) continue;
+                            for (a = 0; a < block.attributes.length; a++) {
+                                if (!/^data-(cama-root$|cama-paragraph$|mce-)/.test(block.attributes[a].name)) continue nextRoot;
+                            }
+                            for (child = block.firstChild; child; child = child.next) {
+                                if (blank(child) || ofTinymce(child)) continue;
+                                if (child.type !== 1 || !looseAtTop.test(child.name)) continue nextRoot;
+                            }
                             block.unwrap();
                         }
                     });
