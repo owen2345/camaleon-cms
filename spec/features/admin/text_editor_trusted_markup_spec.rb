@@ -161,6 +161,16 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p>start</p><p>x</p><p><noscript>plain text</noscript></p>')
   end
 
+  # camaleon_editor makes a script element a block for the markup of an insert. TinyMCE then moved its
+  # marker into the text of the script, because the editor gave that element the rule of a div element.
+  it 'stores no marker of TinyMCE in a script element that a plugin makes a block' do
+    open_editor_as
+    page.execute_script("tinymce.get('post_content').schema.getBlockElements().script = {}")
+    script = '<script>ready(1 < 2 && true);</script>'
+
+    expect(insert_at_caret('<p>ab</p>', "<p>x</p>#{script}", caret: 'p')).to include("#{script}b</p>")
+  end
+
   # TinyMCE marks each element of an insert, and takes the marks off the document after it. It does
   # not read the content of a template element there, and its test for content does not either.
   it 'keeps a template element of an insert, and stores no mark of TinyMCE in it' do

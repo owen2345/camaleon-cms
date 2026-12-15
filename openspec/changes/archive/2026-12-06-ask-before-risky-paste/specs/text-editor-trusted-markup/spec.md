@@ -342,6 +342,13 @@ an exception.
 - **THEN** the editor returns the `noscript` element with its text, and no marker of TinyMCE
 - **AND** the editor of a role without `post_content_unfiltered_html` does the same
 
+#### Scenario: An insert that ends with a script element when a plugin makes it a block
+
+- **GIVEN** a plugin that adds `script` to the block elements of the schema
+- **WHEN** a command inserts a `p` element and then a `script` element at the caret, in the editor of
+  an administrator
+- **THEN** the editor returns the `script` element with its own text, and no marker of TinyMCE in it
+
 #### Scenario: A script element at the top level
 
 - **GIVEN** TinyMCE puts a `p` element around a top-level element that is no block for it

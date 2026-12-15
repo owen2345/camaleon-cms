@@ -871,6 +871,10 @@ The rules:
 - The parse function gives the rule of a `div` element to each element name that the schema
   does not know. One second rule serves all those names. With a second rule for each name, the
   two sets had the square of the number of names, and 8,000 names took 40 seconds (probe).
+- An element with raw text, such as `script`, does not get the rule of a `div` element. At an insert,
+  TinyMCE puts a `span` element as a marker into the last block, when that block permits it.
+  `camaleon_editor` makes a `script` element a block. With the rule of a `div` element, a save then
+  stored the marker in the text of the script.
 - A plugin can also change the child rules while the second set applies. Examples are a paste
   listener, a `PreProcess` listener and a node filter. The change then went into the second
   set, and the rules of TinyMCE lost it when that set ended (probe). The maintainer decided on

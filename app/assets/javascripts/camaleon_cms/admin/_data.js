@@ -3006,10 +3006,12 @@ function cama_get_tinymce_settings(settings){
                         // set of it.
                         // An element that ends a p element gets no such rule, such as search. The
                         // editor makes a div element of a p element that holds it (closesParagraph).
-                        var tagNames = /<([A-Za-z][A-Za-z0-9\-_:.]*)/g, tagFound;
+                        // An element with raw text, such as script, gets none either. TinyMCE moves
+                        // the marker of an insert into an element that permits a span element.
+                        var tagNames = /<([A-Za-z][A-Za-z0-9\-_:.]*)/g, rawNames = editor.schema.getSpecialElements(), tagFound;
                         while ((tagFound = tagNames.exec(given[0]))) {
                             var lowered = tagFound[1].toLowerCase();
-                            if (!hasOwn(children, lowered) && !closesParagraph.test(lowered)) addUnknown(lowered);
+                            if (!hasOwn(children, lowered) && !closesParagraph.test(lowered) && !hasOwn(rawNames, lowered)) addUnknown(lowered);
                         }
                         // The names come from the parse that TinyMCE makes for the insert, which
                         // has a context. A listener of the insert can call the parser before it,
