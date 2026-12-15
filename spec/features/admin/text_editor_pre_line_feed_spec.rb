@@ -72,6 +72,25 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
     expect(through_the_editor("<pre>\r\n<code>x</code>\n y</pre>")).to eq("<pre>\n<code>x</code>\n y</pre>")
   end
 
+  # TinyMCE removes an element with no content of some kinds, such as a b element. A line feed
+  # after such an element at the start of a pre element is then the first text, and it is content.
+  it 'keeps the line feeds after an element with no content at the start of a pre element' do
+    open_editor_as
+
+    { "<pre><b></b>\n\nx</pre>" => "<pre>\n\n\nx</pre>",
+      "<pre><em>\n</em>y</pre>" => "<pre>\n\ny</pre>" }.each do |written, stored|
+      expect(through_the_editor(written)).to eq(stored)
+      expect(through_the_editor(stored)).to eq(stored)
+    end
+  end
+
+  it 'keeps the line feeds after such an element with no content for a role that is not trusted' do
+    open_editor_as_writer
+
+    expect(through_the_editor("<pre><b></b>\n\nx</pre>")).to eq("<pre>\n\n\nx</pre>")
+    expect(through_the_editor("<pre>\n\n\nx</pre>")).to eq("<pre>\n\n\nx</pre>")
+  end
+
   # A browser keeps a line feed directly after the start tag of an SVG or a MathML element. With one
   # more line feed at each save, the text of such an element got a new line each time.
   it 'adds no line feed to a textarea element in an svg or math element' do

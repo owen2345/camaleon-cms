@@ -1141,6 +1141,13 @@ was.
 - The line feed can come as a carriage return, with or without a line feed after it. In a `pre`
   element that holds a white-space element, the parser reads a text of the editor in the place
   of that white space. The test of each role reads both letters of that text (probe).
+- TinyMCE removes an element with no content of some kinds, such as a `b` element. A line feed
+  after such an element at the start of a `pre` element is then the first text of the tree. The
+  document lost that line feed, which is content (probe). The maintainer decided on 2026-12-15
+  that the editor keeps it.
+- The parse function marks each `pre` start tag that another tag follows directly, with a
+  `data-cama-first` attribute. For such an element, a first text with a line feed gets one
+  more line feed, which the browser ignores. The parser filter removes the attribute.
 - A format command can give a marked `pre` element another name, such as `p`. So each editor
   removes that attribute from each element, and not only from a `pre` element.
 - A browser keeps the line feed after the start tag of an SVG or a MathML element with the

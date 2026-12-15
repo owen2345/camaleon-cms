@@ -316,12 +316,17 @@ function cama_get_tinymce_settings(settings){
                 // element. So the document of the editor does not hold it. The parser gives such an
                 // element an attribute with the mark of the editor, and the serializer then writes
                 // that line feed again (above).
+                // - A tag can follow the start tag directly in the markup (tagAfterPre, below). When
+                //   TinyMCE removed that element, a line feed after it is the first text now. That
+                //   line feed is content, and a browser ignores the first line feed of the markup
+                //   that TinyMCE writes. So the text gets one more line feed, and no mark.
                 parser.addNodeFilter('pre,textarea', function (nodes) {
                     for (var i = 0; i < nodes.length; i++) {
-                        var first = nodes[i].firstChild;
-                        if (first && first.type === 3 && startsWithLineFeed(first.value.replace(/^\r\n?/, '\n'))) {
-                            nodes[i].attr('data-cama-lf', paragraph_mark);
-                        }
+                        var first = nodes[i].firstChild, afterTag = nodes[i].attr('data-cama-first') === paragraph_mark;
+                        if (nodes[i].attr('data-cama-first') !== undefined) nodes[i].attr('data-cama-first', null);
+                        if (!first || first.type !== 3 || !startsWithLineFeed(first.value.replace(/^\r\n?/, '\n'))) continue;
+                        if (afterTag && !notHtml(nodes[i])) first.value = '\n' + first.value;
+                        else nodes[i].attr('data-cama-lf', paragraph_mark);
                     }
                 });
                 // In the document of the editor, TinyMCE gives a table element a class of its own,
@@ -361,8 +366,8 @@ function cama_get_tinymce_settings(settings){
                     tagStart.lastIndex = 0;
                     while ((tag = tagStart.exec(html))) filterTag(tag[1].toLowerCase());
                     putFiltersFirst();
-                    var root = parse.call(this, html, args);
-                    if (inPre !== null && marksOutside(root)) root = parse.call(this, html = plain, args);
+                    var root = parse.call(this, tagAfterPre(html), args);
+                    if (inPre !== null && marksOutside(root)) root = parse.call(this, tagAfterPre(html = plain), args);
                     if (!trusted && typeof html === 'string' && html.indexOf(breakNote) >= 0) dropBreakNotes(root);
                     if (marked !== null || (typeof html === 'string' && html.indexOf(insertMark) >= 0)) unmarkTree(root);
                     if (args && args.invalid) {
@@ -1262,6 +1267,34 @@ function cama_get_tinymce_settings(settings){
                     }
                     if (!hasOwn(voidElements, name) && !endTag && (ns === 'html' || !closed || valueWithNoQuotesAtEnd.test(attributes))) {
                         spaces.open(name, ns, tag);
+                    }
+                    if (endTag instanceof RegExp) {
+                        endTag.lastIndex = end;
+                        var rawEnd = endTag.exec(markup);
+                        markupToken.lastIndex = rawEnd ? rawEnd.index + rawEnd[0].length : markup.length;
+                    }
+                }
+                return index ? out + markup.slice(index) : markup;
+            };
+            // The markup with a mark in each pre start tag that another tag follows directly. TinyMCE
+            // removes some elements with no content, such as a b element. A line feed after such an
+            // element is then the first text of the pre element. A browser ignores a line feed only
+            // directly after the start tag, so that line feed is content (the parser filter above).
+            // - The tags are those that the parser of TinyMCE reads (markupToken).
+            var firstMark = ' data-cama-first="' + paragraph_mark + '"';
+            var tagAfterPre = function (markup) {
+                if (typeof markup !== 'string' || !/<pre/i.test(markup)) return markup;
+                var rawText = editor.schema.getSpecialElements(), source = markup + '>', out = '', index = 0, match;
+                markupToken.lastIndex = 0;
+                while ((match = markupToken.exec(source))) {
+                    var end = match.index + match[0].length;
+                    if (end > markup.length) break;
+                    if (!match[1]) continue;
+                    var name = match[1].toLowerCase(), endTag = hasOwn(rawText, name) && rawText[name];
+                    if (name === 'pre' && markup.charAt(end) === '<') {
+                        var nameEnd = match.index + 1 + match[1].length;
+                        out += markup.slice(index, nameEnd) + firstMark;
+                        index = nameEnd;
                     }
                     if (endTag instanceof RegExp) {
                         endTag.lastIndex = end;

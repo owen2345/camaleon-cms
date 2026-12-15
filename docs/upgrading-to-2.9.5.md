@@ -2051,7 +2051,9 @@ keeps that line too when a page has a `PastePostProcess` listener. The same appl
 A browser also ignores one line feed directly after the start tag of a `pre` element. Each editor
 now writes that line feed again at a save, for each role. A paste keeps that line feed too when a
 page has a `PastePostProcess` listener. For this, a `pre` element with that line feed in its
-markup has a `data-cama-lf` attribute in the document of the editor.
+markup has a `data-cama-lf` attribute in the document of the editor. TinyMCE removes an element
+with no content of some kinds, such as a `b` element. A line feed after such an element at the
+start of a `pre` element now stays too.
 
 ### A text editor keeps a last `br` element that has an attribute
 

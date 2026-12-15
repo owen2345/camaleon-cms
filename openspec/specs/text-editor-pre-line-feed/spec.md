@@ -37,6 +37,13 @@ element. A paste through a document of the paste plugin SHALL keep those line fe
 - **WHEN** a text editor gets a `pre` element with a line feed and then a `strong` element
 - **THEN** the editor returns the line feed before the `strong` element
 
+#### Scenario: A line feed after an element with no content at the start of a pre element
+
+- **GIVEN** TinyMCE removes a `b` element with no content
+- **WHEN** a text editor gets `<pre><b></b>`, two line feeds and a text
+- **THEN** a page shows the stored `pre` element with two line feeds before that text
+- **AND** a second save stores the same markup, for each role
+
 #### Scenario: A pre element with no line feed after its start tag
 
 - **WHEN** a text editor gets a `pre` element whose text starts directly after its start tag
