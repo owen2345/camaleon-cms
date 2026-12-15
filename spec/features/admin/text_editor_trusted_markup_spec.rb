@@ -2136,6 +2136,33 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
   end
 
+  # An svg element can also hold a block in a part that holds HTML, and keep that block. Without the div
+  # element around it, the next read put a p element there, and the second save stored it.
+  it 'keeps the div element around an svg element that keeps one block and loses another' do
+    open_editor_as
+    stored = ->(content) { through_the_editor(content).delete("\n") }
+    svg = '<svg><foreignobject><p>x</p></foreignobject></svg>'
+
+    expect(stored.call('<svg><foreignObject><p>x</p></foreignObject><pre>z</pre></svg>'))
+      .to eq("<div>#{svg}<pre>z</pre></div>")
+    ["<div>#{svg}<pre>z</pre></div>", "#{svg}<a class=\"k\"><div>d</div></a>"].each do |content|
+      expect(stored.call(content)).to eq(content)
+    end
+  end
+
+  # A save writes an empty paragraph as a br element. At the next read, TinyMCE puts that br element and the
+  # inline element after it into one element, and the second save stored a div element around them.
+  it 'stores an empty paragraph before an inline element that holds a block in the same way at each save' do
+    open_editor_as
+    stored = through_the_editor('<p></p><a class="k"><div>d</div></a>')
+
+    expect(stored).to start_with("<br />\n<a class=\"k\">")
+    expect(through_the_editor(stored)).to eq(stored)
+    # A br element between two texts keeps the div element, as before.
+    content = '<div>one<br /><a class="k"><div>d</div></a></div>'
+    expect(through_the_editor('<p>one<br><a class="k"><div>d</div></a></p>').delete("\n")).to eq(content)
+  end
+
   # The schema of TinyMCE does not know a search element, and a browser ends a p element before it.
   # TinyMCE puts a p element around such an element at the top level, and each save then added br
   # elements. For the editor of a trusted role, a search element is a block.
@@ -2401,9 +2428,32 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
   end
 
+  # TinyMCE puts an li element with no list into a ul element of its own, after it split each p element at
+  # its blocks. The editor then took the p element away, and a save lost the inline element in it.
+  it 'keeps a link around a list item, and splits a p element at a list item, for another role' do
+    open_editor_as_writer
+    stored = ->(content) { through_the_editor(content).delete("\n") }
+    link = '<li><a href="/x">one</a></li>'
+
+    ['<a href="/x"><li>one</li></a>', '<ul><a href="/x"><li>one</li></a></ul>'].each do |written|
+      content = stored.call(written)
+      expect(content).to include("<ul>#{link}</ul>")
+      expect(stored.call(content)).to eq(content)
+    end
+    { '<p class="k">a<li>b</li>c</p>' => '<p class="k">a</p><ul><li>b</li></ul><p class="k">c</p>',
+      '<p><li>b</li></p>' => '<ul><li>b</li></ul>',
+      '<p><li>b</li><br class="x"></p>' => '<ul><li>b</li></ul><p><br class="x" /></p>',
+      '<p class="k"><li></li></p>' => '<ul><li></li></ul>',
+      '<p id="i">a<li>b</li></p>' => '<p id="i">a</p><ul><li>b</li></ul>',
+      '<p><li>b</li><br><li>c</li></p>' => '<ul><li>b</li></ul><br /><ul><li>c</li></ul>' }.each do |written, expected|
+      expect(stored.call(written)).to eq(expected)
+      expect(stored.call(expected)).to eq(expected)
+    end
+  end
+
   # With a child rule of a plugin, TinyMCE keeps a block in a p element. The browser moved it out, and
   # left an empty p element at each side.
-  it 'stores no empty line beside a block that a plugin permits in a p element, for each role' do
+  it 'stores no empty line beside a block that a plugin permits in a p element, for another role' do
     open_editor_as_writer
     page.execute_script("tinymce.get('post_content').schema.addValidChildren('+p[article]')")
 

@@ -1672,10 +1672,14 @@ function cama_get_tinymce_settings(settings){
             var closesParagraph = /^(address|article|aside|blockquote|center|details|dialog|dir|div|dl|dd|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hgroup|hr|li|listing|main|menu|nav|ol|p|plaintext|pre|search|section|summary|table|ul|xmp)$/;
             // A browser does not move a block out of these elements, also in a p element.
             var keepsBlock = /^(button|select|object|marquee|applet|template)$/;
+            // True for an element that ends a p element around it: a block, or an element that gives one away.
+            var endsParagraph = function (element) {
+                if (/^(svg|math)$/.test(element.name)) return losesBlock(element, element.name);
+                return closesParagraph.test(element.name) || holdsBlock(element);
+            };
             var holdsBlock = function (node) {
                 for (var child = node.firstChild; child; child = child.next) {
-                    if (child.type !== 1 || keepsBlock.test(child.name)) continue;
-                    if (/^(svg|math)$/.test(child.name) ? losesBlock(child, child.name) : closesParagraph.test(child.name) || holdsBlock(child)) return true;
+                    if (child.type === 1 && !keepsBlock.test(child.name) && endsParagraph(child)) return true;
                 }
                 return false;
             };
@@ -1700,8 +1704,54 @@ function cama_get_tinymce_settings(settings){
             // - The editor of a trusted role has this rule with a mark (blockParagraphs, below). A
             //   paste that goes through the document of the paste plugin gets it here, for each
             //   role (forPasteDocument, below).
+            // - TinyMCE puts an li element with no list around it into a new ul element, after it split
+            //   each p element at its blocks. So the p element still holds that list, and no child rule
+            //   permits it there. The editor of another role then splits the p element at the list, as
+            //   TinyMCE does for each other list (splitAtLists).
+            // - An inline element can stand between the two, such as a link around the li element. That p
+            //   element stays, and the browser copies the link into the list item. Without the p element,
+            //   a save removed the link.
+            // - TinyMCE has no child rule for an svg or a math element, and a browser moves some blocks
+            //   out of it. So such an element counts as a block that the p element permits.
+            var permitsItsBlock = function (node) {
+                for (var child = node.firstChild; child; child = child.next) {
+                    if (child.type !== 1 || keepsBlock.test(child.name)) continue;
+                    if (/^(svg|math)$/.test(child.name)) {
+                        if (losesBlock(child, child.name)) return true;
+                    } else if (editor.schema.isValidChild(node.name, child.name) && (closesParagraph.test(child.name) || permitsItsBlock(child))) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+            // The last p element with content keeps the id attribute, and the clone method copies none. A
+            // part with only white space goes.
+            var splitAtLists = function (paragraph) {
+                var run = [], shows = false, last = null, found = false, next;
+                for (var child = paragraph.firstChild; child; child = next) {
+                    next = child.next;
+                    if (child.type !== 1 || !closesParagraph.test(child.name)) {
+                        run.push(child);
+                        shows = shows || child.type !== 3 || /[^ \t\r\n]/.test(child.value);
+                        continue;
+                    }
+                    var part = paragraph.clone();
+                    while (run.length) part.append(run.shift());
+                    if (shows) last = paragraph.parent.insert(part, paragraph, true);
+                    paragraph.parent.insert(child, paragraph, true);
+                    found = true;
+                    shows = false;
+                }
+                // TinyMCE puts a br element after a list whose items have no text.
+                if (found && holdsNothing(paragraph)) {
+                    if (last && paragraph.attr('id') !== undefined) last.attr('id', paragraph.attr('id'));
+                    paragraph.remove();
+                }
+                return found;
+            };
             var blocksOutOf = function (paragraph, ofPaste) {
                 if (!holdsBlock(paragraph)) return false;
+                if (!trusted && !permitsItsBlock(paragraph)) return splitAtLists(paragraph);
                 var only = !ofPaste && !paragraph.attributes.length;
                 for (var child = paragraph.firstChild; child && only; child = child.next) {
                     if (child.type === 8 || (child.type === 3 && !/\S/.test(child.value))) continue;
@@ -2344,9 +2394,9 @@ function cama_get_tinymce_settings(settings){
                     };
                     editor.parser.addNodeFilter('p', blockParagraphs(true));
                     editor.serializer.addNodeFilter('p', blockParagraphs(false));
-                    editor.serializer.addNodeFilter('div', function (nodes) {
+                    editor.serializer.addNodeFilter('div', function (nodes, name, args) {
                         nextBlock: for (var i = 0; i < nodes.length; i++) {
-                            var block = nodes[i], a, child;
+                            var block = nodes[i], lines = [], a, child;
                             if (!block.parent || block.attr('data-cama-block') !== editorMark) continue;
                             for (a = 0; a < block.attributes.length; a++) {
                                 if (!/^data-(cama-block$|mce-)/.test(block.attributes[a].name)) continue nextBlock;
@@ -2354,9 +2404,28 @@ function cama_get_tinymce_settings(settings){
                             // TinyMCE removes the last br element of a block that has no attribute
                             // of the content.
                             var last = block.lastChild && block.lastChild.name === 'br' && !hasAttribute(block.lastChild) ? block.lastChild : null;
+                            // At the next read, inline elements side by side get one p element. It becomes
+                            // a div element again only when one of them ends a p element. An svg element
+                            // with a block in a foreignObject element alone does not. So such a run keeps
+                            // the div element. "run" is 1 for a run with no such element, and 2 with one.
+                            // A save writes an empty paragraph as a br element. At the next read, that br
+                            // element is in the run. So it keeps no div element, and becomes an empty
+                            // paragraph again (lines).
+                            var run = 0;
                             for (child = block.firstChild; child; child = child.next) {
                                 if (blank(child) || ofTinymce(child) || child === last) continue;
-                                if (child.type !== 1 || !(closesParagraph.test(child.name) || holdsBlock(child))) continue nextBlock;
+                                var isBlock = child.type === 1 && closesParagraph.test(child.name), isLine = child.name === 'br' && !hasAttribute(child);
+                                if (child.type !== 1 || !(isBlock || isLine || holdsBlock(child)) || (isBlock && run === 1)) continue nextBlock;
+                                if (isLine) lines.push(child);
+                                run = isBlock ? 0 : run === 2 || endsParagraph(child) ? 2 : 1;
+                            }
+                            if (run === 1) continue;
+                            for (a = 0; a < lines.length && !args.no_events && args.format !== 'tree'; a++) {
+                                var line = new tinymce.html.Node('p', 1);
+                                line.attr('data-cama-paragraph', paragraph_mark);
+                                // The serializer writes a line feed there.
+                                if (lines[a].prev && lines[a].prev.type === 3) lines[a].prev.remove();
+                                lines[a].replace(line);
                             }
                             if (last) last.remove();
                             // The indent marks of an element that the save does not write (below).

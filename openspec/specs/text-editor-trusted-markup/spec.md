@@ -578,6 +578,12 @@ rules too.
   `p` element
 - **AND** that `div` element holds the `a` element with its `div` element
 
+#### Scenario: An empty paragraph before an inline element that holds a block
+
+- **GIVEN** an empty paragraph, and after it a top-level `a` element that holds a `div` element
+- **WHEN** the editor of an administrator returns that content, and then gets it again
+- **THEN** each save stores a `br` element and the `a` element, with no `div` element around them
+
 #### Scenario: A p element that holds a block in an svg element
 
 - **GIVEN** a `p` element that holds text and an `svg` element, and that `svg` element holds a
@@ -1643,6 +1649,14 @@ a change of a list, and the rules that other specs give each editor.
 - **THEN** the editor returns the `article` element with no empty line before or after it
 - **AND** a `p` element that also holds text becomes a `div` element with the text and the `article`
   element
+
+#### Scenario: A list item with no list for that role
+
+- **WHEN** the editor of a role that is not trusted gets an `a` element that holds an `li` element, with
+  no list around them
+- **THEN** the editor returns a list whose item holds the `a` element with its text
+- **AND** a `p` element with a text, an `li` element and a second text becomes a `p` element, a list
+  and a second `p` element
 
 #### Scenario: A dt element in a div element for that role
 

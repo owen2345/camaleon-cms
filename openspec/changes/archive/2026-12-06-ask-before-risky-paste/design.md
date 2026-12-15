@@ -938,10 +938,16 @@ A `p` element that holds a block:
   the insert. The browser moved the block out of the `p` element there, and the paste lost the
   element around the block (probe). So for such a paste, the paste listener of Camaleon makes the
   `div` element in the markup. It reads the markup with the child rules of that paste.
-- TinyMCE keeps a list in a `p` element of some broken markup (probe). A plugin can also add a child
-  rule such as `+p[article]`, for each role. The document then got an empty `p` element before and
-  after the block (probe). So the parser of the editor of another role makes the same `div` element.
-  It removes a `p` element that has no attribute and holds only blocks.
+- A plugin can add a child rule such as `+p[article]`. For a role that is not trusted, the document then
+  got an empty `p` element before and after the block (probe). So the parser of that editor makes the
+  same `div` element. It removes a `p` element that has no attribute and holds only blocks.
+- TinyMCE puts an `li` element with no list around it into a new `ul` element, after it split each `p`
+  element at its blocks. So the `p` element still holds that list, and the document got the same empty
+  `p` elements (probe). The parser of that editor splits the `p` element there, as TinyMCE does for
+  each other list.
+- An inline element can stand between the two, such as a link around the `li` element. That `p` element
+  stays, and the browser copies the link into the list item. The first version removed the `p` element,
+  and a save then lost the link (probe).
 - A `p` element of the content that holds such a block gets the same change. With an attribute,
   it thus becomes a `div` element with that attribute.
 - In a browser, a `button`, `select` or `object` element keeps its block in a `p` element. A `p`
@@ -951,6 +957,12 @@ A `p` element that holds a block:
   the `p` element around it. The document then got an empty `p` element, and the first save added
   a `br` element for it (probe). So the `p` element around such an element becomes a `div`
   element too.
+- At the next read, inline elements side by side get one `p` element from TinyMCE. So at a save, such a
+  run keeps its `div` element when none of its elements gives a block away. Without that rule, the
+  second save stored a `p` element around an `svg` element (probe).
+- A save writes an empty paragraph as a `br` element. At the next read, that `br` element is in such a
+  run. It keeps no `div` element, and a save writes it as before. Without that rule, the second save
+  stored a `div` element around it and the inline element after it (probe).
 
 The end of an open element:
 
