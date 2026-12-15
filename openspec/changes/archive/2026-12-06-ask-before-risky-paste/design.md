@@ -1115,7 +1115,8 @@ The line feeds of the serializer:
   as that character, so a group of white space in markup holds those references too (probe).
 - A numeric reference with no `;` can stand directly before such a group. The parser read the
   first letters of the text of the editor as a part of that reference. The rest of that text
-  stayed in the content (probe). So such a reference gets its `;` before the text.
+  stayed in the content (probe). So each such text starts with `-`, which ends the reference. The
+  first version put a `;` before the text. That did not help after `&#` or `&#x` with no digit (probe).
 - The paste filter gets the texts with the mark and the comments of the editor. The filter
   shows each other comment as an item, and no comment of the editor. So a paste without its
   items keeps each white space that the texts and the comments keep (probe).
@@ -1304,8 +1305,8 @@ was.
   between two tags is the text that the parser of TinyMCE reads there. The paste listener and
   the paste filter write the same texts, so the parser of the paste plugin keeps that white
   space too.
-- A text with that mark starts with `cama-in-`. A `cama-in-` text is another text than the
-  `cama-ws-` text of D10, because the parse function of each role puts a `cama-in-` text back.
+- A text with that mark starts with `-cama-in-`. A `-cama-in-` text is another text than the
+  `-cama-ws-` text of D10, because the parse function of each role puts a `-cama-in-` text back.
 
 ### D13: A change of a list puts each child of the list in a list item
 
@@ -1364,6 +1365,8 @@ and adds no line feed there.
   element. The copy for the serializer gets the same comment.
 - White space is content when a text or the tag of an inline element stands at its other side.
   White space between such an element and a block is formatting, and goes as before.
+- A `br` element ends a line, and a page shows no white space there. With that element read as content,
+  the second save of two `script` elements before a `br` element stored one more empty line (probe).
 - The function that removes the comments from the tree keeps the white space before such an
   element. It still removes the white space before a comment of D10 that stands before another
   element, with no `pre` or `code` element around it.
@@ -1376,6 +1379,8 @@ and adds no line feed there.
 - Such elements can stand side by side, also with a comment between them. Each test reads
   through them to the text or the element at the other side. With the neighbour read as a
   block, a space went, and two `script` elements between two words got a line feed (probe).
+- The answer for one such element serves the next one beside it. The first version read the whole run for
+  each element. A save of 2,000 `noscript` elements with a space between them took 7 seconds (probe).
 - A `noscript` element is such an element too. TinyMCE reads it as a block, and removed the
   white space beside it (probe).
 - The name of the next element can hold a hyphen. The test reads the whole name, so an element
@@ -1398,7 +1403,7 @@ kept those lines.
 **Decision** (the maintainer, 2026-12-14): the editor of each other role keeps that white space
 too.
 
-- The parse function writes the `cama-in-` texts of D12 in each `pre` element that holds a
+- The parse function writes the `-cama-in-` texts of D12 in each `pre` element that holds a
   white-space element. It puts the white space back in the tree.
 - That function counts the tags of the markup, and TinyMCE can read broken markup in another
   way. So the tree decides, as in D10. With such a text outside each white-space element, the
@@ -1470,16 +1475,26 @@ the same (probe). The `master` branch did so too.
 **Decision** (the maintainer asked for this fix on 2026-12-15): one space stays between the two words,
 also for a role that is not trusted.
 
-- Before a parse, a text that starts with `cama-gap-` takes the place of such white space. The
+- Before a parse, a text that starts with `-cama-gap-` takes the place of such white space. The
   parser finds no white space in it. After the parse, the editor makes one space of that text.
-- White space is content only between two texts or inline elements, as in D14.
+- White space is content only between two parts of one line that show something. Such a part is a text,
+  an element such as `img`, or an inline element with no content that TinyMCE keeps. An example is
+  `<i class="icon"></i>`. A `br` element and the tag of a block end a line.
+- The test reads through each other part. Examples are a comment, a `script` element and the tag of an
+  inline element. The first version read each inline tag as content. The editor then removed an
+  element such as `<b></b>`, and a save stored an empty line for the space beside it (probe).
+- One function has that test, for the markup and for the copy of the document. With a test for each of
+  them, the second save of some content removed a space that the first save kept (probe).
+- A character reference such as `&#32;` gives white space too.
+- At the top level, white space alone beside a `noscript` element gets no such text. TinyMCE makes a
+  paragraph of it there (probe).
 - The paste filter and the paste listener write the same texts. The test of D1 compares the default
   choice with the paste as it came, and both now keep the space. So a paste whose only item is a
   `script` element between two words opens no dialog box for that role.
 - That editor keeps a `noscript` element. So the copy for the serializer gets the same texts beside
   such an element.
 - A caret in a `pre` element keeps the rules of D12. In a `pre` or `code` element of the markup,
-  each white-space character stays, through the `cama-in-` text of D12.
+  each white-space character stays, through the `-cama-in-` text of D12.
 
 ### D19: An attribute of the author with the name of an editor mark keeps its value
 

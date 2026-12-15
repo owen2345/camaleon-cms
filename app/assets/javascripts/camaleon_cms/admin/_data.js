@@ -433,8 +433,9 @@ function cama_get_tinymce_settings(settings){
                     if (inPre !== null) html = inPre;
                     // The white space beside an element that shows nothing (markGaps, below).
                     if (marked === null && !(args && (args.context || args.selection) && preOfSelection())) {
-                        plain = markGaps(plain);
-                        html = markGaps(html);
+                        var inContext = !!(args && (args.context || args.selection));
+                        plain = markGaps(plain, inContext);
+                        html = markGaps(html, inContext);
                     }
                     tagStart.lastIndex = 0;
                     while ((tag = tagStart.exec(html))) filterTag(tag[1].toLowerCase());
@@ -494,7 +495,10 @@ function cama_get_tinymce_settings(settings){
             //   parser finds no white space in it. The parse function then puts the white space back.
             // - Markup that holds a block element gets no such texts (linesOfBlocks, below).
             // The spec text-editor-pre-text-paste holds the cases.
-            var insertMark = 'cama-in-' + paragraph_mark + '-';
+            // TinyMCE reads each letter and digit after "&#" as the number of a character reference. Such a
+            // reference can stand directly before the white space, with no ";". So each text in the place of
+            // white space starts with "-", which ends the reference.
+            var insertMark = '-cama-in-' + paragraph_mark + '-';
             var insertMarked = new RegExp(insertMark + '([sntr]+)-', 'g'), whiteSpaceGroup = /[ \t\r\n]+/g;
             var letterOf = { ' ': 's', '\n': 'n', '\t': 't', '\r': 'r' }, characterOf = { s: ' ', n: '\n', t: '\t', r: '\r' };
             // In markup, a character reference can give a white-space character, such as "&#10;".
@@ -510,15 +514,6 @@ function cama_get_tinymce_settings(settings){
                 });
             };
             var markGroup = function (group) { return insertMark + lettersOf(group) + '-'; };
-            // A numeric reference with no ";" can stand directly before a group, as in "&#65 ". The
-            // parser of TinyMCE reads each letter and digit after "&#" as the number. So it read the
-            // start of the text of a group as a part of that reference. The rest of that text then
-            // stayed in the content. Such a reference thus gets its ";" before the text.
-            var openReference = /&#[xX]?[0-9a-fA-F]+$/;
-            var endsReference = function (whole, offset) {
-                return openReference.test(whole.slice(Math.max(0, offset - 32), offset)) ? ';' : '';
-            };
-            var markInMarkup = function (group, offset, whole) { return endsReference(whole, offset) + markGroup(group); };
             var unmarkGroups = function (text) {
                 if (text.indexOf(gapMark) >= 0) text = text.replace(gapRun, ' ');
                 if (text.indexOf(insertMark) < 0) return text;
@@ -550,7 +545,7 @@ function cama_get_tinymce_settings(settings){
                 var blocks = editor.schema.getBlockElements(), source = markup + '>';
                 var out = '', index = 0, match, changed = false;
                 var textTo = function (to) {
-                    var text = markup.slice(index, to), written = text.replace(markupWhiteSpace, markInMarkup);
+                    var text = markup.slice(index, to), written = text.replace(markupWhiteSpace, markGroup);
                     if (written !== text) changed = true;
                     out += written;
                 };
@@ -632,7 +627,7 @@ function cama_get_tinymce_settings(settings){
                 if (region) endRegion(markup.length);
                 var out = '', index = 0, changed = false;
                 for (var k = 0; k < kept.length; k++) {
-                    var text = markup.slice(kept[k][0], kept[k][1]), written = text.replace(markupWhiteSpace, markInMarkup);
+                    var text = markup.slice(kept[k][0], kept[k][1]), written = text.replace(markupWhiteSpace, markGroup);
                     if (written !== text) changed = true;
                     out += markup.slice(index, kept[k][0]) + written;
                     index = kept[k][1];
@@ -1461,8 +1456,11 @@ function cama_get_tinymce_settings(settings){
             // Six elements that show nothing, which the parser of TinyMCE reads as blocks.
             var showsNoContent = /^(script|style|title|meta|param|noscript)$/i;
             // True when the white space at that side of an element that shows nothing is
-            // content (showsNoContent).
-            var spaceBeside = function (element, after, root) {
+            // content (showsNoContent). Such elements can stand side by side. The caller keeps the
+            // "known" object for its calls in the sequence of the elements. It holds the last element
+            // with an answer, and that answer serves the next element too. Without it, the time for a
+            // long run of such elements grew with the square of their number.
+            var spaceBeside = function (element, after, root, known) {
                 if (!showsNoContent.test(String(element.nodeName))) return false;
                 var read = function (node) { return after ? node.nextSibling : previousOf(node); };
                 var beside = read(element), found = false, other;
@@ -1471,43 +1469,124 @@ function cama_get_tinymce_settings(settings){
                 // The test reads through a comment and through another element that
                 // shows nothing.
                 for (other = beside; other && !found; other = read(other)) {
+                    if (other === known.element) { found = known.answer; break; }
                     if (other.nodeType === 3) found = /[^ \t\r\n]/.test(other.nodeValue);
                     else if (other.nodeType !== 8 && !(other.nodeType === 1 && showsNoContent.test(String(other.nodeName)))) break;
                 }
-                if (found) return true;
-                if (!other) other = parentOf(element) === root ? null : parentOf(element);
-                return !!other && other.nodeType === 1 && !tinymceBlock(String(other.nodeName).toLowerCase());
+                if (!found && other !== known.element) {
+                    if (!other) other = parentOf(element) === root ? null : parentOf(element);
+                    found = !!other && other.nodeType === 1 && other.nodeName !== 'BR' && !tinymceBlock(String(other.nodeName).toLowerCase());
+                }
+                known.element = element;
+                known.answer = found;
+                return found;
             };
-            // The parser of TinyMCE removes the white space beside such an element between two words.
-            // The editor of a role that is not trusted also removes most of these elements. So "ab"
-            // stayed of a word, a script element, a space and a word.
+            // The parser of TinyMCE removes the white space beside an element that shows nothing
+            // (showsNoContent). The editor of a role that is not trusted also removes most of these
+            // elements. So "a <script>x()</script> b" became "ab".
             // - For that editor, a text with the mark of the editor takes the place of that white
             //   space in the markup (gapMark). The unmarkGroups function makes one space of it again.
-            // - The text takes the place only between two texts or inline elements. The tags beside
-            //   it can be such elements too, also with a comment between them.
+            // - The text takes the place only between two parts of one line that show something.
             // - The editor of a trusted role has this rule in carryNames (spaceMark, below).
-            var gapMark = 'cama-gap-' + paragraph_mark + '-', hiddenTag = /<(?:script|style|title|meta|param|noscript)/i;
-            var gapRun = new RegExp('(?:' + gapMark + ')+', 'g'), spaceAtStart = /^[ \t\r\n]+/;
-            var markGaps = function (markup) {
+            var gapMark = '-cama-gap-' + paragraph_mark + '-', hiddenTag = /<(?:script|style|title|meta|param|noscript)/i;
+            var gapRun = new RegExp('(?:' + gapMark + ')+', 'g');
+            // The test of that white space. It reads the markup that the editor gets (markGaps), and a
+            // copy of the document for the serializer (markGapsOfTree). The two give it each text, each
+            // start tag and each end tag, in the sequence of the content.
+            // - A br element and a tag of a block end a line.
+            // - A text and an element such as img show something. So does an inline element with no
+            //   content that TinyMCE keeps, such as <i class="icon"></i>.
+            // - Each other part shows nothing, and the test reads through it. Examples are white space, a
+            //   script element and the tags of a b element.
+            // "inContext" is true for an insert and for a paste. Their markup goes into the element at the
+            // caret, so it has no top level.
+            var gapParts = function (inContext) {
+                var parts = [], opened = openElements(), shownBefore = [], shown = 0, inPre = 0;
+                var rawText = editor.schema.getSpecialElements(), voidElements = editor.schema.getShortEndedElements();
+                var whiteSpace = editor.schema.getWhiteSpaceElements();
+                var add = function (part) {
+                    if (part.shows) shown++;
+                    parts.push(part);
+                };
+                // TinyMCE removes the tags of an element with no rule, such as svg. It also removes an
+                // element of some kinds when it has no content, such as b.
+                var stays = function (name) {
+                    var rule = editor.schema.getElementRule(name);
+                    return !!rule && !rule.removeEmpty;
+                };
+                var ended = function (name) { if (hasOwn(whiteSpace, name)) inPre--; };
+                return {
+                    // "start" is the end of the white space at the start of the text, and "stop" is the
+                    // start of the white space at its end. "place" is for the caller.
+                    text: function (text, start, stop, place) {
+                        if (!text) return;
+                        // In a pre or code element, each white-space character stays (markGroup).
+                        add({ text: text, start: start, stop: stop, place: place, shows: start < stop, keeps: inPre > 0, atTop: !inContext && !opened.names.length });
+                    },
+                    startTag: function (name) {
+                        var hidden = showsNoContent.test(name), ends = !hidden && (name === 'br' || tinymceBlock(name));
+                        var holds = !hasOwn(rawText, name) && !hasOwn(voidElements, name);
+                        add({ hidden: hidden, noscript: name === 'noscript', ends: ends, shows: !hidden && !ends && !holds && stays(name) });
+                        if (!holds) return;
+                        opened.push(name, ended);
+                        shownBefore[opened.names.length - 1] = shown;
+                        if (hasOwn(whiteSpace, name)) inPre++;
+                    },
+                    endTag: function (name) {
+                        var at = opened.find(name), ends = tinymceBlock(name);
+                        if (at < 0) return;
+                        var empty = shown === shownBefore[at];
+                        opened.popTo(at, ended);
+                        add({ ends: ends, shows: !ends && empty && stays(name) });
+                    },
+                    // Calls the function for each text with such white space. It gives the place where
+                    // that white space ends at the start of the text, and the place where it starts at
+                    // the end of the text.
+                    each: function (write) {
+                        var i, part, left, right, start, stop;
+                        for (i = 1; i < parts.length; i++) parts[i].before = parts[i - 1].shows || (!parts[i - 1].ends && parts[i - 1].before);
+                        for (i = parts.length - 2; i >= 0; i--) parts[i].after = parts[i + 1].shows || (!parts[i + 1].ends && parts[i + 1].after);
+                        for (i = 0; i < parts.length; i++) {
+                            part = parts[i];
+                            left = parts[i - 1] || {};
+                            right = parts[i + 1] || {};
+                            // White space alone beside a noscript element, which stays, became a paragraph
+                            // of its own at the top level.
+                            if (!part.text || (!part.shows && part.atTop && (left.noscript || right.noscript))) continue;
+                            start = left.hidden && left.before && (part.shows || part.after) ? part.start : 0;
+                            stop = right.hidden && right.after && (part.shows || part.before) ? Math.max(start, part.stop) : part.text.length;
+                            if (start > 0 || stop < part.text.length) write(part, start, stop);
+                        }
+                    }
+                };
+            };
+            // The text of a part with the texts in the place of that white space.
+            var withGaps = function (part, start, stop) {
+                var mark = function (group) { return group ? (part.keeps ? markGroup(group) : gapMark) : ''; };
+                return mark(part.text.slice(0, start)) + part.text.slice(start, stop) + mark(part.text.slice(stop));
+            };
+            var markGaps = function (markup, inContext) {
                 if (trusted || typeof markup !== 'string' || !hiddenTag.test(markup)) return markup;
-                var rawText = editor.schema.getSpecialElements(), whiteSpace = editor.schema.getWhiteSpaceElements();
-                var source = markup + '>', match, from = 0, inPre = 0, i;
-                // The parts of the markup. "kind" is 0 for a text or an inline tag, 1 for a tag of a
-                // block and 2 for a part that shows nothing. "keeps" is true for a text in a pre or code
-                // element, where each white-space character stays (markGroup).
-                var parts = [];
-                var textPart = function (to) {
-                    if (from < to) parts.push({ from: from, to: to, keeps: inPre > 0, kind: /[^ \t\r\n]/.test(markup.slice(from, to)) ? 0 : 2 });
+                var rawText = editor.schema.getSpecialElements(), source = markup + '>', match, from = 0, parts = gapParts(inContext);
+                var textTo = function (to) {
+                    var text = markup.slice(from, to), start = 0, stop = text.length, run;
+                    // A character reference can give white space too, such as "&#32;".
+                    markupWhiteSpace.lastIndex = 0;
+                    while ((run = markupWhiteSpace.exec(text))) {
+                        if (run.index === 0) start = run[0].length;
+                        if (run.index + run[0].length === text.length) stop = run.index;
+                    }
+                    parts.text(text, start, stop, from);
                 };
                 markupToken.lastIndex = 0;
                 while ((match = markupToken.exec(source))) {
-                    var end = match.index + match[0].length, name = match[1] ? match[1].toLowerCase() : '';
+                    var tag = match[0], end = match.index + tag.length, name = match[1] ? match[1].toLowerCase() : '';
                     // As the parser: a token that needs the added ">" is text.
                     if (end > markup.length) break;
-                    textPart(match.index);
-                    var element = name || (match[0].charAt(1) === '/' ? match[0].slice(2, -1).toLowerCase() : '');
-                    if (hasOwn(whiteSpace, element) && !hasOwn(rawText, element)) inPre = name ? inPre + 1 : Math.max(0, inPre - 1);
-                    parts.push({ hidden: !!name && showsNoContent.test(name), stays: name === 'noscript', kind: !element || showsNoContent.test(element) ? 2 : element === 'br' || tinymceBlock(element) ? 1 : 0 });
+                    textTo(match.index);
+                    if (name) parts.startTag(name);
+                    if (tag.charAt(1) === '/') parts.endTag(tag.slice(2, -1).toLowerCase());
+                    else if (name && match[2] && emptyMark(match[2])) parts.endTag(name);
                     var endTag = name && hasOwn(rawText, name) && rawText[name];
                     if (endTag instanceof RegExp) {
                         endTag.lastIndex = end;
@@ -1516,43 +1595,41 @@ function cama_get_tinymce_settings(settings){
                     }
                     from = end;
                 }
-                textPart(markup.length);
-                // "before" and "after" are true for a part with a text or an inline tag at that side.
-                for (i = 0; i < parts.length; i++) parts[i].before = i > 0 && (parts[i - 1].kind === 2 ? parts[i - 1].before : parts[i - 1].kind === 0);
-                for (i = parts.length - 1; i >= 0; i--) parts[i].after = i + 1 < parts.length && (parts[i + 1].kind === 2 ? parts[i + 1].after : parts[i + 1].kind === 0);
+                textTo(markup.length);
                 var out = '', index = 0;
-                for (i = 0; i < parts.length; i++) {
-                    var part = parts[i];
-                    if (part.to === undefined || part.kind === 1) continue;
-                    var text = markup.slice(part.from, part.to), left = parts[i - 1], right = parts[i + 1], start = 0, stop = text.length;
-                    // White space alone beside a noscript element, which stays, became a paragraph of its
-                    // own at the top level.
-                    if (part.kind === 2 && !part.keeps && ((left && left.stays) || (right && right.stays))) continue;
-                    var atStart = !!left && left.hidden && left.before && (part.kind === 0 || part.after) && spaceAtStart.exec(text);
-                    var atEnd = !!right && right.hidden && right.after && (part.kind === 0 || part.before) && endOfText(text) < text.length;
-                    if (!atStart && !atEnd) continue;
-                    if (atStart) start = atStart[0].length;
-                    if (atEnd) stop = Math.max(start, endOfText(text));
-                    var mark = function (group) { return group ? (part.keeps ? markGroup(group) : gapMark) : ''; };
-                    out += markup.slice(index, part.from) + mark(text.slice(0, start)) + text.slice(start, stop) + mark(text.slice(stop));
-                    index = part.to;
-                }
+                parts.each(function (part, start, stop) {
+                    out += markup.slice(index, part.place) + withGaps(part, start, stop);
+                    index = part.place + part.text.length;
+                });
                 return index ? out + markup.slice(index) : markup;
             };
-            // The same texts in a copy of the document for the serializer.
+            // The same texts in a copy of the document for the serializer. That document can hold two
+            // texts side by side, and a text with no character. The normalize method joins them first.
             var markGapsOfTree = function (root) {
-                var elements = Element.prototype.querySelectorAll.call(root, 'script,style,title,meta,param,noscript'), texts = [], g;
-                for (g = 0; g < elements.length; g++) {
-                    var keeps = !!Element.prototype.closest && !!Element.prototype.closest.call(elements[g], 'pre,code');
-                    if (spaceBeside(elements[g], false, root)) texts.push([previousOf(elements[g]), true, keeps]);
-                    if (spaceBeside(elements[g], true, root)) texts.push([nextOf(elements[g]), false, keeps]);
+                var rawText = editor.schema.getSpecialElements(), parts = gapParts(), node, name, value, first;
+                Node.prototype.normalize.call(root);
+                node = childrenOf(root)[0];
+                while (node) {
+                    name = String(nodeNameOf(node)).toLowerCase();
+                    first = null;
+                    if (nodeTypeOf(node) === 3) {
+                        value = node.nodeValue;
+                        parts.text(value, (whiteSpaceAtStart.exec(value) || [''])[0].length, endOfText(value), node);
+                    } else if (nodeTypeOf(node) === 1) {
+                        parts.startTag(name);
+                        first = !hasOwn(rawText, name) && childrenOf(node)[0];
+                        if (!first) parts.endTag(name);
+                    }
+                    if (first) { node = first; continue; }
+                    while (node && !nextOf(node)) {
+                        node = parentOf(node);
+                        if (node === root) node = null; else parts.endTag(String(nodeNameOf(node)).toLowerCase());
+                    }
+                    node = node && nextOf(node);
                 }
-                for (g = 0; g < texts.length; g++) {
-                    var value = texts[g][0].nodeValue, atEnd = endOfText(value), group = texts[g][1] ? value.slice(atEnd) : (spaceAtStart.exec(value) || [''])[0];
-                    if (!group) continue;
-                    var mark = texts[g][2] ? markGroup(group) : gapMark;
-                    texts[g][0].nodeValue = texts[g][1] ? value.slice(0, atEnd) + mark : mark + value.slice(group.length);
-                }
+                parts.each(function (part, start, stop) {
+                    part.place.nodeValue = withGaps(part, start, stop);
+                });
             };
             // The names of the white-space elements of the schema, as a selector.
             var whiteSpaceSelector = function () {
@@ -1748,7 +1825,7 @@ function cama_get_tinymce_settings(settings){
             var parseForFilter = function (parse, markup, special) {
                 var open = carryNames(markup, special), inPre = markInPre(open);
                 if (inPre !== null) open = inPre;
-                return parse(preOfSelection() ? open : markGaps(open));
+                return parse(preOfSelection() ? open : markGaps(open, true));
             };
             // At a save, the mark of an empty class attribute becomes that attribute again, unless
             // the element has a class of the author by then. Each other attribute with the name
@@ -2368,7 +2445,7 @@ function cama_get_tinymce_settings(settings){
                     //   markup again without the texts.
                     // - The paste filter gets those texts too, so a paste without its items keeps
                     //   that white space.
-                    var shieldStart = 'cama-ws-' + paragraph_mark + '-';
+                    var shieldStart = '-cama-ws-' + paragraph_mark + '-';
                     var shielded = new RegExp(shieldStart + '([sntr]+)-', 'g');
                     var shield = function (run) { return shieldStart + lettersOf(run) + '-'; };
                     var unshield = function (text) {
@@ -2570,7 +2647,7 @@ function cama_get_tinymce_settings(settings){
                             // A gap is markup, so a group holds each reference to such a character.
                             markupWhiteSpace.lastIndex = 0;
                             while ((run = markupWhiteSpace.exec(gap))) {
-                                region.runs.push([gapFrom + run.index, gapFrom + run.index + run[0].length, endsReference(gap, run.index) + shield(run[0])]);
+                                region.runs.push([gapFrom + run.index, gapFrom + run.index + run[0].length, shield(run[0])]);
                             }
                         };
                         var endRegion = function () {
@@ -2875,7 +2952,8 @@ function cama_get_tinymce_settings(settings){
                                 }
                                 // Each other tag ends a run of elements that show nothing.
                                 if (!hidden) {
-                                    inlineBefore = !tinymceBlock(element);
+                                    // A br element ends a line, and a page shows no white space there.
+                                    inlineBefore = element !== 'br' && !tinymceBlock(element);
                                     endRun(inlineBefore);
                                 }
                                 if ((element === 'pre' || element === 'code') && !staysEmpty) depth++;
@@ -3282,9 +3360,13 @@ function cama_get_tinymce_settings(settings){
                         // of elementsOf holds the elements of that content too.
                         for (i = 1; selector && i < all.length && !Element.prototype.matches.call(all[i], selector); i++);
                         if (i >= all.length) selector = '';
+                        // The white space before and after each element that shows nothing.
+                        var spaceBefore = {}, spaceAfter = {}, known = {};
+                        for (i = 1; i < all.length; i++) spaceBefore[i] = spaceBeside(all[i], false, node, known);
+                        for (i = all.length - 1, known = {}; i > 0; i--) spaceAfter[i] = spaceBeside(all[i], true, node, known);
                         for (i = 0; i < all.length; i++) {
                             if (lastBreak(all[i]) || otherNames(all[i]) || emptyUrls(all[i]).length || (i > 0 && afterSpace(all[i], node, all.hosts)) ||
-                                (i > 0 && onlyPlaceholder(all[i])) || (i > 0 && (spaceBeside(all[i], false, node) || spaceBeside(all[i], true, node))) ||
+                                (i > 0 && onlyPlaceholder(all[i])) || spaceBefore[i] || spaceAfter[i] ||
                                 outerWhiteSpace(all[i], node, selector) || (i > 0 && otherTag(all[i]))) changed.push(i);
                         }
                         if (!changed.length) return node;
@@ -3331,10 +3413,10 @@ function cama_get_tinymce_settings(settings){
                                 (Element.prototype.getAttribute.call(copied, 'id') || Element.prototype.getAttribute.call(copied, 'name'))) {
                                 Element.prototype.removeAttribute.call(copied, 'contenteditable');
                             }
-                            if (changed[i] > 0 && (afterSpace(written, node, all.hosts) || spaceBeside(written, false, node))) {
+                            if (changed[i] > 0 && (afterSpace(written, node, all.hosts) || spaceBefore[changed[i]])) {
                                 Node.prototype.insertBefore.call(parentOf(copied), inert.createComment(spaceMark), copied);
                             }
-                            if (changed[i] > 0 && spaceBeside(written, true, node)) {
+                            if (spaceAfter[changed[i]]) {
                                 Node.prototype.insertBefore.call(parentOf(copied), inert.createComment(spaceMark), copied.nextSibling);
                             }
                             if (outerWhiteSpace(written, node, selector)) shieldTexts(copied);
@@ -3753,7 +3835,7 @@ function cama_get_tinymce_settings(settings){
                     var parser = new tinymce.html.DomParser({}, editor.schema);
                     parser.addNodeFilter('meta', function (nodes) { for (var i = 0; i < nodes.length; i++) nodes[i].remove(); });
                     return unmarkGroups(new tinymce.html.Serializer({ validate: editor.settings.validate }, editor.schema)
-                        .serialize(parser.parse(trusted ? markup : markGaps(openTags(markup)), { forced_root_block: false, isRootContent: true })));
+                        .serialize(parser.parse(trusted ? markup : markGaps(openTags(markup), true), { forced_root_block: false, isRootContent: true })));
                 };
 
                 var label = function (key, english) { return typeof I18n === 'function' ? I18n('paste.' + key, english) : english; };
@@ -3887,7 +3969,7 @@ function cama_get_tinymce_settings(settings){
                 var forPreElement = function (markup) {
                     var inPre = preOfSelection(), marked = inPre ? forPrePaste(markup) : (trusted ? null : markInPre(markup));
                     if (marked !== null) markup = marked;
-                    return inPre ? markup : markGaps(markup);
+                    return inPre ? markup : markGaps(markup, true);
                 };
                 var pasteTextInPre = function (text) {
                     editor.undoManager.transact(function () {

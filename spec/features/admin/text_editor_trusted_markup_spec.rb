@@ -1233,7 +1233,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
         return [texts[0], editor.getContent()];
       })()
     JS
-    expect(seen.first).to match(/\Acama-in-[0-9a-z]+-nss-y\z/)
+    expect(seen.first).to match(/\A-cama-in-[0-9a-z]+-nss-y\z/)
     expect(seen.last).to eq("<pre>x<code>k</code>\n  y</pre>")
   end
 
@@ -1295,6 +1295,27 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # TinyMCE ignores an end tag with no open element of its name. So white space before such a tag
   # is directly before the block after it, where the parser removes it.
+  # TinyMCE reads each letter and digit after "&#" as the number of a reference. So it read the start of the
+  # text that takes the place of white space, and a save stored the rest of that text.
+  it 'stores no part of its own text after a character reference with no ";"' do
+    open_editor_as
+
+    { '&#65' => 'A', '&#x41' => 'A', '&#' => '&amp;#', '&#x' => '&amp;#x' }.each do |written, stored|
+      expect(through_the_editor("<pre><code>x</code>#{written}  y</pre>"))
+        .to eq("<pre><code>x</code>#{stored}  y</pre>")
+    end
+  end
+
+  it 'stores no part of its own text after a character reference with no ";" for another role' do
+    open_editor_as_writer
+
+    { '&#65' => 'A', '&#x41' => 'A', '&#' => '&amp;#', '&#x' => '&amp;#x' }.each do |written, stored|
+      expect(through_the_editor("<pre><code>x</code>#{written}  y</pre>"))
+        .to eq("<pre><code>x</code>#{stored}  y</pre>")
+      expect(through_the_editor("<p>a #{written} <style>x</style> b</p>")).to eq("<p>a #{stored} b</p>")
+    end
+  end
+
   it 'keeps the white space before a stray end tag and a block in a pre element' do
     open_editor_as
 
@@ -1703,8 +1724,21 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
   end
 
-  # The list plugin of TinyMCE reads each child of a ul or ol element as a list item. It gave the
-  # name li to a child with another name, and stopped with an error at a text or a comment there.
+  # A save writes a line feed between two such elements, and the empty line after them as a br element. The
+  # editor read that line feed as content, and the second save stored one more empty line for it.
+  it 'adds no empty line between two top-level elements that show nothing before a br element' do
+    open_editor_as
+
+    ['<script>a()</script><title>t</title><br>', '<style>.a{}</style><param name="p"><br>',
+     '<title>t</title><meta name="m" content="c"><br>'].each do |markup|
+      stored = through_the_editor(markup)
+
+      expect(stored.scan('<br />').length).to eq(1)
+      expect(through_the_editor(stored)).to eq(stored)
+    end
+    expect(through_the_editor('<p>a <script>x()</script><br />b</p>')).to eq('<p>a <script>x()</script><br />b</p>')
+  end
+
   # The editor of another role removes such an element, and TinyMCE also removed the white space
   # beside it. The two words then stood together.
   it 'keeps the white space beside an element that shows nothing for a role without post_content_unfiltered_html' do
@@ -1727,6 +1761,54 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor("<p><code>a<style>x</style>\n  b</code></p>")).to eq("<p><code>a\n  b</code></p>")
   end
 
+  # The editor of that role keeps a noscript element. White space that stands alone between that element
+  # and an inline element went, so the texts of two links stood together.
+  it 'keeps the white space between an inline element and a noscript element for another role' do
+    open_editor_as_writer
+
+    ['<p><span>a</span> <noscript>x</noscript> <span>b</span></p>',
+     '<p><a href="/x">a</a> <noscript>x</noscript>b</p>',
+     '<div><i class="icon"></i> <noscript>x</noscript> text</div>'].each do |content|
+      expect(through_the_editor(content)).to eq(content)
+    end
+    # TinyMCE leaves an empty text beside such an element, for example after an insert there.
+    stored = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>a <noscript>x</noscript> b</p>');
+        editor.getBody().querySelector('noscript').nextSibling.splitText(0);
+        return editor.getContent();
+      })()
+    JS
+    expect(stored).to eq('<p>a <noscript>x</noscript> b</p>')
+  end
+
+  it 'reads a character reference of white space beside an element that shows nothing for another role' do
+    open_editor_as_writer
+
+    ['<p>a&#32;<style>x</style>&Tab;b</p>', '<p>a<meta name="q">&#10;b</p>'].each do |written|
+      expect(through_the_editor(written)).to eq('<p>a b</p>')
+    end
+  end
+
+  # The editor of that role also removes an element such as <b></b>. The space beside it was then a
+  # paragraph of its own, which a save stored as an empty line. In other content, the second save
+  # removed a space that the first save kept.
+  it 'stores no white space between two elements that show nothing for another role' do
+    open_editor_as_writer
+
+    { '<p>a</p><b></b> <script>x()</script> <b></b><p>b</p>' => '<p>a</p><p>b</p>',
+      '<template> <style>x</style></template><p>b</p>' => '<p>b</p>',
+      '<p>a <b> <script>x()</script></b></p>' => '<p>a</p>',
+      '<p><span>a</span> <meta name="m"><noscript>n</noscript></p>' =>
+        '<p><span>a</span><noscript>n</noscript></p>' }.each do |written, stored|
+      expect(through_the_editor(written).delete("\n")).to eq(stored)
+      expect(through_the_editor(stored).delete("\n")).to eq(stored)
+    end
+  end
+
+  # The list plugin of TinyMCE reads each child of a ul or ol element as a list item. It gave the
+  # name li to a child with another name, and stopped with an error at a text or a comment there.
   describe 'a change of a list with a child that is no li element' do
     # Puts the caret after the first character of the text, and runs the command, if any.
     def in_the_list(content, text, command = nil)
