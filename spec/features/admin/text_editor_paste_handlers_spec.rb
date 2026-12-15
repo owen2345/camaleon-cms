@@ -1740,6 +1740,25 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(handler_ran).to be_nil
     end
 
+    # The filter also removes the white space beside such an element at the start or the end of a block. The
+    # dialog box then opened, though the editor removes the script element itself.
+    it 'does not open for a role with no keep button when the filter also removes white space' do
+      open_editor_as_writer
+
+      ['<p> <script>x()</script> pasted</p>', '<p>pasted <script>x()</script> </p>',
+       '<script>x()</script> pasted', 'pasted <script>x()</script>'].each do |markup|
+        start_paste(markup)
+
+        expect(dialog_open?).to be(false)
+        expect(editor_content).to include('pasted')
+        expect(editor_content).not_to include('script')
+      end
+      # Without the script element, this paste holds nothing. The default choice then keeps a selected text.
+      start_paste(' <script>x()</script> ')
+
+      expect(dialog_open?).to be(true)
+    end
+
     # A paste with a block element goes into a pre element as lines, with or without the filter. So
     # the editor compares the lines.
     it 'does not open for a role with no keep button at a paste into a pre element with only an onerror attribute' do

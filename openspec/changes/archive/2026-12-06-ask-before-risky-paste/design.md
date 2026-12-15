@@ -65,6 +65,11 @@ the two results are the same, the editor removes each item itself, and no dialog
 editor of such a role removes the `onerror` attribute of an `img` element and a `script` element
 outside media content (probe).
 
+The test ignores white space, which is no item. The filter also removes the white space beside a
+`script` element at the start or the end of a block. With that white space in the test, the dialog box
+opened for such a paste (probe). A paste that holds nothing but white space without its items still
+opens it: its default choice keeps a selected text.
+
 A part that the filter removes and the editor keeps makes the two results differ, so the dialog box
 opens. An example is the `data-mce-selected` attribute beside an item that the editor removes
 itself (probe).

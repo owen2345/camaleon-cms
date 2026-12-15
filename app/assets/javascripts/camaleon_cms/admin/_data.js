@@ -4182,7 +4182,16 @@ function cama_get_tinymce_settings(settings){
                     // editor of a trusted role keeps the items. A paste into a pre element goes
                     // in as lines, with or without the filter (forPreElement). So the test
                     // reads the lines of the paste as it came.
-                    if (!trusted && asTheEditorReads(unmarkGroups(forPreElement(asBrowser))) === asTheEditorReads(unmarkGroups(without.content))) return;
+                    // - The filter also removes some white space beside a script element. White space is no
+                    //   item, so the test ignores it.
+                    // - A paste can hold nothing but white space without its items. The dialog box then
+                    //   opens, because its default choice keeps a selected text.
+                    var sameWithoutItems = function () {
+                        var given = asTheEditorReads(unmarkGroups(forPreElement(asBrowser)));
+                        var left = asTheEditorReads(unmarkGroups(without.content)), text = left.replace(whiteSpaceGroup, '');
+                        return given === left || (text !== '' && given.replace(whiteSpaceGroup, '') === text);
+                    };
+                    if (!trusted && sameWithoutItems()) return;
                     e.preventDefault();
                     ask(without.items, without.content, pasteAsGiven, e.internal);
                 });

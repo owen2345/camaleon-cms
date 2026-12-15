@@ -443,6 +443,7 @@ the editor inserts.
 - **THEN** no dialog box opens
 - **AND** the content holds the `img` element without the `onerror` attribute, and no `script`
   element
+- **AND** white space beside the `script` element makes no difference
 
 #### Scenario: Such a paste of block elements into a pre element
 
