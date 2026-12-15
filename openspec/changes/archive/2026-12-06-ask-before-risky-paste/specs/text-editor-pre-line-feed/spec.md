@@ -41,6 +41,7 @@ element. A paste through a document of the paste plugin SHALL keep those line fe
 - **WHEN** a text editor gets `<pre><b></b>`, two line feeds and a text
 - **THEN** a page shows the stored `pre` element with two line feeds before that text
 - **AND** a second save stores the same markup, for each role
+- **AND** a paste of that markup keeps the two line feeds too
 
 #### Scenario: A pre element with no line feed after its start tag
 
@@ -109,6 +110,12 @@ element. A paste through a document of the paste plugin SHALL keep those line fe
 - **WHEN** the author changes a paragraph beside a `pre` element with an empty first line, and
   then uses the undo command and the redo command
 - **THEN** each time the editor returns the `pre` element with its empty first line
+
+#### Scenario: A reset of the form
+
+- **GIVEN** a page that gives a text editor a `pre` element with an empty first line
+- **WHEN** the author changes the content, and the form of the editor gets a reset
+- **THEN** the editor returns the `pre` element with its empty first line
 
 #### Scenario: A key that changes nothing
 

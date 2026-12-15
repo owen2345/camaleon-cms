@@ -220,6 +220,8 @@ function cama_get_tinymce_settings(settings){
             //   redo and extra methods of the undo manager.
             // - TinyMCE keeps content with an iframe element as fragments, and writes them with no
             //   event. So those fragments get the line feed when TinyMCE stores them.
+            // - A reset of the form writes the content of the start in the same way. TinyMCE reads its
+            //   startContent property only there, so that property holds the line feed.
             var writesLevel = 0;
             editor.on('BeforeAddUndo', function (e) {
                 var fragments = e.level && e.level.fragments;
@@ -237,6 +239,7 @@ function cama_get_tinymce_settings(settings){
                     };
                 });
             });
+            editor.on('init', function () { editor.startContent = lineFeedForBrowser(String(editor.startContent || '')); });
             // The list plugin of TinyMCE reads each child of a ul or ol element as a list item. It gave
             // the name li to a child element with another name, so <ul><a href="/x">one</a></ul> lost
             // its link. At a text or a comment there, it stopped with an error. So before a list
@@ -4082,6 +4085,29 @@ function cama_get_tinymce_settings(settings){
                     asking = true;
                 };
 
+                // The parser of the paste plugin removes an element with no content of some kinds, such as
+                // a b element. A line feed after such an element at the start of a pre element is then
+                // directly after the start tag, where a browser ignores it. So the paste gets one more line
+                // feed there, as content gets it (tagAfterPre).
+                var firstLinesOfPaste = function (markup) {
+                    var marked = tagAfterPre(markup), changed = false;
+                    if (marked === markup) return markup;
+                    try {
+                        var tree = parseOfPaste(marked);
+                        for (var node = tree.firstChild; node; node = node.walk()) {
+                            if (node.name !== 'pre' || node.attr(firstName) === undefined) continue;
+                            node.attr(firstName, null);
+                            var first = node.firstChild, text = first && first.type === 3 ? first.value.replace(/^\r\n?/, '\n') : '';
+                            if (!startsWithLineFeed(text)) continue;
+                            first.value = '\n' + text;
+                            changed = true;
+                        }
+                        return changed ? new tinymce.html.Serializer({ validate: editor.settings.validate }, editor.schema).serialize(tree) : markup;
+                    } catch (error) {
+                        // As for pasteWithBlocks, the paste plugin then gets the markup as before.
+                        return markup;
+                    }
+                };
                 // With a PastePostProcess listener of a page or a plugin, the paste plugin puts a
                 // paste into a document of its own. It reads the markup back from that document. A
                 // browser ignores one line feed directly after the start tag of a pre or textarea
@@ -4092,6 +4118,7 @@ function cama_get_tinymce_settings(settings){
                 //   reads back then holds the line feeds of the paste.
                 // - A paste with no such listener does not go through that document, and stays.
                 var forPasteDocument = function (markup) {
+                    markup = firstLinesOfPaste(markup);
                     return editor.hasEventListeners('PastePostProcess') ? lineFeedForBrowser(pasteWithBlocks(markup)) : markup;
                 };
 
