@@ -230,7 +230,8 @@ module CamaleonCms
       # True when the save scan trusts the user of the request for the values of the owner. Such a
       # user is an administrator, or has a role with one of the abilities of trust_abilities_for.
       # The admin forms ask the same question for the keep button of the paste dialog box
-      # (cama_paste_keep?). Fails closed (false) without a request context: no user or no site.
+      # (cama_paste_keep?). Fails closed (false) without a request context: no user or no site. An error
+      # in the check, for example of malformed role meta, gives false too.
       def trusts_request_author?(owner)
         user = CurrentRequest.user
         site = CurrentRequest.site
@@ -242,6 +243,8 @@ module CamaleonCms
 
         ability = CamaleonCms::Ability.new(user, site)
         abilities.any? { |args| ability.can?(*args) }
+      rescue StandardError
+        false
       end
 
       # The abilities that trust a role for the values of the owner. An empty list means that only an

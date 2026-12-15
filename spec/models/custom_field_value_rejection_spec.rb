@@ -74,6 +74,15 @@ RSpec.describe CamaleonCms::CustomFieldsRelationship, type: :model do
       expect { post.set_field_value('body', script) }.to raise_error(ActiveRecord::RecordInvalid)
     end
 
+    it 'fails closed when the check of the permission raises an error' do
+      as_user(contributor)
+      allow(CamaleonCms::Ability).to receive(:new).and_raise(StandardError, 'malformed role meta')
+
+      expect { post.set_field_value('body', script) }.to raise_error(ActiveRecord::RecordInvalid, /not allowed/)
+      post.set_field_value('body', '<p>text</p>')
+      expect(post.get_field_value('body')).to eq('<p>text</p>')
+    end
+
     it 'still saves benign values without a request context' do
       post.set_field_value('body', '<p>seeded</p>')
 

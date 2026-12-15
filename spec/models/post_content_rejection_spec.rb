@@ -237,6 +237,15 @@ RSpec.describe CamaleonCms::Post, type: :model do
         expect(post).not_to be_valid
       end
 
+      it 'refuses dangerous content when the check of the permission raises an error' do
+        assign_current_user(contributor)
+        allow(CamaleonCms::Ability).to receive(:new).and_raise(StandardError, 'malformed role meta')
+        post = build_post(script_content, owner: contributor)
+
+        expect { post.valid? }.not_to raise_error
+        expect(post).not_to be_valid
+      end
+
       it 'still saves benign content with no context at all' do
         content = '<p>Plain seeded content</p>'
         post = build_post(content)
