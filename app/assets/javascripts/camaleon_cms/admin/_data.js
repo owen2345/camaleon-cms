@@ -1621,7 +1621,10 @@ function cama_get_tinymce_settings(settings){
                         }
                         return rule;
                     };
-                    for (var parent in children) for (var c = 0; c < anywhere.length; c++) children[parent][anywhere[c]] = {};
+                    var headAnywhere = function () {
+                        for (var parent in children) for (var c = 0; c < anywhere.length; c++) children[parent][anywhere[c]] = {};
+                    };
+                    headAnywhere();
                     // The style parser of the editor removes a script URL and an SVG data: URL from
                     // a style attribute. It also cuts a URL with no quotes at ";". For a trusted
                     // role, the parser keeps each URL and reads a URL with no quotes as a quoted
@@ -1891,7 +1894,15 @@ function cama_get_tinymce_settings(settings){
                     // set, and the rules of TinyMCE lost it when the second set ended. So such a
                     // call runs against the rules of TinyMCE: the second set stops for the call,
                     // and setRules makes both sets again after it.
-                    tinymce.each(['addValidChildren', 'addCustomElements'], function (name) {
+                    // - The setValidElements method removes each rule of the schema, and puts the
+                    //   child rules of TinyMCE back. So the rules of this setup are added again.
+                    var setValidElements = editor.schema.setValidElements;
+                    editor.schema.setValidElements = function () {
+                        setValidElements.apply(this, arguments);
+                        editor.schema.addValidElements('*[*]');
+                        headAnywhere();
+                    };
+                    tinymce.each(['addValidChildren', 'addCustomElements', 'setValidElements'], function (name) {
                         var change = editor.schema[name];
                         editor.schema[name] = function () {
                             if (rulesNow === null) return change.apply(this, arguments);

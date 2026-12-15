@@ -563,9 +563,12 @@ Changes that look free from inside this repository and are not:
   - No surveyed repository calls `editor.schema.addValidElements` (2026-12-14). Camaleon wraps
     that method and `editor.schema.getElementRule` in the editor of a trusted role. So each
     element keeps each attribute after such a call.
-  - No surveyed repository calls `editor.schema.addValidChildren` or
-    `editor.schema.addCustomElements` (2026-12-15). Camaleon wraps those two methods in the
-    editor of a trusted role. So a call in a paste listener or in a node filter keeps its rules.
+  - No surveyed repository calls `editor.schema.addValidChildren`,
+    `editor.schema.addCustomElements` or `editor.schema.setValidElements` (2026-12-15). Camaleon
+    wraps those three methods in the editor of a trusted role. So a call in a paste listener or in
+    a node filter keeps its rules.
+  - After a call of `setValidElements`, the editor of a trusted role still keeps each element and
+    each attribute.
 - **The `CamaleonCms::MultipartEncodingGuard` middleware** (#1319) changes no surveyed consumer. It
   goes directly after `ActionDispatch::Executor` in the stack of each host. It answers a multipart
   request with a 400 when the param parser of Rack raises an encoding error. No surveyed consumer

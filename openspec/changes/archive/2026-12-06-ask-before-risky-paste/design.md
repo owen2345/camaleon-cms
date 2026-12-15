@@ -879,6 +879,9 @@ The rules:
   runs against the rules of TinyMCE, and the setup makes the two sets again after it. A first
   try copied the changed rules from the second set. It also copied rules that the plugin did
   not add (probe).
+- The `setValidElements` method of the schema removes each rule and puts the child rules of TinyMCE
+  back. After such a call, the editor of a trusted role removed a custom element again (probe). So
+  the setup wraps that method too, and adds its own rules again after the call.
 - The second set applies while the editor reads content, writes content or inserts at the caret.
   For this, the setup wraps `editor.parser.parse` and `editor.serializer.serialize` of that
   editor. At other times the rules of TinyMCE apply, so the commands of the editor do not change.

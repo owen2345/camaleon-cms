@@ -106,6 +106,14 @@ an exception.
 - **THEN** the schema keeps that child rule after the read
 - **AND** a call of `schema.addCustomElements` in a `PreProcess` listener keeps its rules too
 
+#### Scenario: A plugin that replaces all the rules of the schema
+
+- **GIVEN** a plugin that calls `schema.setValidElements` with a short list of elements after the
+  setup of Camaleon
+- **WHEN** the editor of an administrator gets a custom element that is not in that list, and an
+  `img` element with an `onerror` attribute
+- **THEN** the editor returns each of them, with its attributes
+
 #### Scenario: An element that a plugin adds with a list of attributes
 
 - **GIVEN** a plugin calls `schema.addValidElements` with a list of attributes for an element,

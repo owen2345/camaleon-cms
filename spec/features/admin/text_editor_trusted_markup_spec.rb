@@ -132,6 +132,18 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(wild)).to eq(wild)
   end
 
+  # That method removes each rule of the schema, and with them the rules of a trusted role.
+  it 'keeps each element and each attribute after a plugin replaces all the rules of the schema' do
+    open_editor_as
+    page.execute_script("tinymce.get('post_content').schema.setValidElements('p,strong,img[src]')")
+
+    ['<p><x-y class="k">a</x-y><img src="/favicon.ico" onerror="x()" /></p>', '<script>b()</script>',
+     '<a href="/x"><div>c</div></a>'].each do |content|
+      expect(through_the_editor(content).delete("\n")).to eq(content)
+    end
+    expect(page.evaluate_script("tinymce.get('post_content').schema.isValidChild('a', 'div')")).to be(false)
+  end
+
   # TinyMCE puts a marker after an insert, and moves it into the last block when a span element is
   # a valid child there. A document reads the content of a noscript element as text, so a save
   # stored the marker.
