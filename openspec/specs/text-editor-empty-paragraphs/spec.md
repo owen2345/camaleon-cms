@@ -68,7 +68,7 @@ The editor SHALL NOT return it while it has no content.
 - **THEN** the editor returns the paragraph and the `hr` element, with no empty paragraph after it
 - **AND** text that the author then types after the line is in a paragraph of its own
 
-#### Scenario: The Enter key in that paragraph
+#### Scenario: The Enter key in the empty paragraph after a horizontal line
 
 - **GIVEN** the empty paragraph after an inserted `hr` element
 - **WHEN** the author presses the Enter key in it

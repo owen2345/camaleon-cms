@@ -926,9 +926,9 @@ A `p` element that holds a block:
   element around the block (probe). So for such a paste, the paste listener of Camaleon makes the
   `div` element in the markup. It reads the markup with the child rules of that paste.
 - TinyMCE keeps a list in a `p` element of some broken markup (probe). A plugin can also add a child
-  rule such as `+p[article]`, for each role. The document then got an empty
-  `p` element before and after the block (probe). So the parser of the editor of another role makes
-  the same `div` element. It removes a `p` element that has no attribute and holds only blocks.
+  rule such as `+p[article]`, for each role. The document then got an empty `p` element before and
+  after the block (probe). So the parser of the editor of another role makes the same `div` element.
+  It removes a `p` element that has no attribute and holds only blocks.
 - A `p` element of the content that holds such a block gets the same change. With an attribute,
   it thus becomes a `div` element with that attribute.
 - In a browser, a `button`, `select` or `object` element keeps its block in a `p` element. A `p`
@@ -1425,8 +1425,8 @@ part. Examples are an insert of an `hr` element, and of a list whose items have 
 stored that part as a `<br />` element, or as an empty `p` element with the attributes of the first
 part (probe). The `master` branch did the same.
 
-**Decision** (the maintainer asked for this fix on 2026-12-15): the paragraph stays in the document, and a save does not
-store it.
+**Decision** (the maintainer asked for this fix on 2026-12-15): the paragraph stays in the document,
+and a save does not store it.
 
 - After the insert, the empty paragraph gets a `data-cama-rest` attribute with the mark of the
   editor. At a save, a paragraph with that mark goes when it holds nothing, only white space or
@@ -1446,7 +1446,8 @@ space beside a block. The editor of a role that is not trusted also removes most
 So a paste of `a<script>x()</script> b` gave `ab`, and a read of content with a `style` element did
 the same (probe). The `master` branch did so too.
 
-**Decision** (the maintainer asked for this fix on 2026-12-15): that white space stays as one space, for that role too.
+**Decision** (the maintainer asked for this fix on 2026-12-15): one space stays between the two words,
+also for a role that is not trusted.
 
 - Before a parse, a text that starts with `cama-gap-` takes the place of such white space. The
   parser finds no white space in it. After the parse, the editor makes one space of that text.
