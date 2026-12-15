@@ -2152,6 +2152,12 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<p><font color="red">t</font> <svg><desc><font size="3">u</font></desc></svg></p>'))
       .to eq('<p><span style="color: red;">t</span> ' \
              '<svg><desc><span style="font-size: medium;">u</span></desc></svg></p>')
+    # A browser reads the first of two attributes with one name.
+    expect(through_the_editor('<p><svg><font style="color: red;" style="color: blue;"></font></svg></p>'))
+      .to eq('<p><svg><font style="color: red;"></font></svg></p>')
+    # A browser ends the svg element before the div element, so the font element is an HTML element.
+    expect(through_the_editor('<svg><div>x</div><font>f</font></svg>').delete("\n"))
+      .to eq('<div><svg></svg><div>x</div><span>f</span></div>')
   end
 
   # TinyMCE reads the content of a title element as raw text, so the media plugin gets no element.

@@ -2173,7 +2173,9 @@ function cama_get_tinymce_settings(settings){
                     var nodeFilters = editor.parser.getNodeFilters ? editor.parser.getNodeFilters() : [];
                     for (var f = 0; f < nodeFilters.length; f++) {
                         if (nodeFilters[f].name !== 'font' && nodeFilters[f].name !== 'strike') continue;
-                        for (var w = 0; w < nodeFilters[f].callbacks.length; w++) nodeFilters[f].callbacks[w] = keepDeclarations(nodeFilters[f].callbacks[w]);
+                        for (var w = 0; w < nodeFilters[f].callbacks.length; w++) {
+                            if (nodeFilters[f].callbacks[w] !== keepFirstOfEach) nodeFilters[f].callbacks[w] = keepDeclarations(nodeFilters[f].callbacks[w]);
+                        }
                     }
                     // The editor removes an element of some kinds when it has no content, such as
                     // strong or table. An element of those kinds with an attribute now stays.
@@ -3228,6 +3230,13 @@ function cama_get_tinymce_settings(settings){
                             if (nodeFilters[f].callbacks[w] !== keepFirstOfEach) nodeFilters[f].callbacks[w] = onlyHtml(nodeFilters[f].callbacks[w]);
                         }
                     }
+                    // A browser ends an svg element before a div element in it. A font element after that
+                    // div element is an HTML element then, and the tree of TinyMCE still has it in the svg
+                    // element. So the serializer makes the span element of it, with an empty style
+                    // attribute, which a second save removed.
+                    editor.serializer.addNodeFilter('font', function (nodes) {
+                        for (var i = 0; i < nodes.length; i++) if (nodes[i].attr('style') === '') nodes[i].attr('style', null);
+                    });
                     var addNodeFilter = editor.parser.addNodeFilter;
                     editor.parser.addNodeFilter = function (names, callback) {
                         return addNodeFilter.call(this, names, callback === keepFirstOfEach ? callback : onlyHtml(callback));

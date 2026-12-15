@@ -782,6 +782,11 @@ The text `data-mce-type` in a start tag:
   `color`, `face` or `size` attribute.
 - So the `font` filter of the parser does not get such an element. A page cannot change the
   filters of the serializer. The serializer thus gets such an element under a `cama-tag-` name.
+- The filter that keeps the first of two attributes with one name still gets such an element. The first
+  version left it out too, and a save stored the last `style` attribute (probe).
+- A browser ends an `svg` element before a `div` element in it. A `font` element after that is an HTML
+  element, and the serializer made a `span` element with an empty `style` attribute of it (probe). So
+  a filter of the serializer removes that attribute.
 - Each other element name that TinyMCE cannot read stays text, as before. An example is
   `<user@example.com>` (probe).
 - The editor does not store a `data-mce-type` attribute. In the editor of another role, an
