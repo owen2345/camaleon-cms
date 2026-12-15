@@ -2544,6 +2544,35 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<div>text<br class="mce-item-table"></div>')).to eq('<div>text</div>')
   end
 
+  # A script can give the serializer a DocumentFragment. The result holds what a save stores for the
+  # same nodes in an element.
+  def serialized_fragment(markup)
+    page.evaluate_script(<<~JS, markup)
+      (function (markup) {
+        var fragment = document.createRange().createContextualFragment(markup), count = fragment.childNodes.length;
+        var result = tinymce.get('post_content').serializer.serialize(fragment, { format: 'html' });
+        return [result.replace(/\\n$/, ''), fragment.childNodes.length === count];
+      })(arguments[0])
+    JS
+  end
+
+  it 'keeps a last br element and an attribute name of a document fragment that a script serializes' do
+    open_editor_as
+
+    ['<p>a<br class="k" /></p>', '<p @click="a()">x</p>', "<pre>a <code>b</code>\n  c</pre>",
+     '<p><a href="" class="k">x</a></p>'].each do |markup|
+      expect(serialized_fragment(markup)).to eq([markup, true])
+    end
+  end
+
+  it 'keeps a last br element of a document fragment for a role without post_content_unfiltered_html' do
+    open_editor_as_writer
+
+    ['<p>a<br class="k" /></p>', "<pre>a <code>b</code>\n  c</pre>"].each do |markup|
+      expect(serialized_fragment(markup)).to eq([markup, true])
+    end
+  end
+
   # TinyMCE keeps two br elements at the end of a block, and does not count a selection mark
   # between them.
   it 'keeps a br element after a br element that has an attribute and a selection mark of TinyMCE' do

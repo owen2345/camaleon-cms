@@ -1391,6 +1391,15 @@ writes at a save. Each other `br` element SHALL get the rule of TinyMCE.
 - **THEN** the editor returns the content as it was written
 - **AND** the editor does the same with a form control with the name `attributes`
 
+#### Scenario: A document fragment that a script gives the serializer
+
+- **GIVEN** a `DocumentFragment` with a `p` element that has a last `br` element with a `class`
+  attribute
+- **WHEN** a script gives that fragment to `editor.serializer.serialize`, in the editor of an
+  administrator
+- **THEN** the result holds the `br` element with its attribute
+- **AND** the fragment of the script does not change
+
 ### Requirement: The text editor of a trusted role keeps each URL of a style attribute
 
 This requirement applies to each TinyMCE text editor with the settings of
@@ -1663,6 +1672,14 @@ element of a block when that element has an attribute that the editor writes at 
   with only a `tabindex` attribute
 - **THEN** the editor returns the `div` element with that `br` element
 - **AND** a last `br` element whose only attribute is a `class` with only `mce-item-` names goes
+
+#### Scenario: A document fragment that a script gives the serializer, for that role
+
+- **GIVEN** a `DocumentFragment` with a `p` element that has a last `br` element with a `class`
+  attribute
+- **WHEN** a script gives that fragment to `editor.serializer.serialize`, for a role that is not
+  trusted
+- **THEN** the result holds the `br` element with its attribute
 
 ### Requirement: The text editor of another role keeps the white space of a pre element that holds a code element
 

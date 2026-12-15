@@ -1370,6 +1370,18 @@ function cama_get_tinymce_settings(settings){
                 mark.setAttribute('data-cama-br', paragraph_mark);
                 Node.prototype.insertBefore.call(last.parentNode, mark, last.nextSibling);
             };
+            // Gives the node to the function, which returns the node or a copy of it for the
+            // serializer. TinyMCE also serializes a DocumentFragment, and the functions below read an
+            // element. So they get a div element with a copy of the nodes of a fragment.
+            var copyForSerializer = function (node, change) {
+                if (!node || node.nodeType !== 11) return change(node);
+                var inert = document.implementation.createHTMLDocument(''), box = inert.createElement('div');
+                box.appendChild(inert.importNode(node, true));
+                box = change(box);
+                var fragment = box.ownerDocument.createDocumentFragment();
+                while (box.firstChild) fragment.appendChild(box.firstChild);
+                return fragment;
+            };
             if (!trusted) {
                 editor.on('PreInit', function () {
                     var serialize = editor.serializer.serialize;
@@ -1395,7 +1407,7 @@ function cama_get_tinymce_settings(settings){
                     // Writes the texts of markInPre (above) in each pre element that holds a
                     // white-space element.
                     var markPreTexts = function (root, selector) {
-                        var elements = [].slice.call(Element.prototype.querySelectorAll.call(root, 'pre')), changed = false;
+                        var elements = [].slice.call(Element.prototype.querySelectorAll.call(root, 'pre'));
                         if (root.nodeName === 'PRE') elements.unshift(root);
                         for (var p = 0; p < elements.length; p++) {
                             if (!Element.prototype.querySelector.call(elements[p], selector)) continue;
@@ -1403,38 +1415,40 @@ function cama_get_tinymce_settings(settings){
                             while ((text = walker.nextNode())) {
                                 if (text.nodeValue.indexOf(insertMark) >= 0 || !/[ \t\r\n]/.test(text.nodeValue)) continue;
                                 text.nodeValue = text.nodeValue.replace(whiteSpaceGroup, markGroup);
-                                changed = true;
                             }
                         }
-                        return changed;
                     };
-                    editor.serializer.serialize = function (node) {
-                        var given = [].slice.call(arguments), copy = null, copies, b;
-                        var breaks = node && node.nodeType === 1 ? Element.prototype.querySelectorAll.call(node, 'br') : [];
-                        var selector = node && node.nodeType === 1 ? innerSelector() : '', texts = false;
-                        if (selector && Element.prototype.querySelector.call(node, node.nodeName === 'PRE' ? selector : 'pre ' + selector.split(',').join(',pre '))) {
+                    // The node, or a copy of it with the marks and the texts when it needs them.
+                    var withMarks = function (node) {
+                        if (!node || node.nodeType !== 1) return node;
+                        var copy = null, copies, breaks = Element.prototype.querySelectorAll.call(node, 'br'), selector = innerSelector();
+                        var makeCopy = function () {
                             copy = document.implementation.createHTMLDocument('').importNode(node, true);
                             copies = Element.prototype.querySelectorAll.call(copy, 'br');
-                            texts = markPreTexts(copy, selector);
+                        };
+                        if (selector && Element.prototype.querySelector.call(node, node.nodeName === 'PRE' ? selector : 'pre ' + selector.split(',').join(',pre '))) {
+                            makeCopy();
+                            markPreTexts(copy, selector);
                         }
-                        for (b = 0; b < breaks.length; b++) {
+                        for (var b = 0; b < breaks.length; b++) {
                             if (!ofContent(breaks[b])) continue;
-                            if (!copy) {
-                                copy = document.implementation.createHTMLDocument('').importNode(node, true);
-                                copies = Element.prototype.querySelectorAll.call(copy, 'br');
-                            }
+                            if (!copy) makeCopy();
                             markAfterBreak(copies[b]);
                         }
-                        if (!copy) return serialize.apply(this, given);
-                        given[0] = copy;
+                        return copy || node;
+                    };
+                    editor.serializer.serialize = function (node) {
+                        var given = [].slice.call(arguments);
+                        given[0] = copyForSerializer(node, withMarks);
                         var result = serialize.apply(this, given);
+                        if (given[0] === node) return result;
                         if (typeof result === 'string') return unmarkGroups(result.replace(breakMarks, ''));
                         var marks = [], m;
                         for (var walked = result; walked; walked = walked.walk()) {
                             if (walked.name === 'wbr' && walked.attr('data-cama-br') === paragraph_mark) marks.push(walked);
                         }
                         for (m = 0; m < marks.length; m++) marks[m].remove();
-                        if (texts) unmarkTree(result);
+                        unmarkTree(result);
                         return result;
                     };
                 });
@@ -3140,7 +3154,7 @@ function cama_get_tinymce_settings(settings){
                     };
                     editor.serializer.serialize = function (node) {
                         var serializer = this, given = [].slice.call(arguments);
-                        given[0] = forTheSerializer(node);
+                        given[0] = copyForSerializer(node, forTheSerializer);
                         return asWritten(withRules({}, function () { return serializeAsTinymce.apply(serializer, given); }));
                     };
                     // The time of an insert at the caret. Each insert has a time of its own: a
