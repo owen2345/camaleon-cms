@@ -558,9 +558,12 @@ Changes that look free from inside this repository and are not:
     empty.
   - Plugin code can read such an attribute in a paste listener after the listener of Camaleon,
     and in the `PreProcess` event. It can also read it in a filter of `editor.parser` or
-    `editor.serializer`. The `PostProcess` event holds none of those four attributes. The
+    `editor.serializer`. The `PostProcess` event holds none of those attributes. The
     result of `getContent` holds none with the default format, and holds them with the `raw`
     format.
+  - In the serializer, only an attribute filter reads the `data-cama-lf` attribute. A node filter for
+    the `pre` or `textarea` element does not, because the node filter of Camaleon runs first and
+    removes it.
   - A node filter of `editor.parser` for the `pre` element can read a `data-cama-first`
     attribute. Before each parse, Camaleon writes it into a `pre` start tag that another tag
     follows directly. The parser filter of Camaleon removes it in the same parse.

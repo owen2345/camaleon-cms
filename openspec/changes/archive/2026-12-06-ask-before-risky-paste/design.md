@@ -1423,7 +1423,7 @@ An insert of a block at the end of a paragraph splits that paragraph. TinyMCE mo
 the next place for text, and removes the empty second part. With no such place, TinyMCE keeps that
 part. Examples are an insert of an `hr` element, and of a list whose items have no text. A save
 stored that part as a `<br />` element, or as an empty `p` element with the attributes of the first
-part (probe). `master` did the same.
+part (probe). The `master` branch did the same.
 
 **Decision** (the maintainer asked for this fix on 2026-12-15): the paragraph stays in the document, and a save does not
 store it.
@@ -1433,7 +1433,8 @@ store it.
   only one `br` element. Else only the mark goes, for example when the insert put a comment there.
 - The Enter key copies the attributes of a paragraph. The author then wants the empty lines, so the
   editor removes the mark from each paragraph at the `NewBlock` event.
-- An insert whose markup ends with an empty `p` element gets no mark: the caller wants that line.
+- When the inserted markup itself ends with an empty `p` element, the paragraph gets no mark. The
+  caller of the insert wants that empty line.
 
 One option lost: no empty paragraph in the document. The author then has no place to type after a
 horizontal line at the end of the content.

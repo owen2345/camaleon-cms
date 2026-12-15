@@ -17,6 +17,10 @@
 
 - **Fix:** A text editor now keeps each line feed and indent after a `code` element in a `pre` element, for each role. Before, TinyMCE made one space of each group of white space there, at each read and at each save. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-keeps-the-lines-after-a-code-element-in-a-pre-element).
 
+- **Fix:** A text editor no longer stores an empty line after a horizontal line that the author inserts at the end of the content. The same applies to each other inserted block with no text. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-stores-no-empty-line-after-an-inserted-block).
+
+- **Fix:** A text editor no longer joins the two words beside a `script` or `style` element that it removes. So a paste of `a<script>x()</script> b` gives `a b`, and not `ab`. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384).
+
 - **Developer tooling:** A commit that changes only the descriptions of specs now runs the lint alone, as a comment-only commit does. `AGENTS.md` "Verify before pushing" says so. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384).
 
 - **Tooling:** A Claude Code hook now asks for the clarity check of `docs/ai/prose.md` at the end of a turn. It asks the first time that a session ends a turn on a branch with Markdown changes. It asks again when the Markdown files of the branch changed since the last run of that session on that branch. The prose standard now asks for British English, and it states four more rules of ASD-STE100. Development-only. [#1387](https://github.com/owen2345/camaleon-cms/pull/1387).
