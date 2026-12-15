@@ -151,6 +151,32 @@ RSpec.describe 'The keep mark of the paste dialog box', type: :request do
     end
   end
 
+  describe 'the trust question for the custom field groups of a category' do
+    let(:administrator) { CamaleonCms::User.find_by!(username: 'admin') }
+
+    it 'is not asked on the form of a category with no field group' do
+      CamaleonCms::CustomFieldGroup.where(slug: 'cat-paste-extra').destroy_all
+      sign_in_admin
+      expect(CamaleonCms::CustomFieldsRelationship).not_to receive(:trusts_request_author?)
+
+      category_form
+
+      expect(field_group_panel).to be_nil
+    end
+
+    it 'is asked one time for two categories, which have the same trust rule' do
+      other = post_type.categories.create!(name: 'Other', slug: 'cat-paste-other')
+      view = Object.new.extend(CamaleonCms::Admin::CustomFieldsHelper)
+      CurrentRequest.user = administrator
+      CurrentRequest.site = current_site.object
+      expect(CamaleonCms::CustomFieldsRelationship).to receive(:trusts_request_author?).once.and_call_original
+
+      expect([category, other].map { |record| view.cama_paste_keep?(record) }).to eq([true, true])
+    ensure
+      CurrentRequest.reset
+    end
+  end
+
   describe 'the post form of another post type' do
     let(:page_type) { current_site.post_types.find_by(slug: 'page') }
 
