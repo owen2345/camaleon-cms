@@ -2020,6 +2020,48 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(in_the_list(list, 'two', 'Outdent')).to eq("<ul><li>one#{template}</li></ul><p>two</p>")
     end
 
+    # At the Backspace key at the start of a list, the list plugin makes a paragraph of the first item, and
+    # reads each child of the list as an item. When it joins the last item of an inner list with another
+    # item, it removes a list that TinyMCE reads as empty. A template element in the list went both times.
+    it 'keeps a template element of a list at each place of the Backspace key and the Delete key' do
+      open_editor_as
+      template = '<template x-for="i in items"><li x-text="i"></li></template>'
+      key_at = lambda do |content, text, offset, key|
+        in_the_list(content, text)
+        page.execute_script(<<~JS, offset, key)
+          var editor = tinymce.get('post_content');
+          editor.selection.setCursorLocation(editor.selection.getRng().startContainer, arguments[0]);
+          editor.fire('keydown', { keyCode: arguments[1] });
+        JS
+        content_now
+      end
+      list = "<ul><li>one</li>#{template}<li>two</li></ul>"
+      inner = "<ul><li>one<ol><li>two</li>#{template}</ol></li></ul>"
+
+      expect(key_at.call(list, 'one', 0, 8)).to eq("<p>one#{template}</p><ul><li>two</li></ul>")
+      expect(key_at.call("<ol>#{template}<li>one</li></ol>", 'one', 0, 8)).to include(template)
+      expect(key_at.call(inner, 'two', 0, 8)).to eq("<ul><li>onetwo<ol>#{template}</ol></li></ul>")
+      expect(key_at.call(inner, 'one', 3, 46)).to eq("<ul><li>onetwo<ol>#{template}</ol></li></ul>")
+      # Here the first item joins the item of the list before it, and its list stays.
+      expect(key_at.call("<ul><li>zero</li></ul>#{list}", 'one', 0, 8))
+        .to eq("<ul><li>zeroone</li></ul><ul>#{template}<li>two</li></ul>")
+      # At each other place, the keys change no list.
+      [[list, 'one', 1, 8], [list, 'one', 1, 46], [inner, 'two', 1, 8], [inner, 'one', 1, 46]].each do |place|
+        expect(key_at.call(*place)).to eq(place.first)
+      end
+      raw = page.evaluate_script("tinymce.get('post_content').getContent({ format: 'raw' })")
+      expect(raw).not_to include('data-mce-bookmark')
+    end
+
+    # The list plugin reads an item only to the first list in it. A template element after that list went.
+    it 'keeps a template element after an item that holds a list at a list command' do
+      open_editor_as
+      template = '<template x-for="i in items"><li x-text="i"></li></template>'
+
+      expect(in_the_list("<ul><li>one<ul><li>two</li></ul></li>#{template}<li>three</li></ul>", 'three', 'Indent'))
+        .to include("<li>one#{template}<ul>")
+    end
+
     it 'runs a list command on a list with a text or a comment for another role' do
       open_editor_as_writer
 

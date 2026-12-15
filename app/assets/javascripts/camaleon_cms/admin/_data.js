@@ -246,8 +246,9 @@ function cama_get_tinymce_settings(settings){
             // - The lists are those that the selection touches, each with its outer and inner lists.
             // - A template element between two list items can hold the items of a script of the page,
             //   such as an Alpine x-for list. TinyMCE leaves it in its place at the Enter, Backspace and
-            //   Delete keys, so the editor does too. The list plugin deletes its content at the Tab
-            //   key and at a list command. So there it goes into the li element before it.
+            //   Delete keys, so the editor does too. The list plugin deletes its content at the Tab key,
+            //   at most list commands and at the start of a list (atStartOfList). So at the Tab key, at
+            //   each list command and at that start, it goes into the li element beside it.
             var listChange = /^(indent|outdent|insertunorderedlist|insertorderedlist|insertdefinitionlist|removelist)$/i;
             // A form element gives each of its controls as a property under the name of the control,
             // also under a name such as "parentNode". So this code reads the tree of the document
@@ -293,8 +294,15 @@ function cama_get_tinymce_settings(settings){
                     for (node = item.firstChild; node && !shows; node = nextOf(node)) shows = !showsNothing(node);
                     // A list with no other li element keeps this one.
                     if (shows || (!before && !after)) continue;
-                    if (before) while (item.firstChild) before.appendChild(item.firstChild);
-                    else while (item.lastChild) after.insertBefore(item.lastChild, after.firstChild);
+                    if (before) {
+                        // The list plugin reads an item only to the first list in it, and drops what stands
+                        // after that list. So the nodes go before that list.
+                        var inner = before.firstChild;
+                        while (inner && !/^(UL|OL)$/.test(nodeNameOf(inner))) inner = nextOf(inner);
+                        while (item.firstChild) before.insertBefore(item.firstChild, inner);
+                    } else {
+                        while (item.lastChild) after.insertBefore(item.lastChild, after.firstChild);
+                    }
                     list.removeChild(item);
                 }
             };
@@ -324,9 +332,46 @@ function cama_get_tinymce_settings(settings){
                 editor.selection.setRng(again);
             };
             editor.on('BeforeExecCommand', function (e) { if (listChange.test(e.command)) itemsOfLists(); }, true);
-            // Tab, Enter, Backspace and Delete. A template element stays in its place at the last three.
+            // At the Backspace key at the start of a list, the list plugin makes a paragraph of the
+            // first item. It reads each child of the list as an item then, as at a list command.
+            // - True at such a place: no list item holds the content before the caret.
+            // - As for the plugin, that content is a text, an element such as img, or an li element with
+            //   no child. The plugin looks for it only in the table cell of the caret.
+            var atStartOfList = function () {
+                var rng = editor.selection.getRng(), start = rng.startContainer, offset = rng.startOffset, children = childrenOf(start);
+                var root = editor.dom.getParent(start, 'td,th') || editor.getBody(), content = editor.schema.getNonEmptyElements();
+                var inItem = function (node) {
+                    while (node && node !== root && nodeNameOf(node) !== 'LI') node = parentOf(node);
+                    return !!node && node !== root;
+                };
+                if (!rng.collapsed || !inItem(start)) return false;
+                if (children.length) {
+                    // For the plugin, the caret after the last text of an item is at the end of that text.
+                    offset = nodeNameOf(start) === 'LI' && offset >= children.length ? 1 : 0;
+                    start = children[Math.min(rng.startOffset, children.length - 1)];
+                }
+                if (nodeTypeOf(start) === 3 && offset > 0) return false;
+                var walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT), node;
+                walker.currentNode = start;
+                while ((node = walker.previousNode())) {
+                    var name = nodeNameOf(node);
+                    if (nodeTypeOf(node) === 3 ? node.nodeValue : content[name] || (name === 'LI' && !childrenOf(node).length)) return !inItem(node);
+                }
+                return true;
+            };
+            // Tab, Enter, Backspace and Delete. A template element stays in its place at the last three,
+            // but not at the start of a list.
+            // - For TinyMCE, a list or an item that holds only a template element is empty. So the list
+            //   plugin removed an inner list with such an element when its last item went.
+            // - For TinyMCE, an element with a data-mce-bookmark attribute is content. So each template
+            //   element in a list gets it. No save and no undo level holds that attribute (addTempAttr).
+            editor.on('PreInit', function () { editor.serializer.addTempAttr('data-mce-bookmark'); });
             editor.on('keydown', function (e) {
-                if (e.keyCode === 9 || e.keyCode === 13 || e.keyCode === 8 || e.keyCode === 46) itemsOfLists(e.keyCode !== 9);
+                if (e.keyCode !== 9 && e.keyCode !== 13 && e.keyCode !== 8 && e.keyCode !== 46) return;
+                tinymce.each(editor.getBody().querySelectorAll('ul template,ol template,dl template'), function (template) {
+                    template.setAttribute('data-mce-bookmark', '1');
+                });
+                itemsOfLists(e.keyCode !== 9 && !(e.keyCode === 8 && atStartOfList()));
             }, true);
 
             // An element can have two attributes with one name. The HTML parser keeps the first one, so

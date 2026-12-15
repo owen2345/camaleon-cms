@@ -1346,8 +1346,20 @@ before the plugin reads the list, for each role.
   as an Alpine `x-for` list. At the Enter, Backspace and Delete keys, TinyMCE leaves that
   element in its place (probe). The maintainer decided on 2026-12-15 that the editor leaves it
   there too.
-- At the Tab key and at a list command, the list plugin deletes the content of such a
-  `template` element (probe). So there it still goes into the `li` element before it.
+- At the Tab key and at most list commands, the list plugin deletes the content of such a
+  `template` element (probe). A command that only changes the type of the list keeps it. At that key
+  and at each list command, the element still goes into the `li` element before it.
+- At the Backspace key at the start of a list, the plugin makes a paragraph of the first item. It then
+  reads each child of the list as an item, and deletes the content of a `template` element (probe).
+  So there the element goes into the `li` element beside it too.
+- For TinyMCE, a list or an item that holds only a `template` element is empty. The Backspace or the
+  Delete key can join the last item of an inner list with the item around it. The plugin then
+  removed the inner list with the `template` element (probe).
+- So each `template` element in a list gets the `data-mce-bookmark` attribute at such a key. For
+  TinyMCE, an element with that attribute is content. The editor gives the name to the `addTempAttr`
+  method of TinyMCE, so no save and no undo level holds it.
+- The plugin reads an item only to the first list in it, and drops what stands after that list
+  (probe). So a node that goes into an `li` element stands before the first list in it.
 - The lists are those that the selection touches, each with its outer list and its inner lists.
   The plugin reads the whole outer list for a command (probe).
 - The move of a node resets a range that ends in it, so the editor sets the selection again. An

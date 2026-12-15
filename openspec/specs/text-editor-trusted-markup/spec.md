@@ -1192,11 +1192,11 @@ value.
 ### Requirement: A change of a list keeps a child of the list that is no list item
 
 This requirement applies to each TinyMCE text editor with the settings of
-`cama_get_tinymce_settings`, for each role. A loose child is a child of a list that is no `li`,
-`ul` or `ol` element. Before a list command, the editor SHALL put each loose child in an
-outermost list that the selection touches into an `li` element. The same SHALL apply before a
-key that changes a list. Only a `template` element SHALL stay at the Enter, Backspace and Delete
-keys. A block SHALL get its own `li` element.
+`cama_get_tinymce_settings`. A loose child of a list is no `li`, `ul` or `ol` element. Before a list
+command, the editor SHALL put each loose child in an outermost list that the selection touches into
+an `li` element. The same SHALL apply before a key that changes a list. Only a `template` element
+SHALL stay at the Enter, Backspace and Delete keys, but not at the start of a list. A block SHALL
+get its own `li` element.
 
 #### Scenario: A link directly in a list and a list command
 
@@ -1254,6 +1254,21 @@ keys. A block SHALL get its own `li` element.
 - **THEN** the `template` element stays between the list items
 - **AND** the Tab key and a list command move it into the `li` element before it, with its
   content
+
+#### Scenario: A template element at the Backspace key at the start of a list
+
+- **GIVEN** the editor of an administrator with a list that holds a `template` element
+- **WHEN** the administrator presses the Backspace key at the start of the first item
+- **THEN** a paragraph holds the text of that item
+- **AND** the content holds the `template` element with its content
+
+#### Scenario: A template element in a list that loses its last item
+
+- **GIVEN** an inner list with one item and a `template` element
+- **WHEN** an administrator presses the Backspace key at the start of that item
+- **THEN** the text of the item goes into the item around the inner list
+- **AND** the inner list stays with the `template` element
+- **AND** the Delete key at the end of the text before the inner list does the same
 
 #### Scenario: A list that the selection does not touch
 

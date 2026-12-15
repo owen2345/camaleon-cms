@@ -1762,8 +1762,13 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
     # One element can hold very many items. The filter gave all the items of an element to one
     # function call, which stopped with an error for about 125,000 items.
+    # - The paste takes less than one second. On a busy machine, it took more than the 30 seconds that
+    #   the driver gives a script.
     it 'removes 150,000 on* attributes of one element' do
       open_editor_as_writer
+      timeouts = page.driver.browser.manage.timeouts
+      script_timeout = timeouts.script
+      timeouts.script = 110
 
       page.execute_script(<<~JS)
         var editor = tinymce.get('post_content'), attributes = [];
@@ -1779,6 +1784,8 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
       expect(dialog_open?).to be(false)
       expect(editor_content).to eq('<p>written<em>pasted</em></p>')
+    ensure
+      timeouts.script = script_timeout if script_timeout
     end
 
     # The editor of a trusted role keeps an attribute name with a special character of a media
