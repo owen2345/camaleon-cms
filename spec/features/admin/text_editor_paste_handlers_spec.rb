@@ -1652,7 +1652,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
     # The paste filter and the paste plugin read a paste with parsers of their own. So the paste
     # listener gives them a start tag that TinyMCE keeps open, as the editor of that role reads it.
-    it 'reads a "/" before the end of a pasted start tag as a browser reads it, for that role' do
+    it 'reads a "/" before the end of a pasted start tag as a browser does for a role that is not trusted' do
       open_editor_as_writer
 
       expect(paste('<div class="a" />pasted</div>')).to include('<div class="a">pasted</div>')
@@ -1699,7 +1699,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
     # A paste with a block element goes into a pre element as lines, with or without the filter. So
     # the editor compares the lines.
-    it 'does not open for such a role when a paste of blocks into a pre element loses only such items' do
+    it 'does not open for a role with no keep button at a paste into a pre element with only an onerror attribute' do
       open_editor_as_writer
 
       page.execute_script(<<~JS)
@@ -1752,7 +1752,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     # The editor of a trusted role keeps such an item, so the dialog box asks about it.
-    it 'opens for an administrator when the paste holds such an item' do
+    it 'opens for an administrator when the paste holds an onerror attribute of an img element' do
       open_editor_as
 
       start_paste('<p>pasted <img src="/favicon.ico" alt="" onerror="a()"></p>')

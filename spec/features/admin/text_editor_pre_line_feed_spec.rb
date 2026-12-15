@@ -18,7 +18,7 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
     expect(through_the_editor("<pre>\n\n\n  abc\ndef</pre>")).to eq("<pre>\n\n\n  abc\ndef</pre>")
   end
 
-  it 'keeps that line for a role with no permission for markup that can run' do
+  it 'keeps an empty first line of a pre element for a role with no permission for markup that can run' do
     open_editor_as_writer
     content = "<pre>\n\nabc</pre>"
     stored = through_the_editor(content)
@@ -73,7 +73,7 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
     end
   end
 
-  it 'keeps the line feeds after such an element with no content for a role that is not trusted' do
+  it 'keeps the line feeds after an element with no content in a pre element for a role that is not trusted' do
     open_editor_as_writer
 
     expect(through_the_editor("<pre><b></b>\n\nx</pre>")).to eq("<pre>\n\n\nx</pre>")
@@ -213,7 +213,7 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
 
   # The paste listener of Camaleon writes one more line feed after such a start tag in the text of
   # the paste. The markup that the paste plugin reads back then holds the line feed of the paste.
-  it 'keeps one line feed after the start tag of a pasted pre element with such a listener' do
+  it 'keeps one line feed at the start of a pasted pre element when a page has a PastePostProcess listener' do
     open_editor_as
     page.execute_script("tinymce.get('post_content').on('PastePostProcess', function () {})")
 
@@ -223,14 +223,14 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
     expect(paste_after_content('<pre>abc</pre>')).to include('<pre>abc</pre>')
   end
 
-  it 'keeps that line feed of a pasted pre element for a role with no permission for markup that can run' do
+  it 'keeps one line feed at the start of a pasted pre element for a role that is not trusted' do
     open_editor_as_writer
     page.execute_script("tinymce.get('post_content').on('PastePostProcess', function () {})")
 
     expect(paste_after_content("<pre>\nabc</pre>")).to include("<pre>\nabc</pre>")
   end
 
-  it 'keeps that line of a pasted pre element with no such listener' do
+  it 'keeps an empty first line of a pasted pre element when a page has no PastePostProcess listener' do
     open_editor_as
 
     expect(paste_after_content("<pre>\n\nabc</pre>")).to include("<pre>\n\nabc</pre>")

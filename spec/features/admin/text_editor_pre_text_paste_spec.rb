@@ -40,7 +40,7 @@ RSpec.describe 'A paste of plain text into a pre element in the text editor of a
     expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/plain', lines)).to eq("<pre>al1\n  l2\n\n\tl3b</pre>")
   end
 
-  it 'keeps them for a role with no permission for markup that can run' do
+  it 'keeps the lines of pasted text for a role with no permission for markup that can run' do
     open_editor_as_writer
 
     expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/plain', lines)).to eq("<pre>al1\n  l2\n\n\tl3b</pre>")
@@ -88,7 +88,7 @@ RSpec.describe 'A paste of plain text into a pre element in the text editor of a
       .to eq("<pre>a<code>bX\n  Yc</code>d</pre>")
   end
 
-  it 'does the same for the paste command with a text' do
+  it 'pastes a text of the paste command as text' do
     open_editor_as
     page.execute_script(<<~JS)
       var editor = tinymce.get('post_content');
@@ -146,7 +146,7 @@ RSpec.describe 'A paste of plain text into a pre element in the text editor of a
       .to eq("<pre>a<span class=\"k\">l1\n  l2</span>\nl3b</pre>")
   end
 
-  it 'keeps those lines for a role with no permission for markup that can run' do
+  it 'keeps the lines of markup with no block element for a role with no permission for markup that can run' do
     open_editor_as_writer
 
     expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', "<span class=\"k\">l1\n  l2</span>\nl3"))
@@ -250,7 +250,7 @@ RSpec.describe 'A paste of plain text into a pre element in the text editor of a
       .to eq("<pre>aone  1\n\ntwob</pre>")
   end
 
-  it 'pastes those lines for a role with no permission for markup that can run' do
+  it 'pastes markup with blocks as lines for a role with no permission for markup that can run' do
     open_editor_as_writer
 
     expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', "<div class=\"a\">l1</div>\n<div>  l2</div>"))

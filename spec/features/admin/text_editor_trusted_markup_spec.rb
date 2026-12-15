@@ -53,13 +53,13 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(markup)).to include(*kept)
   end
 
-  it 'keeps them for a role with post_content_unfiltered_html for the post type' do
+  it 'keeps each element, each attribute and each script URL for a role with post_content_unfiltered_html' do
     open_editor_as_writer('post_content_unfiltered_html')
 
     expect(through_the_editor(markup)).to include(*kept)
   end
 
-  it 'removes those elements and attributes for a role without that permission, and keeps the script URL' do
+  it 'removes script markup for a role without post_content_unfiltered_html, and keeps a script URL' do
     open_editor_as_writer
 
     content = through_the_editor(markup)
@@ -70,7 +70,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
   end
 
   # An editor on a page that does not tell if the role is trusted, such as an editor of a plugin.
-  it 'removes those elements and attributes in a field that the page does not mark, for another role' do
+  it 'removes script markup in a field that the page does not mark, for a role with the permission' do
     open_editor_as_writer('post_content_unfiltered_html')
     page.execute_script(<<~JS)
       $('<textarea id="unmarked_editor"></textarea>').appendTo('body');
@@ -142,7 +142,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p>start</p><p>x</p><p><noscript>plain text</noscript></p>')
   end
 
-  it 'stores no such marker for a role without post_content_unfiltered_html' do
+  it 'stores no marker of TinyMCE after a noscript element for a role without post_content_unfiltered_html' do
     open_editor_as_writer
 
     expect(insert_at_caret('<p>start</p>', '<p>x</p><noscript>plain text</noscript>'))
@@ -232,7 +232,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(through_the_editor(video)).delete("\n")).to eq(video)
   end
 
-  it 'still changes an attribute name with other characters for a role without that permission' do
+  it 'still changes an attribute name with other characters for a role without post_content_unfiltered_html' do
     open_editor_as_writer
 
     expect(through_the_editor('<div @click="go()">t</div>')).to eq('<div click="go()">t</div>')
@@ -420,7 +420,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
         .to eq('<p>one<span @click="i =&gt; i">in</span></p>')
     end
 
-    it 'does not change such a tag in a comment or in a CDATA section' do
+    it 'does not change a tag in the text of a comment or of a CDATA section' do
       open_editor_as
 
       ['<!-- <b @k="a>b" > --><p>t</p>', '<p>t</p><![CDATA[ <i>x</i> <b title="a>b" > ]]>'].each do |written|
@@ -430,7 +430,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
     # TinyMCE reads the markup with a ">" after it. So a comment or a CDATA section that lacks only
     # its last ">" is still a comment or a CDATA section. Its text stays as written.
-    it 'does not change such a tag in a comment or a CDATA section that lacks only its last ">"' do
+    it 'does not change a tag in a comment or a CDATA section that lacks only its last ">"' do
       open_editor_as
 
       expect(through_the_editor('<p>t</p><!-- <b @K="a>b" > --').delete("\n")).to eq('<p>t</p><!-- <b @K="a>b" > -->')
@@ -440,7 +440,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
     # The editor of another role reads a doctype and a processing instruction as TinyMCE reads them.
     # The editor of a trusted role must return the same text for such a tag in those tokens.
-    it 'does not change such a tag in a doctype or in a processing instruction' do
+    it 'does not change a tag in the text of a doctype or of a processing instruction' do
       open_editor_as_writer('post_content_unfiltered_html')
       page.execute_script(<<~JS)
         $('<textarea id="unmarked_editor"></textarea>').appendTo('body');
@@ -597,7 +597,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # For a role without that permission, a space takes the place of that "/" only where TinyMCE
   # then reads a tag. Text that is no tag stays, and so does the text of a comment.
-  it 'reads such a start tag as a browser reads it for a role without that permission too' do
+  it 'reads a "/" directly after an element name as a browser does for a role that is not trusted' do
     open_editor_as_writer
 
     expect(through_the_editor('<div/class="k">t</div>')).to eq('<div class="k">t</div>')
@@ -627,7 +627,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<p><i a=b/>t</i> u</p>')).to eq('<p><i a="b/">t</i> u</p>')
   end
 
-  it 'still ends a void element and an element in an svg element at that "/"' do
+  it 'still ends a void element and an SVG element at a "/" before the end of the start tag' do
     open_editor_as
     void = '<p><br class="a" />x<img src="/favicon.ico" alt="" /></p>'
 
@@ -638,7 +638,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # A part of an svg or math element can hold HTML, such as a foreignObject element. There, a
   # browser ignores that "/" too. A browser also moves a div element out of an svg element.
-  it 'reads that "/" as a browser reads it for an HTML element in an svg or math element' do
+  it 'keeps an HTML element in an svg or math element open after a "/" before the end of its start tag' do
     open_editor_as
 
     in_svg = through_the_editor('<p><svg><foreignObject><div class="a" />t</div></foreignObject><path /></svg></p>')
@@ -652,7 +652,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # TinyMCE reads the first "/" of the attributes as the end of an element when it is their last
   # character. With a "/" in a value, TinyMCE put the next elements into an SVG element.
-  it 'ends an SVG element at that "/" when a value or another place holds a "/"' do
+  it 'ends an SVG element at the last "/" of its start tag when a value or another place holds a "/"' do
     open_editor_as
 
     first = '<use xlink:href="/favicon.ico#a"'
@@ -669,7 +669,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
   # TinyMCE reads the content of a title or style element as raw text. That text ends at the end tag
   # of that name, or at the end of the markup. In an svg element, a browser ends such an element at
   # that "/".
-  it 'ends an SVG element with a raw text name at that "/"' do
+  it 'ends an SVG element with a raw text name at a "/" before the end of its start tag' do
     open_editor_as
 
     expect(through_the_editor('<p><svg><title/><path d="M0 0"/></svg> t</p><p>after</p>').delete("\n"))
@@ -681,7 +681,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
   end
 
   # For such markup, the editor of that role showed no content.
-  it 'keeps the content after such an element for a role without that permission' do
+  it 'keeps the content after an SVG title element that ends at a "/" for a role that is not trusted' do
     open_editor_as_writer
 
     expect(through_the_editor('<p><svg><title/><path d="M0 0"/></svg> t</p><p>after</p>').delete("\n"))
@@ -690,7 +690,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # For a role without that permission, the editor reads the tags with the token expression of
   # TinyMCE, and gives TinyMCE a space after that "/".
-  it 'reads that "/" as a browser reads it for a role without that permission too' do
+  it 'reads a "/" before the end of a start tag as a browser does for a role that is not trusted' do
     open_editor_as_writer
 
     expect(through_the_editor('<p><i class="fa fa-check" /> Done</p>')).to eq('<p><i class="fa fa-check"> Done</i></p>')
@@ -703,7 +703,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # A browser ends an svg element at an end tag of p or br. It also ends an svg element at a "/"
   # after a quoted value that holds "=". The start tag of the section element is then HTML.
-  it 'reads that "/" as a browser reads it after an svg element that another tag ends' do
+  it 'keeps an element with a "/" in its start tag open after an svg element that another tag ends' do
     open_editor_as_writer
 
     expect(through_the_editor('<p>x</p><svg></p><section class="c" />text</section>').delete("\n"))
@@ -714,7 +714,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # The other parts of an svg or math element that hold HTML, and a font element that leaves an svg
   # element.
-  it 'reads that "/" as a browser reads it in each part of an svg or math element that holds HTML' do
+  it 'reads a "/" in a start tag as a browser does in each part of an svg or math element that holds HTML' do
     open_editor_as
 
     { '<p><math><annotation-xml encoding="text/html"><div class="a" />t</div></annotation-xml></math></p>' =>
@@ -735,7 +735,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # Each such tag keeps its element open. So thousands of them made thousands of nested elements,
   # and TinyMCE stopped with an error. Chrome keeps 512 open elements at most.
-  it 'reads 6,000 start tags with that "/" with no error' do
+  it 'reads 6,000 start tags with a "/" before their end with no error' do
     open_editor_as
     count = <<~JS
       (function (markup, part) {
@@ -754,7 +754,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(page.evaluate_script(count, '<p><i class="fa" /> A</p>' * 700, '<i class="fa"> A</i>')).to eq(700)
   end
 
-  it 'reads 6,000 such start tags with no error for a role without that permission' do
+  it 'reads 6,000 start tags with a "/" before their end for a role without post_content_unfiltered_html' do
     open_editor_as_writer
     counts = <<~JS
       (function (markup) {
@@ -986,7 +986,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p>written</p><pre>a  <div>b</div></pre>')
   end
 
-  it 'keeps that white space in a paste' do
+  it 'keeps the white space before a block in a pre or code element in a paste' do
     open_editor_as
 
     pasted = page.evaluate_script(<<~JS)
@@ -1039,7 +1039,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(stored).to eq('<pre>a <div>x</div></pre>')
   end
 
-  it 'still removes the white space before a block in a pre element for a role without that permission' do
+  it 'still removes the white space before a block in a pre element for a role that is not trusted' do
     open_editor_as_writer
 
     expect(through_the_editor("<pre>a\n\n<span>b</span>\n<div>c</div></pre>"))
@@ -1065,7 +1065,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # The copy for the serializer found a white-space element with a call that does not read the
   # content of a template element. A parent of a node in that content is a document fragment.
-  it 'keeps that white space in a template element, and before a block in a template element' do
+  it 'keeps the white space after a code element, and before a block, in a template element' do
     open_editor_as
     in_template = "<pre><code>a</code>\n  b\n    c</pre>"
     blocks = "<pre>x<template><div>a</div>\n<div>b</div></template></pre>"
@@ -1076,7 +1076,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(blocks)).to eq(blocks)
   end
 
-  it 'keeps that white space in an insert and in a paste' do
+  it 'keeps the white space of a pre element that holds a code element in an insert and in a paste' do
     open_editor_as
     block = "<pre>  a\n<code>b</code>\nc\n  d\n</pre>"
 
@@ -1236,7 +1236,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(seen['content']).to eq(stored)
   end
 
-  it 'gives its marks to those three readers for a role without post_content_unfiltered_html' do
+  it 'gives its marks to listeners and serializer filters for a role without post_content_unfiltered_html' do
     open_editor_as_writer
     seen = marks_that_a_plugin_reads
 
@@ -1264,7 +1264,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(with_class).delete("\n")).to eq(with_class)
   end
 
-  it 'keeps that empty class attribute for a role without that permission too' do
+  it 'keeps an empty class attribute on a table or an a element for a role without post_content_unfiltered_html' do
     open_editor_as_writer
 
     ['<table class=""><tbody><tr><td>c</td></tr></tbody></table>',
@@ -1488,7 +1488,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<p style="">a</p><p style="bogus">b</p>').delete("\n")).to eq('<p>a</p><p>b</p>')
   end
 
-  it 'still removes an href attribute with an empty value for a role without that permission' do
+  it 'still removes an href attribute with an empty value for a role without post_content_unfiltered_html' do
     open_editor_as_writer
 
     expect(through_the_editor('<p><a href="" class="k">go</a></p>')).to eq('<p><a class="k">go</a></p>')
@@ -1631,7 +1631,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       page.evaluate_script("tinymce.get('post_content').getContent().replace(/\\n/g, '')")
     end
 
-    it 'puts such a child into an li element before a list command' do
+    it 'puts a child that is no li element into an li element before a list command' do
       open_editor_as
       links = '<ul class="nav"><a href="/x">one</a><a href="/y">two</a></ul>'
       item = '<li><a href="/x">one</a><a href="/y">two</a></li>'
@@ -1650,7 +1650,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
 
     # The keys go to the document of the editor, as the keys of an author do.
-    it 'puts such a child into an li element before a key that changes the list' do
+    it 'puts a child that is no li element into an li element before a key that changes the list' do
       open_editor_as
       mixed = '<ul><li>first</li><a href="/x">one</a></ul>'
 
@@ -1694,7 +1694,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
     # A fired event runs the listener of the editor and removes no character. So the list shows the
     # change of the listener alone.
-    it 'puts such a child into an li element before the Backspace key and the Delete key' do
+    it 'puts a child that is no li element into an li element before the Backspace key and the Delete key' do
       open_editor_as
 
       [8, 46].each do |key|
@@ -1849,7 +1849,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
   end
 
   # The mark that the editor gives such a div element is in the document of the editor only.
-  it 'stores no mark of the editor on such a div element' do
+  it 'stores no mark of the editor on a div element that takes the place of a p element' do
     open_editor_as
 
     result = page.evaluate_script(<<~JS)
@@ -1883,7 +1883,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p>x</p><table class="t"></table>')
   end
 
-  it 'still removes an element that holds such a block for a role without that permission' do
+  it 'still removes an a element around a div element for a role without post_content_unfiltered_html' do
     open_editor_as_writer
 
     content = through_the_editor('<a href="/x" class="card"><div class="body">text</div></a>')
@@ -1893,7 +1893,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
   end
 
   # An insert at the caret is what the keep choice of the paste dialog box does.
-  it 'keeps such an element in the markup that a script puts in at the caret' do
+  it 'keeps an element that holds a block in the markup that a script puts in at the caret' do
     open_editor_as
     card = '<a href="/x" class="card" onclick="c()"><div class="body">card</div></a>'
 
@@ -1942,7 +1942,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # The paste plugin of TinyMCE parses each paste with a parser of its own, before the insert.
   # After the paste, the rules of TinyMCE apply again.
-  it 'keeps such an element in a paste' do
+  it 'keeps an element that holds a block in a paste' do
     open_editor_as
     card = '<a href="/x" class="card"><div class="body">card</div></a>'
 
@@ -2021,7 +2021,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
   # A paste listener that a plugin adds after the listener of Camaleon can run a command. That
   # command gets the rules of TinyMCE. The paste plugin must still parse the paste with the rules
   # of a trusted role.
-  it 'keeps such an element in a paste when a later paste listener runs a command' do
+  it 'keeps an element that holds a block in a paste when a later paste listener runs a command' do
     open_editor_as
     content = page.evaluate_script(<<~JS)
       (function () {
@@ -2041,7 +2041,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # An insert of a later paste listener is such a command too. Only the insert of the paste ends the
   # time of the paste.
-  it 'keeps such an element in a paste when a later paste listener inserts content' do
+  it 'keeps an element that holds a block in a paste when a later paste listener inserts content' do
     open_editor_as
     content = page.evaluate_script(<<~JS)
       (function () {
@@ -2173,14 +2173,14 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(insert_at_caret('<p>written</p>', '<p>t</p><p>last</p>')).to eq('<p>written</p><p>t</p><p>last</p>')
   end
 
-  it 'still empties such a last block of an insert for a role without that permission' do
+  it 'still empties the last block of an insert for a role without post_content_unfiltered_html' do
     open_editor_as_writer
 
     expect(insert_at_caret('<p>written</p>', '<p>t</p><p><i class="fa fa-check"></i></p>')).not_to include('fa-check')
   end
 
   # The keys go to the document of the editor, as the keys of an author do.
-  it 'keeps such an element after the Enter key, a letter and an undo' do
+  it 'keeps an element that holds a block after the Enter key, a letter and an undo' do
     open_editor_as
     page.execute_script(<<~JS)
       var editor = tinymce.get('post_content');
@@ -2548,7 +2548,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # For a role without that permission, the parse function puts a comment after such a br tag. The
   # serialize function puts a wbr element after such a br element. Neither is in the result.
-  it 'keeps a last br element that has an attribute for a role without that permission too' do
+  it 'keeps a last br element that has an attribute for a role without post_content_unfiltered_html' do
     open_editor_as_writer
 
     ['<div>text<br style="clear: both;" /></div>', '<p>a<br class="k" /><br /></p>'].each do |content|
@@ -2700,7 +2700,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(content.last).to eq("#{bold}\n#{bold.sub('bold', 'typed')}")
   end
 
-  it 'still removes an element with no content for a role without that permission' do
+  it 'still removes an element with no content for a role without post_content_unfiltered_html' do
     open_editor_as_writer
 
     expect(through_the_editor('<p>x<strong class="k"></strong>y</p>')).to eq('<p>xy</p>')
@@ -2708,7 +2708,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # The editor of a trusted role changes a method of a TinyMCE class, which each editor of the page
   # calls. An editor that the page does not mark keeps the rule of TinyMCE.
-  it 'still removes such an element in an unmarked field on the page of a trusted editor' do
+  it 'still removes an element with no content in an unmarked field on the page of a trusted editor' do
     open_editor_as_writer('post_content_unfiltered_html')
     page.execute_script(<<~JS)
       $('<textarea id="unmarked_editor"></textarea>').appendTo('body');
@@ -2824,7 +2824,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(millis).to be < 2000
   end
 
-  it 'keeps such a URL when the author changes the style of the element' do
+  it 'keeps a data: URL of a style attribute when the author changes the style of the element' do
     open_editor_as
 
     content = page.evaluate_script(<<~JS)
@@ -2841,7 +2841,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(content).to include("background-image: url('data:image/svg+xml,a');", 'text-align: center;')
   end
 
-  it 'still removes such a URL for a role without that permission' do
+  it 'still removes a data: URL of a style attribute for a role without post_content_unfiltered_html' do
     open_editor_as_writer
 
     content = through_the_editor(%q(<div style="background-image: url('data:image/svg+xml,a'); color: red;">a</div>))
@@ -2886,7 +2886,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(page.evaluate_script("tinymce.get('post_content').getContent()")).to include(*kept_elements)
   end
 
-  it 'still removes a base element and a meta refresh for a role without that permission' do
+  it 'still removes a base element and a meta refresh for a role without post_content_unfiltered_html' do
     open_editor_as_writer
 
     content = through_the_editor('<p>text</p><base href="https://other.example/" />' \

@@ -71,7 +71,7 @@ RSpec.describe 'The keep mark of the paste dialog box', type: :request do
       expect(layout_value).to eq('paste_keep: true')
     end
 
-    it 'marks both for a role with post_content_unfiltered_html for the post type' do
+    it 'marks the content field and the custom field groups for a role with post_content_unfiltered_html' do
       grant(%w[edit create post_content_unfiltered_html])
 
       new_post_form
@@ -81,7 +81,7 @@ RSpec.describe 'The keep mark of the paste dialog box', type: :request do
       expect(layout_value).to eq('paste_keep: false')
     end
 
-    it 'marks neither for a role without that permission' do
+    it 'marks no field for a role without post_content_unfiltered_html' do
       grant(%w[edit create])
 
       new_post_form
@@ -92,7 +92,7 @@ RSpec.describe 'The keep mark of the paste dialog box', type: :request do
     end
 
     # The save scan of a post field value does not trust the settings permission.
-    it 'marks neither for a role with only the settings permission' do
+    it 'marks no field for a role with only the settings permission' do
       grant(%w[edit create], %w[settings])
 
       new_post_form
