@@ -230,6 +230,16 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
     expect(paste_after_content("<pre>\nabc</pre>")).to include("<pre>\nabc</pre>")
   end
 
+  # The editor of that role removes the svg element. The textarea element is then an HTML element, and
+  # a browser ignores the line feed after its start tag.
+  it 'keeps two line feeds of a pasted textarea element in an svg element for a role that is not trusted' do
+    open_editor_as_writer
+    page.execute_script("tinymce.get('post_content').on('PastePostProcess', function () {})")
+
+    expect(paste_after_content("<p><svg><textarea>\n\nabc</textarea></svg></p>"))
+      .to include("<textarea>\n\nabc</textarea>")
+  end
+
   it 'keeps an empty first line of a pasted pre element when a page has no PastePostProcess listener' do
     open_editor_as
 

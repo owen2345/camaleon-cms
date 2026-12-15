@@ -98,6 +98,13 @@ element. A paste through a document of the paste plugin SHALL keep those line fe
 - **AND** a `textarea` element in an `mi` element of a `math` element in that `svg` element keeps
   its line feed too
 
+#### Scenario: A pasted textarea element in an svg element for another role
+
+- **GIVEN** a page with a `PastePostProcess` listener, and an editor that removes an `svg` element
+- **WHEN** a user whose role is not trusted pastes an `svg` element that holds a `textarea` element
+  with two line feeds after its start tag
+- **THEN** the editor returns the `textarea` element with its two line feeds
+
 #### Scenario: An undo of another change
 
 - **GIVEN** TinyMCE keeps each undo level as the markup of its document

@@ -1179,6 +1179,11 @@ was.
   removes that attribute from each element, and not only from a `pre` element.
 - A browser keeps the line feed after the start tag of an SVG or a MathML element with the
   name `textarea`. So the serializer adds no line feed to such an element.
+- The editor of another role removes an `svg` element and keeps a `textarea` element in it. With a
+  `PastePostProcess` listener, the paste plugin puts a paste into a document of its own. There,
+  that `textarea` element is an HTML element, and lost a line feed (probe). So the paste listener
+  reads the content of an `svg` or `math` element as HTML when the schema has no rule for that
+  element.
 - TinyMCE keeps each undo level as the markup of its document, and a browser reads that markup
   again at an undo. So an undo removed one line feed from an empty first line (probe). The
   markup of a level now gets one more line feed after such a start tag.

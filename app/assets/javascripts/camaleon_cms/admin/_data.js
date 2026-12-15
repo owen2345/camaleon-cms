@@ -1237,7 +1237,8 @@ function cama_get_tinymce_settings(settings){
             // - The tags are those that the parser of TinyMCE reads (markupToken). The text of a
             //   raw text element stays, and a textarea element is such an element.
             // - A browser keeps that line feed in an SVG or a MathML element with one of those
-            //   names. So such an element gets no line feed (namespaces).
+            //   names. So such an element gets no line feed (namespaces). An editor can have no rule
+            //   for svg or math. It then removes that element, and a browser reads an HTML element.
             var keepsFirstLine = /^(pre|textarea)$/, lineFeedAfterTag = /^(?:\r\n?|\n)/;
             var lineFeedForBrowser = function (markup) {
                 if (!/<(?:pre|textarea)/i.test(markup)) return markup;
@@ -1253,7 +1254,7 @@ function cama_get_tinymce_settings(settings){
                     var name = match[1].toLowerCase(), attributes = match[2] || '', ns = spaces.of(name, tag);
                     var endTag = hasOwn(rawText, name) && rawText[name];
                     var closed = attributes.charAt(attributes.length - 1) === '/';
-                    if (ns === 'html' && keepsFirstLine.test(name) && lineFeedAfterTag.test(markup.substr(end, 2))) {
+                    if ((ns === 'html' || !editor.schema.getElementRule(ns)) && keepsFirstLine.test(name) && lineFeedAfterTag.test(markup.substr(end, 2))) {
                         out += markup.slice(index, end) + '\n';
                         index = end;
                     }
