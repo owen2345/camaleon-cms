@@ -1883,13 +1883,16 @@ What you must know:
   ended it at a character such as U+00A0, and made attributes of the rest of the name. The
   editor of a trusted role now keeps such an element with its whole name.
 - In its document, the editor puts a `div` element with a `data-cama-block` attribute around a
-  top-level inline element that holds a block. A save stores no such attribute. It stores the
+  top-level inline element that holds a block. A save removes that mark of the editor. It stores the
   `div` element only when the inline element has text beside it, or another inline element that
   holds no block. After an insert of such an element into the text of a paragraph, that
   paragraph is a `div` element.
 - In its document, the editor puts a `p` element with a `data-cama-root` attribute around a
   top-level `script`, `style`, `title`, `meta` or `param` element. A save stores no such `p`
   element.
+- The editor marks elements of its document with attributes such as `data-cama-block` and
+  `data-cama-root`. The value of such a mark starts with `cama-mark-`, and a save removes only the
+  marks. An attribute of the author with another value stays, for example `data-cama-block="hero"`.
 - After an insert, TinyMCE empties the last block of the insert when it holds only elements with
   no content. The editor of a trusted role keeps that block when it holds an element with an
   attribute, for example `<p><i class="icon"></i></p>`.
@@ -1955,8 +1958,8 @@ What you must know:
   `table` element and on an `a` element with no `href` value. TinyMCE thus removes an empty
   `class` attribute from those two elements. Each editor now keeps that attribute on those two
   elements too, for each role. For this, a `table` or `a` element with an empty `class`
-  attribute has a `data-cama-class` attribute in the document of the editor. Each editor
-  removes a `data-cama-class` attribute at a save.
+  attribute has a `data-cama-class` attribute in the document of the editor. A save removes that
+  mark.
 - The parser of TinyMCE removes the `href`, `src` and `on*` attributes of an element whose start
   tag holds the text `data-mce-type`, also in a value. An example is
   `title="the data-mce-type attribute"`. The editor of a trusted role now keeps those attributes.

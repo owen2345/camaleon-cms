@@ -73,6 +73,16 @@ an exception.
   and no content
 - **THEN** the editor returns that element as written, with no `contenteditable` attribute
 
+#### Scenario: An attribute of the author with the name of an editor mark
+
+- **GIVEN** the editor gives some elements of its document a `data-cama-block`, `data-cama-root`,
+  `data-cama-rest`, `data-cama-class` or `data-cama-lf` attribute
+- **AND** the value of such an attribute starts with `cama-mark-`
+- **WHEN** the editor of an administrator gets an element with one of those attributes and the value
+  `hero`
+- **THEN** the editor returns the element with that attribute and that value, for each of the names
+- **AND** the editor returns the value `hero` also after it put its own mark on that element
+
 #### Scenario: A style attribute that holds no declaration (an exception)
 
 - **GIVEN** TinyMCE writes each `style` attribute again, from the declarations that it reads
@@ -1574,14 +1584,14 @@ a change of a list, and the rules that other specs give each editor.
 - **AND** the editor returns the `a` element with its URL, as each text editor does
   (`text-editor-repeated-attributes`)
 
-#### Scenario: A mark of the editor in the content of that role (an exception)
+#### Scenario: A mark of another editor in the content of that role
 
 - **GIVEN** the editor of a trusted role gives some elements of its document a `data-cama-block` or
-  a `data-cama-root` attribute
+  a `data-cama-root` attribute, with a value that starts with `cama-mark-`
 - **AND** a copy can bring that attribute to another editor
-- **WHEN** the editor of a role that is not trusted gets a `div` element with a `data-cama-block`
-  attribute
+- **WHEN** the editor of a role that is not trusted gets a `div` element with such an attribute
 - **THEN** the editor returns the `div` element without that attribute
+- **AND** a `data-cama-block` attribute with another value stays
 
 #### Scenario: A base element and a meta refresh for that role
 

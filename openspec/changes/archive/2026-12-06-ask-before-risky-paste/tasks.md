@@ -67,7 +67,7 @@
 - [x] 5.3 Add the requirement to the `text-editor-trusted-markup` spec, and describe the change
   in the upgrade guide. Verify: `openspec validate --all --strict` passes
 
-## 6. The rules of D11 to D18
+## 6. The rules of D11 to D19
 
 - [x] 6.1 Keep the line feeds at the start of a `pre` element, for each role (D11). Verify:
   `spec/features/admin/text_editor_pre_line_feed_spec.rb` passes
@@ -83,6 +83,8 @@
   for both roles
 - [x] 6.7 Keep the space beside a `script` or `style` element for a role that is not trusted (D18).
   Verify: its examples for content and for a paste pass
+- [x] 6.8 Keep the value of the author in an attribute with the name of an editor mark (D19). Verify:
+  its examples pass for both roles
 
 ## 7. Checks
 

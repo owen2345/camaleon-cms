@@ -62,6 +62,31 @@ function cama_get_tinymce_settings(settings){
             // - Without PostProcess (no_events, or a tree), the filter does nothing.
             var paragraph_mark = Math.random().toString(36).slice(2);
             var paragraph_mark_text = ' data-cama-paragraph="' + paragraph_mark + '"';
+            // Some elements of the document get a mark of the editor, in an attribute such as
+            // data-cama-block. A save takes each mark off, also the mark of another editor, which a
+            // copy can bring.
+            // - A mark is a value that starts with "cama-mark-". An attribute with such a name and
+            //   another value is of the author, and stays.
+            // - When the editor marks an element that has the attribute of the author, the mark holds
+            //   the value of the author after a ":".
+            var editorMark = 'cama-mark-' + paragraph_mark, anyMark = /^cama-mark-[0-9a-z]+(?::([\s\S]*))?$/;
+            // The value of the author, or undefined when the attribute holds only a mark.
+            var authorValue = function (value) {
+                var found = typeof value === 'string' ? anyMark.exec(value) : null;
+                return found ? found[1] : (value === null ? undefined : value);
+            };
+            var isMarked = function (value) { return value === editorMark || (typeof value === 'string' && value.indexOf(editorMark + ':') === 0); };
+            var withMark = function (value) {
+                value = authorValue(value);
+                return value === undefined ? editorMark : editorMark + ':' + value;
+            };
+            var takeMarkOff = function (node, name) {
+                var value = authorValue(node.attr(name));
+                node.attr(name, value === undefined ? null : value);
+            };
+            var takeMarksOff = function (nodes, name) {
+                for (var i = 0; i < nodes.length; i++) takeMarkOff(nodes[i], name);
+            };
             editor.on('PreInit', function () {
                 editor.serializer.addNodeFilter('p', function (nodes, name, args) {
                     if (args.no_events || args.format === 'tree') return;
@@ -70,22 +95,16 @@ function cama_get_tinymce_settings(settings){
                     }
                 });
                 // The mark that the editor of a trusted role gives a div element (below).
-                editor.serializer.addAttributeFilter('data-cama-block', function (nodes, name) {
-                    for (var i = 0; i < nodes.length; i++) nodes[i].attr(name, null);
-                });
+                editor.serializer.addAttributeFilter('data-cama-block', takeMarksOff);
                 // The mark that the editor of a trusted role gives a p element (below).
-                editor.serializer.addAttributeFilter('data-cama-root', function (nodes, name) {
-                    for (var i = 0; i < nodes.length; i++) nodes[i].attr(name, null);
-                });
+                editor.serializer.addAttributeFilter('data-cama-root', takeMarksOff);
                 // The empty paragraph that an insert left at the end of the content (below).
                 editor.serializer.addNodeFilter('p', function (nodes) {
                     for (var i = 0; i < nodes.length; i++) {
-                        if (nodes[i].parent && nodes[i].attr('data-cama-rest') === paragraph_mark && holdsNothing(nodes[i])) nodes[i].remove();
+                        if (nodes[i].parent && isMarked(nodes[i].attr('data-cama-rest')) && holdsNothing(nodes[i])) nodes[i].remove();
                     }
                 });
-                editor.serializer.addAttributeFilter('data-cama-rest', function (nodes, name) {
-                    for (var i = 0; i < nodes.length; i++) nodes[i].attr(name, null);
-                });
+                editor.serializer.addAttributeFilter('data-cama-rest', takeMarksOff);
                 // The mark of an element with an empty class attribute (below). At a save, it
                 // becomes that attribute again.
                 editor.serializer.addAttributeFilter('data-cama-class', function (nodes, name) {
@@ -104,8 +123,8 @@ function cama_get_tinymce_settings(settings){
                 //   from each element.
                 editor.serializer.addNodeFilter('pre,textarea', function (nodes) {
                     for (var i = 0; i < nodes.length; i++) {
-                        var node = nodes[i], first = node.firstChild, marked = node.attr('data-cama-lf') === paragraph_mark;
-                        if (node.attr('data-cama-lf') !== undefined) node.attr('data-cama-lf', null);
+                        var node = nodes[i], first = node.firstChild, marked = isMarked(node.attr('data-cama-lf'));
+                        if (node.attr('data-cama-lf') !== undefined) takeMarkOff(node, 'data-cama-lf');
                         if (notHtml(node)) continue;
                         if (first && first.type === 3) {
                             if (marked || startsWithLineFeed(first.value)) first.value = '\n' + first.value;
@@ -117,9 +136,7 @@ function cama_get_tinymce_settings(settings){
                         }
                     }
                 });
-                editor.serializer.addAttributeFilter('data-cama-lf', function (nodes, name) {
-                    for (var i = 0; i < nodes.length; i++) nodes[i].attr(name, null);
-                });
+                editor.serializer.addAttributeFilter('data-cama-lf', takeMarksOff);
             });
             editor.on('PostProcess', function (e) {
                 e.content = e.content.split('<p' + paragraph_mark_text + '></p>').join('<br />').split(paragraph_mark_text).join('');
@@ -153,10 +170,14 @@ function cama_get_tinymce_settings(settings){
                 if (!block || !rest || rest.nodeName !== 'P') return;
                 if (!rest.previousSibling || rest.nextSibling || /\S/.test(rest.textContent)) return;
                 if (Element.prototype.querySelector.call(rest, ':not(br)') || Element.prototype.querySelectorAll.call(rest, 'br').length > 1) return;
-                rest.setAttribute('data-cama-rest', paragraph_mark);
+                rest.setAttribute('data-cama-rest', withMark(rest.getAttribute('data-cama-rest')));
             });
             editor.on('NewBlock', function () {
-                editor.$('p[data-cama-rest]').removeAttr('data-cama-rest');
+                editor.$('p[data-cama-rest]').each(function (i, paragraph) {
+                    var value = authorValue(paragraph.getAttribute('data-cama-rest'));
+                    if (value === undefined) paragraph.removeAttribute('data-cama-rest');
+                    else paragraph.setAttribute('data-cama-rest', value);
+                });
             });
             // TinyMCE keeps each undo level as the markup of its document, and a browser reads that
             // markup again at an undo or a redo. A browser ignores one line feed directly after the
@@ -365,11 +386,11 @@ function cama_get_tinymce_settings(settings){
                 //   that TinyMCE writes. So the text gets one more line feed, and no mark.
                 parser.addNodeFilter('pre,textarea', function (nodes) {
                     for (var i = 0; i < nodes.length; i++) {
-                        var first = nodes[i].firstChild, afterTag = nodes[i].attr('data-cama-first') === paragraph_mark;
-                        if (nodes[i].attr('data-cama-first') !== undefined) nodes[i].attr('data-cama-first', null);
+                        var first = nodes[i].firstChild, afterTag = nodes[i].attr(firstName) !== undefined;
+                        if (afterTag) nodes[i].attr(firstName, null);
                         if (!first || first.type !== 3 || !startsWithLineFeed(first.value.replace(/^\r\n?/, '\n'))) continue;
                         if (afterTag && !notHtml(nodes[i])) first.value = '\n' + first.value;
-                        else nodes[i].attr('data-cama-lf', paragraph_mark);
+                        else nodes[i].attr('data-cama-lf', withMark(nodes[i].attr('data-cama-lf')));
                     }
                 });
                 // In the document of the editor, TinyMCE gives a table element a class of its own,
@@ -383,11 +404,15 @@ function cama_get_tinymce_settings(settings){
                 parser.addNodeFilter('table,a', function (nodes) {
                     for (var i = 0; i < nodes.length; i++) {
                         var attributes = nodes[i].attributes;
-                        if (!attributes || 'data-cama-class' in attributes.map) continue;
+                        if (!attributes) continue;
+                        if ('data-cama-class' in attributes.map) {
+                            if (attributes.map['class'] === '') nodes[i].attr('data-cama-class', withMark(attributes.map['data-cama-class']));
+                            continue;
+                        }
                         for (var a = 0; a < attributes.length; a++) {
                             if (attributes[a].name !== 'class' || attributes[a].value !== '') continue;
-                            attributes.splice(a + 1, 0, { name: 'data-cama-class', value: paragraph_mark });
-                            attributes.map['data-cama-class'] = paragraph_mark;
+                            attributes.splice(a + 1, 0, { name: 'data-cama-class', value: editorMark });
+                            attributes.map['data-cama-class'] = editorMark;
                             break;
                         }
                     }
@@ -1328,7 +1353,7 @@ function cama_get_tinymce_settings(settings){
             // element is then the first text of the pre element. A browser ignores a line feed only
             // directly after the start tag, so that line feed is content (the parser filter above).
             // - The tags are those that the parser of TinyMCE reads (markupToken).
-            var firstMark = ' data-cama-first="' + paragraph_mark + '"';
+            var firstName = 'data-cama-first-' + paragraph_mark, firstMark = ' ' + firstName + '="1"';
             var tagAfterPre = function (markup) {
                 if (typeof markup !== 'string' || !/<pre/i.test(markup)) return markup;
                 var rawText = editor.schema.getSpecialElements(), source = markup + '>', out = '', index = 0, match;
@@ -1576,7 +1601,7 @@ function cama_get_tinymce_settings(settings){
                     only = child.type === 1 && (closesParagraph.test(child.name) || holdsBlock(child));
                 }
                 if (only) paragraph.unwrap(); else paragraph.name = 'div';
-                if (ofPaste && trusted) paragraph.attr('data-cama-block', paragraph_mark);
+                if (ofPaste && trusted) paragraph.attr('data-cama-block', withMark(paragraph.attr('data-cama-block')));
                 return true;
             };
             // The tree that the paste plugin makes of a paste. The editor of a trusted role reads it
@@ -1729,12 +1754,12 @@ function cama_get_tinymce_settings(settings){
             // the element has a class of the author by then. Each other attribute with the name
             // of the mark goes.
             var emptyClassOf = function (node, name) {
-                var attributes = node.attributes, own = node.attr(name) === paragraph_mark;
+                var attributes = node.attributes, own = isMarked(node.attr(name));
                 var written = (node.attr('class') || '').replace(/(?:^|\s)mce-item-\w+(?!\S)/g, '');
-                if (!own || written) { node.attr(name, null); return; }
-                if ('class' in attributes.map) {
+                if (!own || written) { takeMarkOff(node, name); return; }
+                if ('class' in attributes.map || authorValue(node.attr(name)) !== undefined) {
                     node.attr('class', '');
-                    node.attr(name, null);
+                    takeMarkOff(node, name);
                     return;
                 }
                 // The mark is in the place of the class attribute, and becomes it.
@@ -1957,7 +1982,7 @@ function cama_get_tinymce_settings(settings){
                     // attribute, and the copy argument is that value.
                     var ofContent = function (name, value, copy, element) {
                         if (name === 'data-mce-tabindex') return true;
-                        if (name.indexOf('data-mce-') === 0 || /^data-cama-(block|root|rest)$/.test(name)) return false;
+                        if (name.indexOf('data-mce-') === 0 || (/^data-cama-(block|root|rest)$/.test(name) && authorValue(value) === undefined)) return false;
                         if (name === 'data-cama-paragraph') return value !== paragraph_mark;
                         if (name === 'class') return !value || value.replace(/(?:^|\s)mce-item-\w+(?!\S)/g, '').length > 0;
                         return name !== 'style' || !!(copy || styles.serialize(styles.parse(value), element));
@@ -2205,7 +2230,7 @@ function cama_get_tinymce_settings(settings){
                             for (var i = 0; i < nodes.length; i++) {
                                 if (!holdsBlock(nodes[i])) continue;
                                 nodes[i].name = 'div';
-                                if (mark && (!insert || onlyTheInsert(nodes[i]))) nodes[i].attr('data-cama-block', paragraph_mark);
+                                if (mark && (!insert || onlyTheInsert(nodes[i]))) nodes[i].attr('data-cama-block', withMark(nodes[i].attr('data-cama-block')));
                             }
                         };
                     };
@@ -2214,7 +2239,7 @@ function cama_get_tinymce_settings(settings){
                     editor.serializer.addNodeFilter('div', function (nodes) {
                         nextBlock: for (var i = 0; i < nodes.length; i++) {
                             var block = nodes[i], a, child;
-                            if (!block.parent || block.attr('data-cama-block') !== paragraph_mark) continue;
+                            if (!block.parent || block.attr('data-cama-block') !== editorMark) continue;
                             for (a = 0; a < block.attributes.length; a++) {
                                 if (!/^data-(cama-block$|mce-)/.test(block.attributes[a].name)) continue nextBlock;
                             }
@@ -2249,7 +2274,7 @@ function cama_get_tinymce_settings(settings){
                             next = nextOf(node);
                             if (nodeTypeOf(node) !== 1 || !looseAtTop.test(nodeNameOf(node))) { run = null; continue; }
                             if (!run) {
-                                run = editor.dom.create('p', { 'data-cama-root': paragraph_mark });
+                                run = editor.dom.create('p', { 'data-cama-root': editorMark });
                                 Node.prototype.insertBefore.call(body, run, node);
                             }
                             Node.prototype.appendChild.call(run, node);
@@ -2258,7 +2283,7 @@ function cama_get_tinymce_settings(settings){
                     editor.serializer.addNodeFilter('p', function (nodes) {
                         nextRoot: for (var i = 0; i < nodes.length; i++) {
                             var block = nodes[i], a, child;
-                            if (!block.parent || block.attr('data-cama-root') !== paragraph_mark) continue;
+                            if (!block.parent || block.attr('data-cama-root') !== editorMark) continue;
                             for (a = 0; a < block.attributes.length; a++) {
                                 if (!/^data-(cama-root$|cama-paragraph$|mce-)/.test(block.attributes[a].name)) continue nextRoot;
                             }

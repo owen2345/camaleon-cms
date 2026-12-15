@@ -728,8 +728,7 @@ An empty `class` attribute:
   editor, and stands directly after the `class` attribute. At a save, the `data-cama-class`
   attribute becomes the empty `class` attribute again, unless the element has a class of the
   author by then.
-- Each editor removes a `data-cama-class` attribute at a save, as each editor removes a
-  `data-cama-block` attribute.
+- Each editor removes that mark at a save (D19).
 
 The text `data-mce-type` in a start tag:
 
@@ -1178,7 +1177,7 @@ was.
   feed too.
 - The parser of each editor gives a `pre` element with that line feed a `data-cama-lf`
   attribute with the mark of the editor. The serializer then writes one line feed at the start
-  of that element. Each editor removes a `data-cama-lf` attribute at a save.
+  of that element, and removes the mark (D19).
 - The line feed can come as a carriage return, with or without a line feed after it. In a `pre`
   element that holds a white-space element, the parser reads a text of the editor in the place
   of that white space. That text has one letter for each character: `n` for a line feed and
@@ -1187,11 +1186,12 @@ was.
   after such an element at the start of a `pre` element is then the first text of the tree. The
   document lost that line feed, which is content (probe). The maintainer decided on 2026-12-15
   that the editor keeps it.
-- The parse function marks each `pre` start tag that another tag follows directly, with a
-  `data-cama-first` attribute. For such an element, a first text with a line feed gets one
-  more line feed, which the browser ignores. The parser filter removes the attribute.
+- The parse function marks each `pre` start tag that another tag follows directly. For this, it adds
+  an attribute whose name is `data-cama-first-` and the random value of the editor. For such an
+  element, a first text with a line feed gets one more line feed, which the browser ignores. The
+  parser filter removes the attribute.
 - A format command can give a marked `pre` element another name, such as `p`. So each editor
-  removes that attribute from each element, and not only from a `pre` element.
+  removes the mark from each element, and not only from a `pre` element.
 - A browser keeps the line feed after the start tag of an SVG or a MathML element with the
   name `textarea`. So the serializer adds no line feed to such an element.
 - The editor of another role removes an `svg` element and keeps a `textarea` element in it. With a
@@ -1463,6 +1463,34 @@ also for a role that is not trusted.
   such an element.
 - A caret in a `pre` element keeps the rules of D12. In a `pre` or `code` element of the markup,
   each white-space character stays, through the `cama-in-` text of D12.
+
+### D19: An attribute of the author with the name of an editor mark keeps its value
+
+The editor marks some elements of its document with one of five attributes: `data-cama-block`,
+`data-cama-root`, `data-cama-rest`, `data-cama-class` and `data-cama-lf`. A copy can bring such a
+mark to another editor, which does not know the mark of the first one. So at first, each
+editor removed these five attributes at a save, whatever their value was. An attribute that the author
+wrote, such as `data-cama-block="hero"`, then went too (probe).
+
+**Decision** (the maintainer, 2026-12-15): a save removes only a mark, and the value of the author
+stays, for each role.
+
+- The value of a mark is `cama-mark-` and the random value of the editor. So an editor knows the mark
+  of each other editor by its start.
+- Sometimes the editor must mark an element on which the author wrote the same attribute. The mark
+  then holds the value of the author after a colon, and a save writes that value again.
+- A value of the author can have the form of a mark, such as `cama-mark-hero`. The editor cannot know
+  the difference, so a save removes that value (a limit).
+- The attribute that the parse function puts into a `pre` start tag (D11) has the random value in its
+  name. So it cannot have the name of an attribute of the author.
+
+Three options lost:
+
+- A save removes each value. An attribute of the author then goes with no message.
+- A save removes only the mark of its own editor. A mark that a copy brought then stays in the
+  content.
+- The save scan refuses these attributes. It then refuses content that an author copied from one
+  editor to another.
 
 ## Risks / Trade-offs
 

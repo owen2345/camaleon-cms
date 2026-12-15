@@ -1973,8 +1973,63 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
   it 'removes a mark of another editor from a div or p element for a role that is not trusted' do
     open_editor_as_writer
 
-    expect(through_the_editor('<div data-cama-block="x">a</div><p data-cama-root="y">b</p>').delete("\n"))
-      .to eq('<div>a</div><p>b</p>')
+    copied = '<div data-cama-block="cama-mark-0a1b2c">a</div><p data-cama-root="cama-mark-0a1b2c">b</p>'
+    expect(through_the_editor(copied).delete("\n")).to eq('<div>a</div><p>b</p>')
+  end
+
+  # A save removed these attributes with each value, so an attribute of the author went too.
+  def expect_the_values_of_the_author
+    %w[block root rest class lf first].each do |name|
+      attribute = "data-cama-#{name}=\"hero\""
+      ["<div #{attribute}>a</div>", "<p #{attribute}>a</p>", "<pre #{attribute}>\n\nabc</pre>"].each do |content|
+        expect(through_the_editor(through_the_editor(content))).to eq(content)
+      end
+    end
+    # The editor marks these elements, and the mark holds the value of the author.
+    expect(through_the_editor('<p><a class="" data-cama-class="hero">a</a></p>'))
+      .to include('class=""', 'data-cama-class="hero"')
+    expect(through_the_editor("<pre data-cama-lf=\"hero\">\nabc</pre>")).to eq("<pre data-cama-lf=\"hero\">\nabc</pre>")
+    expect(insert_at_caret('<p data-cama-rest="hero">one</p>',
+                           '<hr />')).to eq('<p data-cama-rest="hero">one</p><hr />')
+  end
+
+  it 'keeps the value of the author in an attribute with the name of an editor mark' do
+    open_editor_as
+
+    expect_the_values_of_the_author
+    card = '<a href="/x"><div>b</div></a>'
+    expect(through_the_editor("<p data-cama-block=\"hero\">#{card}</p>").delete("\n"))
+      .to eq("<div data-cama-block=\"hero\">#{card}</div>")
+    expect(through_the_editor('<p>x<strong data-cama-block="hero"></strong></p>'))
+      .to eq('<p>x<strong data-cama-block="hero"></strong></p>')
+  end
+
+  it 'keeps the value of the author in an attribute with the name of a mark for a role that is not trusted' do
+    open_editor_as_writer
+
+    expect_the_values_of_the_author
+  end
+
+  # A script or a copy can give an editor the document of another editor, with its marks.
+  it 'stores no mark of the document of another editor' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      $('<textarea id="second_editor"></textarea>').appendTo('body');
+      tinymce.init(cama_get_tinymce_settings({ selector: '#second_editor' }));
+    JS
+    wait_for_editor('second_editor')
+    document, stored = page.evaluate_script(<<~JS)
+      (function () {
+        var first = tinymce.get('post_content'), second = tinymce.get('second_editor');
+        first.setContent('<a href="/x"><div>b</div></a><pre>\\nc</pre><table class=""><tbody><tr><td>d</td></tr></tbody></table>');
+        second.setContent(first.getBody().innerHTML);
+        return [first.getBody().innerHTML, second.getContent()];
+      })()
+    JS
+
+    expect(document).to include('data-cama-block="cama-mark-', 'data-cama-lf="cama-mark-',
+                                'data-cama-class="cama-mark-')
+    expect(stored).not_to include('data-cama-')
   end
 
   # The HTML parser of a browser moves a block out of some elements. The rules of TinyMCE stay for
