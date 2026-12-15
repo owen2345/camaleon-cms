@@ -1092,7 +1092,7 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     # The settings of a menu item show a text editor in a Bootstrap modal.
-    it 'opens for an editor in a Bootstrap modal, and leaves the modal open' do
+    def open_editor_in_a_modal
       open_editor
       page.execute_script(<<~JS)
         $('<div class="modal" id="paste_modal"><div class="modal-dialog"><div class="modal-content">' +
@@ -1101,12 +1101,27 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
         tinymce.init(cama_get_tinymce_settings({ selector: '#modal_editor' }));
       JS
       wait_until { page.evaluate_script("!!(tinymce.get('modal_editor') && tinymce.get('modal_editor').initialized)") }
+    end
+
+    it 'opens for an editor in a Bootstrap modal, and leaves the modal open' do
+      open_editor_in_a_modal
 
       start_paste(div, editor: 'modal_editor')
       expect(dialog_choices).to eq(%w[remove keep cancel])
       press_in_dialog(:enter)
 
       expect(editor_content('modal_editor')).to include('<div class="box">div</div>')
+      expect(page.evaluate_script("$('#paste_modal').hasClass('in')")).to be(true)
+    end
+
+    # Bootstrap closes a modal at the Escape key. The key must close only the dialog box.
+    it 'cancels with the Escape key for an editor in a Bootstrap modal, and leaves the modal open' do
+      open_editor_in_a_modal
+
+      start_paste(div, editor: 'modal_editor')
+      press_in_dialog(:escape)
+
+      expect(editor_content('modal_editor')).not_to include('<div class="box">div</div>')
       expect(page.evaluate_script("$('#paste_modal').hasClass('in')")).to be(true)
     end
   end
