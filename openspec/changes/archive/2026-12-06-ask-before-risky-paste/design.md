@@ -1231,6 +1231,12 @@ before the plugin reads the list, for each role.
   That is the one before it, else the one after it. Such nodes are a comment, white space, and
   a `script`, `style` or `template` element. A list between the two elements does not end that
   search. In a list with no other `li` element, the new `li` element stays (probe).
+- A `template` element between two list items can hold the items of a script of the page, such
+  as an Alpine `x-for` list. At the Enter, Backspace and Delete keys, TinyMCE leaves that
+  element in its place (probe). The maintainer decided on 2026-12-15 that the editor leaves it
+  there too.
+- At the Tab key and at a list command, the list plugin deletes the content of such a
+  `template` element (probe). So there it still goes into the `li` element before it.
 - The lists are those that the selection touches, each with its outer list and its inner lists.
   The plugin reads the whole outer list for a command (probe).
 - The move of a node resets a range that ends in it, so the editor sets the selection again. An

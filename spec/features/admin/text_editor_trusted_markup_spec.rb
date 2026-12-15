@@ -1681,6 +1681,32 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       end
     end
 
+    # A template element between two list items can hold the items of a script of the page, such as
+    # an Alpine x-for list. TinyMCE leaves it in its place at these three keys.
+    it 'leaves a template element between two list items in its place at the Enter, Backspace and Delete keys' do
+      open_editor_as
+      list = '<ul><li>one</li><template x-for="i in items"><li x-text="i"></li></template><li>two</li></ul>'
+
+      [13, 8, 46].each do |key|
+        in_the_list(list, 'two')
+        page.execute_script("tinymce.get('post_content').fire('keydown', { keyCode: #{key} });")
+        expect(content_now).to include('<li>one</li><template x-for="i in items"><li x-text="i"></li></template><li>')
+      end
+    end
+
+    # The list plugin deletes the content of a template element in a list at the Tab key and at a
+    # list command. So there the element still goes into the li element before it.
+    it 'moves a template element of a list into the li element before it at the Tab key and at a list command' do
+      open_editor_as
+      template = '<template x-for="i in items"><li x-text="i"></li></template>'
+      list = "<ul><li>one</li>#{template}<li>two</li></ul>"
+
+      in_the_list(list, 'two')
+      page.execute_script("tinymce.get('post_content').fire('keydown', { keyCode: 9 });")
+      expect(content_now).to eq("<ul><li>one#{template}<ul><li>two</li></ul></li></ul>")
+      expect(in_the_list(list, 'two', 'Outdent')).to eq("<ul><li>one#{template}</li></ul><p>two</p>")
+    end
+
     it 'runs a list command on a list with a text or a comment for another role' do
       open_editor_as_writer
 

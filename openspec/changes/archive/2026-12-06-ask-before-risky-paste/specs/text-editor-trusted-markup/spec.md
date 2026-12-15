@@ -1127,6 +1127,15 @@ before a key that changes a list. A block SHALL get an `li` element of its own.
 - **WHEN** an author presses the Enter key in a paragraph before such a form that holds a list
 - **THEN** the editor adds the new paragraph, and does not stop
 
+#### Scenario: A template element between two list items
+
+- **GIVEN** a list with a `template` element between two `li` elements, as an Alpine `x-for`
+  list has
+- **WHEN** an author presses the Enter, Backspace or Delete key in a list item
+- **THEN** the `template` element stays between the list items
+- **AND** the Tab key and a list command move it into the `li` element before it, with its
+  content
+
 #### Scenario: A list that the selection does not touch
 
 - **GIVEN** content with two lists that each hold a child that is no `li` element

@@ -2092,6 +2092,9 @@ role. It does the same before the Tab, Enter, Backspace and Delete keys in such 
 - A comment, white space, or a `script`, `style` or `template` element alone goes into the
   nearest `li` element of the list. A list with no other `li` element keeps it in an `li`
   element of its own.
+- A `template` element between two list items stays in its place at the Enter, Backspace and
+  Delete keys. The Tab key and a list command still move it into the `li` element before it.
+  Without that move, the list plugin deletes its content.
 - A list that the selection does not touch stays as written, and so does a `dl` element.
 
 ### A paste of plain text into a `pre` element keeps its lines

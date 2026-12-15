@@ -128,6 +128,10 @@ function cama_get_tinymce_settings(settings){
             // - A block gets an li element of its own. Inline nodes that follow one another share one.
             // - Nodes that show nothing, such as a comment, go into the li element beside them.
             // - The lists are those that the selection touches, each with its outer and inner lists.
+            // - A template element between two list items can hold the items of a script of the page,
+            //   such as an Alpine x-for list. TinyMCE leaves it in its place at the Enter, Backspace and
+            //   Delete keys, so the editor does too. The list plugin deletes its content at the Tab
+            //   key and at a list command. So there it goes into the li element before it.
             var listChange = /^(indent|outdent|insertunorderedlist|insertorderedlist|insertdefinitionlist|removelist)$/i;
             // A form element gives each of its controls as a property under the name of the control,
             // also under a name such as "parentNode". So this code reads the tree of the document
@@ -138,7 +142,10 @@ function cama_get_tinymce_settings(settings){
             };
             var parentOf = domGetter('parentNode'), previousOf = domGetter('previousSibling'), nextOf = domGetter('nextSibling');
             var childrenOf = domGetter('childNodes'), nodeTypeOf = domGetter('nodeType'), nodeNameOf = domGetter('nodeName');
-            var isListOrItem = function (node) { return nodeTypeOf(node) === 1 && /^(LI|UL|OL)$/.test(nodeNameOf(node)); };
+            var isListOrItem = function (node, templateStays) {
+                if (nodeTypeOf(node) !== 1) return false;
+                return /^(LI|UL|OL)$/.test(nodeNameOf(node)) || (templateStays === true && nodeNameOf(node) === 'TEMPLATE');
+            };
             var showsNothing = function (node) {
                 if (nodeTypeOf(node) === 3) return !/[^ \t\r\n]/.test(node.nodeValue);
                 return nodeTypeOf(node) !== 1 || /^(SCRIPT|STYLE|TEMPLATE)$/.test(nodeNameOf(node)) ||
@@ -152,11 +159,11 @@ function cama_get_tinymce_settings(settings){
                 }
                 return null;
             };
-            var itemsOfList = function (list) {
+            var itemsOfList = function (list, templateStays) {
                 var blocks = editor.schema.getBlockElements(), made = [], run = null, node = list.firstChild, next;
                 while (node) {
                     next = nextOf(node);
-                    if (isListOrItem(node)) run = null;
+                    if (isListOrItem(node, templateStays)) run = null;
                     else {
                         var block = nodeTypeOf(node) === 1 && blocks[nodeNameOf(node)];
                         if (!run || block) { run = editor.dom.create('li'); list.insertBefore(run, node); made.push(run); }
@@ -175,12 +182,12 @@ function cama_get_tinymce_settings(settings){
                     list.removeChild(item);
                 }
             };
-            var itemsOfLists = function () {
+            var itemsOfLists = function (templateStays) {
                 var body = editor.getBody(), rng = editor.selection.getRng(), lists = body.querySelectorAll('ul,ol'), changed = [];
                 for (var i = 0; i < lists.length; i++) {
                     var outer = lists[i], loose = false, node;
                     for (node = lists[i].parentNode; node && node !== body; node = parentOf(node)) if (isListOrItem(node) && nodeNameOf(node) !== 'LI') outer = node;
-                    for (node = lists[i].firstChild; node && !loose; node = nextOf(node)) loose = !isListOrItem(node);
+                    for (node = lists[i].firstChild; node && !loose; node = nextOf(node)) loose = !isListOrItem(node, templateStays);
                     if (loose && rng.intersectsNode(outer)) changed.push(lists[i]);
                 }
                 if (!changed.length) return;
@@ -195,14 +202,16 @@ function cama_get_tinymce_settings(settings){
                     else set.call(again, saved[0], saved[0].childNodes.length);
                 };
                 editor.undoManager.add();
-                for (var c = 0; c < changed.length; c++) itemsOfList(changed[c]);
+                for (var c = 0; c < changed.length; c++) itemsOfList(changed[c], templateStays);
                 place(from, again.setStart, again.setStartBefore);
                 place(to, again.setEnd, again.setEndBefore);
                 editor.selection.setRng(again);
             };
             editor.on('BeforeExecCommand', function (e) { if (listChange.test(e.command)) itemsOfLists(); }, true);
-            // Tab, Enter, Backspace and Delete.
-            editor.on('keydown', function (e) { if (e.keyCode === 9 || e.keyCode === 13 || e.keyCode === 8 || e.keyCode === 46) itemsOfLists(); }, true);
+            // Tab, Enter, Backspace and Delete. A template element stays in its place at the last three.
+            editor.on('keydown', function (e) {
+                if (e.keyCode === 9 || e.keyCode === 13 || e.keyCode === 8 || e.keyCode === 46) itemsOfLists(e.keyCode !== 9);
+            }, true);
 
             // An element can have two attributes with one name. The HTML parser keeps the first one, so
             // a page shows the first one and the save scan reads only the first one. TinyMCE reads a
