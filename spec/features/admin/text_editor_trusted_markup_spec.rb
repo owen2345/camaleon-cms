@@ -172,6 +172,53 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(insert_at_caret('<p>one</p>', alpine)).to eq("<p>one</p>#{alpine}")
   end
 
+  # TinyMCE keeps an empty paragraph after an inserted block that has no place for the caret. A save
+  # stored it as a br element, or as an empty paragraph with the attributes of the first one.
+  def content_after_a_line(after = '')
+    page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p class="lead">one</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.execCommand('InsertHorizontalRule');
+        #{after}
+        return editor.getContent().replace(/\\n/g, '');
+      })()
+    JS
+  end
+
+  def expect_no_stored_paragraph_after_an_insert
+    list = '<ul><li x-text="i"></li></ul>'
+
+    expect(insert_at_caret('<p>one</p>', list)).to eq("<p>one</p>#{list}")
+    expect(insert_at_caret('<blockquote><p>one</p></blockquote>', '<hr />'))
+      .to eq('<blockquote><p>one</p><hr /></blockquote>')
+    expect(insert_at_caret('<p>one</p>', '<hr /><p></p>')).to start_with('<p>one</p><hr /><br />')
+    expect(insert_at_caret('<p>one</p>', '<p>two</p><!-- note -->')).to include('<!-- note -->')
+    expect(content_after_a_line).to eq('<p class="lead">one</p><hr />')
+    expect(page.evaluate_script("tinymce.get('post_content').getBody().lastChild.nodeName")).to eq('P')
+    expect(content_after_a_line("editor.insertContent('two');"))
+      .to eq('<p class="lead">one</p><hr /><p class="lead">two</p>')
+    expect(content_after_a_line("editor.fire('keydown', { keyCode: 13 });"))
+      .to eq('<p class="lead">one</p><hr /><p class="lead"></p><p class="lead"></p>')
+  end
+
+  it 'stores no empty paragraph that an insert of a block leaves at the end' do
+    open_editor_as
+
+    expect_no_stored_paragraph_after_an_insert
+    template = '<ul><template x-for="i in [1, 2]"><li x-text="i"></li></template></ul>'
+    expect(insert_at_caret('<p>one</p>', template)).to eq("<p>one</p>#{template}")
+  end
+
+  it 'stores no empty paragraph that an insert leaves for a role without post_content_unfiltered_html' do
+    open_editor_as_writer
+
+    expect_no_stored_paragraph_after_an_insert
+  end
+
   # Each element name that the schema does not know got a second rule of its own. The two sets of
   # rules then had the square of the number of names. No example measures that time.
   it 'keeps each of 300 elements with a name that the schema does not know' do

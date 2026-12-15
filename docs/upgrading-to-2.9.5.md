@@ -2099,6 +2099,16 @@ element, as before.
 What you must do: write `<i class="fa fa-check"></i>` for an element with no content. A `/`
 before the end of the start tag does not end such an element on a page.
 
+### A text editor stores no empty line after an inserted block
+
+An insert can put a block with no text at the end of the content, such as a horizontal line. TinyMCE
+then keeps an empty paragraph for the caret. A save stored that paragraph as a `<br />` element.
+
+Now a save does not store that paragraph while it is empty, for each role. The author can still type
+in it. An empty line that the author makes with the Enter key stays.
+
+In the document of the editor, that paragraph has a `data-cama-rest` attribute. A save removes it.
+
 ### A list command keeps a child of a list that is no list item
 
 The list plugin of TinyMCE reads each child of a `ul` or `ol` element as a list item. So a list

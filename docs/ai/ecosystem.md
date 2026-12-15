@@ -546,6 +546,9 @@ Changes that look free from inside this repository and are not:
     block has a `data-cama-block` attribute. There, a `p` element around a top-level `script`,
     `style`, `title`, `meta` or `param` element has a `data-cama-root` attribute. Each editor
     removes those attributes at a save.
+  - In the document of the editor of each role, the empty paragraph that an insert leaves at the end
+    has a `data-cama-rest` attribute. A save removes that attribute, and the paragraph while it is
+    empty.
   - Plugin code can read such an attribute in a paste listener after the listener of Camaleon,
     and in the `PreProcess` event. It can also read it in a filter of `editor.parser` or
     `editor.serializer`. The `PostProcess` event holds none of those four attributes. The

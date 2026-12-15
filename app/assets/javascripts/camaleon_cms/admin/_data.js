@@ -77,6 +77,15 @@ function cama_get_tinymce_settings(settings){
                 editor.serializer.addAttributeFilter('data-cama-root', function (nodes, name) {
                     for (var i = 0; i < nodes.length; i++) nodes[i].attr(name, null);
                 });
+                // The empty paragraph that an insert left at the end of the content (below).
+                editor.serializer.addNodeFilter('p', function (nodes) {
+                    for (var i = 0; i < nodes.length; i++) {
+                        if (nodes[i].parent && nodes[i].attr('data-cama-rest') === paragraph_mark && holdsNothing(nodes[i])) nodes[i].remove();
+                    }
+                });
+                editor.serializer.addAttributeFilter('data-cama-rest', function (nodes, name) {
+                    for (var i = 0; i < nodes.length; i++) nodes[i].attr(name, null);
+                });
                 // The mark of an element with an empty class attribute (below). At a save, it
                 // becomes that attribute again.
                 editor.serializer.addAttributeFilter('data-cama-class', function (nodes, name) {
@@ -114,6 +123,40 @@ function cama_get_tinymce_settings(settings){
             });
             editor.on('PostProcess', function (e) {
                 e.content = e.content.split('<p' + paragraph_mark_text + '></p>').join('<br />').split(paragraph_mark_text).join('');
+            });
+            // An insert of a block at the end of a paragraph splits that paragraph. When the block has
+            // no place for the caret, TinyMCE keeps the empty second part, so that the author can
+            // type there. Examples are an hr element, and a list whose items have no text. A save
+            // stored that part as an empty line after the block.
+            // - So that part gets an attribute with the mark of the editor. A save does not store a
+            //   part with the mark and no content.
+            // - At the Enter key, TinyMCE copies the attributes of a paragraph. The author then
+            //   wants the empty line, so the mark goes from each paragraph.
+            // True for a node with no content, or with only one br element or white space.
+            var holdsNothing = function (node) {
+                for (var child = node.firstChild, breaks = 0; child; child = child.next) {
+                    // A comment is content too.
+                    if (child.type !== 3 && (child.name !== 'br' || ++breaks > 1)) return false;
+                    if (child.type === 3 && /\S/.test(child.value)) return false;
+                }
+                return true;
+            };
+            var endsWithParagraph = /<p(?:\s[^>]*)?>(?:\s|&nbsp;|<br[^>]*>)*<\/p>\s*$/i, startTags = /<([A-Za-z][A-Za-z0-9\-]*)/g;
+            editor.on('ExecCommand', function (e) {
+                if (String(e.command).toLowerCase() !== 'mceinsertcontent') return;
+                var value = e.value && typeof e.value === 'object' ? e.value.content : e.value;
+                if (typeof value !== 'string' || endsWithParagraph.test(value)) return;
+                var blocks = editor.schema.getBlockElements(), found, block = false;
+                startTags.lastIndex = 0;
+                while (!block && (found = startTags.exec(value))) block = Object.prototype.hasOwnProperty.call(blocks, found[1].toLowerCase());
+                var rest = editor.dom.getParent(editor.selection.getStart(), editor.dom.isBlock);
+                if (!block || !rest || rest.nodeName !== 'P') return;
+                if (!rest.previousSibling || rest.nextSibling || /\S/.test(rest.textContent)) return;
+                if (Element.prototype.querySelector.call(rest, ':not(br)') || Element.prototype.querySelectorAll.call(rest, 'br').length > 1) return;
+                rest.setAttribute('data-cama-rest', paragraph_mark);
+            });
+            editor.on('NewBlock', function () {
+                editor.$('p[data-cama-rest]').removeAttr('data-cama-rest');
             });
             // TinyMCE keeps each undo level as the markup of its document, and a browser reads that
             // markup again at an undo or a redo. A browser ignores one line feed directly after the
@@ -1731,7 +1774,7 @@ function cama_get_tinymce_settings(settings){
                     // attribute, and the copy argument is that value.
                     var ofContent = function (name, value, copy, element) {
                         if (name === 'data-mce-tabindex') return true;
-                        if (name.indexOf('data-mce-') === 0 || name === 'data-cama-block' || name === 'data-cama-root') return false;
+                        if (name.indexOf('data-mce-') === 0 || /^data-cama-(block|root|rest)$/.test(name)) return false;
                         if (name === 'data-cama-paragraph') return value !== paragraph_mark;
                         if (name === 'class') return !value || value.replace(/(?:^|\s)mce-item-\w+(?!\S)/g, '').length > 0;
                         return name !== 'style' || !!(copy || styles.serialize(styles.parse(value), element));

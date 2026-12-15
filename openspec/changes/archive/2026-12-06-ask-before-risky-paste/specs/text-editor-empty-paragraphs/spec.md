@@ -1,0 +1,32 @@
+## ADDED Requirements
+
+### Requirement: A text editor stores no empty paragraph that an insert leaves at the end
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`, for each role. An insert of a block splits the paragraph at the caret.
+TinyMCE keeps an empty paragraph after a block that has no place for the caret, such as an `hr`
+element. The editor SHALL keep that paragraph in its document, so that the author can type there.
+The editor SHALL NOT return it while it has no content.
+
+#### Scenario: A list whose items have no text
+
+- **WHEN** a script inserts a `ul` element whose `li` element has only an `x-text` attribute, at the
+  end of the content
+- **THEN** the editor returns the `ul` element with no `<br />` after it
+
+#### Scenario: A horizontal line at the end of the content
+
+- **WHEN** the author inserts a horizontal line at the end of a paragraph with a `class` attribute
+- **THEN** the editor returns the paragraph and the `hr` element, with no empty paragraph after it
+- **AND** text that the author then types after the line is in a paragraph of its own
+
+#### Scenario: The Enter key in that paragraph
+
+- **GIVEN** the empty paragraph after an inserted `hr` element
+- **WHEN** the author presses the Enter key in it
+- **THEN** the editor returns the empty lines of the author
+
+#### Scenario: An empty paragraph that a script inserts
+
+- **WHEN** a script inserts an `hr` element and an empty `p` element
+- **THEN** the editor returns a `<br />` after the `hr` element, as before

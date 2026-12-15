@@ -61,6 +61,8 @@ Non-goals:
   say which role gets the keep button, and what the keep button pastes.
 - `text-editor-character-references`: a paste now reads a character reference as a browser reads
   it.
+- `text-editor-empty-paragraphs`: a text editor stores no empty paragraph that an insert leaves at
+  the end of the content.
 
 ## Impact
 
