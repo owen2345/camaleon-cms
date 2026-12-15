@@ -758,8 +758,9 @@ The text `data-mce-type` in a start tag:
   serializer of TinyMCE get another name for the element, which starts with `cama-tag-`. The
   editor puts the name of the author back, as for an attribute name. The document of the
   editor holds the name of the author.
-- The codes of a `cama-tag-` name give a name only when it is one such element name. Each other
-  name of that form stays as it is.
+- A `cama-tag-` name ends with the code of each character of the name of the author. The editor
+  puts a name back only when those codes give an element name that holds a character such as
+  U+00A0. Each other name that starts with `cama-tag-` stays as it is.
 - Each other element name that TinyMCE cannot read stays text, as before. An example is
   `<user@example.com>` (probe).
 - The editor does not store a `data-mce-type` attribute. In the editor of another role, an
@@ -865,8 +866,9 @@ The rules:
   set, and the rules of TinyMCE lost it when that set ended (probe). The maintainer decided on
   2026-12-15 that such a call keeps its change.
 - So the setup wraps `addValidChildren` and `addCustomElements` of the schema. Such a call
-  runs against the rules of TinyMCE, and the setup makes the two sets again after it. A copy
-  of the change of the second set gave rules that TinyMCE does not have (probe).
+  runs against the rules of TinyMCE, and the setup makes the two sets again after it. A first
+  try copied the changed rules from the second set. It also copied rules that the plugin did
+  not add (probe).
 - The second set applies while the editor reads content, writes content or inserts at the caret.
   For this, the setup wraps `editor.parser.parse` and `editor.serializer.serialize` of that
   editor. At other times the rules of TinyMCE apply, so the commands of the editor do not change.
@@ -1140,7 +1142,8 @@ was.
   of that element. Each editor removes a `data-cama-lf` attribute at a save.
 - The line feed can come as a carriage return, with or without a line feed after it. In a `pre`
   element that holds a white-space element, the parser reads a text of the editor in the place
-  of that white space. The test of each role reads both letters of that text (probe).
+  of that white space. That text has one letter for each character: `n` for a line feed and
+  `r` for a carriage return. The test of each role accepts the two letters (probe).
 - TinyMCE removes an element with no content of some kinds, such as a `b` element. A line feed
   after such an element at the start of a `pre` element is then the first text of the tree. The
   document lost that line feed, which is content (probe). The maintainer decided on 2026-12-15

@@ -547,8 +547,8 @@ Changes that look free from inside this repository and are not:
     result of `getContent` holds none with the default format, and holds them with the `raw`
     format.
   - A node filter of `editor.parser` for the `pre` element can read a `data-cama-first`
-    attribute. The parse function writes it into a `pre` start tag that another tag follows
-    directly, and the parser filter of Camaleon removes it.
+    attribute. Before each parse, Camaleon writes it into a `pre` start tag that another tag
+    follows directly. The parser filter of Camaleon removes it in the same parse.
   - For a paste that holds the text `<script`, the paste listener of `camaleon_editor` writes the
     markup again with a parser of TinyMCE. That parser removes a last `br` element, also when it
     has an attribute.

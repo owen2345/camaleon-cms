@@ -284,7 +284,7 @@ an exception.
   and holds U+00A0
 - **THEN** the editor returns the `href` attribute with the whole value
 
-#### Scenario: An element name that holds such a character
+#### Scenario: An element name that holds a character such as U+00A0
 
 - **GIVEN** a browser ends the name of an element only at a white-space character of HTML
 - **AND** TinyMCE also ended it at a character such as U+00A0, and read the rest as attributes
@@ -803,15 +803,16 @@ keep each white-space character of a `pre` or `code` element that holds a `code`
 
 - **WHEN** the editor of an administrator gets `<pre><code>x</code>&#10;  y</pre>`
 - **THEN** the editor returns a line feed and the two spaces after the `code` element
-- **AND** a reference with no `;` before such white space leaves no text of the editor in the
-  content
+- **AND** a reference with no `;` before such white space leaves no part of a mark of the editor
+  in the content
 - **AND** the editor of a role without `post_content_unfiltered_html` does the same
 
 #### Scenario: The events of the serializer
 
 - **GIVEN** a plugin with a `PreProcess` listener and a `PostProcess` listener
 - **WHEN** the editor of an administrator writes a `pre` element that holds a `code` element
-- **THEN** each listener reads a text of the editor in the place of each group of white space
+- **THEN** each listener reads a text that starts with `cama-ws-` in the place of each group of
+  white space
 - **AND** the result of `getContent` holds no such text
 
 #### Scenario: An insert and a paste of such a pre element
@@ -819,8 +820,8 @@ keep each white-space character of a `pre` or `code` element that holds a `code`
 - **WHEN** an administrator inserts or pastes a `pre` element that holds a `code` element and
   then text with white space
 - **THEN** the content holds that white space as the author wrote it
-- **AND** a paste of a table with such a `pre` element into a table cell leaves no text of the
-  editor in the document
+- **AND** a paste of a table with such a `pre` element into a table cell leaves no text that
+  starts with `cama-` in the document
 
 #### Scenario: A paste of such a pre element without its items
 
@@ -1099,10 +1100,11 @@ value.
 ### Requirement: A change of a list keeps a child of the list that is no list item
 
 This requirement applies to each TinyMCE text editor with the settings of
-`cama_get_tinymce_settings`, for each role. A loose child is a child of a `ul` or `ol` element
-that is no `li`, `ul` or `ol` element. Before a list command, the editor SHALL put each loose
-child in an outermost list that the selection touches into an `li` element. The same SHALL apply
-before a key that changes a list. A block SHALL get an `li` element of its own.
+`cama_get_tinymce_settings`, for each role. A loose child is a child of a list that is no `li`,
+`ul` or `ol` element. Before a list command, the editor SHALL put each loose child in an
+outermost list that the selection touches into an `li` element. The same SHALL apply before a
+key that changes a list. Only a `template` element SHALL stay at the Enter, Backspace and Delete
+keys. A block SHALL get its own `li` element.
 
 #### Scenario: A link directly in a list and a list command
 
