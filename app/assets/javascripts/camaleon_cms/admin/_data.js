@@ -625,7 +625,9 @@ function cama_get_tinymce_settings(settings){
                     if (!text) return;
                     newLines();
                     out += text;
-                    var last = /\n*$/.exec(text)[0].length;
+                    // A pattern with "$" can take very long here too (endOfText).
+                    var last = 0;
+                    while (last < text.length && text.charAt(text.length - 1 - last) === '\n') last++;
                     feeds = last === text.length && started ? feeds + last : last;
                     started = true;
                     afterBreak = false;
@@ -2356,10 +2358,16 @@ function cama_get_tinymce_settings(settings){
                         // Such a search took very long for many such tags.
                         var sameTag = /(<[A-Za-z][A-Za-z0-9\-_\:\.]*(?:(?:\s+[^"'>]+(?:(?:"[^"]*")|(?:'[^']*')|[^>]*))*|\/|\s+)>)|[\s\S]/g;
                         special = special || editor.schema.getSpecialElements();
-                        // True for a place in one of the ranges.
+                        // True for a place in one of the ranges. The ranges are in the sequence of the
+                        // text, so each step of the search takes half of them. A read of each range
+                        // took very long for a tag with thousands of data-mce-type attributes.
                         var within = function (ranges, place) {
-                            for (var q = 0; q < ranges.length; q++) if (place >= ranges[q][0] && place < ranges[q][1]) return true;
-                            return false;
+                            var low = 0, high = ranges.length;
+                            while (low < high) {
+                                var middle = (low + high) >> 1;
+                                if (ranges[middle][1] <= place) low = middle + 1; else high = middle;
+                            }
+                            return low < ranges.length && place >= ranges[low][0];
                         };
                         while ((match = tagStart.exec(text))) {
                             var at = tagStart.lastIndex, kind = 1;
@@ -3493,14 +3501,11 @@ function cama_get_tinymce_settings(settings){
                             keepFirstAttributes(node);
                             if (node.attributes.length !== count) changed = true;
                             node.camaStartTag = startTag(node);
-                            // The loop goes from the last attribute to the first. The dialog box
-                            // lists the items of an element in the sequence of its attributes. So
-                            // the items of the element go to the list from the last one that the
-                            // loop found. One call with each item as an argument stopped with an
-                            // error for an element with more than 120,000 items.
-                            var ofNode = [];
-                            for (var i = node.attributes.length - 1; i >= 0; i--) {
-                                var name = node.attributes[i].name, value = node.attributes[i].value;
+                            // One pass moves the attributes that stay to the front of the list, as in
+                            // keepFirstAttributes.
+                            var attributes = node.attributes, stay = 0;
+                            for (var i = 0; i < attributes.length; i++) {
+                                var name = attributes[i].name, value = attributes[i].value;
                                 var useTarget = node.name === 'use' && /^(xlink:)?href$/i.test(name);
                                 // An attribute of an editor. The editor writes some of them back
                                 // under another name, such as data-mce-href as href.
@@ -3508,13 +3513,12 @@ function cama_get_tinymce_settings(settings){
                                 var canRun = /^(on|srcdoc$)/i.test(name) ||
                                     ((ofEditor || urlAttribute.test(name) || animationAttribute.test(name)) && scriptUrl(value)) ||
                                     ((useTarget || animationAttribute.test(name)) && dataUrl(value));
-                                if (!canRun && !ofEditor) continue;
-                                node.attributes.splice(i, 1);
-                                delete node.attributes.map[name];
+                                if (!canRun && !ofEditor) { attributes[stay++] = attributes[i]; continue; }
+                                delete attributes.map[name];
                                 changed = true;
-                                if (canRun) ofNode.push({ within: node, text: '<' + node.name + ' ' + name + '="' + value + '">' });
+                                if (canRun) found.push({ within: node, text: '<' + node.name + ' ' + name + '="' + value + '">' });
                             }
-                            for (var o = ofNode.length - 1; o >= 0; o--) found.push(ofNode[o]);
+                            attributes.length = stay;
                             // The parser of the paste plugin moves the content out of this element.
                             if (node.name === 'a' && node.firstChild && !node.attr('href') && carryAnchor(node)) changed = true;
                         }
