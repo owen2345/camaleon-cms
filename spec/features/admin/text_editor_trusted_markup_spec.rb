@@ -1829,6 +1829,28 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(stored.call(button)).to eq(button)
   end
 
+  # A browser moves a div element out of an svg element, and then ends the p element around the two.
+  # The end tag of that p element then made an empty p element, and a save stored a br element for it.
+  # A part of an svg or math element that holds HTML keeps its block.
+  it 'writes a p element around an svg or math element that loses a block as a div element' do
+    open_editor_as
+    stored = ->(content) { through_the_editor(content).delete("\n") }
+
+    { '<p>x<svg><g><p>b</p></g></svg>y</p>' => '<div>x<svg><g></g></svg><p>b</p>y</div>',
+      '<p class="k"><math><mrow><div>b</div></mrow></math></p>' =>
+        '<div class="k"><math><mrow></mrow></math><div>b</div></div>',
+      '<p><svg><span>s<div>b</div></span></svg></p>' => '<div><svg></svg><span>s<div>b</div></span></div>',
+      '<p><svg><foreignObject><div>b</div></foreignObject></svg></p>' =>
+        '<p><svg><foreignobject><div>b</div></foreignobject></svg></p>',
+      '<p><math><mtext><div>b</div></mtext></math></p>' => '<p><math><mtext><div>b</div></mtext></math></p>',
+      '<p><math><annotation-xml encoding="text/html"><div>b</div></annotation-xml></math></p>' =>
+        '<p><math><annotation-xml encoding="text/html"><div>b</div></annotation-xml></math></p>',
+      '<p><svg><section>b</section></svg></p>' => '<p><svg><section>b</section></svg></p>' }.each do |written, expected|
+      expect(stored.call(written)).to eq(expected)
+      expect(stored.call(expected)).to eq(expected)
+    end
+  end
+
   # The schema of TinyMCE does not know a search element, and a browser ends a p element before it.
   # TinyMCE puts a p element around such an element at the top level, and each save then added br
   # elements. For the editor of a trusted role, a search element is a block.

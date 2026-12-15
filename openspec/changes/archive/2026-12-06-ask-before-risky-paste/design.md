@@ -904,8 +904,12 @@ A `p` element that holds a block:
 - Each editor removes the attribute at a save, because a copy can bring it to another editor.
 - A `p` element of the content that holds such a block gets the same change. With an attribute,
   it thus becomes a `div` element with that attribute.
-- In a browser, a `button`, `select`, `object` or `svg` element keeps its block in a `p`
-  element. A `p` element with a block only in such an element stays.
+- In a browser, a `button`, `select` or `object` element keeps its block in a `p` element. A `p`
+  element with a block only in such an element stays.
+- An `svg` or `math` element keeps a block only in a part that holds HTML, such as a
+  `foreignObject` element. A browser moves each other block out of that element, and then ends
+  the `p` element around it. The document then got an empty `p` element, and each save added a
+  `br` element (probe). So the `p` element around such an element becomes a `div` element too.
 
 An insert at the caret:
 

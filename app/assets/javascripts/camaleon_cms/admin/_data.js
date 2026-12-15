@@ -1907,14 +1907,24 @@ function cama_get_tinymce_settings(settings){
                         setRules(started.names);
                         tinymce.util.Delay.setEditorTimeout(editor, function () { if (pasteParse === started) endPasteParse(); }, 0);
                     };
-                    // A browser does not move a block out of these elements, also in a p element. An
-                    // svg or math element keeps a block only in a part that holds HTML, such as
-                    // foreignObject.
-                    var keepsBlock = /^(button|select|object|marquee|applet|template|svg|math)$/;
+                    // A browser does not move a block out of these elements, also in a p element.
+                    var keepsBlock = /^(button|select|object|marquee|applet|template)$/;
                     var holdsBlock = function (node) {
                         for (var child = node.firstChild; child; child = child.next) {
                             if (child.type !== 1 || keepsBlock.test(child.name)) continue;
-                            if (closesParagraph.test(child.name) || holdsBlock(child)) return true;
+                            if (/^(svg|math)$/.test(child.name) ? losesBlock(child, child.name) : closesParagraph.test(child.name) || holdsBlock(child)) return true;
+                        }
+                        return false;
+                    };
+                    // An svg or math element keeps a block only in a part that holds HTML, such as
+                    // foreignObject. A browser moves each other block out of that element, and
+                    // then ends the p element around it. True for an element with such a block.
+                    var losesBlock = function (node, space) {
+                        if (space === 'svg' ? svgHoldsHtml.test(node.name) : mathHoldsHtml.test(node.name)) return false;
+                        if (node.name === 'annotation-xml' && htmlEncoding.test(node.attr('encoding') || '')) return false;
+                        for (var child = node.firstChild; child; child = child.next) {
+                            if (child.type !== 1) continue;
+                            if (breaksOut.test(child.name) ? closesParagraph.test(child.name) || holdsBlock(child) : losesBlock(child, space)) return true;
                         }
                         return false;
                     };

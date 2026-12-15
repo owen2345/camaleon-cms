@@ -529,6 +529,16 @@ rules too.
   `p` element
 - **AND** that `div` element holds the `a` element with its `div` element
 
+#### Scenario: A p element that holds a block in an svg element
+
+- **GIVEN** a `p` element that holds text and an `svg` element, and that `svg` element holds a
+  `div` element
+- **WHEN** the editor of an administrator gets it
+- **THEN** the editor returns a `div` element in the place of the `p` element
+- **AND** that element holds the text, the `svg` element and then the `div` element, as a
+  browser shows them
+- **AND** the editor adds no `br` element, also after a second save
+
 #### Scenario: A search element at the top level
 
 - **WHEN** the editor of an administrator gets a `search` element that holds text, with no
