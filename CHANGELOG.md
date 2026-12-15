@@ -13,6 +13,10 @@
 
 - **Fix:** A text editor no longer removes a `br` element with an attribute at the end of a block, such as `<br style="clear: both">`. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-keeps-a-last-br-element-that-has-an-attribute).
 
+- **Fix:** A list command now puts a link or a text that stands directly in a list into an `li` element. The Tab, Enter, Backspace and Delete keys do the same. Before, a link lost its tag in the editor of a trusted role. A text or a comment stopped most list commands with an error. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-list-command-keeps-a-child-of-a-list-that-is-no-list-item).
+
+- **Fix:** A text editor now keeps each line feed and indent after a `code` element in a `pre` element, for each role. Before, TinyMCE made one space of each group of white space there, at each read and at each save. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-paste-of-plain-text-into-a-pre-element-keeps-its-lines).
+
 - **Developer tooling:** A commit that changes only the descriptions of spec examples now runs the lint alone, as a comment-only commit does. `AGENTS.md` "Verify before pushing" says so. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384).
 
 - **Tooling:** A Claude Code hook now asks for the clarity check of `docs/ai/prose.md` at the end of a turn. It asks the first time that a session ends a turn on a branch with Markdown changes. It asks again when the Markdown files of the branch changed since the last run of that session on that branch. The prose standard now asks for British English, and it states four more rules of ASD-STE100. Development-only. [#1387](https://github.com/owen2345/camaleon-cms/pull/1387).
