@@ -1054,7 +1054,9 @@ RSpec.describe 'Post editor draft autosave', :js do
   it 'delivers a held submit to a listener bound outside jQuery, with its submitter' do
     open_new_post('Held submit native listener')
 
-    delay_draft_requests(1000)
+    # The overlay is on the page only until the answer. On a busy machine, the browser needed more than
+    # one second between the save and the check for the overlay.
+    delay_draft_requests(4000)
     page.execute_script(<<~JS)
       App_post.submit_wait_ms = 20000;
       window.nativeRuns = 0;
@@ -1071,7 +1073,7 @@ RSpec.describe 'Post editor draft autosave', :js do
 
     expect(page.evaluate_script('window.nativeRuns')).to eq(0)
     expect(page).to have_css('#cama_custom_loading')
-    expect(page).to have_no_css('#cama_custom_loading', wait: 5)
+    expect(page).to have_no_css('#cama_custom_loading', wait: 10)
     expect(page.evaluate_script('window.nativeRuns')).to eq(1)
     expect(page.evaluate_script('window.nativeSubmitter')).to eq('probe')
     expect(page).to have_current_path(new_post_path, ignore_query: true)
