@@ -191,9 +191,33 @@ RSpec.describe 'The keep mark of the paste dialog box', type: :request do
       expect(field_group_panel).to be_present
       expect(field_group_panel.key?('data-cama-paste-keep')).to be(false)
     end
+
+    # With post_id, the action gives the partial a decorated post. The helper must read the post in
+    # it, or the rule of the post type does not decide.
+    it 'marks the groups of a saved post for a role with post_content_unfiltered_html' do
+      grant(%w[edit create post_content_unfiltered_html])
+      saved = create(:post, post_type: post_type, owner: user)
+
+      get '/admin/settings/custom_fields/list', params: { post_type: post_type.id, post_id: saved.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(field_group_panel['data-cama-paste-keep']).to eq('true')
+    end
+
+    it 'marks no group of a saved post for a role with only the settings permission' do
+      grant(%w[edit create], %w[settings])
+      saved = create(:post, post_type: post_type, owner: user)
+
+      get '/admin/settings/custom_fields/list', params: { post_type: post_type.id, post_id: saved.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(field_group_panel).to be_present
+      expect(field_group_panel.key?('data-cama-paste-keep')).to be(false)
+    end
   end
 
-  # These two forms give the helper a decorated record.
+  # These two forms give the helper a decorated record. The rule of the theme needs the record in
+  # it. The rule of the site is the same for both.
   describe 'the custom field groups of the site and of the theme' do
     before do
       current_site.custom_field_groups
