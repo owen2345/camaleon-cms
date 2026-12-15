@@ -20,7 +20,7 @@ open them again.
 - The keep choice pastes the markup as it came. The code does not judge that markup (D2).
 - TinyMCE also removes nothing that a trusted role wrote or chose to keep (D9).
 
-A probe in headless Chrome 158 gave the facts that D1, D3, D4, D5 and D9 name.
+The mark "(probe)" stands after a fact that a probe in headless Chrome 158 gave.
 
 ## Goals / Non-Goals
 
@@ -339,8 +339,8 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   remove or move no element in the editor of a trusted role, because the schema permits each
   element. A rule of the page that needs an attribute still removes an element (probe). So does
   the rule of TinyMCE for a `span` element that the settings of the page do not name.
-- At `PreInit`, each element takes a `base`, `meta`, `link`, `title`, `style` and `script` element
-  as a child. The schema permits the first five only in the `head` element, and the editor
+- At `PreInit`, each element takes each element of the head of a page as a child, such as `meta`,
+  `style` and `script`. The schema permits most of them only in the `head` element, and the editor
   removed them. The schema permits a `script` element in a `div` or a `p` element, and not in
   each element, for example not in a `ul` element.
 - An `svg` and a `math` element are content. Without this rule, the editor empties a paragraph
@@ -439,10 +439,10 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
 - For such a role, a second wrapper of `editor.serializer.serialize` gives the serializer a
   copy of the content with the same `wbr` elements. An attribute that the editor of that role
   removes is no attribute of the content, so a `br` element with only such an attribute goes.
-- A script can also give the serializer a `DocumentFragment`. The two wrappers read an element, so
-  such a result lost the last `br` element and the attribute names of the author (probe). So each
-  wrapper puts a copy of the nodes into a `div` element, makes its changes there, and gives
-  TinyMCE a fragment again.
+- A script can also give the serializer a `DocumentFragment`. The wrapper of each role changed only
+  an element. So the result for a fragment had no last `br` element. In the editor of a trusted
+  role, it also had `click` for `@click` (probe). Now each wrapper puts a copy of the nodes into a
+  `div` element, makes its changes there, and gives TinyMCE a fragment again.
 - That wrapper tests the attributes as the wrapper of a trusted role does. A `tabindex`
   attribute counts, under the name `data-mce-tabindex` of the document. A `class` attribute
   that holds only `mce-item-` names does not (probe).
@@ -885,9 +885,10 @@ The rules:
   command gets the rules of TinyMCE, and the second set applies again after its `ExecCommand`
   event. After a command with no such event, the paste gets the rules of TinyMCE.
 - A later paste listener can call `getContent`, and a listener of that save can insert a paste.
-  That insert ended the time of the paste, and the end of the save then started the second set
-  again. The rules of TinyMCE did not come back (probe). So the setup keeps a list of the open
-  times. The last time in the list gives the rules, and the end of a time takes only that time
+  That insert ended the second set for the paste, and the end of the save then started that set
+  again. The rules of TinyMCE did not come back (probe).
+- So the setup keeps a list with one entry for each open paste, save, parse and command. The last
+  entry gives the rules that apply. The end of a paste, or of a save, takes only its own entry
   out of the list.
 - TinyMCE joins a pasted list with the list of the caret, and takes only the `li` elements of
   the pasted list. With the second set, a pasted list kept a child that is no `li` element.
@@ -917,17 +918,12 @@ A `p` element that holds a block:
   element with a block only in such an element stays.
 - An `svg` or `math` element keeps a block only in a part that holds HTML, such as a
   `foreignObject` element. A browser moves each other block out of that element, and then ends
-  the `p` element around it. The document then got an empty `p` element, and each save added a
-  `br` element (probe). So the `p` element around such an element becomes a `div` element too.
+  the `p` element around it. The document then got an empty `p` element, and the first save added
+  a `br` element for it (probe). So the `p` element around such an element becomes a `div`
+  element too.
 
-An insert at the caret:
+The end of an open element:
 
-- TinyMCE parses the markup of an insert. When the caret element cannot hold it, TinyMCE parses
-  the top block of the caret again, with the markup in it. That parse reads each element of the
-  top block, so the second set applies to the two.
-- An insert of a block must still split the inline elements around the caret. So the names of
-  those elements keep the rules of TinyMCE for the time of the insert. The names end at the first
-  element around the caret that is a block or holds a block.
 - A browser ends an open heading at a heading end tag of each level. TinyMCE ends an element
   only at an end tag with its own name. So `<h3>Title</h4>` kept each later block in the
   heading, where the rules of TinyMCE moved it out before (probe). The function that puts the
@@ -943,6 +939,15 @@ An insert at the caret:
 - An end tag with no open element of its name ends nothing. A count of each open name tells
   that with no search of the list. With that search, 40,000 such end tags took 42 seconds
   (probe).
+
+An insert at the caret:
+
+- TinyMCE parses the markup of an insert. When the caret element cannot hold it, TinyMCE parses
+  the top block of the caret again, with the markup in it. That parse reads each element of the
+  top block, so the second set applies to the two.
+- An insert of a block must still split the inline elements around the caret. So the names of
+  those elements keep the rules of TinyMCE for the time of the insert. The names end at the first
+  element around the caret that is a block or holds a block.
 - A heading, a `pre` element and a `summary` element take text and no block in the rules of
   TinyMCE. A `caption` element takes no `table` element. With the second set, an insert of a
   paragraph into the text of a heading put the paragraph into the heading (probe).
@@ -1089,8 +1094,8 @@ The line feeds of the serializer:
 The format commands:
 
 - TinyMCE cannot take a format off a format element that holds a block, when the selection ends
-  at the end of that block. Examples are a `strong`, `em`, `u`, `sub`, `sup` or `code` element,
-  and a bold `span` element, around a `p` element.
+  at the end of that block. Examples are a `strong`, an `em` or a `code` element, and a bold
+  `span` element, around a `p` element.
 - The command then stopped with an error. Before the error, it cut the paragraph and removed the
   element, and an undo did not put them back (probe). The Clear formatting command did the same.
 - So the `remove` and `toggle` methods of the formatter put back the content and the selection

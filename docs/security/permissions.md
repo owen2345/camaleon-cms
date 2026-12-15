@@ -38,7 +38,7 @@ The gate is an **authorization** decision, never a proxy for one. A filesystem p
 **Adding a new gated capability** — the four documented below are the templates:
 
 1. Add the key to `UserRole::ROLES[:manager]` (site-wide) or `ROLES[:post_type]` (per post type) with `color: 'danger'` and an i18n label/description.
-2. Gate the dangerous work behind a predicate that mirrors `Post#trusted_for_unfiltered_html?` or `CamaleonCms::UploaderContentSecurity#cama_trusted_for_unfiltered_upload?`: read `CurrentRequest.user` and `CurrentRequest.site`, return false if either is blank, otherwise ask `CamaleonCms::Ability`, and `rescue StandardError` to false. Check it *before* doing the work.
+2. Gate the dangerous work behind a predicate that mirrors `CamaleonCms::CustomFieldsRelationship.trusts_request_author?` or `CamaleonCms::UploaderContentSecurity#cama_trusted_for_unfiltered_upload?`. Read `CurrentRequest.user` and `CurrentRequest.site`, and return false if either is blank. Otherwise ask `CamaleonCms::Ability`, and `rescue StandardError` to false. Check it *before* doing the work.
 3. Seed no non-admin role with the key. For a **post-type** permission, also add `next if key == '<key>'` to the Editor post-type seeding in `site_default_settings.rb`, which otherwise grants every post-type key.
 4. Ship a spec that reproduces the threat (per `AGENTS.md`) and covers the admin-allowed, non-admin-refused, granted-allowed and no-request-context-refused cases.
 
@@ -199,10 +199,9 @@ The pieces that implement the rule:
   button pastes without the items. The keep button pastes the markup of the paste event, and no
   later paste filter changes it. The code does not judge that markup: the list informs the author,
   and it is no guarantee of what runs.
-- **The keep button of that dialog box follows the save scan.** Only a role that the save scan lets
-  store such markup in the field gets the button. For another role, a kept handler runs in the
-  editor with the session of that role, before any save scan. The save scan still decides what a
-  role stores.
+- **The keep button of that dialog box follows the save scan.** A kept handler can run in the editor,
+  with the session of the author, before any save scan. So only a role that the save scan lets store
+  such markup in the field gets the button. The save scan still decides what a role stores.
   - The content of a post and the `editor` custom fields of a post: `post_content_unfiltered_html`
     for the post type.
   - An `editor` custom field of another record: the permissions that the save of its value trusts.

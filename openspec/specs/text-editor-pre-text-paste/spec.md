@@ -113,7 +113,8 @@ This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`, for each role. The selection can be in one `pre` element that the
 author can edit. A paste with a block element SHALL then go into that `pre` element as lines. The
 editor SHALL remove the tags of the blocks, and SHALL keep the indent of each line. The editor
-SHALL keep each other element, but for `br` and for `code` in a pasted `pre` element. The cells of a table row SHALL be one line.
+SHALL keep each other element, except `br`, and except `code` in a pasted `pre` element. The cells
+of a table row SHALL be one line.
 
 #### Scenario: Code that an editor copied
 

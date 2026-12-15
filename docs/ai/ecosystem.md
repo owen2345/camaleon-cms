@@ -445,14 +445,19 @@ Changes that look free from inside this repository and are not:
 - **Asking the author before a paste loses an item that can run code** breaks three examples of
   the suite of `camaleon_editor`. A grep of the local checkouts of plugins, themes and host apps
   ran on 2026-12-06. The suite of `camaleon_editor` ran against the branch on that date.
-  - The editors of `cama_subscriber`, `camaleon-ecommerce`, `cama-ecommerce-theme`,
-    `camaleon-cms-efashion`, the `sky` and `e_shop` themes of `camaleon_website` and the grid
-    editor of `camaleon_editor` get the dialog box. Their pages do not mark the field, so only an
-    administrator gets the keep button there.
+  - These editors get the dialog box. Their pages do not mark the field, so only an administrator
+    gets the keep button there:
+    - the editors of `cama_subscriber` and `camaleon-ecommerce`
+    - the editors of `cama-ecommerce-theme` and `camaleon-cms-efashion`
+    - the editors of the `sky` and `e_shop` themes of `camaleon_website`
+    - the grid editor of `camaleon_editor`
   - `data-cama-paste-keep="true"` on a field, or on an element around it, is a contract. It gives
     each user of that page the keep button, which pastes the markup with no filter, and the
     editor rules of the next item. A plugin sets it only when its save stores markup that can run
     from that user. `tinymce_global_settings.paste_keep` is the value for an administrator.
+  - The view helper `cama_paste_keep_attribute(record)` is a contract too. It writes
+    `data-cama-paste-keep="true"` when the save scan trusts the user of the request for the markup
+    of the record, else nothing.
   - No surveyed repository calls `mceInsertClipboardContent`, which now returns before the insert
     when the dialog box opens. None sets `paste_preprocess` or `paste_postprocess`.
   - A paste of plain text with the caret in a `pre` element goes in as text. The listener of
@@ -531,7 +536,7 @@ Changes that look free from inside this repository and are not:
     Between two words, it stands beside a `script`, `style` or `title` element too.
   - Two more marks are comments. A comment that starts with `cama-space-` stands between
     white space and a block in a `pre` or `code` element. Between two words, it also stands
-    between white space and a `script`, `style`, `title`, `meta`, `param` or `noscript` element.
+    between white space and an element that shows nothing, such as `script` or `meta`.
     A comment that starts with `cama-br-` stands after a `br` element with an attribute, before
     an end tag or a block.
   - In the document of the editor of each role, a `table` or `a` element with an empty
@@ -552,8 +557,6 @@ Changes that look free from inside this repository and are not:
   - For a paste that holds the text `<script`, the paste listener of `camaleon_editor` writes the
     markup again with a parser of TinyMCE. That parser removes a last `br` element, also when it
     has an attribute.
-  - The suite of `camaleon_editor` ran again on 2026-12-07, at commit `c0b021b` of its PR #32. The
-    same eight examples failed, and no other.
   - Camaleon adds the rule `*[*]` to the schema of the editor, and not to the
     `extended_valid_elements` setting. `camaleon_editor` reads that setting, and one of its
     examples compares it.

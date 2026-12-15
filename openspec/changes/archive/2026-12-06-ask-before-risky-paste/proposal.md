@@ -28,9 +28,8 @@ ships the silent removal as the safe default. This change must land before the 2
   applies to content that the role writes in the source view.
 - The editor of a trusted role also keeps a `base` element and a `meta` refresh. They act in the
   document of the editor: a refresh loads another page into the frame of the editor.
-- Only a role that the save scan lets store such markup in that field gets the keep button. For
-  another role, a kept handler runs in the editor with the session of that role, before any save
-  scan.
+- A kept handler can run in the editor, with the session of the author, before any save scan. So
+  only a role that the save scan lets store such markup in that field gets the keep button.
 - A paste with no item opens no dialog box. For a role with no keep button, the same applies when
   the filter changes nothing that the editor inserts. For example, the editor removes the `onerror`
   attribute of an `img` element itself.
@@ -78,6 +77,10 @@ Non-goals:
   now meet the dialog box, and five rely on a removal by the editor of an administrator
   (`docs/ai/ecosystem.md`). The open PR #32 of the plugin takes the change of its specs, after
   this change is on `master`.
-- The spec is `spec/features/admin/text_editor_paste_handlers_spec.rb`.
+- The specs are five `text_editor_*_spec.rb` files under `spec/features/admin`, and
+  `spec/requests/admin/paste_keep_mark_spec.rb`. The feature specs have these names:
+  - `paste_handlers` and `trusted_markup`
+  - `pre_line_feed` and `pre_text_paste`
+  - `character_reference`
 - The 2.9.5 upgrade guide, `docs/security/permissions.md`, `docs/ai/ecosystem.md` and the changelog
   describe the change.

@@ -1753,8 +1753,8 @@ attribute with a `data-mce-` name, and the editor keeps it at the insert.
 
 After **Keep them**, Camaleon does not judge the paste. The list tells the author what the filter
 found, and it is no guarantee of what runs. For example, a browser reads the markup after `<!--->`
-as markup, and the dialog box shows it as the text of a comment. Read the list before you keep a
-paste from a page that you do not trust.
+as markup, and the dialog box shows it as the text of a comment. Before you keep a paste from a page
+that you do not trust, read the list.
 
 Two steps run before the dialog box, so they also apply to a kept paste:
 
@@ -1786,11 +1786,19 @@ copied markup.
 
 - An editor with the settings of `cama_get_tinymce_settings` gets the dialog box. On your page, only
   an administrator gets the keep button.
-- To give the button to a role that your save trusts, add `data-cama-paste-keep="true"`. Put it
-  on the field or on an element around it. Do this only when your save stores such markup from
-  that role.
+- If your plugin stores markup that can run from a role that is no administrator, you can give that
+  role the keep button. For that, add `data-cama-paste-keep="true"` to the field or to an element
+  around it.
+- In an admin view of a record, `<%= cama_paste_keep_attribute(record) %>` in a start tag writes
+  that attribute. It does so only when the save scan trusts the user for the markup of that
+  record.
+- If your host app has its own copy of the admin layout, add `paste_keep` to
+  `tinymce_global_settings` in it. Copy the value from the layout of Camaleon. Without it, an
+  administrator gets no keep button in a field that the page does not mark.
 - `mceInsertClipboardContent` returns before the insert when the dialog box opens. A script that
   reads the content directly after the command then reads the content before the paste.
+- `mceInsertClipboardContent` can take a `content` and a `text` value in one call. When the dialog
+  box opens for the `content` value, the editor does not insert the `text` value.
 - After the default choice, Camaleon pastes the filtered markup with that command. A
   `paste_preprocess` filter thus runs two times for such a paste, and Camaleon does not use its
   second result. A `PastePreProcess` listener that you add after the start of the editor reads
@@ -1936,7 +1944,7 @@ What you must know:
   of another role then showed no content, and a save stored nothing. Each editor now
   ends such an element as a browser ends it.
 - TinyMCE removes the last `br` element of a block at each save. Each editor now keeps such a
-  `br` element when it has an attribute, for each role
+  `br` element when a save writes one of its attributes, for each role
   ([below](#a-text-editor-keeps-a-last-br-element-that-has-an-attribute)).
 - TinyMCE removes an `href` or `src` attribute with an empty value at each save, for example
   from `<a href="" onclick="go()">go</a>`. The editor of a trusted role now keeps such an
@@ -1971,7 +1979,7 @@ What you must know:
   `PostProcess` listener, and a filter of `editor.serializer`, find a `wbr` element with a
   `data-cama-indent` attribute beside a block in a `pre` or `code` element. They also find it
   beside an element such as `title` or `style` in an `svg` or `math` element.
-- TinyMCE reads a `script`, `style`, `title`, `meta`, `param` or `noscript` element as a block.
+- TinyMCE reads some elements with no visible content as blocks, such as `script` and `meta`.
   So it removed the white space beside such an element between two words. The serializer wrote
   a line feed before and after a `script`, `style` or `title` element, which a page shows as a
   space.
@@ -2062,7 +2070,9 @@ So a save in a text editor removed `<br style="clear: both">` at the end of a `d
 content after a floated image then moved up on the page.
 
 Now a text editor keeps the last `br` element of a block when that element has an attribute, for
-each role. A last `br` element with no attribute still goes at a save.
+each role. A last `br` element with no attribute still goes at a save. The editor of a role that
+is not trusted removes an attribute such as `onclick`. So a last `br` element with only that
+attribute goes too.
 
 - A `PreProcess` or `PostProcess` listener, and a filter of `editor.serializer`, find a `wbr`
   element with a `data-cama-br` attribute after such a `br` element.
@@ -2138,16 +2148,21 @@ element of the paste stays, such as a `span` or a `b` element.
 - A `p` element gets an empty line before it and after it. A `br` element is a line feed. White
   space between the tags of two blocks goes. A paste listener after the listener of Camaleon
   reads such a paste as lines.
-- A `pre` element can hold a `code` element. TinyMCE made one space of each group of white
-  space after that `code` element, at each read and at each save. Each text editor now keeps
-  that white space, for each role.
 - Markup that goes into a `pre` element holds a text that starts with `cama-in-` in the place
   of each group of white space. A paste listener after the listener of Camaleon reads that
   text, and so does a filter of `editor.parser`. The content of the editor does not hold that
   text.
-- For a role that is not trusted, a `pre` element that holds a `code` element has those texts
-  too. A filter of `editor.parser` or `editor.serializer` reads them there. So does a
-  `PreProcess` or `PostProcess` listener, in `e.node` and in `e.content`.
+
+### A text editor keeps the lines after a `code` element in a `pre` element
+
+TinyMCE made one space of each group of white space after a `code` element in a `pre` element. It
+did so at each read and at each save, so lines of code became one line. Each text editor now keeps
+that white space, for each role.
+
+For this, the parser and the serializer get a text in the place of each group of white space. That
+text starts with `cama-ws-` in the editor of a trusted role, and with `cama-in-` in each other
+editor. A filter of `editor.parser` or `editor.serializer` reads it. So does a `PreProcess` or
+`PostProcess` listener, in `e.node` and in `e.content`. The stored content does not hold that text.
 
 ### A `data-mce-` attribute, a name with a dot or a value that the editor splits is refused at save
 
@@ -2284,7 +2299,7 @@ and digits after `&#` as one number, so `it&#8217s` lost its `s`.
 Now the text editors read each character reference as a browser reads it. A save keeps the value
 and the text that the page shows. For example, the editor stores `Tom &amp Jerry` as
 `Tom &amp; Jerry`, and `?a=1&reg#top` as `?a=1&reg;#top`. Content with no such reference does not
-change. A paste reads each reference in the same way, but for the content of a `video`, `audio` or
+change. A paste reads each reference in the same way, except in the content of a `video`, `audio` or
 `object` element.
 
 These limits stay:

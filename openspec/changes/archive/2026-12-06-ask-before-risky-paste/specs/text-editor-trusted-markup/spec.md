@@ -2,7 +2,7 @@
 
 The save scan lets some roles store markup that can run. The TinyMCE text editor of such a role
 keeps that markup: each element, each attribute and each script URL. The editor of another role
-keeps the rules of TinyMCE.
+keeps the rules of TinyMCE, except where a requirement gives another rule.
 
 ## ADDED Requirements
 
@@ -22,7 +22,7 @@ an exception.
 - **WHEN** the editor of an administrator gets that content
 - **THEN** the editor returns each of them
 
-#### Scenario: Elements that the schema of TinyMCE does not know
+#### Scenario: Elements that the editor of another role removes
 
 - **GIVEN** content with a `style` element, and an `svg` element with a `use` element
 - **AND** a custom element, and an `iframe` element with a `srcdoc` attribute
@@ -533,8 +533,8 @@ rules too.
   `div` element
 - **WHEN** the editor of an administrator gets it
 - **THEN** the editor returns a `div` element in the place of the `p` element
-- **AND** that element holds the text, the `svg` element and then the `div` element, as a
-  browser shows them
+- **AND** the new element holds the text, the `svg` element and then the inner `div` element, as
+  a browser shows them
 - **AND** the editor adds no `br` element, also after a second save
 
 #### Scenario: A search element at the top level
@@ -600,7 +600,7 @@ rules too.
 - **WHEN** an administrator pastes an `a` element that holds a `div` element
 - **THEN** the editor returns the `a` element with its `div` element
 
-#### Scenario: A save in a later paste listener that ends the time of the paste
+#### Scenario: A later paste listener that saves, and an insert of a paste during that save
 
 - **GIVEN** a paste listener of a plugin that runs after the listener of Camaleon, and that
   calls `getContent`
@@ -796,9 +796,9 @@ Between such an element and a block, the line feed of TinyMCE SHALL stay.
 
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. In a `pre` element, the parser of TinyMCE keeps the white space only
-to the end tag of an inner `code`, `pre` or `script` element. The editor of a trusted role SHALL
-keep each white-space character of a `pre` or `code` element that holds a `code`, `pre` or
-`script` element.
+to the end tag of an inner element whose white space it also keeps. Examples are a `code`, a `pre`
+and a `script` element. The editor of a trusted role SHALL keep each white-space character of a
+`pre` or `code` element that holds such an element.
 
 #### Scenario: A code element in a pre element
 
@@ -1057,7 +1057,7 @@ This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. The media plugin shows a `video`, `audio`, `iframe` or `object`
 element as a placeholder. A browser moves that placeholder out of an `svg` or `math` element.
 The editor of a trusted role SHALL return such a media element in its place. A media element
-in a part of an `svg` or `math` element that holds HTML SHALL keep its placeholder.
+in a part that holds HTML, such as `foreignObject`, SHALL keep its placeholder.
 
 #### Scenario: A video element in an svg element
 
@@ -1077,6 +1077,14 @@ in a part of an `svg` or `math` element that holds HTML SHALL keep its placehold
   an `svg` element
 - **THEN** the document of the editor shows a placeholder in that `foreignObject` element
 - **AND** the editor returns the `video` element in its place
+
+#### Scenario: A video element in a title element of an svg element (an exception)
+
+- **GIVEN** TinyMCE reads the content of a `title` element as raw text
+- **WHEN** the editor of an administrator gets a `video` element in a `title` element of an `svg`
+  element
+- **THEN** the document of the editor shows no placeholder for it
+- **AND** the editor returns the `title` element with the same text
 
 ### Requirement: The text editor of a trusted role keeps a list that is directly in a list
 
@@ -1532,6 +1540,15 @@ a change of a list, and the rules that other specs give each editor.
   element
 - **AND** the editor returns the `a` element with its URL, as each text editor does
   (`text-editor-repeated-attributes`)
+
+#### Scenario: A mark of the editor in the content of that role (an exception)
+
+- **GIVEN** the editor of a trusted role gives some elements of its document a `data-cama-block` or
+  a `data-cama-root` attribute
+- **AND** a copy can bring that attribute to another editor
+- **WHEN** the editor of a role that is not trusted gets a `div` element with a `data-cama-block`
+  attribute
+- **THEN** the editor returns the `div` element without that attribute
 
 #### Scenario: A base element and a meta refresh for that role
 

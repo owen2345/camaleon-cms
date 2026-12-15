@@ -67,13 +67,27 @@
 - [x] 5.3 Add the requirement to the `text-editor-trusted-markup` spec, and describe the change
   in the upgrade guide. Verify: `openspec validate --all --strict` passes
 
-## 6. Checks
+## 6. The rules of D11 to D16
 
-- [x] 6.1 Run the checks of `AGENTS.md` "Verify before pushing" for each commit. Verify: the lint,
+- [x] 6.1 Keep the line feeds at the start of a `pre` element, for each role (D11). Verify:
+  `spec/features/admin/text_editor_pre_line_feed_spec.rb` passes
+- [x] 6.2 Paste plain text and blocks into a `pre` element as text and as lines (D12). Verify:
+  `spec/features/admin/text_editor_pre_text_paste_spec.rb` passes
+- [x] 6.3 Put each child of a list into a list item before a change of the list (D13). Verify: the
+  examples of "a change of a list with a child that is no li element" pass
+- [x] 6.4 Keep the white space beside an element that shows nothing (D14). Keep the white space
+  after a `code` element in a `pre` element too (D15). Verify: the examples of both roles pass
+- [x] 6.5 Store no `p` element around a top-level `script` element (D16). Verify: the example of
+  a top-level `script`, `style` and `meta` element passes
+
+## 7. Checks
+
+- [x] 7.1 Run the checks of `AGENTS.md` "Verify before pushing" for each commit. Verify: the lint,
   the specs of the branch and the adjacent specs, Brakeman and `zeitwerk:check` pass
 
-## Workflow follow-up
+## 8. Workflow follow-up
 
-- Open the PR only after the go-ahead of the maintainer.
-- Commit the changelog entry after the PR exists, with the link of the PR.
-- Archive the change on the branch, with the sync of the delta spec, before the merge.
+- [x] 8.1 Open the PR after the go-ahead of the maintainer. Verify: PR #1384 is open
+- [x] 8.2 Commit the changelog entries with the link of the PR. Verify: `CHANGELOG.md` names it
+- [x] 8.3 Archive the change on the branch, with the sync of the delta spec, before the merge.
+  Verify: `openspec validate --archived` passes

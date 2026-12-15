@@ -19,7 +19,7 @@ Camaleon CMS is a Rails engine shipped as the `camaleon_cms` gem. Everything bel
 
 Before a commit, the same rule applies to the files of that commit (`docs/ai/workflows.md` Phase 3). The spec run of a commit also takes the spec files that the branch adds or changes: `git diff --name-only --diff-filter=d origin/<base>...HEAD -- 'spec/*_spec.rb'`. A commit or a branch that touches code files only under `spec/`, outside `spec/dummy`, runs the lint and the specs. Brakeman and zeitwerk:check read no spec file.
 
-A commit or a branch that changes only comments in its code files runs the lint alone, because a comment changes no behaviour. A magic comment, such as `# frozen_string_literal: true`, is code. A commit or a branch that changes only the descriptions of spec examples, the strings of `it`, runs the lint alone too. A description changes no behaviour. A change of an example body, a `let` or a helper is code.
+A commit or a branch that changes only comments in its code files runs the lint alone, because a comment changes no behaviour. A magic comment, such as `# frozen_string_literal: true`, is code. A commit or a branch that changes only the descriptions of specs, the strings of `describe`, `context` and `it`, runs the lint alone too. Such a description changes no behaviour. The name of a shared context or of a shared example is code. A change of an example body, a `let` or a helper is code too.
 
 Adjacent specs are those of the code that the PR touches: the same model, concern, controller or helper. `docs/ai/testing.md` "Which specs to run" says how to find them. When the adjacent set is more than half of the suite, run the whole suite instead: it costs the same.
 
