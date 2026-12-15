@@ -19,7 +19,7 @@
 
 - **Fix:** A text editor no longer stores an empty line after a horizontal line that the author inserts at the end of the content. The same applies to each other inserted block with no text. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-stores-no-empty-line-after-an-inserted-block).
 
-- **Fix:** A text editor no longer joins the two words beside a `script` or `style` element that it removes. So a paste of `a<script>x()</script> b` gives `a b`, and not `ab`. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384).
+- **Fix:** A text editor no longer joins the two words beside a `script` or `style` element that it removes. So a paste of `a<script>x()</script> b` gives `a b`, and not `ab`. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-keeps-the-space-beside-a-script-or-style-element).
 
 - **Developer tooling:** A commit that changes only the descriptions of specs now runs the lint alone, as a comment-only commit does. `AGENTS.md` "Verify before pushing" says so. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384).
 
