@@ -37,7 +37,15 @@ A push needs no new check run when each of its commits ran its own checks first,
 
 ## OpenSpec
 
-Plan with OpenSpec when work has non-trivial behavior, contract or cross-cutting concerns. Work directly on trivial or documentation-only changes. The skills are `openspec-explore`, `openspec-propose` or `openspec-new-change`, then `openspec-apply-change`, `openspec-verify-change` and `openspec-archive-change`. Run `openspec list --json` first and continue a matching active change instead of opening a duplicate. Archive on the branch, before merge, committed in the PR (`docs/ai/workflows.md` Phase 4). Lasting decisions go in the change's `design.md`; durable behavior becomes requirements in `openspec/specs/`, not journals under `docs/`.
+OpenSpec records the rules that a developer cannot learn from the code and its RSpec examples. Plan with OpenSpec only when the work adds or changes one of these:
+
+- **A public contract:** a hook, a public helper, a stored format or a JavaScript function that a plugin, a theme or a host app uses.
+- **The security policy:** a permission, a gate, a save scan, or the content that a role can store.
+- **A cross-cutting design:** a decision that several subsystems must follow.
+
+All other work needs no OpenSpec change. Examples are a bug fix that restores the intended behaviour, a refactor, a dependency update and a docs change. The RSpec examples record the behaviour, and the changelog tells the upgrader. If such work makes a requirement in `openspec/specs/` false, correct that requirement directly, in the commit of the work.
+
+The skills are `openspec-explore`, `openspec-propose` or `openspec-new-change`, then `openspec-apply-change`, `openspec-verify-change` and `openspec-archive-change`. Run `openspec list --json` first and continue a matching active change instead of opening a duplicate. Archive on the branch, before merge, committed in the PR (`docs/ai/workflows.md` Phase 4). The rules of the three cases above become requirements in `openspec/specs/`, not journals under `docs/`. `docs/ai/workflows.md` Phase 2E limits the size of each OpenSpec file.
 
 ## Load per task
 
