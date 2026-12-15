@@ -2082,6 +2082,8 @@ attribute goes too.
   element with a `data-cama-br` attribute after such a `br` element.
 - For a role that is not trusted, a filter of `editor.parser` finds a comment that starts with
   `cama-br-` after such a `br` element. The content of the editor holds neither of the two.
+- As TinyMCE does, the editor stores a comment start with no end (`<!--`) as text. The markup after
+  it is content.
 
 ### A text editor keeps an element open after a slash in its start tag
 

@@ -3132,6 +3132,24 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
   end
 
+  # TinyMCE reads a comment start with no end as text. The editor puts a comment of its own after such a br
+  # element, and that comment gave the start an end. The content then held the comment of the editor.
+  it 'stores no comment of the editor after a comment start with no end' do
+    open_editor_as
+
+    expect(through_the_editor('<p>a</p><!--<br class="k">')).to eq("<p>a</p>\n<p>&lt;!--<br class=\"k\" /></p>")
+    # A comment start in the text of a script is no such start.
+    expect(through_the_editor('<script><!-- a() </script><p>b<br class="k" /></p>'))
+      .to eq("<script><!-- a() </script>\n<p>b<br class=\"k\" /></p>")
+  end
+
+  it 'stores no comment of the editor after a comment start with no end for another role' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p>a</p><!--<br class="k">')).to eq("<p>a</p>\n<p>&lt;!--<br class=\"k\" /></p>")
+    expect(through_the_editor('<script><!-- a() </script><p>b<br class="k" /></p>')).to eq('<p>b<br class="k" /></p>')
+  end
+
   # TinyMCE keeps two br elements at the end of a block, and does not count a selection mark
   # between them.
   it 'keeps a br element after a br element that has an attribute and a selection mark of TinyMCE' do

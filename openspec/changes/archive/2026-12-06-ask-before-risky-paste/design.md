@@ -399,6 +399,9 @@ So the setup gives the editor of a trusted role (D6) wider rules, for all its co
   it. The editor removes the comment from the tree.
 - A `br` element whose attributes all have a `data-mce-` name gets no comment. TinyMCE still
   removes a part that holds only a `br` element with no attribute, as in each other editor.
+- TinyMCE reads a comment start with no end as text. A comment of the editor after such a start gave it
+  an end, and the content then held that comment, for each role (probe). So no comment of the editor
+  goes after such a start.
 - Alternative: a wrapper of the `empty` method of the node class. TinyMCE calls
   `empty().remove()` on that part, so the part goes also when `empty` does nothing.
 - The wrapper is on a class, so each editor of the page calls it. It changes the answer only

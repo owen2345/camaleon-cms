@@ -1463,6 +1463,9 @@ function cama_get_tinymce_settings(settings){
             //   element with the mark follows such a br element and the br elements directly
             //   after it. The wbr elements go from the result.
             // - An attribute with a data-mce- name is no attribute of the content.
+            // - The parser of TinyMCE reads a comment start with no end as text. A comment of the editor
+            //   after that start gives it an end, and the content then holds that comment. So no comment of
+            //   the editor goes after such a start.
             var breakNote = 'cama-br-' + paragraph_mark, breakWithAttribute = /<br\s+[^\s\/>]/i;
             var contentAttribute = function (attributes) {
                 var pair;
@@ -1473,12 +1476,13 @@ function cama_get_tinymce_settings(settings){
             var breaksWithNotes = function (markup) {
                 if (typeof markup !== 'string' || !breakWithAttribute.test(markup)) return markup;
                 var blocks = editor.schema.getBlockElements(), rawText = editor.schema.getSpecialElements();
-                var source = markup + '>', out = '', index = 0, match;
+                var source = markup + '>', out = '', index = 0, textFrom = 0, match;
                 markupToken.lastIndex = 0;
                 while ((match = markupToken.exec(source))) {
                     var end = match.index + match[0].length, name = match[1] && match[1].toLowerCase();
                     // As the parser: a token that needs the added ">" is text.
-                    if (end > markup.length) break;
+                    if (end > markup.length || markup.slice(textFrom, match.index).indexOf('<!--') >= 0) break;
+                    textFrom = end;
                     if (!name) continue;
                     if (name === 'br' && match[2] && contentAttribute(match[2])) {
                         var next = end;
@@ -1493,7 +1497,7 @@ function cama_get_tinymce_settings(settings){
                     if (isEndPattern(endTag)) {
                         endTag.lastIndex = end;
                         var rawEnd = endTag.exec(markup);
-                        markupToken.lastIndex = rawEnd ? rawEnd.index + rawEnd[0].length : markup.length;
+                        textFrom = markupToken.lastIndex = rawEnd ? rawEnd.index + rawEnd[0].length : markup.length;
                     }
                 }
                 return index ? out + markup.slice(index) : markup;
@@ -2741,7 +2745,8 @@ function cama_get_tinymce_settings(settings){
                     // gets its new names only when TinyMCE reads it with the same end (sameTag).
                     carryNames = function (markup, special, spaces, plain) {
                         var text = String(markup), out = '', from = 0, match, end, ended = null, e;
-                        var comments = spaces === true;
+                        // The place of the first comment start with no end (breaksWithNotes, above).
+                        var comments = spaces === true, openComment = -1;
                         // The number of open pre and code elements, for the comments before a block.
                         var depth = 0;
                         // The namespace of each element (namespaces, above). In an svg or math
@@ -2854,6 +2859,7 @@ function cama_get_tinymce_settings(settings){
                                 if (ended === null) ended = text + '>';
                                 tokenEnds[kind].lastIndex = at;
                                 tagStart.lastIndex = tokenEnds[kind].exec(ended) ? Math.min(tokenEnds[kind].lastIndex, text.length) : at;
+                                if (kind === 1 && tagStart.lastIndex === at && openComment < 0) openComment = match.index;
                                 gapFrom = tagStart.lastIndex;
                                 continue;
                             }
@@ -3163,7 +3169,7 @@ function cama_get_tinymce_settings(settings){
                             var step = first ? tagEdits[t++] : kept[g++];
                             // Two edits of one place write the text after it two times, and TinyMCE can read
                             // attributes in the second copy. So the second edit goes.
-                            if (step[0] < from) continue;
+                            if (step[0] < from || (openComment >= 0 && step[0] > openComment && step[2].indexOf('<!--') === 0)) continue;
                             out += text.slice(from, step[0]) + step[2];
                             from = step[1];
                         }
