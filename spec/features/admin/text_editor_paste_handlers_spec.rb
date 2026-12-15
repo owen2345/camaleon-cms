@@ -5,7 +5,9 @@
 # all attributes to some elements (div, p, span, a and others). A pasted on* attribute thus stayed
 # in the content. Its handler ran in the document of the editor, which has the origin of the admin
 # page, when the mouse moved over the pasted text. An admin save also stored it, and the page showed
-# it. The editor runs in the browser, so a request spec cannot show this. This spec pastes into the
+# it.
+#
+# The editor runs in the browser, so a request spec cannot show this. This spec pastes into the
 # editor of a post.
 #
 # Before the filter removes an item that can run code or hide markup, the editor asks the author in
@@ -1048,8 +1050,8 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(editor_content.delete("\n")).to eq('<p>written</p><p>word</p>')
     end
 
-    # The keys come from the JavaScript. So a key that the JavaScript writes in another way than the
-    # locale files fails here: the JavaScript then shows its English default, with no error.
+    # The keys come from the JavaScript. For a key that is not in the locale files, the JavaScript
+    # shows its English default with no error. So the example compares the keys.
     it 'shows its strings in the admin language' do
       script = Rails.root.join('../../app/assets/javascripts/camaleon_cms/admin/_data.js').read
       keys = script.scan(/\blabel\('(\w+)'/).flatten.uniq
@@ -1574,8 +1576,8 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     expect(paste("<pre>a\n<div>x</div></pre><b onclick=\"x()\">k</b>")).to include("<pre>a\n<div>x</div></pre>")
   end
 
-  # For a role that the save scan does not trust, a kept handler runs in the editor before any save
-  # scan. It runs with the session of that role. So the dialog box of that role has no keep button.
+  # A kept handler can run in the editor before any save scan, with the session of the author. So the
+  # dialog box has no keep button for a role that the save scan does not trust.
   describe 'the keep button and the role of the user' do
     # An editor on a page that does not tell if the role is trusted.
     def add_editor_without_mark
@@ -1657,8 +1659,8 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(paste('<div class="b" onclick="x()" />pasted</div>')).to include('<div class="b">pasted</div>')
     end
 
-    # The parsers of the paste filter and of the paste plugin make one space of the white space
-    # after a code element in a pre element. So the paste listener gives them the texts of the
+    # After a code element in a pre element, the parsers of the paste filter and of the paste plugin
+    # make one space of each group of white space. So the paste listener gives them the texts of the
     # editor in the place of that white space.
     it 'keeps the lines after a code element in a pasted pre element for a role that is not trusted' do
       open_editor_as_writer

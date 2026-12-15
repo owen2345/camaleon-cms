@@ -258,7 +258,7 @@ RSpec.describe 'A paste of plain text into a pre element in the text editor of a
   end
 
   # A code block of a page is a pre element, often with a code element in it. In a pre element,
-  # each white-space character is content, but for one line feed directly after the start tag.
+  # each white-space character is content, except one line feed directly after the start tag.
   it 'pastes a pre element as its lines' do
     open_editor_as
 

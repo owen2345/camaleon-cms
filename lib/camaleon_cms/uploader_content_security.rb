@@ -50,7 +50,7 @@ module CamaleonCms
     # another, so every member is decompressed rather than only the first.
     GZIP_MAGIC = "\x1f\x8b".b.freeze
     # Whether the current uploader may skip the malicious-content scan. Mirrors
-    # Post#trusted_for_unfiltered_html?: read the request context, fail closed (scan) when
+    # CustomFieldsRelationship.trusts_request_author?: read the request context, fail closed (scan) when
     # either half is missing -- background jobs, rake tasks and the console have no request
     # user, and an upload from there must be scanned rather than exempted.
     #

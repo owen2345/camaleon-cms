@@ -54,7 +54,7 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
   end
 
   # A line feed can come as a carriage return and a line feed. Before a code element, the editor of
-  # a trusted role reads that line feed from a text of its own, and tested only one letter of it.
+  # a trusted role reads that line feed from a text of its own. It tested only one letter of it.
   it 'keeps one line feed that a carriage return starts, before a code element in a pre element' do
     open_editor_as
 

@@ -4,8 +4,9 @@
 # The save scan lets some roles store markup that can run, such as an onerror attribute, a script
 # element and a javascript: URL. So the editor of such a role removed markup that the role wrote or
 # chose to keep in a paste. The editor of a trusted role now keeps each element, each attribute and
-# each script URL. The editor of another role keeps its rules. The editor runs in the browser, so a
-# request spec cannot show this.
+# each script URL. The editor of another role keeps its rules.
+#
+# The editor runs in the browser, so a request spec cannot show this.
 RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
   include_context 'with the content editor of a post'
 
@@ -1155,8 +1156,8 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(tree).to eq(written)
   end
 
-  # An end tag with no open element of its name ends nothing for TinyMCE, and a code element with no
-  # end tag ends with its pre element. The counts of the open elements followed neither rule.
+  # For TinyMCE, an end tag with no open element of its name ends nothing. A code element with no end
+  # tag ends with its pre element. The counts of the open elements followed neither rule.
   it 'keeps the lines of a pre element beside an end tag with no open element' do
     open_editor_as
 
@@ -1202,8 +1203,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor("<pre>q\n</b><div>a</div></pre>")).to eq("<pre>q\n<div>a</div></pre>")
   end
 
-  # What a plugin reads while the editor writes its content: the markup of the PreProcess event, the
-  # content of the PostProcess event and the wbr elements that a serializer filter gets.
+  # What a plugin reads while the editor writes its content. The result holds the markup of the
+  # PreProcess event and the content of the PostProcess event. It also holds the wbr elements that a
+  # serializer filter gets.
   def marks_that_a_plugin_reads
     page.evaluate_script(<<~JS)
       (function () {

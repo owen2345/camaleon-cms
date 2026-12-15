@@ -122,8 +122,8 @@ function cama_get_tinymce_settings(settings){
             // (lineFeedForBrowser, below).
             // - TinyMCE compares a stored level with the markup of its document, for its dirty flag
             //   and for its Undo button. So a stored level stays as TinyMCE made it. It gets the
-            //   line feed when TinyMCE writes it into the document: at an undo, at a redo and in
-            //   the "extra" call of the undo manager.
+            //   line feed when TinyMCE writes it into the document. TinyMCE does so in the undo,
+            //   redo and extra methods of the undo manager.
             // - TinyMCE keeps content with an iframe element as fragments, and writes them with no
             //   event. So those fragments get the line feed when TinyMCE stores them.
             var writesLevel = 0;
@@ -398,31 +398,20 @@ function cama_get_tinymce_settings(settings){
             // filter below gets it. That Word filter writes the last of two attributes with one name.
             // So keepFirstInMarkup removes the later attributes of pasted markup before the paste
             // plugin reads it.
-            // - The paste plugin removes some markup of Word with expressions on the text of the paste.
-            //   So keepFirstInMarkup changes only the text of a tag that has two attributes with one
-            //   name, and writes no other markup again.
-            // - keepFirstInMarkup reads the markup with the two expressions of the parser of TinyMCE.
-            //   As that parser, it adds a ">" after the markup, and reads the content of a raw text
-            //   element, such as style, as text. Without that ">", the first expression takes very
-            //   long for a tag that the markup leaves open.
-            // - keepFirstInMarkup keeps its change only when the parser of TinyMCE reads the same
-            //   markup in the changed text, without the later attributes.
-            // - The paste plugin changes the text of a paste after keepFirstInMarkup read it, for example
-            //   when its Word filter removes an img tag. A tag with two attributes with one name that
-            //   the plugin makes in this way keeps the last one (intended).
-            // - At a paste event, the paste plugin reads the clipboard of the event that each listener
-            //   gets. The listener below runs first, and gives the plugin a clipboard with the new
-            //   markup.
-            // - The paste command and a drop call the pasteHtml function of the paste plugin.
+            // - It changes only a tag that has two attributes with one name. The paste plugin reads
+            //   the text of the other markup too, so that text stays as it is.
+            // - It keeps its change only when the parser of TinyMCE reads the same markup in the
+            //   changed text, without the later attributes.
+            // - The paste plugin can make a tag with two attributes with one name after that, for
+            //   example when it removes an img tag. Such a tag keeps the last one (intended).
+            // - The paste event below gives the plugin a clipboard with the new markup. The paste
+            //   command and a drop call the pasteHtml function of the plugin.
             // - The editor of a trusted role keeps an attribute name such as "@click.outside" whole
-            //   (carryNames, below). For that editor, keepFirstInMarkup reads each name in the form
-            //   that carryNames gives, and returns the names of the author. Else it read "@click"
-            //   beside "@click.outside" as a second attribute with the name "click".
-            // - The Word filter reads each name as TinyMCE reads it, and keeps no such name. So a
-            //   paste with a mark of Word gets the rule as in the editor of another role.
-            //   wordContent is the test of the paste plugin of TinyMCE 4.9.11 for that mark.
-            // - When carryNames does not read the changed text of a paste in the same way, the
-            //   paste stays as it was. The paste filter below then keeps the first attribute.
+            //   (carryNames, below). So keepFirstInMarkup reads such a name whole too, but not in a
+            //   paste with a mark of Word (wordContent).
+            // The markupToken pattern finds the tokens of the parser of TinyMCE. As that parser, the
+            // code below adds a ">" after the markup. Without it, the pattern takes very long for a
+            // tag that the markup leaves open.
             var markupToken = /<(?:!--[\s\S]*?--!?>|!\[CDATA\[[\s\S]*?\]\]>|!DOCTYPE[\s\S]*?>|\?[^\s\/<>]+ ?[\s\S]*?[?\/]>|\/[A-Za-z][A-Za-z0-9\-_:.]*>|([A-Za-z][A-Za-z0-9\-_:.]*)((?:\s+[^"'>]+(?:"[^"]*"|'[^']*'|[^>]*))*|\/|\s+)>)/g;
             // TinyMCE parses markup that goes in at the caret two times, and the second time with
             // no element around it. So an insert at a caret in a pre element got one space for each
@@ -450,7 +439,7 @@ function cama_get_tinymce_settings(settings){
             var markGroup = function (group) { return insertMark + lettersOf(group) + '-'; };
             // A numeric reference with no ";" can stand directly before a group, as in "&#65 ". The
             // parser of TinyMCE reads each letter and digit after "&#" as the number. So it read the
-            // start of the text of a group as a part of that reference, and the rest of that text
+            // start of the text of a group as a part of that reference. The rest of that text then
             // stayed in the content. Such a reference thus gets its ";" before the text.
             var openReference = /&#[xX]?[0-9a-fA-F]+$/;
             var endsReference = function (whole, offset) {
@@ -521,10 +510,10 @@ function cama_get_tinymce_settings(settings){
                 if (!/<pre[\s>]/i.test(markup)) return null;
                 var whiteSpace = editor.schema.getWhiteSpaceElements(), rawText = editor.schema.getSpecialElements();
                 var voidElements = editor.schema.getShortEndedElements();
-                // opened: the open elements, as the parser of TinyMCE keeps them (openElements,
-                // below). regionAt is the place of the pre element of the region in that list. An
-                // end tag ends the region when it ends that pre element or an element around it.
-                // An end tag with no open element of its name ends none.
+                // The list "opened" holds the open elements, as the parser of TinyMCE keeps them
+                // (openElements, below). The number regionAt is the place of the pre element of
+                // the region in that list. An end tag ends the region when it ends that pre
+                // element or an element around it.
                 var source = markup + '>', match, opened = openElements(), regionAt = -1, region = null, gapFrom = 0, kept = [];
                 var endRegion = function (to) {
                     if (gapFrom < to) region.gaps.push([gapFrom, to]);
@@ -791,6 +780,7 @@ function cama_get_tinymce_settings(settings){
                     return markup;
                 }
             };
+            // The test of the paste plugin of TinyMCE 4.9.11 for a mark of Word.
             var wordContent = function (markup) {
                 return /<font face="Times New Roman"|class="?Mso|style="[^"]*\bmso-|style='[^'']*\bmso-|w:WordDocument/i.test(markup) ||
                     /class="OutlineElement/.test(markup) || /id="?docs\-internal\-guid\-/.test(markup);
@@ -1470,9 +1460,10 @@ function cama_get_tinymce_settings(settings){
             // name. It made "click" of "@click", and two attributes of "x-on:click.prevent". The
             // editor of a trusted role gives that parser another name for such an attribute.
             // That name is this start, the mark of the editor and the code of each character.
-            // carryNames puts those names into markup, and restoreNames puts the names of the
-            // author back into text. For another role, carryNames only keeps a tag open that a
-            // browser keeps open (openTags), and restoreNames changes nothing.
+            // - The carryNames function puts those names into markup. The restoreNames function
+            //   puts the names of the author back into text.
+            // - For another role, carryNames only keeps a tag open that a browser keeps open
+            //   (openTags), and restoreNames changes nothing.
             var nameStart = 'data-cama-name-', carriedName = /^data-cama-name-[0-9a-z]+((?:-[0-9a-f]+)+)$/;
             // Content of another role, and a paste, can hold a name of that form with any codes.
             // Examples are the codes of "onerror" and of ">". The save scan permits a data- name
@@ -1499,10 +1490,10 @@ function cama_get_tinymce_settings(settings){
             var startsWithLineFeed = function (value) {
                 return value.charAt(0) === '\n' || (value.indexOf(insertMark) === 0 && /[nr]/.test(value.charAt(insertMark.length)));
             };
-            // The tree of the paste filter for the markup of a paste. The parser of the filter makes
-            // one space of the white space after a code element in a pre element, as the parser of
-            // the editor does. So the markup gets the texts of markInPre first. The editor of a
-            // trusted role has a function of its own (below).
+            // The tree of the paste filter for the markup of a paste. After a code element in a pre
+            // element, the parser of the filter makes one space of each group of white space. So the
+            // markup gets the texts of markInPre first. The editor of a trusted role has a function of
+            // its own (below).
             var parseForFilter = function (parse, markup, special) {
                 var open = carryNames(markup, special), inPre = markInPre(open);
                 return parse(inPre !== null ? inPre : open);
@@ -1633,9 +1624,10 @@ function cama_get_tinymce_settings(settings){
                     // The style parser of the editor removes a script URL and an SVG data: URL from
                     // a style attribute. It also cuts a URL with no quotes at ";". For a trusted
                     // role, the parser keeps each URL and reads a URL with no quotes as a quoted
-                    // URL. The text of a CSS string is no URL, also after a quote with a backslash.
-                    // In a URL with no quotes, a bracket with no backslash before it is not valid
-                    // CSS. The parser still cuts such a URL (intended).
+                    // URL.
+                    // - The text of a CSS string is no URL, also after a quote with a backslash.
+                    // - In a URL with no quotes, a bracket with no backslash before it is not valid
+                    //   CSS. The parser still cuts such a URL (intended).
                     var styles = editor.dom.styles;
                     var styleParser = new tinymce.html.Styles({ allow_script_urls: true, url_converter: editor.convertURL, url_converter_scope: editor }, editor.schema);
                     // Puts each URL with no quotes in quotes. The loop reads each character one time:
@@ -1723,22 +1715,16 @@ function cama_get_tinymce_settings(settings){
                     // The editor removes an element of some kinds when it has no content, such as
                     // strong or table. An element of those kinds with an attribute now stays.
                     // - TinyMCE asks the isEmpty method of its node class if an element has
-                    //   content. A wrapper of that method tells it that an element with an
-                    //   attribute of the content has content.
-                    // - The wrapper is on the class, so each editor of the page calls it. It changes
-                    //   the result only for the schema of a trusted editor, which has a mark on its
-                    //   map of the elements that are content.
-                    // - In an insert at the caret, TinyMCE makes a copy of an element, with no
-                    //   parent. That copy gets the answer of TinyMCE.
+                    //   content. The wrapper of that method (below) finds content in an element
+                    //   with an attribute of the content.
+                    // - Each editor of the page calls that wrapper. It changes the result only for
+                    //   the schema of a trusted editor, which has a mark ("cama kept").
                     // - After the Enter key, TinyMCE copies a format element with its attributes. A
                     //   save stores no such copy when the author types nothing in it
                     //   (onlyPlaceholder, below).
-                    // An attribute of the content is an attribute that the editor writes at a save.
-                    // These are no attributes of the content:
-                    // - A mark of the editor, and a data-mce- name other than data-mce-tabindex.
-                    // - A class with only mce-item- names, and a style attribute with no value. The
-                    //   copy argument is the value of the data-mce-style attribute, in which TinyMCE
-                    //   keeps the style attribute.
+                    // True for an attribute of the content: an attribute that the editor writes at a
+                    // save. TinyMCE keeps the value of a style attribute in a data-mce-style
+                    // attribute, and the copy argument is that value.
                     var ofContent = function (name, value, copy, element) {
                         if (name === 'data-mce-tabindex') return true;
                         if (name.indexOf('data-mce-') === 0 || name === 'data-cama-block' || name === 'data-cama-root') return false;
@@ -1784,6 +1770,8 @@ function cama_get_tinymce_settings(settings){
                     if (!nodeClass.camaIsEmpty) {
                         nodeClass.camaIsEmpty = nodeClass.isEmpty;
                         nodeClass.isEmpty = function (nonEmpty, whitespace, predicate) {
+                            // In an insert, TinyMCE makes a copy of an element, with no parent. That
+                            // copy gets the answer of TinyMCE.
                             var marked = nonEmpty && nonEmpty['cama kept'], inInsert = marked && marked.inInsert();
                             var kept = (this.parent || !inInsert) && marked;
                             var rule = kept && kept.schema.getElementRule(this.name);
@@ -1830,12 +1818,12 @@ function cama_get_tinymce_settings(settings){
                     // example with addCustomElements. So before each use, the two sets are made
                     // again when the rules of TinyMCE changed. A change is another object for a
                     // name, or another number of children.
-                    // The parse function gives the rule of a div element to each element that the schema
-                    // does not know (below). unknownRules holds the copy and its number of children for
-                    // each such name. browserKeeps gives one answer for all of those names as a parent.
-                    // So one second rule serves all of them: with a second rule for each name, the two
-                    // sets had the square of the number of names, and markup with thousands of names
-                    // stopped the editor.
+                    //
+                    // The parse function gives a copy of the rule of a div element to each element that
+                    // the schema does not know (below). The unknownRules map holds each such copy and its
+                    // number of children. For all of those names as a parent, browserKeeps gives one
+                    // answer. So one second rule serves all of them. With a second rule for each name,
+                    // markup with thousands of names stopped the editor.
                     var unknownRules = {}, unknownLoose = null, keeps = {};
                     var addUnknown = function (name) {
                         var rule = tinymce.extend({}, rulesNow === null ? children.div : strictRules.div);
@@ -2025,9 +2013,9 @@ function cama_get_tinymce_settings(settings){
                     });
                     // TinyMCE puts a p element around each top-level node that is no block for it, at
                     // each change of the selection. The editor of a trusted role keeps a script,
-                    // style, title, meta or param element at the top level, and a save then stored
-                    // that p element. TinyMCE also set the selection again with the offsets from
-                    // before its change, which stopped with an error for two such elements.
+                    // style, title, meta or param element at the top level. A save then stored that p
+                    // element. TinyMCE also set the selection again with the offsets from before its
+                    // change, which stopped with an error for two such elements.
                     // - So this listener runs before the listener of TinyMCE. It puts each run of
                     //   such elements into a p element with a mark, and TinyMCE finds none to move.
                     // - At a save, a p element with the mark and no other attribute goes when it
@@ -2087,24 +2075,17 @@ function cama_get_tinymce_settings(settings){
                     };
                     // The code below handles the names of the attributes (above). The parser of
                     // TinyMCE reads markup in three places: the content that the editor gets, a
-                    // paste, and the document at a save.
-                    // - carryNames reads the start tags as the HTML parser of a browser reads them.
-                    //   A start tag gets the new names only when the parser of TinyMCE reads that
-                    //   tag with the same end (sameTag). Else the start tag stays as it is.
-                    // - restoreNames and restoreTree put back only a name with the mark of this
-                    //   editor. The mark is a new random value for each editor.
+                    // paste, and the document at a save. The mark of the editor in a name is a new
+                    // random value for each editor, so each editor puts back only its own names.
+
                     // The parser of TinyMCE removes the white space directly before a block. A pre
                     // and a code element show each space and each line feed, and the second set
                     // of rules keeps a block there. So that white space stays in such an element.
-                    // - carryNames puts a comment with the mark of the editor between that white
-                    //   space and the start tag of the block. It does so when the caller asks for
-                    //   it. The copy for the serializer gets the same comment.
+                    // - A comment with the mark of the editor goes between that white space and the
+                    //   start tag of the block (carryNames). The copy for the serializer gets it too.
                     // - TinyMCE can read broken markup in another way than carryNames. So the tree
                     //   decides: a comment with no pre or code element around it goes with the
-                    //   white space before it.
-                    // - The paste filter gets the same comments, and shows none of them as an item.
-                    //   So a paste without its items keeps that white space too.
-                    // The spec text-editor-trusted-markup holds the cases.
+                    //   white space before it (dropMarks).
                     var spaceMark = 'cama-space-' + paragraph_mark, spaceComment = '<!--' + spaceMark + '-->';
                     // True for an element before which the parser of TinyMCE removes white space.
                     var tinymceBlock = function (name) {
@@ -2278,8 +2259,12 @@ function cama_get_tinymce_settings(settings){
                         text = text.replace(ownName, function (all, codes) { return writtenName(codes) || anchorNames[all] || all; });
                         return unshield(unmasked(text.replace(ownTag, function (all, codes) { return writtenTag(codes) || all; })));
                     };
-                    // spaces: true for the comments and for the texts in the place of white space,
-                    // "texts" for those texts only. plain: true for the comments only.
+                    // The new names, the masks and the other texts of this editor in the markup.
+                    // - A true value of "spaces" also gives the comments before and after white space,
+                    //   and the texts in the place of white space. The value "texts" gives no comment.
+                    // - A true value of "plain" gives no text in the place of white space.
+                    // The function reads a start tag as the HTML parser of a browser reads it. A tag
+                    // gets its new names only when TinyMCE reads it with the same end (sameTag).
                     carryNames = function (markup, special, spaces, plain) {
                         var text = String(markup), out = '', from = 0, match, end, ended = null, e;
                         var comments = spaces === true;
@@ -2301,8 +2286,8 @@ function cama_get_tinymce_settings(settings){
                         //   So such an end tag gets the name of the open heading.
                         // - A browser ignores such an end tag when an element of headingScope is
                         //   open in the heading, such as a table cell. The end tag then stays as
-                        //   it is. headingAt and scopeAt hold the places in "tags" of the open
-                        //   headings and of the open elements of those names.
+                        //   it is. The lists headingAt and scopeAt hold the places of the open
+                        //   headings and of those open elements in "tags".
                         // - Past maxOpenElements open elements, a start tag with a "/" before its
                         //   end keeps the rule of TinyMCE (openTags, above).
                         var opened = openElements(), tags = opened.names, headingName = /^h[1-6]$/;
@@ -2320,13 +2305,13 @@ function cama_get_tinymce_settings(settings){
                         // The place after the last tag, the edits of the tags and the texts of
                         // the groups that count.
                         var gapFrom = 0, tagEdits = [], kept = [];
-                        // White space beside an element that shows nothing is content when a text
-                        // or the tag of an inline element stands at its other side (showsNoContent).
-                        // Such elements can stand side by side, also with a comment between them.
-                        // So the walk reads through each of them.
+                        // White space beside an element that shows nothing can be content
+                        // (showsNoContent). It is content when a text or the tag of an inline element
+                        // stands at its other side. Such elements can stand side by side, also with a
+                        // comment between them. So the walk reads through each of them.
                         // - inlineBefore is true when a text or the tag of an inline element stands
-                        //   before the place of the walk, with only such elements, comments and
-                        //   white space between.
+                        //   before the place of the walk. Only such elements, comments and white
+                        //   space can stand between the two.
                         // - afterRun holds an edit for each place directly after such an element
                         //   where white space follows. The edit puts the comment of spaceMark
                         //   there when a text or the tag of an inline element follows.
@@ -2378,7 +2363,7 @@ function cama_get_tinymce_settings(settings){
                             var at = tagStart.lastIndex, kind = 1;
                             readGap(match.index);
                             // True for white space directly before this token. TinyMCE ignores an end
-                            // tag with no open element of its name, so white space before such a tag
+                            // tag with no open element of its name. So white space before such a tag
                             // is directly before the next token too.
                             var spaceHere = match.index > gapFrom ? /[ \t\r\n]/.test(text.charAt(match.index - 1)) : match.index === gapFrom && spaceCarried;
                             spaceCarried = false;
@@ -2434,10 +2419,10 @@ function cama_get_tinymce_settings(settings){
                             // A browser reads a "/" directly after the name of the element as white
                             // space, unless the tag ends there. TinyMCE reads such a tag as text.
                             var slashAt = text.charAt(at) === '/' && text.charAt(at + 1) !== '>' ? at : -1;
-                            // The place after the element name or after the last attribute. keptEnd is
-                            // that place without the data-mce-type attributes at the end of the tag:
-                            // the editor removes them (below), and a "/" before them is then the
-                            // last character before the end of the tag.
+                            // The place after the element name or after the last attribute (tailFrom).
+                            // The editor removes the data-mce-type attributes (below), and a "/" before
+                            // them can then be the last character of the tag. So keptEnd is that place
+                            // without the data-mce-type attributes at the end of the tag.
                             var tailFrom = at, keptEnd = at;
                             for (;;) {
                                 tailFrom = at;
@@ -2522,22 +2507,16 @@ function cama_get_tinymce_settings(settings){
                                     if (!agrees) { edits = []; if (!repairs) agrees = agreed; }
                                 }
                                 // A quote outside a quoted value can start a value for TinyMCE,
-                                // which then reads the tag with another end. Such a quote is in a
-                                // name, or in a value with no quotes. For such a tag:
-                                // - Each ">" of a quoted value and each quote of a value with no
-                                //   quotes becomes a character reference. Each name gets its new
-                                //   name.
-                                // - The tag then holds a ">" only at its end and a quote only
-                                //   around a value, and TinyMCE reads it to that end. A browser
-                                //   reads the same attributes.
-                                // - A "/" directly after the name of the element becomes a space.
+                                // which then reads the tag with another end. So each ">" of a quoted
+                                // value and each quote of a value with no quotes becomes a character
+                                // reference. The tag then holds a ">" only at its end and a quote
+                                // only around a value, and a browser reads the same attributes.
                                 // Two other kinds of tag get that form too:
                                 // - A tag with a data-mce-type attribute. The editor removes that
                                 //   attribute (below), and the tag can then have only one
                                 //   white-space character before its end.
                                 // - A tag with a quote in a value with no quotes. A quote in a name
-                                //   can pair with that quote for TinyMCE, and the new name of that
-                                //   attribute has no quote.
+                                //   can pair with that quote for TinyMCE.
                                 if (!agrees || stray || (types.length && holdsEnd && at < text.length)) {
                                     var escapes = slashAt >= 0 ? [[slashAt, slashAt + 1, ' ']] : [], c, k;
                                     for (k = 0; k < values.length; k++) {
@@ -2617,19 +2596,15 @@ function cama_get_tinymce_settings(settings){
                                     if (text.charAt(t) === '/' && t !== slashAt && !within(types, t)) edits.push([t, t + 1, ' ']);
                                 }
                             }
-                            // For an SVG or a MathML element, TinyMCE can read that end in another
-                            // way. With a "/" in a value or between two attributes, it read no
-                            // end, and put the next elements into that element. An example is
-                            // <use href="/icons.svg#a"/>. Such a tag gets a space in the place of
-                            // its last "/", and an end tag after it. TinyMCE also read an end when
-                            // the "/" is the end of a value with no quotes. A space then goes
-                            // after that value.
-                            // TinyMCE reads the content of some elements as raw text, to the end
-                            // tag of that name or to the end of the markup. Examples are title
-                            // and style. For an SVG or a MathML element with such a name, a
-                            // browser reads that "/" as the end of the element. So <title/> in an
-                            // svg element took the rest of the markup as its text. Such a tag
-                            // gets a space in the place of its last "/", and an end tag after it.
+                            // A browser ends an SVG or a MathML element at that "/". TinyMCE can read
+                            // the tag in another way. In the first two cases, the tag gets a space in
+                            // the place of its last "/", and an end tag after it.
+                            // - Some elements have raw text for TinyMCE, such as title and style. So
+                            //   <title/> in an svg element took the rest of the markup as its text.
+                            // - With another "/" in the tag, TinyMCE read no end, and put the next
+                            //   elements into that element. An example is <use href="/icons.svg#a"/>.
+                            // - A "/" at the end of a value with no quotes is an end only for TinyMCE.
+                            //   A space then goes after that value.
                             var rawEnd = ns !== 'html' && isRaw && slashEnd;
                             if (rawEnd) edits.push([at - 1, at, ' '], [at + 1, at + 1, '</' + match[5] + '>']);
                             if (ns !== 'html' && !isVoid && !isRaw) {
@@ -2846,16 +2821,6 @@ function cama_get_tinymce_settings(settings){
                         if (insert && insert.inParagraph && args && args.context && !args.invalid && holdsBlock(root)) args.invalid = true;
                         return root;
                     };
-                    // TinyMCE removes the last br element of a block at each save, and does not read
-                    // its attributes. A br element with an attribute of the content now stays, such
-                    // as <br style="clear: both">.
-                    // - The serializer of TinyMCE reads the markup of the document. For that read, it
-                    //   gets a copy of the content. There, a wbr element with the mark of the editor
-                    //   follows such a br element and the br elements directly after it. The rule
-                    //   of TinyMCE then finds no last br element there.
-                    // - The copy is in a document with no window. Such a copy loads no image and
-                    //   runs no handler of the content.
-                    // - The wbr elements go from the markup or the tree that the serializer returns.
                     // The serializer of TinyMCE writes a line feed before and after some elements,
                     // such as a div element (the indent_before and indent_after settings). A pre
                     // and a code element keep each line feed, and the second set of rules keeps
@@ -3308,7 +3273,7 @@ function cama_get_tinymce_settings(settings){
             editor.on('PastePreProcess', function (e) { pasteAsGiven = e.content; }, true);
             // The paste listener gives the paste plugin markup that holds marks of the editor (below),
             // and the parse function of the editor takes them out. A plugin can put a paste into the
-            // document with no parse: the table plugin does so for a table that goes into a table
+            // document with no parse. The table plugin does so for a table that goes into a table
             // cell. The marks then stayed in the document. So the insert of a paste gets its markup
             // without the marks, and the parse function writes them again.
             editor.on('BeforeSetContent', function (e) {
@@ -3669,8 +3634,8 @@ function cama_get_tinymce_settings(settings){
                 // After this listener, the paste plugin parses a paste with a parser of its own, with
                 // no element around the markup. So a paste into a pre element gets its lines and
                 // its white-space texts here (forPrePaste). For a role that is not trusted, each
-                // other paste gets the texts of markInPre: that parser also makes one space of the
-                // white space after a code element in a pasted pre element.
+                // other paste gets the texts of markInPre. Else that parser makes one space of each
+                // group of white space after a code element in a pasted pre element.
                 var forPreElement = function (markup) {
                     var marked = preOfSelection() ? forPrePaste(markup) : (trusted ? null : markInPre(markup));
                     return marked !== null ? marked : markup;
