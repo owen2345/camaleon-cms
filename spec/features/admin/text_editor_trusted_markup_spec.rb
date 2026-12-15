@@ -2113,6 +2113,52 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(page.evaluate_script("tinymce.get('post_content').schema.isValidChild('a', 'div')")).to be(false)
   end
 
+  # With such a listener, the paste plugin puts the paste into a document of its own. The browser moved
+  # the block out of the p element there, and the a element lost its block.
+  it 'keeps an element that holds a block in a paste when a page has a PastePostProcess listener' do
+    open_editor_as
+    page.execute_script("tinymce.get('post_content').on('PastePostProcess', function () {})")
+    card = '<a href="/x"><div>card</div></a>'
+
+    { "<p>#{card}</p>" => card, "<p class=\"k\">t#{card}</p>" => "<div class=\"k\">t#{card}</div>",
+      "<p>x</p>#{card}" => "<p>x</p>#{card}" }.each do |markup, stored|
+      page.execute_script(<<~JS, markup)
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>one</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.execCommand('mceInsertClipboardContent', false, { content: arguments[0] });
+      JS
+      page.evaluate_async_script('setTimeout(arguments[0], 20)')
+
+      content = page.evaluate_script("tinymce.get('post_content').getContent()")
+      expect(content.delete("\n")).to eq("<p>one</p>#{stored}")
+    end
+  end
+
+  # With a child rule of a plugin, TinyMCE keeps a block in a p element. The browser moved it out, and
+  # left an empty p element at each side.
+  it 'stores no empty line beside a block that a plugin permits in a p element, for each role' do
+    open_editor_as_writer
+    page.execute_script("tinymce.get('post_content').schema.addValidChildren('+p[article]')")
+
+    expect(through_the_editor('<p><article>a</article></p>')).to eq('<article>a</article>')
+    expect(through_the_editor('<p class="k">x<article>a</article>y</p>').delete("\n"))
+      .to eq('<div class="k">x<article>a</article>y</div>')
+    page.execute_script(<<~JS)
+      var editor = tinymce.get('post_content');
+      editor.on('PastePostProcess', function () {});
+      editor.setContent('<p>one</p>');
+      editor.focus();
+      editor.selection.select(editor.getBody(), true);
+      editor.selection.collapse(false);
+      editor.execCommand('mceInsertClipboardContent', false, { content: '<p>x<article>a</article></p>' });
+    JS
+    content = page.evaluate_script("tinymce.get('post_content').getContent()")
+    expect(content.delete("\n")).to eq('<p>one</p><div>x<article>a</article></div>')
+  end
+
   # A paste listener that a plugin adds after the listener of Camaleon can run a command. That
   # command gets the rules of TinyMCE. The paste plugin must still parse the paste with the rules
   # of a trusted role.

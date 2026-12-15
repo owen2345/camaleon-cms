@@ -620,6 +620,14 @@ rules too.
 - **WHEN** an administrator pastes an `a` element that holds a `div` element
 - **THEN** the editor returns the `a` element with its `div` element
 
+#### Scenario: Such an element in a paste when a page has a PastePostProcess listener
+
+- **GIVEN** the paste plugin puts a paste into a document of its own for a `PastePostProcess`
+  listener
+- **AND** a browser moves a block out of a `p` element in that document
+- **WHEN** an administrator pastes a `p` element that holds an `a` element around a `div` element
+- **THEN** the editor returns the `a` element with its `div` element, as with no such listener
+
 #### Scenario: A later paste listener that saves, and an insert of a paste during that save
 
 - **GIVEN** a paste listener of a plugin that runs after the listener of Camaleon, and that
@@ -1595,6 +1603,15 @@ a change of a list, and the rules that other specs give each editor.
 - **WHEN** the editor of a role without `post_content_unfiltered_html` gets an `a` element with
   a `class` attribute that holds a `div` element
 - **THEN** the editor returns the `div` element and no `a` element
+
+#### Scenario: A child rule of a plugin for a block in a p element, for that role (an exception)
+
+- **GIVEN** a plugin that calls `schema.addValidChildren('+p[article]')`
+- **WHEN** the editor of a role that is not trusted gets a `p` element that holds only an `article`
+  element
+- **THEN** the editor returns the `article` element with no empty line before or after it
+- **AND** a `p` element that also holds text becomes a `div` element with the text and the `article`
+  element
 
 #### Scenario: A dt element in a div element for that role
 

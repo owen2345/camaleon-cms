@@ -921,6 +921,14 @@ A `p` element that holds a block:
 - At a save, a `div` element with that mark and no other attribute goes when each of its children
   holds a block. The content then is as it was stored. Else the `div` element stays, with no mark.
 - Each editor removes the attribute at a save, because a copy can bring it to another editor.
+- With a `PastePostProcess` listener, the paste plugin puts a paste into a document of its own before
+  the insert. The browser moved the block out of the `p` element there, and the paste lost the
+  element around the block (probe). So for such a paste, the paste listener of Camaleon makes the
+  `div` element in the markup. It reads the markup with the child rules of that paste.
+- TinyMCE keeps a list in a `p` element of some broken markup (probe). A plugin can also add a child
+  rule such as `+p[article]`, for each role. The document then got an empty
+  `p` element before and after the block (probe). So the parser of the editor of another role makes
+  the same `div` element. It removes a `p` element that has no attribute and holds only blocks.
 - A `p` element of the content that holds such a block gets the same change. With an attribute,
   it thus becomes a `div` element with that attribute.
 - In a browser, a `button`, `select` or `object` element keeps its block in a `p` element. A `p`

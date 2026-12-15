@@ -1535,6 +1535,68 @@ function cama_get_tinymce_settings(settings){
                 for (var name in map) if (hasOwn(map, name) && /^[a-z][a-z0-9-]*$/.test(name)) names.push(name);
                 return names.join(',');
             };
+            // The HTML parser of a browser ends a p element before each of these elements. The
+            // schema of TinyMCE does not know listing, plaintext, search and xmp.
+            var closesParagraph = /^(address|article|aside|blockquote|center|details|dialog|dir|div|dl|dd|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hgroup|hr|li|listing|main|menu|nav|ol|p|plaintext|pre|search|section|summary|table|ul|xmp)$/;
+            // A browser does not move a block out of these elements, also in a p element.
+            var keepsBlock = /^(button|select|object|marquee|applet|template)$/;
+            var holdsBlock = function (node) {
+                for (var child = node.firstChild; child; child = child.next) {
+                    if (child.type !== 1 || keepsBlock.test(child.name)) continue;
+                    if (/^(svg|math)$/.test(child.name) ? losesBlock(child, child.name) : closesParagraph.test(child.name) || holdsBlock(child)) return true;
+                }
+                return false;
+            };
+            // An svg or math element keeps a block only in a part that holds HTML, such as
+            // foreignObject. A browser moves each other block out of that element, and
+            // then ends the p element around it. True for an element with such a block.
+            var losesBlock = function (node, space) {
+                if (space === 'svg' ? svgHoldsHtml.test(node.name) : mathHoldsHtml.test(node.name)) return false;
+                if (node.name === 'annotation-xml' && htmlEncoding.test(node.attr('encoding') || '')) return false;
+                for (var child = node.firstChild; child; child = child.next) {
+                    if (child.type !== 1) continue;
+                    if (breaksOut.test(child.name) ? closesParagraph.test(child.name) || holdsBlock(child) : losesBlock(child, space)) return true;
+                }
+                return false;
+            };
+            // A browser ends a p element before a block. With a child rule of a plugin, such as
+            // +p[article], the parser of TinyMCE keeps a block in a p element, and the document then
+            // got an empty p element before and after the block.
+            // - So a p element that holds a block becomes a div element. A p element with no attribute
+            //   goes from content, when each of its children is a block or holds one. In a paste it
+            //   stays as a div element, so that its block does not join the paragraph at the caret.
+            // - The editor of a trusted role has this rule with a mark (blockParagraphs, below). A
+            //   paste that goes through the document of the paste plugin gets it here, for each
+            //   role (forPasteDocument, below).
+            var blocksOutOf = function (paragraph, ofPaste) {
+                if (!holdsBlock(paragraph)) return false;
+                var only = !ofPaste && !paragraph.attributes.length;
+                for (var child = paragraph.firstChild; child && only; child = child.next) {
+                    if (child.type === 8 || (child.type === 3 && !/\S/.test(child.value))) continue;
+                    only = child.type === 1 && (closesParagraph.test(child.name) || holdsBlock(child));
+                }
+                if (only) paragraph.unwrap(); else paragraph.name = 'div';
+                if (ofPaste && trusted) paragraph.attr('data-cama-block', paragraph_mark);
+                return true;
+            };
+            // The tree that the paste plugin makes of a paste. The editor of a trusted role reads it
+            // with its own child rules (below).
+            var parseOfPaste = function (markup) {
+                return new tinymce.html.DomParser({}, editor.schema).parse(markup, { forced_root_block: false, isRootContent: true });
+            };
+            var pasteWithBlocks = function (markup) {
+                if (!/<p[\s>]/i.test(markup)) return markup;
+                try {
+                    var tree = parseOfPaste(markup), paragraphs = [], changed = false;
+                    for (var node = tree.firstChild; node; node = node.walk()) if (node.name === 'p') paragraphs.push(node);
+                    for (var p = 0; p < paragraphs.length; p++) changed = blocksOutOf(paragraphs[p], true) || changed;
+                    return changed ? new tinymce.html.Serializer({ validate: editor.settings.validate }, editor.schema).serialize(tree) : markup;
+                } catch (error) {
+                    // The parser of TinyMCE stops with an error for some markup. The paste plugin then
+                    // gets that markup, as before.
+                    return markup;
+                }
+            };
             // Gives the node to the function, which returns the node or a copy of it for the
             // serializer. TinyMCE also serializes a DocumentFragment, and the functions below read an
             // element. So they get a div element with a copy of the nodes of a fragment.
@@ -1549,6 +1611,9 @@ function cama_get_tinymce_settings(settings){
             };
             if (!trusted) {
                 editor.on('PreInit', function () {
+                    editor.parser.addNodeFilter('p', function (nodes) {
+                        for (var i = 0; i < nodes.length; i++) if (nodes[i].parent) blocksOutOf(nodes[i]);
+                    });
                     var serialize = editor.serializer.serialize;
                     // True for a br element with an attribute that the editor writes at a save. TinyMCE
                     // keeps a tabindex attribute under the name data-mce-tabindex. It writes no other
@@ -1960,9 +2025,6 @@ function cama_get_tinymce_settings(settings){
                     // - An insert of a block at the caret still splits the inline elements around
                     //   the caret. Those elements keep the rules of TinyMCE for that insert
                     //   (limitsBlocks).
-                    // The HTML parser of a browser ends a p element before each of these elements. The
-                    // schema of TinyMCE does not know listing, plaintext, search and xmp.
-                    var closesParagraph = /^(address|article|aside|blockquote|center|details|dialog|dir|div|dl|dd|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hgroup|hr|li|listing|main|menu|nav|ol|p|plaintext|pre|search|section|summary|table|ul|xmp)$/;
                     var parserMoves = /^(table|thead|tbody|tfoot|tr|colgroup|keygen)$/, heading = /^h[1-6]$/;
                     var parserIgnores = /^(caption|col|colgroup|tbody|td|tfoot|th|thead|tr|html|head|body)$/;
                     var term = /^d[dt]$/, inSelect = /^(select|optgroup|option)$/;
@@ -2097,33 +2159,19 @@ function cama_get_tinymce_settings(settings){
                     // elements of the pasted list. With another child in that list, it lost the
                     // child, or stopped with an error. So for a paste into a list item, a ul and
                     // an ol element keep the rules of TinyMCE, which move such a child out.
-                    beforePasteParse = function () {
+                    var rulesOfPaste = function () {
                         var block = editor.dom.getParent(editor.selection.getStart(), editor.dom.isBlock);
+                        return block && block.nodeName === 'LI' ? { ul: true, ol: true } : {};
+                    };
+                    var parseWithPasteRules = parseOfPaste;
+                    parseOfPaste = function (markup) {
+                        return withRules(rulesOfPaste(), function () { return parseWithPasteRules(markup); });
+                    };
+                    beforePasteParse = function () {
                         // A listener of a paste can start this paste. The time of the first one then ends.
                         endPasteParse();
-                        var started = pasteParse = { time: startRules(block && block.nodeName === 'LI' ? { ul: true, ol: true } : {}), commands: [] };
+                        var started = pasteParse = { time: startRules(rulesOfPaste()), commands: [] };
                         tinymce.util.Delay.setEditorTimeout(editor, function () { if (pasteParse === started) endPasteParse(); }, 0);
-                    };
-                    // A browser does not move a block out of these elements, also in a p element.
-                    var keepsBlock = /^(button|select|object|marquee|applet|template)$/;
-                    var holdsBlock = function (node) {
-                        for (var child = node.firstChild; child; child = child.next) {
-                            if (child.type !== 1 || keepsBlock.test(child.name)) continue;
-                            if (/^(svg|math)$/.test(child.name) ? losesBlock(child, child.name) : closesParagraph.test(child.name) || holdsBlock(child)) return true;
-                        }
-                        return false;
-                    };
-                    // An svg or math element keeps a block only in a part that holds HTML, such as
-                    // foreignObject. A browser moves each other block out of that element, and
-                    // then ends the p element around it. True for an element with such a block.
-                    var losesBlock = function (node, space) {
-                        if (space === 'svg' ? svgHoldsHtml.test(node.name) : mathHoldsHtml.test(node.name)) return false;
-                        if (node.name === 'annotation-xml' && htmlEncoding.test(node.attr('encoding') || '')) return false;
-                        for (var child = node.firstChild; child; child = child.next) {
-                            if (child.type !== 1) continue;
-                            if (breaksOut.test(child.name) ? closesParagraph.test(child.name) || holdsBlock(child) : losesBlock(child, space)) return true;
-                        }
-                        return false;
                     };
                     // A p element cannot hold a block: a browser ends the p element before the block
                     // and makes copies of the elements between them. TinyMCE puts a p element around
@@ -3755,7 +3803,7 @@ function cama_get_tinymce_settings(settings){
                 //   reads back then holds the line feeds of the paste.
                 // - A paste with no such listener does not go through that document, and stays.
                 var forPasteDocument = function (markup) {
-                    return editor.hasEventListeners('PastePostProcess') ? lineFeedForBrowser(markup) : markup;
+                    return editor.hasEventListeners('PastePostProcess') ? lineFeedForBrowser(pasteWithBlocks(markup)) : markup;
                 };
 
                 // The paste plugin writes a paste of plain text as markup: a br element for each
