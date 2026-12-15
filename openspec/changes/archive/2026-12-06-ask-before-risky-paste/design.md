@@ -1430,6 +1430,26 @@ store it.
 One option lost: no empty paragraph in the document. The author then has no place to type after a
 horizontal line at the end of the content.
 
+### D18: The editor of another role keeps the white space beside an element that shows nothing
+
+The parser of TinyMCE reads six elements that show nothing as blocks (D14). It removes the white
+space beside a block. The editor of a role that is not trusted also removes most of these elements.
+So a paste of `a<script>x()</script> b` gave `ab`, and a read of content with a `style` element did
+the same (probe). The `master` branch did so too.
+
+**Decision** (the maintainer asked for this fix on 2026-12-15): that white space stays as one space, for that role too.
+
+- Before a parse, a text that starts with `cama-gap-` takes the place of such white space. The
+  parser finds no white space in it. After the parse, the editor makes one space of that text.
+- White space is content only between two texts or inline elements, as in D14.
+- The paste filter and the paste listener write the same texts. The test of D1 compares the default
+  choice with the paste as it came, and both now keep the space. So a paste whose only item is a
+  `script` element between two words opens no dialog box for that role.
+- That editor keeps a `noscript` element. So the copy for the serializer gets the same texts beside
+  such an element.
+- A caret in a `pre` element keeps the rules of D12. In a `pre` or `code` element of the markup,
+  each white-space character stays, through the `cama-in-` text of D12.
+
 ## Risks / Trade-offs
 
 - The pairs of the second set come from Chrome 158 (D10). Another browser can move an element

@@ -1670,6 +1670,17 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(paste("<pre>a\n<code>b</code>\n  c</pre><!--note-->")).to include("<pre>a\n<code>b</code>\n  c</pre>")
     end
 
+    # The parsers of the paste filter and of the paste plugin removed the space beside the element.
+    it 'keeps the space beside a pasted script or style element for a role that is not trusted' do
+      open_editor_as_writer
+
+      start_paste('<p>a<script>x()</script> b</p>')
+      expect(dialog_open?).to be(false)
+      expect(editor_content).to include('<p>a b</p>')
+      expect(paste('<p>a <style>s{}</style> b</p>')).to include('<p>a b</p>')
+      expect(paste('<p>a<!--n--> <script>x()</script> b<div onclick="x()">c</div></p>')).to include('<p>a b</p>')
+    end
+
     it 'gives no keep button to a role without post_content_unfiltered_html' do
       open_editor_as_writer
 

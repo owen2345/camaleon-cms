@@ -1987,6 +1987,10 @@ What you must know:
   there. Two such elements side by side keep it too. Between such an element and a block, the
   line feed stays. A filter of `editor.parser`
   or `editor.serializer` finds the `cama-space-` comment and the `data-cama-indent` mark there.
+- The editor of another role removes a `script` or a `style` element. TinyMCE also removed the white
+  space beside that element, and two words then stood together. Now one space stays, so
+  `a<script>x()</script> b` becomes `a b`. A filter of `editor.parser` and a later paste listener
+  read a text that starts with `cama-gap-` in the place of that space.
 - TinyMCE removes the white space directly before a block, also in a `pre` or `code` element,
   where a browser shows it. The editor of a trusted role now keeps the white space before a
   block in a `pre` or `code` element. This applies to content, to an insert and to a paste. For

@@ -1547,7 +1547,7 @@ content.
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. For a role that is not trusted, the editor SHALL apply the rules of
 TinyMCE as before. The same SHALL apply when the page does not tell the editor that the role is
-trusted. The rules of the last three requirements of this spec are exceptions. So are the rule for
+trusted. The rules of the last four requirements of this spec are exceptions. So are the rule for
 a change of a list, and the rules that other specs give each editor.
 
 #### Scenario: A role without the post content permission
@@ -1771,3 +1771,30 @@ This SHALL apply at each read, at each save and at each paste.
   white space
 - **AND** the content of the editor does not hold that text
 - **AND** a `PreProcess` listener and a `PostProcess` listener read those texts too
+
+### Requirement: The text editor of another role keeps the white space beside an element that shows nothing
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`, for a role that is not trusted. The editor of such a role removes an
+element that shows nothing, such as a `script` or a `style` element. White space beside that element
+between two words SHALL stay as one space, and as written in a `pre` or `code` element. This SHALL
+apply to content, to an insert and to a paste, and also beside a `noscript` element.
+
+#### Scenario: A script element and a space between two words for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** that user pastes `<p>a<script>x()</script> b</p>`
+- **THEN** the content holds `<p>a b</p>`, and no dialog box opens, because the editor removes the
+  `script` element itself
+
+#### Scenario: White space at each side of a style element for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets `<p>a <style>x</style> b</p>`
+- **THEN** the editor returns `<p>a b</p>`
+
+#### Scenario: No white space between two words for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets `<p>a<style>x</style>b</p>`
+- **THEN** the editor returns `<p>ab</p>`

@@ -1666,6 +1666,28 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # The list plugin of TinyMCE reads each child of a ul or ol element as a list item. It gave the
   # name li to a child with another name, and stopped with an error at a text or a comment there.
+  # The editor of another role removes such an element, and TinyMCE also removed the white space
+  # beside it. The two words then stood together.
+  it 'keeps the white space beside an element that shows nothing for a role without post_content_unfiltered_html' do
+    open_editor_as_writer
+
+    %w[script style title].each do |name|
+      expect(through_the_editor("<p>a<#{name}>x</#{name}> b</p>")).to eq('<p>a b</p>')
+      expect(through_the_editor("<p>a <#{name}>x</#{name}> b</p>")).to eq('<p>a b</p>')
+    end
+    { '<p>a <meta name="q">b</p>' => '<p>a b</p>', '<p>a<style>x</style>b</p>' => '<p>ab</p>',
+      '<p>a <style>x</style> <script>y</script> b</p>' => '<p>a b</p>', '<p> <style>x</style> b</p>' => '<p>b</p>',
+      '<p>a</p> <style>x</style> <p>b</p>' => '<p>a</p><p>b</p>',
+      'a <noscript>n</noscript> <noscript>m</noscript> b' =>
+        '<p>a</p><noscript>n</noscript><noscript>m</noscript><p>b</p>' }.each do |written, stored|
+      expect(through_the_editor(written).delete("\n")).to eq(stored)
+    end
+    noscript = '<p>a <noscript>x</noscript> b</p>'
+    expect(through_the_editor(through_the_editor(noscript))).to eq(noscript)
+    expect(through_the_editor("<pre>a\n<style>x</style>\n  b</pre>")).to eq("<pre>a\n\n  b</pre>")
+    expect(through_the_editor("<p><code>a<style>x</style>\n  b</code></p>")).to eq("<p><code>a\n  b</code></p>")
+  end
+
   describe 'a change of a list with a child that is no li element' do
     # Puts the caret after the first character of the text, and runs the command, if any.
     def in_the_list(content, text, command = nil)

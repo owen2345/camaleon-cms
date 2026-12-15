@@ -537,6 +537,10 @@ Changes that look free from inside this repository and are not:
   - Two more marks are comments. A comment that starts with `cama-space-` stands between
     white space and a block in a `pre` or `code` element. Between two words, it also stands
     between white space and an element that shows nothing, such as `script` or `meta`.
+  - For a role that is not trusted, a text stands for the white space beside a `script`, `style` or
+    similar element. That text starts with `cama-gap-`. A paste listener after
+    the listener of Camaleon reads it, and so does a filter of `editor.parser`. The stored content
+    does not hold it.
     A comment that starts with `cama-br-` stands after a `br` element with an attribute, before
     an end tag or a block.
   - In the document of the editor of each role, a `table` or `a` element with an empty
