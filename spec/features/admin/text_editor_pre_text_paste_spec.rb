@@ -11,16 +11,18 @@ RSpec.describe 'A paste of plain text into a pre element in the text editor of a
   let(:lines) { "l1\n  l2\n\n\tl3" }
 
   # Puts the caret after the first character of the element, and sends a paste event with the data.
-  # The paste plugin inserts a paste with no markup in a timer, so the content comes from a later
-  # timer.
-  def paste_at_caret(content, selector, type, data)
-    page.evaluate_async_script(<<~JS, content, selector, type, data)
-      var done = arguments[4], editor = tinymce.get('post_content');
+  # With "after", the caret goes after the first character of the text after that element. The paste
+  # plugin inserts a paste with no markup in a timer, so the content comes from a later timer.
+  def paste_at_caret(content, selector, type, data, after: nil)
+    page.evaluate_async_script(<<~JS, content, selector, type, data, after)
+      var done = arguments[5], editor = tinymce.get('post_content'), body;
       editor.setContent(arguments[0]);
       editor.undoManager.clear();
       editor.undoManager.add();
       editor.focus();
-      editor.selection.setCursorLocation(editor.getBody().querySelector(arguments[1]).firstChild, 1);
+      body = editor.getBody();
+      var after = arguments[4] && body.querySelector(arguments[4]).nextSibling;
+      editor.selection.setCursorLocation(after || body.querySelector(arguments[1]).firstChild, 1);
       var clipboard = new DataTransfer();
       clipboard.setData(arguments[2], arguments[3]);
       editor.getBody().dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
@@ -160,6 +162,8 @@ RSpec.describe 'A paste of plain text into a pre element in the text editor of a
       .to eq("<pre>a<code>k</code>\n  y\n  zb</pre>")
     expect(paste_at_caret("<pre>x<code>k</code>\n  y</pre>", 'pre', 'text/plain', "1\n  2"))
       .to eq("<pre>x1\n  2<code>k</code>\n  y</pre>")
+    expect(paste_at_caret('<pre>x<code>k</code>ab</pre>', 'pre', 'text/plain', "1\n  2", after: 'code'))
+      .to eq("<pre>x<code>k</code>a1\n  2b</pre>")
     expect(paste_at_caret('<pre>ab</pre>', 'pre', 'text/html', '<div><code>k</code>1</div><div>2</div><div>3</div>'))
       .to match(%r{<code>k</code>1\n2\n3})
   end
