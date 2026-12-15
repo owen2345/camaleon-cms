@@ -158,6 +158,54 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
     expect(after_redo).to eq("<pre>\n\nabc</pre>\n<p>xZ</p>")
   end
 
+  # TinyMCE keeps the undo levels of content with an iframe element in parts, and writes them with no event.
+  it 'keeps an empty first line of a pre element at an undo in content with an iframe element' do
+    open_editor_as
+    contents = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), contents = [];
+        editor.setContent('<p><iframe src="about:blank"></iframe></p><pre>\\n\\nabc</pre>');
+        editor.undoManager.clear();
+        editor.undoManager.add();
+        editor.focus();
+        editor.selection.setCursorLocation(editor.getBody().querySelector('pre').lastChild, 2);
+        editor.insertContent('Z');
+        editor.undoManager.add();
+        editor.undoManager.undo();
+        contents.push(editor.getContent());
+        editor.undoManager.redo();
+        contents.push(editor.getContent());
+        return contents;
+      })()
+    JS
+
+    expect(contents.first).to end_with("<pre>\n\nabc</pre>")
+    expect(contents.last).to end_with("<pre>\n\naZbc</pre>")
+  end
+
+  # A paste of a URL over a selected text makes a link of that text. The paste plugin runs it in the extra
+  # method of the undo manager, which writes an undo level into the document again.
+  it 'keeps an empty first line of a pre element at a paste of a URL over a selected text' do
+    open_editor_as
+    content = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<pre>\\n\\nabc</pre><p>link text</p>');
+        editor.undoManager.clear();
+        editor.undoManager.add();
+        editor.focus();
+        var text = editor.getBody().querySelector('p').firstChild, range = editor.dom.createRng();
+        range.setStart(text, 0);
+        range.setEnd(text, 4);
+        editor.selection.setRng(range);
+        editor.execCommand('mceInsertClipboardContent', false, { content: 'https://example.com/x' });
+        return editor.getContent();
+      })()
+    JS
+
+    expect(content).to eq(%(<pre>\n\nabc</pre>\n<p><a href="https://example.com/x">link</a> text</p>))
+  end
+
   # At a reset of the form, TinyMCE writes the markup that its document had at the start, and a browser
   # reads that markup again.
   it 'keeps an empty first line of a pre element at a reset of the form' do
