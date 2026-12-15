@@ -1857,10 +1857,23 @@ function cama_get_tinymce_settings(settings){
                         rulesNow = strictNames;
                         for (var n in strictRules) children[n] = !strictNames || strictNames[n] === true ? strictRules[n] : looseRules[n];
                     };
-                    var withRules = function (strictNames, call) {
-                        var before = rulesNow;
+                    // The open times of the rules, in the sequence of their start. The last one
+                    // gives the rules that apply. A listener can end the time of a paste during a
+                    // save. So the end of a time takes only that time out of the list.
+                    var ruleTimes = [];
+                    var startRules = function (strictNames) {
+                        var time = { names: strictNames };
+                        ruleTimes.push(time);
                         setRules(strictNames);
-                        try { return call(); } finally { setRules(before); }
+                        return time;
+                    };
+                    var endRules = function (time) {
+                        ruleTimes.splice(ruleTimes.indexOf(time), 1);
+                        setRules(ruleTimes.length ? ruleTimes[ruleTimes.length - 1].names : null);
+                    };
+                    var withRules = function (strictNames, call) {
+                        var time = startRules(strictNames);
+                        try { return call(); } finally { endRules(time); }
                     };
                     // A plugin can change the child rules while the second set applies, for example
                     // in a paste listener or in a node filter. The change then went into the second
@@ -1886,16 +1899,16 @@ function cama_get_tinymce_settings(settings){
                     var pasteParse = null;
                     var endPasteParse = function () {
                         if (!pasteParse) return;
+                        var ended = pasteParse;
                         pasteParse = null;
-                        setRules(null);
+                        while (ended.commands.length) endRules(ended.commands.pop());
+                        endRules(ended.time);
                     };
                     var suspendPasteParse = function () {
-                        if (!pasteParse) return;
-                        pasteParse.commands++;
-                        setRules(null);
+                        if (pasteParse) pasteParse.commands.push(startRules(null));
                     };
                     var resumePasteParse = function () {
-                        if (pasteParse && pasteParse.commands && --pasteParse.commands === 0) setRules(pasteParse.names);
+                        if (pasteParse && pasteParse.commands.length) endRules(pasteParse.commands.pop());
                     };
                     // TinyMCE joins a pasted list with the list of the caret, and reads only the li
                     // elements of the pasted list. With another child in that list, it lost the
@@ -1903,8 +1916,9 @@ function cama_get_tinymce_settings(settings){
                     // an ol element keep the rules of TinyMCE, which move such a child out.
                     beforePasteParse = function () {
                         var block = editor.dom.getParent(editor.selection.getStart(), editor.dom.isBlock);
-                        var started = pasteParse = { names: block && block.nodeName === 'LI' ? { ul: true, ol: true } : {}, commands: 0 };
-                        setRules(started.names);
+                        // A listener of a paste can start this paste. The time of the first one then ends.
+                        endPasteParse();
+                        var started = pasteParse = { time: startRules(block && block.nodeName === 'LI' ? { ul: true, ol: true } : {}), commands: [] };
                         tinymce.util.Delay.setEditorTimeout(editor, function () { if (pasteParse === started) endPasteParse(); }, 0);
                     };
                     // A browser does not move a block out of these elements, also in a p element.

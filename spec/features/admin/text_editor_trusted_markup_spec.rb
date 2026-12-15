@@ -2011,6 +2011,24 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(page.evaluate_script("tinymce.get('post_content').schema.isValidChild('a', 'div')")).to be(false)
   end
 
+  # A save has its own time for the rules of a trusted role. When the time of a paste ended during
+  # that save, the end of the save started those rules again, and nothing ended them.
+  it 'applies the rules of TinyMCE again after a paste whose time ends during a save' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      var editor = tinymce.get('post_content');
+      var inserts = function () {
+        editor.off('PreProcess', inserts);
+        editor.execCommand('mceInsertContent', false, { content: '<i>n</i>', paste: true });
+      };
+      editor.on('PastePreProcess', function () { editor.on('PreProcess', inserts); editor.getContent(); });
+      editor.execCommand('mceInsertClipboardContent', false, { content: '<p>pasted <b>x</b></p>' });
+    JS
+    page.evaluate_async_script('setTimeout(arguments[0], 20)')
+
+    expect(page.evaluate_script("tinymce.get('post_content').schema.isValidChild('a', 'div')")).to be(false)
+  end
+
   # A paste listener that a plugin adds after the listener of Camaleon can run a command. That
   # command gets the rules of TinyMCE. The paste plugin must still parse the paste with the rules
   # of a trusted role.

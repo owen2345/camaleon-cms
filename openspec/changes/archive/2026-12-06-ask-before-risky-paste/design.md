@@ -880,6 +880,11 @@ The rules:
   command ended the second set, and the paste then lost such an element (probe). Now that
   command gets the rules of TinyMCE, and the second set applies again after its `ExecCommand`
   event. After a command with no such event, the paste gets the rules of TinyMCE.
+- A later paste listener can call `getContent`, and a listener of that save can insert a paste.
+  That insert ended the time of the paste, and the end of the save then started the second set
+  again. The rules of TinyMCE did not come back (probe). So the setup keeps a list of the open
+  times. The last time in the list gives the rules, and the end of a time takes only that time
+  out of the list.
 - TinyMCE joins a pasted list with the list of the caret, and takes only the `li` elements of
   the pasted list. With the second set, a pasted list kept a child that is no `li` element.
   TinyMCE then lost that child, or stopped with an error and split the list item (probe). So

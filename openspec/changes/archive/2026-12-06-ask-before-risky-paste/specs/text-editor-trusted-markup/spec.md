@@ -600,6 +600,15 @@ rules too.
 - **WHEN** an administrator pastes an `a` element that holds a `div` element
 - **THEN** the editor returns the `a` element with its `div` element
 
+#### Scenario: A save in a later paste listener that ends the time of the paste
+
+- **GIVEN** a paste listener of a plugin that runs after the listener of Camaleon, and that
+  calls `getContent`
+- **AND** a `PreProcess` listener that inserts a paste in that call
+- **WHEN** an administrator pastes a paragraph
+- **THEN** the rules of TinyMCE apply again after the paste, for example for the commands of the
+  editor
+
 #### Scenario: Two inserts that stop with an error in one task
 
 - **GIVEN** a listener of the `SetContent` event that stops each insert with an error
