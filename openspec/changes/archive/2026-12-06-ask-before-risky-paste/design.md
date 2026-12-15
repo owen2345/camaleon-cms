@@ -1127,8 +1127,16 @@ was.
 - A browser keeps the line feed after the start tag of an SVG or a MathML element with the
   name `textarea`. So the serializer adds no line feed to such an element.
 - TinyMCE keeps each undo level as the markup of its document, and a browser reads that markup
-  again at an undo. So an undo removed one line feed from an empty first line (probe). Each
-  undo level now gets one more line feed after such a start tag.
+  again at an undo. So an undo removed one line feed from an empty first line (probe). The
+  markup of a level now gets one more line feed after such a start tag.
+- The first version changed each stored level. TinyMCE compares a stored level with the markup
+  of its document. So a key that changes nothing then fired `change` and turned the Undo
+  button on (probe). The maintainer decided on 2026-12-15 that a stored level stays as TinyMCE
+  made it. The level gets the line feed when TinyMCE writes it into the document. That is at an
+  undo, at a redo and in the `extra` call of the undo manager.
+- TinyMCE keeps content with an `iframe` element as fragments, and writes them with no event.
+  So those fragments still get the line feed when TinyMCE stores them. Content with an `iframe`
+  element and such a `pre` element thus keeps that `change` event (a stated limit).
 - The rule does not name the `listing` element. TinyMCE removes that element for a role that is
   not trusted, and makes one space of its white space for a trusted role (probe).
 - A page or a plugin can have a `PastePostProcess` listener. The paste plugin then puts a paste

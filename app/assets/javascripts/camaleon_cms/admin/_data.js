@@ -114,12 +114,30 @@ function cama_get_tinymce_settings(settings){
             // TinyMCE keeps each undo level as the markup of its document, and a browser reads that
             // markup again at an undo or a redo. A browser ignores one line feed directly after the
             // start tag of a pre or textarea element. So an undo removed one line feed from an empty
-            // first line of such an element. Each undo level now gets one more line feed there
+            // first line of such an element. The markup of a level now gets one more line feed there
             // (lineFeedForBrowser, below).
+            // - TinyMCE compares a stored level with the markup of its document, for its dirty flag
+            //   and for its Undo button. So a stored level stays as TinyMCE made it. It gets the
+            //   line feed when TinyMCE writes it into the document: at an undo, at a redo and in
+            //   the "extra" call of the undo manager.
+            // - TinyMCE keeps content with an iframe element as fragments, and writes them with no
+            //   event. So those fragments get the line feed when TinyMCE stores them.
+            var writesLevel = 0;
             editor.on('BeforeAddUndo', function (e) {
-                var level = e.level, fragments = level && level.fragments;
-                if (level && typeof level.content === 'string') level.content = lineFeedForBrowser(level.content);
+                var fragments = e.level && e.level.fragments;
                 for (var f = 0; fragments && f < fragments.length; f++) fragments[f] = lineFeedForBrowser(fragments[f]);
+            });
+            editor.on('BeforeSetContent', function (e) {
+                if (writesLevel > 0 && e.format === 'raw' && typeof e.content === 'string') e.content = lineFeedForBrowser(e.content);
+            });
+            editor.on('PreInit', function () {
+                tinymce.each(['undo', 'redo', 'extra'], function (name) {
+                    var write = editor.undoManager[name];
+                    editor.undoManager[name] = function () {
+                        writesLevel++;
+                        try { return write.apply(this, arguments); } finally { writesLevel--; }
+                    };
+                });
             });
             // The list plugin of TinyMCE reads each child of a ul or ol element as a list item. It gave
             // the name li to a child element with another name, so <ul><a href="/x">one</a></ul> lost

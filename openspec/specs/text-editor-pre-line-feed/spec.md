@@ -97,3 +97,11 @@ element. A paste through a document of the paste plugin SHALL keep those line fe
 - **WHEN** the author changes a paragraph beside a `pre` element with an empty first line, and
   then uses the undo command and the redo command
 - **THEN** each time the editor returns the `pre` element with its empty first line
+
+#### Scenario: A key that changes nothing
+
+- **GIVEN** content with a `pre` element that has an empty first line, and with no `iframe`
+  element
+- **WHEN** the author presses a key that changes nothing, such as the Escape key
+- **THEN** the editor fires no `change` event
+- **AND** its dirty flag and its Undo button stay off

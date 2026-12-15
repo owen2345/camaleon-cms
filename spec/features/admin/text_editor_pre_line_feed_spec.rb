@@ -103,6 +103,27 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
     expect(stored).to eq('<p>abc</p>')
   end
 
+  # TinyMCE compares a stored undo level with the markup of its document. A stored level with one
+  # more line feed made each first key a change, also a key that changes nothing.
+  it 'reports no change after a key that changes nothing in content with an empty first line' do
+    open_editor_as
+    state = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), changes = 0;
+        editor.setContent('<pre>\\n\\nfirst</pre>');
+        editor.undoManager.clear();
+        editor.undoManager.add();
+        editor.setDirty(false);
+        editor.on('change', function () { changes++; });
+        editor.fire('keydown', { keyCode: 27 });
+        editor.fire('keyup', { keyCode: 27 });
+        return [changes, editor.isDirty(), editor.undoManager.hasUndo()];
+      })()
+    JS
+
+    expect(state).to eq([0, false, false])
+  end
+
   # TinyMCE keeps each undo level as the markup of its document, and a browser reads that markup
   # again at an undo. So an undo of another change removed one line feed from an empty first line.
   it 'keeps an empty first line of a pre element after an undo and a redo of another change' do
