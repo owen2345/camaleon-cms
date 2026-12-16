@@ -3001,8 +3001,11 @@ function cama_get_tinymce_settings(settings){
                     // - At a save, a p element with the mark and no other attribute goes when it
                     //   holds only such elements. Else only the mark goes.
                     // - Each editor removes the mark at a save, because a copy can bring it there.
+                    // - TinyMCE adds an undo level after a command, and then fires the NodeChange event. So the
+                    //   listener runs after a command too. Else a paste that left such an element at the top
+                    //   level gave two undo levels, with and without that p element.
                     var looseAtTop = /^(script|style|title|meta|param)$/i;
-                    editor.on('NodeChange', function () {
+                    editor.on('NodeChange ExecCommand', function () {
                         // With the forced_root_block setting off, TinyMCE puts no element there.
                         if (!editor.settings.forced_root_block) return;
                         var body = editor.getBody(), node = body && body.firstChild, run = null, next;

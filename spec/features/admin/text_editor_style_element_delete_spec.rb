@@ -47,6 +47,22 @@ RSpec.describe 'A delete of style elements in the text editor of a trusted role'
     expect(content_now).to eq("<p>oXo</p>#{styles}")
   end
 
+  # TinyMCE added one undo level after the insert and one more after the paste command. Only an attribute of the
+  # editor was different in the two, so the first undo showed no change.
+  it 'brings the content back with one undo after a paste over a style element' do
+    open_editor_as
+    content = '<p>one</p><style>.x{}</style><p>two</p>'
+
+    select_in(content)
+    page.execute_script(<<~JS)
+      var editor = tinymce.get('post_content');
+      editor.execCommand('mceInsertClipboardContent', false, { content: 'X' });
+    JS
+    expect(content_now).to eq('<p>oXo</p><style>.x{}</style>')
+    page.execute_script("tinymce.get('post_content').undoManager.undo()")
+    expect(content_now).to eq(content)
+  end
+
   it 'deletes the selected content of one paragraph at the Delete key and at the Delete command' do
     open_editor_as
 
