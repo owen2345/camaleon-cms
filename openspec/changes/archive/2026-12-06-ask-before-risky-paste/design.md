@@ -1629,11 +1629,11 @@ also for a role that is not trusted.
 
 ### D19: An attribute of the author with the name of an editor mark keeps its value
 
-The editor marks some elements of its document with one of five attributes: `data-cama-block`,
-`data-cama-root`, `data-cama-rest`, `data-cama-class` and `data-cama-lf`. A copy can bring such a
-mark to another editor, which does not know the mark of the first one. So at first, each
-editor removed these five attributes at a save, whatever their value was. An attribute that the author
-wrote, such as `data-cama-block="hero"`, then went too (probe).
+The editor marks some elements of its document with one of six attributes: `data-cama-block`,
+`data-cama-root`, `data-cama-rest`, `data-cama-class`, `data-cama-lf` and `data-mce-bookmark` (D13).
+A copy can bring such a mark to another editor, which does not know the mark of the first one. So at
+first, each editor removed the five `data-cama-` attributes at a save, whatever their value was. An
+attribute that the author wrote, such as `data-cama-block="hero"`, then went too (probe).
 
 **Decision** (the maintainer, 2026-12-15): a save removes only a mark, and the value of the author
 stays, for each role.
@@ -1646,7 +1646,6 @@ stays, for each role.
   the difference, so a save removes that value (a limit).
 - The attribute that the parse function puts into a `pre` start tag (D11) has the random value in its
   name. So it cannot have the name of an attribute of the author.
-- The `data-mce-bookmark` attribute of a `template` element in a list (D13) follows the same rule.
 
 Three options lost:
 

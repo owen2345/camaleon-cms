@@ -4,7 +4,8 @@
 
 The TinyMCE text editors of Camaleon write an empty paragraph as a line break. The rule must change
 elements only. The text of a script or a comment holds markup as text, and that text must not change.
-An insert can leave an empty paragraph at the end of the content, which the editors do not store.
+An insert can leave an empty paragraph at the end of the content. The editors do not store it, unless
+it has an `id` attribute or the insert itself ends with an empty `p` element.
 
 ## Requirements
 
@@ -52,10 +53,10 @@ content of the editor, whatever its attributes.
 ### Requirement: A text editor stores no empty paragraph that an insert leaves at the end
 
 This requirement applies to each TinyMCE text editor with the settings of
-`cama_get_tinymce_settings`, for each role. An insert of a block splits the paragraph at the caret.
-TinyMCE keeps an empty paragraph after a block that has no place for the caret, such as an `hr`
-element. The editor SHALL keep that paragraph in its document, so that the author can type there.
-The editor SHALL NOT return it while it has no content.
+`cama_get_tinymce_settings`, for each role. TinyMCE keeps an empty paragraph after an inserted block
+that has no place for the caret, such as an `hr` element. The editor SHALL keep that paragraph in
+its document, so that the author can type there. The editor SHALL NOT return it while it has no
+content and no `id` attribute. An insert that ends with an empty `p` element is an exception.
 
 #### Scenario: A list whose items have no text
 

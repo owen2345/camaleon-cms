@@ -2116,8 +2116,8 @@ then keeps an empty paragraph for the caret. A save stored that paragraph as a `
 
 Now a save does not store that paragraph while it is empty, for each role. The author can still type
 in it. An empty line that the author makes with the Enter key stays. After an insert at the end of a
-heading, a save still stores an empty heading after the block. After an insert that itself ends with an
-empty `p` element, a save still stores that paragraph.
+heading, a save still stores an empty heading after the block. An insert can itself end with an empty
+`p` element. Camaleon does not remove that paragraph.
 
 An insert or a paste at the end of a block with an `id` attribute now leaves that attribute on the block.
 TinyMCE gave it to the empty part after the inserted block, or removed it. A link to the block then had
@@ -2137,8 +2137,9 @@ so `a<script>x()</script> b` becomes `a b`. That editor keeps a `noscript` eleme
 keeps the space beside it.
 
 For this, a text that starts with `_cama-gap-` takes the place of that space. A filter of
-`editor.parser` and a later paste listener read that text. Beside a `noscript` element, the
-`PreProcess` and `PostProcess` events give it too. The stored content does not hold it.
+`editor.parser` and a later paste listener read that text. The document of the editor can still hold
+such an element, for example a `noscript` element. Beside it, the `PreProcess` and `PostProcess`
+events give the text too. The stored content does not hold it.
 
 ### A list command keeps a child of a list that is no list item
 

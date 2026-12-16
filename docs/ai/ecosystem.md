@@ -549,9 +549,9 @@ Changes that look free from inside this repository and are not:
     block.
   - For a role that is not trusted, a text stands for the white space beside a `script`, `style` or
     similar element. That text starts with `_cama-gap-`. A paste listener after the listener of
-    Camaleon reads it, and so does a filter of `editor.parser`. Beside a `noscript` element, the
-    `PreProcess` and `PostProcess` events of each read give it too. The stored content does not hold
-    it.
+    Camaleon reads it, and so does a filter of `editor.parser`. The document of that editor can still
+    hold such an element, for example a `noscript` element. Beside it, the `PreProcess` and
+    `PostProcess` events of each read give the text too. The stored content does not hold it.
   - In the document of the editor of each role, a `table` or `a` element with an empty
     `class` attribute has a `data-cama-class` attribute. A `pre` or `textarea` element whose
     markup has a line feed directly after its start tag has a `data-cama-lf` attribute. In the
@@ -571,9 +571,10 @@ Changes that look free from inside this repository and are not:
     `data-cama-block`, `data-cama-root`, `data-cama-rest` and `data-mce-bookmark`. The `PreProcess`
     event and the `raw` format of `getContent` hold the six marks. The `PostProcess` event and the
     default format hold none.
-  - A paste listener after the listener of Camaleon reads only the `data-cama-block` mark. A node
-    filter of `editor.parser` reads the `data-cama-class`, `data-cama-lf` and `data-cama-block` marks.
-    The editor writes the other three marks into the document after the parse.
+  - Into a paste, Camaleon writes only the `data-cama-block` mark. A paste listener after its listener
+    reads that mark, and each `data-cama-` mark that the pasted markup already holds. A node filter of
+    `editor.parser` reads the `data-cama-class`, `data-cama-lf` and `data-cama-block` marks. The editor
+    writes the other three marks into the document after the parse.
   - A node filter of `editor.serializer` reads each of the six marks but `data-cama-lf`. The node
     filter of Camaleon for the `pre` and `textarea` elements runs first and removes that one.
   - TinyMCE runs the attribute filters of the serializer after its node filters. An attribute filter

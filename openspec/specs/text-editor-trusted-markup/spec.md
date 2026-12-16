@@ -79,7 +79,7 @@ an exception.
 #### Scenario: An attribute of the author with the name of an editor mark
 
 - **GIVEN** the editor gives some elements of its document a `data-cama-block`, `data-cama-root`,
-  `data-cama-rest`, `data-cama-class` or `data-cama-lf` attribute
+  `data-cama-rest`, `data-cama-class`, `data-cama-lf` or `data-mce-bookmark` attribute
 - **AND** the value of such an attribute starts with `cama-mark-` and lower-case letters and digits
 - **WHEN** the editor of an administrator gets an element with one of those attributes and the value
   `hero`
