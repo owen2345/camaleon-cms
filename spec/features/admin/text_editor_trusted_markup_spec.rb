@@ -1912,7 +1912,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
     { '<p>a&#32;<script>x()</script>b</p>' => '<p>a <script>x()</script>b</p>',
       '<p>a&#10;<style>p{}</style>&Tab;b</p>' => '<p>a <style>p{}</style> b</p>',
-      '<p>a&#32<meta name="m" />&#x20;b</p>' => '<p>a <meta name="m" /> b</p>' }.each do |written, stored|
+      '<p>a&#32<meta name="m" />&#x20;b</p>' => '<p>a <meta name="m" /> b</p>',
+      "<p>a&##{'0' * 40}32;<meta name=\"m\" />&##{'0' * 40}32;b</p>" => '<p>a <meta name="m" /> b</p>' }
+      .each do |written, stored|
       expect(through_the_editor(written)).to eq(stored)
       expect(through_the_editor(stored)).to eq(stored)
     end

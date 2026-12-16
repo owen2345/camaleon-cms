@@ -697,6 +697,12 @@ function cama_get_tinymce_settings(settings){
             // space in markup holds those references too. The text of a document holds none.
             var markupWhiteSpace = /(?:[ \t\r\n]|&#0*(?:9|10|13|32)(?![0-9]);?|&#[xX]0*(?:9|[aAdD]|20)(?![0-9a-fA-F]);?|&Tab;|&NewLine;)+/g;
             var whiteSpacePart = /&#[xX]([0-9a-fA-F]+);?|&#([0-9]+);?|&(Tab|NewLine);|[ \t\r\n]/g;
+            // The start of the text at that place: a whole character reference, or two characters.
+            var startOfText = function (text, at) {
+                var end = at + 1;
+                while (text.charAt(at) === '&' && /[#0-9a-zA-Z]/.test(text.charAt(end))) end++;
+                return text.slice(at, end + 1);
+            };
             // One letter for each character of the group.
             var lettersOf = function (group) {
                 return group.replace(whiteSpacePart, function (part, hex, decimal, name) {
@@ -2952,9 +2958,16 @@ function cama_get_tinymce_settings(settings){
                     // So can the white space beside an element that shows nothing. The two tests read only
                     // the end or the start of a text.
                     var oneSpace = '(?:[ \\t\\r\\n]|&#0*(?:9|10|13|32)(?![0-9]);?|&#[xX]0*(?:9|[aAdD]|20)(?![0-9a-fA-F]);?|&Tab;|&NewLine;)';
-                    var startsWithSpace = new RegExp('^' + oneSpace), endsWithSpace = new RegExp(oneSpace + '$');
+                    var startsWithSpace = new RegExp('^' + oneSpace), spaceReference = new RegExp('^' + oneSpace + '$'), everySpace = new RegExp(oneSpace, 'g');
+                    var endsWithSpace = function (text) {
+                        var reference = text.lastIndexOf('&');
+                        return /[ \t\r\n]$/.test(text) || (reference >= 0 && spaceReference.test(text.slice(reference)));
+                    };
+                    // At millions of characters, the pattern of a group (markupWhiteSpace) stops with an error. So
+                    // this test takes them one by one.
                     var showsText = function (text) {
-                        return /[^ \t\r\n]/.test(text.indexOf('&') < 0 ? text : text.replace(markupWhiteSpace, ' '));
+                        var first = /[^ \t\r\n]/.exec(text);
+                        return !!first && (first[0] !== '&' || text.slice(first.index).replace(everySpace, '') !== '');
                     };
                     // The new names, the masks and the other texts of this editor in the markup.
                     // - A true value of "spaces" also gives the comments before and after white space,
@@ -3064,7 +3077,7 @@ function cama_get_tinymce_settings(settings){
                             // True for white space directly before this token. TinyMCE ignores an end
                             // tag with no open element of its name. So white space before such a tag
                             // is directly before the next token too.
-                            var spaceHere = match.index > gapFrom ? endsWithSpace.test(text.slice(Math.max(gapFrom, match.index - 24), match.index)) : match.index === gapFrom && spaceCarried;
+                            var spaceHere = match.index > gapFrom ? endsWithSpace(text.slice(gapFrom, match.index)) : match.index === gapFrom && spaceCarried;
                             spaceCarried = false;
                             // A text before this token.
                             if (comments && showsText(text.slice(gapFrom, match.index))) {
@@ -3371,7 +3384,7 @@ function cama_get_tinymce_settings(settings){
                             }
                             // White space directly after an element that shows nothing: the tokens
                             // after it decide (endRun).
-                            if (comments && showsNoContent.test(element) && (isVoid || isRaw) && startsWithSpace.test(text.substr(at, 24))) {
+                            if (comments && showsNoContent.test(element) && (isVoid || isRaw) && startsWithSpace.test(startOfText(text, at))) {
                                 var afterElement = [at, at, ''];
                                 tagEdits.push(afterElement);
                                 afterRun.push(afterElement);
@@ -4003,7 +4016,8 @@ function cama_get_tinymce_settings(settings){
             var feedsInMarkup = function (markup) {
                 var parts = markup.split(feedMark), out = parts[0];
                 for (var i = 1; i < parts.length; i++) {
-                    var before = parts[i - 1], tagAt = before.toLowerCase().lastIndexOf('<pre');
+                    // The toLowerCase method can change the length of a text, for example of U+0130.
+                    var before = parts[i - 1], tagAt = before.replace(/<pre/gi, '<pre').lastIndexOf('<pre');
                     var directly = tagAt >= 0 && /^<pre(?:\s(?:"[^"]*"|'[^']*'|[^"'>])*)?>$/i.test(before.slice(tagAt));
                     out += (directly ? '\n\n' : '\n') + parts[i];
                 }
@@ -4338,7 +4352,7 @@ function cama_get_tinymce_settings(settings){
                     var lineFeed = /^(?:\r\n?|\n|&#0*10(?![0-9]);?|&#[xX]0*[aA](?![0-9a-fA-F]);?|&NewLine;)/;
                     var textTo = function (to) {
                         if (!state || from >= to) return;
-                        var feed = lineFeed.exec(markup.substr(from, 24)), next = feed ? from + feed[0].length : to;
+                        var feed = lineFeed.exec(startOfText(markup, from)), next = feed ? from + feed[0].length : to;
                         if (feed) {
                             out += markup.slice(index, from) + (state === 1 ? '\n' : feedMark);
                             index = next;
@@ -4360,7 +4374,7 @@ function cama_get_tinymce_settings(settings){
                         var endTag = name && hasOwn(rawText, name) && rawText[name];
                         if (isEndPattern(endTag)) {
                             // The text of a textarea element is raw, and a browser ignores its first line feed too.
-                            var first = name === 'textarea' && lineFeed.exec(markup.substr(end, 24));
+                            var first = name === 'textarea' && lineFeed.exec(startOfText(markup, end));
                             if (first) {
                                 out += markup.slice(index, end) + '\n';
                                 index = end + first[0].length;

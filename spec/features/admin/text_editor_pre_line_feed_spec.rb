@@ -329,6 +329,8 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
     open_editor_as_writer
 
     expect(paste_after_content("<pre><script>x()</script>\nabc</pre>")).to include("<pre>\n\nabc</pre>")
+    # In lower case, the letter U+0130 has two characters. So a place in that copy is no place in the paste.
+    expect(paste_after_content("<p>İstanbul</p><pre><script>x()</script>\nabc</pre>")).to include("<pre>\n\nabc</pre>")
   end
 
   # A browser reads such a reference as a line feed, and ignores the first one.
@@ -337,6 +339,7 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
 
     2.times do
       expect(paste_after_content('<pre>&#10;&#10;abc</pre>')).to include("<pre>\n\nabc</pre>")
+      expect(paste_after_content("<pre>&##{'0' * 40}10;&#10;abc</pre>")).to include("<pre>\n\nabc</pre>")
       expect(paste_after_content('<p><textarea>&#10;&#10;abc</textarea></p>'))
         .to include("<textarea>\n\nabc</textarea>")
       page.execute_script("tinymce.get('post_content').on('PastePostProcess', function () {})")
