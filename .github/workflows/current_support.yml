@@ -35,8 +35,19 @@ jobs:
       - name: Prepare DB
         run: bin/rake app:db:test:prepare
 
+      # - The runner image also has a package source of Microsoft. When that source answers with an error
+      #   such as 403, `apt-get update` fails. The job needs no package of it, so the step removes it.
+      # - On some runners, `apt-get update` reads no Ubuntu source and reports no error. `apt-get install`
+      #   then does not find the package. So the step tries the two commands up to five times.
       - name: Install ImageMagick
-        run: sudo apt-get update && sudo apt-get install -y imagemagick
+        run: |
+          grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm -f
+          for attempt in 1 2 3 4 5; do
+            if sudo apt-get update && sudo apt-get install -y imagemagick; then exit 0; fi
+            echo "Attempt $attempt of 5 failed."
+            sleep 15
+          done
+          exit 1
 
       - name: Run spec
         run: bin/rspec
