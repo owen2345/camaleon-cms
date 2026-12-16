@@ -2385,6 +2385,29 @@ function cama_get_tinymce_settings(settings){
                         if (marked[i].firstChild && editor.dom.hasClass(marked[i], anchorClass)) editor.dom.removeClass(marked[i], anchorClass);
                     }
                 });
+                // Before a delete of the selected content, Chrome moves each style and link element of it to
+                // the end of the editor, so that the page keeps its styles. With two such elements and no
+                // node after the selection, Chrome 159 found the moved elements again and did not stop. The
+                // tab then stayed busy, for example when the author selected all the content and typed.
+                // - So a text node with no character goes after the content before such a delete. It is no
+                //   content, and a save does not store it.
+                // - TinyMCE makes most deletes itself, and needs no such node. For each other one, the
+                //   browser fires a beforeinput event, or TinyMCE calls execCommand of the document.
+                // - The document of an inline editor is the page, which stays when the page removes the editor.
+                //   Such an editor has no body.
+                var endOfContent = function () {
+                    var body = editor.getBody(), last = body && body.lastChild;
+                    if (!last || editor.selection.isCollapsed() || (nodeTypeOf(last) === 3 && !last.nodeValue)) return;
+                    if (body.querySelectorAll('style,link').length > 1) body.appendChild(editor.getDoc().createTextNode(''));
+                };
+                editor.on('init', function () {
+                    var doc = editor.getDoc(), execCommand = doc.execCommand;
+                    doc.execCommand = function (command) {
+                        if (/delete$/i.test(command)) endOfContent();
+                        return execCommand.apply(this, arguments);
+                    };
+                    editor.dom.bind(editor.getBody(), 'beforeinput', endOfContent);
+                });
                 // TinyMCE gives all the schemas of the page one map of the elements that are
                 // content, unless the settings name those elements. So the settings of this
                 // editor name them, and its schema gets a map of its own. An svg or a math
