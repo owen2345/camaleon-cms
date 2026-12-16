@@ -33,6 +33,17 @@ The spec-coverage, reproduce-first and reject-don't-transform rules are in `AGEN
 
 Before pushing, `AGENTS.md` "Verify before pushing" passes, as scoped there.
 
+### E. OpenSpec Files
+
+`AGENTS.md` "OpenSpec" says which work needs an OpenSpec change. These rules keep the OpenSpec files short, also when a commit corrects a requirement directly:
+
+- **Requirement:** state one rule that a plugin, a theme, a host app or a role depends on. Do not describe how the code obeys the rule.
+- **Scenarios:** write one to three for each requirement: the normal case, and the refusal or the limit that defines the rule. Write each other edge case as an RSpec example only. CI runs an RSpec example, but `openspec validate` reads only the structure of a scenario.
+- **`design.md`:** write each decision, its reason and the options that lost, in a maximum of 150 lines. Write a fact about a browser or a library in a comment at the code that depends on it.
+- **Old requirements:** apply these rules to each requirement that the branch changes. Do not rewrite the other requirements of the file.
+
+A requirement can have more than three scenarios when each one states a different part of a public contract or of the security policy.
+
 ---
 
 ## Phase 3: Commit Guidelines
@@ -126,5 +137,7 @@ A commit is **docs-only** when it touches only documentation (`.md` files, `READ
     Everything else an upgrader must do or know lives in the release's upgrade guide, `docs/upgrading-to-<version>.md`: operator actions with copy-paste commands, observable behavior changes, notes for theme and plugin developers. Each released version's CHANGELOG section carries a single banner linking the guide (see the `## [2.9.3] …` section), and every entry whose notes moved ends with a link to its guide section anchor, e.g. `[Upgrade notes](docs/upgrading-to-<version>.md#sessions--login)`. Mid-cycle, before the guide exists, draft an upgrader note inline under a **Notes for upgraders** bullet; the release step consolidates those (`docs/releasing.md` Step 1). Once `docs/upgrading-to-<version>.md` exists mid-cycle, new and existing unreleased entries put their detail there and keep only the one-line action plus the anchor link. Before committing, re-read the entry as someone who has never seen the PR: anything that would not change what they do belongs in the PR description or the upgrade guide instead.
 
 4. **Archive the OpenSpec change before merge.** For work that you planned with OpenSpec, run the `openspec-archive-change` skill on the branch. Commit the result in the PR. When the skill asks, choose the sync: it syncs the delta specs into `openspec/specs/<capability>/spec.md` and moves the change to `openspec/changes/archive/YYYY-MM-DD-<name>/`. `master` never carries a completed-but-unarchived change, and every box in `tasks.md`, the archive task included, is checked before the branch merges.
+
+    After a release, delete the archived changes that the release contains, in a docs-only PR. Then the archive holds only the changes since the last release. Before you delete a change, read its `design.md`. If a decision still applies, copy it into the requirement or into the document of its subject, for example `docs/security/permissions.md`. Git keeps the deleted files.
 
 5. **Quality gate.** Self-audit against `docs/ai/criteria.md` before completion.
