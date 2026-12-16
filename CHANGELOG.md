@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Tooling:** The ImageMagick step of the CI spec jobs no longer reads the Microsoft package source, whose errors stopped the jobs. It now tries the install up to five times. Development-only. [#1390](https://github.com/owen2345/camaleon-cms/pull/1390).
+
 - **Docs:** The agent documents now ask for an OpenSpec change only for a public contract, the security policy or a cross-cutting design. They limit the number of scenarios and the length of a `design.md`, and they say when to delete archived changes. Development-only. [#1389](https://github.com/owen2345/camaleon-cms/pull/1389).
 
 - **Feature:** Before a paste with an event handler, a script or another item that can run code, a text editor now asks the author. A role that the save scan trusts for the field can keep the paste. The editor of such a role now keeps all markup. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384).
