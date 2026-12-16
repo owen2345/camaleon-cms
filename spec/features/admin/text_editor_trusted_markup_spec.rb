@@ -329,10 +329,10 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # TinyMCE puts a p element around a top-level node that is no block for it, at each change of the
   # selection. A save stored that p element, and Select all stopped with an error.
-  it 'stores no p element around a top-level script, style or meta element' do
+  it 'stores no p element around a top-level script, style, meta, title or param element' do
     open_editor_as
     content = ['<script src="/a.js"></script>', '<script>init()</script>', '<p>Text</p>', '<style>.a{}</style>',
-               '<meta name="m" content="c" />'].join("\n")
+               '<meta name="m" content="c" />', '<title>t</title>', '<param name="p" value="v" />'].join("\n")
     state = page.evaluate_script(<<~JS, content)
       (function (markup) {
         var editor = tinymce.get('post_content');

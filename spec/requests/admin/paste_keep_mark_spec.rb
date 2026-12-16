@@ -175,6 +175,20 @@ RSpec.describe 'The keep mark of the paste dialog box', type: :request do
     ensure
       CurrentRequest.reset
     end
+
+    # The settings permission gives trust for a category, and not for a post.
+    it 'asks one trust question for each trust rule' do
+      grant(%w[edit create manage_categories], %w[settings])
+      saved = create(:post, post_type: post_type, owner: user)
+      view = Object.new.extend(CamaleonCms::Admin::CustomFieldsHelper)
+      CurrentRequest.user = user
+      CurrentRequest.site = current_site.object
+      expect(CamaleonCms::CustomFieldsRelationship).to receive(:trusts_request_author?).twice.and_call_original
+
+      expect([category, saved, category].map { |record| view.cama_paste_keep?(record) }).to eq([true, false, true])
+    ensure
+      CurrentRequest.reset
+    end
   end
 
   describe 'the post form of another post type' do
