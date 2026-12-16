@@ -208,6 +208,8 @@ function cama_get_tinymce_settings(settings){
                 });
                 return found;
             };
+            // TinyMCE gives each element of an insert an attribute with a data-mce- name.
+            var ofAuthor = function (attribute) { return attribute.name !== tokenName && attribute.name.indexOf('data-mce-') !== 0; };
             var blockOf = function (element) { return editor.dom.getParent(element, editor.dom.isBlock); };
             var elementBefore = function (node) {
                 do node = previousOf(node); while (node && nodeTypeOf(node) !== 1);
@@ -220,6 +222,7 @@ function cama_get_tinymce_settings(settings){
             //   caret in its block, TinyMCE puts it in the next text or before the next br element. So the loop
             //   reads the nodes after the caret, up to that one.
             // A true value of insert.whole says that nothing of the author stands after the caret in its block.
+            // An empty inline element with no attribute of the author shows nothing, so it is no content.
             var giveTokens = function (insert) {
                 var range = editor.selection.getRng(), node = range.startContainer, offset = range.startOffset;
                 var block = blockOf(editor.selection.getStart()), body = editor.getBody();
@@ -238,7 +241,8 @@ function cama_get_tinymce_settings(settings){
                     var text = nodeTypeOf(next) === 3, tag = nodeNameOf(next), inside = !!block && Node.prototype.contains.call(block, next);
                     if (tag === 'P') giveToken(next, 'a' + insert.number);
                     if (showsNoContent.test(text ? nodeNameOf(parentOf(next)) : tag)) continue;
-                    var content = text ? shows.test(next.nodeValue) : tag !== 'BR' && !childrenOf(next).length;
+                    var inline = tag === 'A' || hasOwn(editor.schema.getTextInlineElements(), tag);
+                    var content = text ? shows.test(next.nodeValue) : tag !== 'BR' && !childrenOf(next).length && (!inline || [].some.call(next.attributes, ofAuthor));
                     if (inside && content) insert.whole = false;
                     if (text ? content : tag === 'BR' && !inside) break;
                 }
@@ -2126,8 +2130,7 @@ function cama_get_tinymce_settings(settings){
                     first = first || child;
                     shows = false;
                 }
-                // TinyMCE gives each element of an insert an attribute with a data-mce- name.
-                var written = [].some.call(paragraph.attributes, function (attribute) { return attribute.name.indexOf('data-mce-') !== 0; });
+                var written = [].some.call(paragraph.attributes, ofAuthor);
                 // TinyMCE puts a br element after a list whose items have no text.
                 if (first && holdsNothing(paragraph)) {
                     if (last && paragraph.attr('id') !== undefined) last.attr('id', paragraph.attr('id'));
@@ -2139,7 +2142,7 @@ function cama_get_tinymce_settings(settings){
             var blocksOutOf = function (paragraph, ofPaste) {
                 if (!holdsBlock(paragraph)) return false;
                 if (!trusted && !permitsItsBlock(paragraph)) return splitAtLists(paragraph);
-                var only = !ofPaste && !paragraph.attributes.length;
+                var only = !ofPaste && ![].some.call(paragraph.attributes, function (attribute) { return attribute.name !== tokenName; });
                 for (var child = paragraph.firstChild; child && only; child = child.next) {
                     if (child.type === 8 || (child.type === 3 && !/[^ \t\r\n]/.test(child.value))) continue;
                     only = child.type === 1 && (closesParagraph.test(child.name) || holdsBlock(child));

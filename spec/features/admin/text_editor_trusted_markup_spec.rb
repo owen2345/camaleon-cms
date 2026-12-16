@@ -342,6 +342,10 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     # A last part with content of the author keeps the attribute.
     expect(insert_at_caret('<p id="x">ab</p>', '<hr />', caret: 'p')).to eq('<p>a</p><hr /><p id="x">b</p>')
     expect(insert_at_caret('<p id="">a</p>', '<hr />')).to eq('<p id="">a</p><hr />')
+    # An empty inline element with no attribute is no content.
+    expect(insert_at_caret('<p id="x">a<span></span></p>', '<hr />', caret: 'p')).to eq('<p id="x">a</p><hr />')
+    expect(insert_at_caret('<p id="x">a<span class="k"></span></p>', '<hr />', caret: 'p'))
+      .to eq('<p>a</p><hr /><p id="x"><span class="k"></span></p>')
     expect(insert_at_caret("<p id=\"x\">\u{2003}</p>", '<hr />')).to eq('<p id="x">&emsp;</p><hr />')
     # TinyMCE removes the empty strong element beside the paragraph during the insert.
     beside = "body.firstChild.appendChild(editor.dom.create('strong'));\n" \
@@ -3065,6 +3069,8 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
     # TinyMCE gives each element of an insert an attribute of its own.
     expect(insert_at_caret('<p>x</p>', '<p><li>a</li></p>')).to eq('<p>x</p><ul><li>a</li></ul>')
+    # During an insert, the paragraph at the caret has an attribute of the editor.
+    expect(insert_at_caret('<p>x</p>', '<p>n</p><li>a</li>')).to eq('<p>x</p><p>n</p><ul><li>a</li></ul>')
   end
 
   # With a child rule of a plugin, TinyMCE keeps a block in a p element. The browser moved it out, and
@@ -3090,6 +3096,8 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     JS
     content = page.evaluate_script("tinymce.get('post_content').getContent()")
     expect(content.delete("\n")).to eq('<p>one</p><div>x<article>a</article></div>')
+    expect(insert_at_caret('<p>one</p>', '<p>n</p><article>a</article>'))
+      .to eq('<p>one</p><p>n</p><article>a</article>')
   end
 
   # A paste listener that a plugin adds after the listener of Camaleon can run a command. That
