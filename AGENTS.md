@@ -43,7 +43,7 @@ OpenSpec records the rules that a developer cannot learn from the code and its R
 - **The security policy:** a permission, a gate, a save scan, or the content that a role can store.
 - **A cross-cutting design:** a decision that several subsystems must follow.
 
-All other work needs no OpenSpec change. Examples are a bug fix that restores the intended behaviour, a refactor, a dependency update and a docs change. The RSpec examples record the behaviour, and the changelog tells the upgrader. If such work makes a requirement in `openspec/specs/` false, correct that requirement directly, in the commit of the work.
+All other work needs no OpenSpec change. Examples are a bug fix outside these three cases that restores the intended behaviour, a refactor, a dependency update and a docs change. The RSpec examples record the behaviour, and the changelog tells the upgrader. If such work makes a requirement in `openspec/specs/` false, correct that requirement directly, in the commit of the work.
 
 The skills are `openspec-explore`, `openspec-propose` or `openspec-new-change`, then `openspec-apply-change`, `openspec-verify-change` and `openspec-archive-change`. Run `openspec list --json` first and continue a matching active change instead of opening a duplicate. Archive on the branch, before merge, committed in the PR (`docs/ai/workflows.md` Phase 4). The rules of the three cases above become requirements in `openspec/specs/`, not journals under `docs/`. `docs/ai/workflows.md` Phase 2E limits the size of each OpenSpec file.
 
