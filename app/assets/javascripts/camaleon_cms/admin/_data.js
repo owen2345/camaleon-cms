@@ -215,8 +215,9 @@ function cama_get_tinymce_settings(settings){
                 do node = previousOf(node); while (node && nodeTypeOf(node) !== 1);
                 return node;
             };
-            // True for a text, or an element with no child nodes, that is content of the author. An empty inline
-            // element with no attribute of the author is no content, because it shows nothing.
+            // True for a text node, or an element with no child nodes, that is content of the author. An empty a
+            // element, or an empty element in getTextInlineElements, such as span, is no content when it has no
+            // attribute of the author.
             var shows = /[^ \t\r\n\f\u00a0\ufeff\u200b]/;
             var isContent = function (node) {
                 var tag = nodeNameOf(node);
