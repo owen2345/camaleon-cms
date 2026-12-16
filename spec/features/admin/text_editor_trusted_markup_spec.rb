@@ -234,6 +234,8 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p class="lead">one</p><hr /><p class="lead"></p><p class="lead"></p>')
     # A non-breaking space is content, also after a block.
     expect(insert_at_caret('<p>one</p>', '<div>two</div>&nbsp;')).to eq('<p>one</p><div>two</div><p>&nbsp;</p>')
+    # TinyMCE makes a non-breaking space of a space at the end of an insert.
+    expect(insert_at_caret('<p>one</p>', '<div>two</div> ')).to eq('<p>one</p><div>two</div>')
     # TinyMCE puts an element for the caret there, and the text that the author types goes into it.
     expect(content_after_a_line("editor.execCommand('Bold');")).to eq('<p class="lead">one</p><hr />')
     typed = "editor.execCommand('Bold'); editor.dom.select('#_mce_caret strong')[0].firstChild.nodeValue += 'two';"
@@ -260,6 +262,46 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     # holds no block, so the empty paragraph of the author stays.
     expect(insert_at_caret('<p>a</p><p></p>', '<span title="<div>"></span>')).to eq('<p>a</p><br />')
     expect(insert_at_caret('<p>a</p><p></p>', '<script>var a = "<div>";</script>')).to eq('<p>a</p><br />')
+  end
+
+  # With no place for text in the inserted block, TinyMCE moves the caret into the paragraph after it. That
+  # paragraph can be an empty one of the author, which is no part of the insert.
+  it 'keeps an empty paragraph of the author after a horizontal line that an insert puts before it' do
+    open_editor_as
+
+    expect(insert_at_caret('<p>a</p><p id="anchor"></p>', '<hr />', caret: 'p'))
+      .to eq('<p>a</p><hr /><p id="anchor"></p>')
+    expect(insert_at_caret('<blockquote><p>a</p></blockquote><p></p>', '<hr />', caret: 'p'))
+      .to eq('<blockquote><p>a</p><hr /></blockquote><br />')
+    # TinyMCE removes the inserted element, and the caret stays in the paragraph of the author.
+    expect(insert_at_caret('<p>a</p><p id="anchor"></p>', '<blockquote></blockquote>'))
+      .to eq('<p>a</p><p id="anchor"></p>')
+  end
+
+  # TinyMCE gives the id attribute of a split paragraph to its last part. A save removed that part with the
+  # attribute, and a link to the paragraph then had no target.
+  it 'keeps the id attribute of a paragraph after an insert of a horizontal line at its end' do
+    open_editor_as
+
+    expect(insert_at_caret('<p id="x">one</p>', '<hr />')).to eq('<p id="x">one</p><hr />')
+    # An empty paragraph has no first part after the insert.
+    expect(insert_at_caret('<p>a</p><p id="x"></p>', '<hr />')).to eq('<p>a</p><hr /><p id="x"></p>')
+  end
+
+  it 'keeps an empty paragraph after an inserted horizontal line for another role' do
+    open_editor_as_writer
+
+    expect(insert_at_caret('<p>a</p><p id="anchor"></p>', '<hr />', caret: 'p'))
+      .to eq('<p>a</p><hr /><p id="anchor"></p>')
+    # A listener of a plugin can insert content during that insert.
+    page.execute_script(<<~JS)
+      var editor = tinymce.get('post_content');
+      editor.on('BeforeExecCommand', function insertOnce() {
+        editor.off('BeforeExecCommand', insertOnce);
+        editor.insertContent('b');
+      });
+    JS
+    expect(insert_at_caret('<p>a</p>', '<hr />')).to eq('<p>ab</p><hr />')
   end
 
   # Each element name that the schema does not know got a second rule of its own. The two sets of

@@ -42,6 +42,25 @@ The editor SHALL NOT return it while it has no content.
 - **WHEN** a script inserts a `div` element and then `&nbsp;` at the end of the content
 - **THEN** the editor returns a paragraph with the non-breaking space after the `div` element
 
+#### Scenario: A space after an inserted block
+
+- **WHEN** a script inserts a `div` element and then one space at the end of the content
+- **THEN** the editor returns the `div` element with no paragraph after it
+
+#### Scenario: An empty paragraph of the author after the place of the insert
+
+- **GIVEN** a paragraph with text, and after it an empty paragraph with an `id` attribute
+- **WHEN** the author inserts a horizontal line at the end of the first paragraph
+- **THEN** the editor returns the empty paragraph with its `id` attribute after the `hr` element
+
+#### Scenario: A paragraph with an id attribute (an exception)
+
+- **GIVEN** a paragraph with text and an `id` attribute at the end of the content
+- **WHEN** the author inserts a horizontal line at the end of that paragraph
+- **THEN** the editor returns the paragraph with its `id` attribute, and then the `hr` element
+- **AND** an empty paragraph with an `id` attribute, at the place of the same insert, stays after the
+  `hr` element
+
 #### Scenario: The Bold command in the empty paragraph after a horizontal line
 
 - **GIVEN** the empty paragraph after an inserted `hr` element

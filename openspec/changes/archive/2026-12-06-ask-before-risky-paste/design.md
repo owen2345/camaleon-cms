@@ -1515,8 +1515,17 @@ and a save does not store it.
 - After the insert, the empty paragraph gets a `data-cama-rest` attribute with the mark of the
   editor. At a save, a paragraph with that mark goes when it holds nothing, only white space or
   only one `br` element. Else only the mark goes, for example when the insert put a comment there.
+- With an empty paragraph of the author after the block, TinyMCE moves the caret into that paragraph. The
+  first version gave it the mark too, and a save removed it with its attributes (probe). So only a
+  paragraph that was not in the document before the insert gets the mark.
 - A non-breaking space is content. The first version read it as white space, and a save removed the
   paragraph that a script inserted as `&nbsp;` after a block (probe).
+- TinyMCE makes a non-breaking space of a space at the end of an insert. So after an insert that ends with
+  such a space, a paragraph with only that character gets the mark too (probe).
+- TinyMCE gives the `id` attribute of the split paragraph to the last part. A save then removed that
+  attribute with the part, and a link to the paragraph had no target (probe). So the editor gives the
+  attribute back to the first part. After an insert in an empty paragraph, there is no first part. The
+  last part then stays with its `id` attribute.
 - After a command such as Bold, TinyMCE puts an element of its own at the caret. That element is no
   content. The text that the author then types goes into it, and that text is content (probe).
 - The Enter key copies the attributes of a paragraph. The author then wants the empty lines. So at the

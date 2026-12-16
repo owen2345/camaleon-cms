@@ -147,6 +147,12 @@ function cama_get_tinymce_settings(settings){
             // stored that part as an empty line after the block.
             // - So that part gets an attribute with the mark of the editor. A save does not store a
             //   part with the mark and no content.
+            // - The caret can also go into an empty paragraph of the author after the block. Such a
+            //   paragraph gets no mark. So the listener reads the elements of the document before the
+            //   insert (elementsBefore). An insert of an element that TinyMCE removes leaves no block
+            //   before the caret, and then gives no mark either.
+            // - TinyMCE makes a non-breaking space of a space at the end of an insert. A part with only
+            //   that space is empty too.
             // - At the Enter key, TinyMCE copies the attributes of a block into the new block. The
             //   author then wants each empty line. So a new block gets no mark that a save reads to
             //   remove the block, and the mark of the empty part before it goes too.
@@ -174,9 +180,17 @@ function cama_get_tinymce_settings(settings){
                 var last = Math.max(markup.lastIndexOf('<p'), markup.lastIndexOf('<P'));
                 return last >= 0 && emptyParagraph.test(markup.slice(last));
             };
+            // A listener can insert content during an insert, so each insert has its own list. An insert that
+            // stops with an error leaves its list, and only the last lists stay.
+            var elementsBefore = [];
+            editor.on('BeforeExecCommand', function (e) {
+                if (String(e.command).toLowerCase() !== 'mceinsertcontent') return;
+                elementsBefore = elementsBefore.slice(-8);
+                elementsBefore.push([].slice.call(editor.getBody().querySelectorAll('*')));
+            });
             editor.on('ExecCommand', function (e) {
                 if (String(e.command).toLowerCase() !== 'mceinsertcontent') return;
-                var value = e.value && typeof e.value === 'object' ? e.value.content : e.value;
+                var value = e.value && typeof e.value === 'object' ? e.value.content : e.value, ofAuthor = elementsBefore.pop() || [];
                 if (typeof value !== 'string' || endsWithParagraph(value)) return;
                 var blocks = editor.schema.getBlockElements(), rawText = editor.schema.getSpecialElements();
                 var source = value + '>', found, block = false;
@@ -192,8 +206,25 @@ function cama_get_tinymce_settings(settings){
                 }
                 var rest = editor.dom.getParent(editor.selection.getStart(), editor.dom.isBlock);
                 if (!block || !rest || rest.nodeName !== 'P') return;
-                if (!rest.previousSibling || rest.nextSibling || /[^ \t\r\n]/.test(rest.textContent)) return;
+                if (!rest.previousSibling || rest.nextSibling || ofAuthor.indexOf(rest) >= 0 || ofAuthor.indexOf(rest.previousSibling) >= 0) return;
                 if (Element.prototype.querySelector.call(rest, ':not(br)') || Element.prototype.querySelectorAll.call(rest, 'br').length > 1) return;
+                if (rest.textContent === '\u00a0' && /[ \t\r\n]$/.test(value)) {
+                    editor.dom.setHTML(rest, '<br data-mce-bogus="1">');
+                    editor.selection.setCursorLocation(rest, 0);
+                }
+                if (/[^ \t\r\n]/.test(rest.textContent)) return;
+                // TinyMCE gives the id attribute of a split paragraph to its last part. That attribute can be the
+                // target of a link. So it goes back to the first part, which is the first new p element. With no
+                // such element, the last part stays, for example after an insert in an empty paragraph.
+                var id = rest.getAttribute('id'), first = null;
+                for (var node = rest.previousSibling; id !== null && node && ofAuthor.indexOf(node) < 0; node = node.previousSibling) {
+                    if (node.nodeType === 1) first = node;
+                }
+                if (id !== null) {
+                    if (!first || first.nodeName !== 'P' || first.hasAttribute('id')) return;
+                    rest.removeAttribute('id');
+                    first.setAttribute('id', id);
+                }
                 rest.setAttribute('data-cama-rest', withMark(rest.getAttribute('data-cama-rest')));
             });
             editor.on('NewBlock', function (e) {
