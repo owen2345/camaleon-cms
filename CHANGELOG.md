@@ -17,7 +17,7 @@
 
 - **Fix:** A text editor now keeps each line feed and indent after a `code` element in a `pre` element, for each role. Before, TinyMCE made one space of each group of white space there, at each read and at each save. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-keeps-the-lines-after-a-code-element-in-a-pre-element).
 
-- **Fix:** A text editor no longer stores an empty line after a horizontal line that the author inserts at the end of the content. The same applies to each other inserted block with no text. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-stores-no-empty-line-after-an-inserted-block).
+- **Fix:** A text editor no longer stores an empty line after a horizontal line that the author inserts at the end of the last paragraph. The same applies to each other inserted block with no text. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-stores-no-empty-line-after-an-inserted-block).
 
 - **Fix:** A text editor no longer joins the two words beside a `script` or `style` element that it removes. So a paste of `a<script>x()</script> b` gives `a b`, and not `ab`. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-keeps-the-space-beside-a-script-or-style-element).
 

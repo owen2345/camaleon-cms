@@ -4,6 +4,7 @@
 
 The TinyMCE text editors of Camaleon write an empty paragraph as a line break. The rule must change
 elements only. The text of a script or a comment holds markup as text, and that text must not change.
+An insert can leave an empty paragraph at the end of the content, which the editors do not store.
 
 ## Requirements
 

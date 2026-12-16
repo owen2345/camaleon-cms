@@ -154,8 +154,8 @@ function cama_get_tinymce_settings(settings){
             // - TinyMCE makes a non-breaking space of a space at the end of an insert. A part with only
             //   that space is empty too.
             // - At the Enter key, TinyMCE copies the attributes of a block into the new block. The
-            //   author then wants each empty line. So a new block gets no mark that a save reads to
-            //   remove the block, and the mark of the empty part before it goes too.
+            //   author then wants each empty line. So a new block gets no mark of this kind, and the
+            //   mark of the empty part before it goes too.
             // True for a node with no content, or with only white space or one br element.
             // - A comment, a non-breaking space and a br element with an attribute are content.
             // - TinyMCE puts an element of its own at the caret, for example after the Bold command, and
@@ -618,8 +618,8 @@ function cama_get_tinymce_settings(settings){
             // code below adds a ">" after the markup. Without it, the pattern takes very long for a
             // tag that the markup leaves open.
             var markupToken = /<(?:!--[\s\S]*?--!?>|!\[CDATA\[[\s\S]*?\]\]>|!DOCTYPE[\s\S]*?>|\?[^\s\/<>]+ ?[\s\S]*?[?\/]>|\/[A-Za-z][A-Za-z0-9\-_:.]*>|([A-Za-z][A-Za-z0-9\-_:.]*)((?:\s+[^"'>]+(?:"[^"]*"|'[^']*'|[^>]*))*|\/|\s+)>)/g;
-            // TinyMCE reads the raw text of some elements to the place that a pattern of the schema gives,
-            // and it calls only the exec method of that pattern. A plugin can give an object of its own
+            // TinyMCE reads the raw text of some elements to the place that a pattern of the schema gives.
+            // It calls only the exec method of that pattern. A plugin can give an object of its own
             // with that method, as camaleon_editor does for a script element.
             var isEndPattern = function (pattern) { return !!pattern && typeof pattern.exec === 'function'; };
             // TinyMCE parses markup that goes in at the caret two times, and the second time with
@@ -1860,7 +1860,8 @@ function cama_get_tinymce_settings(settings){
             var closesParagraph = /^(address|article|aside|blockquote|center|details|dialog|dir|div|dl|dd|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hgroup|hr|li|listing|main|menu|nav|ol|p|plaintext|pre|search|section|summary|table|ul|xmp)$/;
             // A browser does not move a block out of these elements, also in a p element.
             var keepsBlock = /^(button|select|object|marquee|applet|template)$/;
-            // True for an element that ends a p element around it: a block, or an element that gives one away.
+            // True for an element that ends a p element around it. This is a block, or an element that holds
+            // a block which a browser does not keep in that p element.
             var endsParagraph = function (element) {
                 if (/^(svg|math)$/.test(element.name)) return losesBlock(element, element.name);
                 return closesParagraph.test(element.name) || holdsBlock(element);
@@ -1972,7 +1973,7 @@ function cama_get_tinymce_settings(settings){
                 }
             };
             // Gives the node to the function, which returns the node or a copy of it for the
-            // serializer. TinyMCE also serializes a DocumentFragment, and the functions below read an
+            // serializer. The serializer also takes a DocumentFragment, and the functions below read an
             // element. So they get a div element with a copy of the nodes of a fragment.
             var copyForSerializer = function (node, change) {
                 if (!node || node.nodeType !== 11) return change(node);
@@ -2126,9 +2127,10 @@ function cama_get_tinymce_settings(settings){
             // The paste filter calls this function for an a element of a paste that has content
             // and no href value. The editor of a trusted role gives it a body (below).
             var carryAnchor = function () { return false; };
-            // True for the text of a comment that is a mark of this editor, and the markup without
-            // each such comment and each text in the place of white space. Only the editor of a trusted
-            // role has such comments (below).
+            // Only the editor of a trusted role has comments of its own (below).
+            // - editorComment is true for the text of such a comment.
+            // - withoutComments gives the markup without those comments, and with the white space in the
+            //   place of each text that stands for it.
             var editorComment = function () { return false; }, withoutComments = function (markup) { return markup; };
 
             // The editor of a trusted role keeps each element, each attribute and each script URL.
@@ -2878,9 +2880,9 @@ function cama_get_tinymce_settings(settings){
                         for (var i = 0; i < name.length; i++) codes.push(name.charCodeAt(i).toString(16));
                         return tagStartText + codes.join('-');
                     };
-                    // The serializer of TinyMCE makes a span element of each font element, also in an
-                    // svg element, and a browser then moves that span element out. So the serializer gets a
-                    // cama-tag- name for an SVG or a MathML font element too.
+                    // The serializer of TinyMCE makes a span element of each font element. A browser moves
+                    // such a span element out of an svg or math element. So the serializer gets a cama-tag-
+                    // name for an SVG or a MathML font element too.
                     // The element name that the codes of a cama-tag- name give. Null when the codes give
                     // another text, which content of another role can hold.
                     var writtenTag = function (codes) {
@@ -3402,10 +3404,11 @@ function cama_get_tinymce_settings(settings){
                             if (nodeFilters[f].callbacks[w] !== keepFirstOfEach) nodeFilters[f].callbacks[w] = onlyHtml(nodeFilters[f].callbacks[w]);
                         }
                     }
-                    // A browser ends an svg element before a div element in it. A font element after that
-                    // div element is an HTML element then, and the tree of TinyMCE still has it in the svg
-                    // element. So the serializer makes the span element of it, with an empty style
-                    // attribute, which a second save removed.
+                    // This filter removes an empty style attribute of a font element.
+                    // - A browser ends an svg element before a div element in it. So a font element after that
+                    //   div element is an HTML element, and the serializer makes a span element of it.
+                    // - The tree of TinyMCE still has that font element in the svg element. TinyMCE then
+                    //   writes an empty style attribute, and the second save gave other markup.
                     editor.serializer.addNodeFilter('font', function (nodes) {
                         for (var i = 0; i < nodes.length; i++) if (nodes[i].attr('style') === '') nodes[i].attr('style', null);
                     });

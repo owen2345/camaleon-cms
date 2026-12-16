@@ -1669,7 +1669,8 @@ Three options lost:
   such a role opens the content, with the session of that role. Before, the editor removed it.
 - The editors of plugins and themes with the settings of Camaleon get the rules of D9 for an
   administrator. A plugin that relies on a removal by the editor loses that removal there. Eight
-  examples of the suite of `camaleon_editor` fail against this change (`docs/ai/ecosystem.md`).
+  examples of `camaleon_editor` fail against this change, and four of them are only on the branch of its
+  PR #32 (`docs/ai/ecosystem.md`).
 
 - The list of the dialog box is no guarantee (D2). After the keep choice, markup that the list shows
   as text, or does not show, can run in the editor and on the page. The design accepts this risk.

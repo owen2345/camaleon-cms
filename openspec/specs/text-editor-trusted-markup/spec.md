@@ -40,6 +40,7 @@ an exception.
 - **WHEN** the editor of an administrator gets that `svg` element
 - **THEN** the editor returns the `font` element and the `g` element in the `svg` element
 - **AND** a `font` element outside an `svg` or `math` element still becomes a `span` element
+- **AND** a `font` element with two `style` attributes in an `svg` element keeps the first one
 
 #### Scenario: The text data-mce-type in a start tag
 
@@ -79,7 +80,7 @@ an exception.
 
 - **GIVEN** the editor gives some elements of its document a `data-cama-block`, `data-cama-root`,
   `data-cama-rest`, `data-cama-class` or `data-cama-lf` attribute
-- **AND** the value of such an attribute is `cama-mark-` and then lower-case letters and digits
+- **AND** the value of such an attribute starts with `cama-mark-` and lower-case letters and digits
 - **WHEN** the editor of an administrator gets an element with one of those attributes and the value
   `hero`
 - **THEN** the editor returns the element with that attribute and that value, for each of the names
@@ -1494,6 +1495,14 @@ writes at a save. Each other `br` element SHALL get the rule of TinyMCE.
 - **WHEN** the editor of a role with no keep button gets a `div` element with text and a last
   `br` element with a `style` attribute
 - **THEN** the editor returns the `div` element with that `br` element too
+
+#### Scenario: A br element after a comment start with no end
+
+- **GIVEN** a paragraph, then a comment start with no end, and then a `br` element with a `class`
+  attribute
+- **WHEN** a text editor gets that content
+- **THEN** the editor returns the comment start as text, and the `br` element with its attribute
+- **AND** the content holds no comment of the editor, also for a role that is not trusted
 
 #### Scenario: A br element in a template element
 

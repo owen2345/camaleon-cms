@@ -98,8 +98,9 @@ module CamaleonCms
       end
 
       # True when the save scan trusts the user of the request for the record. False after an error.
-      # Each answer reads the permissions of the role from the database. Records with the same trust
-      # rule have the same answer, so the request keeps one answer for each rule.
+      # For a role that is no administrator, each answer reads the permissions of the role from the
+      # database. Records with the same trust rule have the same answer, so the request keeps one answer
+      # for each rule.
       def cama_paste_keep?(record)
         record = record.object if record.is_a?(Draper::Decorator)
         trust = CamaleonCms::CustomFieldsRelationship

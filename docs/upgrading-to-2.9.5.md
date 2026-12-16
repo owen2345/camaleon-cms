@@ -1788,7 +1788,7 @@ copied markup.
   an administrator gets the keep button.
 - If your plugin stores markup that can run from a role that is no administrator, you can give that
   role the keep button. For that, add `data-cama-paste-keep="true"` to the field or to an element
-  around it.
+  around it. Add it only when your save stores such markup from that role.
 - In an admin view of a record, `<%= cama_paste_keep_attribute(record) %>` in a start tag writes
   that attribute. It does so only when the save scan trusts the user for the markup of that
   record.
@@ -1891,7 +1891,7 @@ What you must know:
   top-level `script`, `style`, `title`, `meta` or `param` element. A save stores no such `p`
   element.
 - The editor marks elements of its document with attributes such as `data-cama-block` and
-  `data-cama-root`. The value of such a mark is `cama-mark-` and then lower-case letters and digits.
+  `data-cama-root`. The value of such a mark starts with `cama-mark-` and lower-case letters and digits.
   A save removes only the marks. An attribute of the author with another value stays, for example
   `data-cama-block="hero"`.
 - After an insert, TinyMCE empties the last block of the insert when it holds only elements with
@@ -2115,7 +2115,9 @@ An insert can put a block with no text at the end of the content, such as a hori
 then keeps an empty paragraph for the caret. A save stored that paragraph as a `<br />` element.
 
 Now a save does not store that paragraph while it is empty, for each role. The author can still type
-in it. An empty line that the author makes with the Enter key stays.
+in it. An empty line that the author makes with the Enter key stays. After an insert at the end of a
+heading, a save still stores an empty heading after the block. After an insert that itself ends with an
+empty `p` element, a save still stores that paragraph.
 
 The paragraph is not in the stored content. So it goes when the author opens the content again, and
 also after a save of the Source code dialog box. To type after the block then, the author selects

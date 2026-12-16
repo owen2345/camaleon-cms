@@ -132,7 +132,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(wild)).to eq(wild)
   end
 
-  # That method removes each rule of the schema, and with them the rules of a trusted role.
+  # The setValidElements method removes each rule of the schema, and with them the rules of a trusted role.
   it 'keeps each element and each attribute after a plugin replaces all the rules of the schema' do
     open_editor_as
     page.execute_script("tinymce.get('post_content').schema.setValidElements('p,strong,img[src]')")
@@ -759,9 +759,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(page.evaluate_script(handlers)).to eq(0)
     end
 
-    # TinyMCE gets another name for such an element. The editor tested how TinyMCE reads the tag with the
-    # name of the author, and an end tag that the editor adds in an svg element had that name too.
-    it 'reads the attributes and the end of an element with such a name as a browser reads them' do
+    # TinyMCE gets another name for an element whose name holds U+00A0. The editor tested how TinyMCE reads
+    # the tag with the name of the author. An end tag that the editor adds in an svg element had that name too.
+    it 'reads the attributes and the end of an element whose name holds U+00A0 as a browser reads them' do
       open_editor_as
       { '<div><em /class="a">x</em ></div>' => '<div><em  class="a">x</em ></div>',
         '<div><span "q @click="go()">x</span "q></div>' =>
@@ -775,7 +775,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
     # TinyMCE puts a br element of its own into an empty format element. A save puts that br element in
     # the place of the element, and then found no parent for the new name of the element.
-    it 'saves an element with such a name that holds only a br element of TinyMCE' do
+    it 'saves an element whose name holds U+00A0 and that holds only a br element of TinyMCE' do
       open_editor_as
       stored = page.evaluate_script(<<~JS)
         (function () {
@@ -2041,7 +2041,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
   end
 
-  # The editor of that role keeps a noscript element. White space that stands alone between that element
+  # The editor of another role keeps a noscript element. White space that stands alone between that element
   # and an inline element went, so the texts of two links stood together.
   it 'keeps the white space between an inline element and a noscript element for another role' do
     open_editor_as_writer
@@ -2071,7 +2071,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
   end
 
-  # The editor of that role also removes an element such as <b></b>. The space beside it was then a
+  # The editor of another role also removes an element such as <b></b>. The space beside it was then a
   # paragraph of its own, which a save stored as an empty line. In other content, the second save
   # removed a space that the first save kept.
   it 'stores no white space between two elements that show nothing for another role' do
@@ -2479,7 +2479,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
   end
 
   # A save writes an empty paragraph as a br element. At the next read, TinyMCE puts that br element and the
-  # inline element after it into one element, and the second save stored a div element around them.
+  # inline element after it into one element. The second save stored a div element around them.
   it 'stores an empty paragraph before an inline element that holds a block in the same way at each save' do
     open_editor_as
     stored = through_the_editor('<p></p><a class="k"><div>d</div></a>')
@@ -2775,7 +2775,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
   end
 
   # TinyMCE puts an li element with no list into a ul element of its own, after it split each p element at
-  # its blocks. The editor then took the p element away, and a save lost the inline element in it.
+  # its blocks. The editor then removed the p element, and a save lost the inline element in it.
   it 'keeps a link around a list item, and splits a p element at a list item, for another role' do
     open_editor_as_writer
     stored = ->(content) { through_the_editor(content).delete("\n") }
@@ -3386,7 +3386,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     JS
   end
 
-  it 'keeps a last br element and an attribute name of a document fragment that a script serializes' do
+  it 'keeps a last br element and an attribute name of a document fragment that the serializer gets' do
     open_editor_as
 
     ['<p>a<br class="k" /></p>', '<p @click="a()">x</p>', "<pre>a <code>b</code>\n  c</pre>",

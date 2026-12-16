@@ -493,15 +493,16 @@ Changes that look free from inside this repository and are not:
     - "takes out a pasted script that carries the id of a text editor, and leaves that editor in
       place"
     - "runs no handler of pasted markup"
-- **Wider rules for the text editor of a trusted role** break five examples of the suite of
-  `camaleon_editor`. The editor of an administrator, and of a role in a marked field, keeps each
-  element, each attribute and each script URL (`text-editor-trusted-markup`).
+- **Wider rules for the text editor of a trusted role** break five examples of `camaleon_editor`. One
+  is on its `master` branch, and four are only on the branch of its open PR #32. The editor of an
+  administrator, and of a role in a marked field, keeps each element, each attribute and each script
+  URL (`text-editor-trusted-markup`).
   - The editors of the consumers of the item above get these rules for an administrator.
-  - Four examples of `text_editor_protect_spec.rb` give the editor of an administrator a tag that
-    TinyMCE does not know, such as `<my-tag>` or `<x-y>`. They expect that the editor drops the
-    tag. The editor now keeps it as an element and writes its end tag.
-  - One example of `text_editor_scripts_spec.rb` gives a page its own rule for the `script`
-    element. Its name starts with "leaves a rule that a page's own lists hold for the script".
+  - The four examples of PR #32 are in `text_editor_protect_spec.rb`. They give the editor of an
+    administrator a tag that TinyMCE does not know, such as `<my-tag>` or `<x-y>`. They expect that
+    the editor drops the tag. The editor now keeps it as an element and writes its end tag.
+  - The example of `master` is in `text_editor_scripts_spec.rb`. It gives a page its own rule for the
+    `script` element. Its name starts with "leaves a rule that a page's own lists hold for the script".
     The editor of an administrator now also keeps an attribute that the rule does not name.
   - The plugin must run these examples as a role with no trust, or expect the new content. The
     open PR #32 of `camaleon_editor` takes that change of its specs, and the change of its paste
@@ -564,15 +565,20 @@ Changes that look free from inside this repository and are not:
   - An insert can leave an empty paragraph at the end of the content. In the document of the editor of
     each role, that paragraph has a mark in a `data-cama-rest` attribute. A save removes the mark. It
     also removes the paragraph while that is empty.
-  - The `PreProcess` event and the `raw` format of `getContent` hold each such attribute. The
-    `PostProcess` event and the default format hold none. A paste listener after the listener of
-    Camaleon reads only the `data-cama-block` attribute.
-  - A node filter of `editor.parser` reads the `data-cama-class`, `data-cama-lf` and
-    `data-cama-block` attributes. The editor writes the other two into the document after the parse.
-  - A node filter of `editor.serializer` reads each such attribute but `data-cama-lf`. The node
-    filter of Camaleon for the `pre` and `textarea` elements runs first and removes that one. An
-    attribute filter of the serializer reads no mark, because TinyMCE runs it after the filters of
-    Camaleon that remove the marks.
+  - In the document of the editor of each role, a `template` element in a list has a mark in a
+    `data-mce-bookmark` attribute. TinyMCE then reads the list as a list with content.
+  - The marks of the editor are thus in six attributes: `data-cama-class`, `data-cama-lf`,
+    `data-cama-block`, `data-cama-root`, `data-cama-rest` and `data-mce-bookmark`. The `PreProcess`
+    event and the `raw` format of `getContent` hold the six marks. The `PostProcess` event and the
+    default format hold none.
+  - A paste listener after the listener of Camaleon reads only the `data-cama-block` mark. A node
+    filter of `editor.parser` reads the `data-cama-class`, `data-cama-lf` and `data-cama-block` marks.
+    The editor writes the other three marks into the document after the parse.
+  - A node filter of `editor.serializer` reads each of the six marks but `data-cama-lf`. The node
+    filter of Camaleon for the `pre` and `textarea` elements runs first and removes that one.
+  - TinyMCE runs the attribute filters of the serializer after its node filters. An attribute filter
+    for the name of a mark reads no mark, because the filter of Camaleon for that name runs first. An
+    attribute filter for another name, such as `class`, can read a mark of the same element.
   - Before each parse, Camaleon writes an attribute whose name starts with `data-cama-first-` into a
     `pre` start tag that another tag follows directly. Its own node filter removes the attribute in
     the same parse. That filter runs before a filter that a plugin adds in its `PreInit` listener,

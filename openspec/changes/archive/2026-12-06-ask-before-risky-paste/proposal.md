@@ -75,10 +75,10 @@ Non-goals:
 - An editor of a plugin or a theme with the settings of Camaleon gets the dialog box. There, only an
   administrator gets the keep button and the wider rules, unless the page marks the field
   (`design.md` D6).
-- Eight examples of the suite of `camaleon_editor` fail against this change. Three paste examples
-  now meet the dialog box, and five rely on a removal by the editor of an administrator
-  (`docs/ai/ecosystem.md`). The open PR #32 of the plugin takes the change of its specs, after
-  this change is on `master`.
+- Eight examples of `camaleon_editor` fail against this change. Four are on its `master` branch, and
+  four are only on the branch of its open PR #32. Three paste examples now meet the dialog box, and
+  five rely on a removal by the editor of an administrator (`docs/ai/ecosystem.md`). That PR takes the
+  change of the specs of the plugin, after this change is on `master`.
 - The specs are five `text_editor_*_spec.rb` files under `spec/features/admin`, and
   `spec/requests/admin/paste_keep_mark_spec.rb`. The feature specs have these names:
   - `paste_handlers` and `trusted_markup`
