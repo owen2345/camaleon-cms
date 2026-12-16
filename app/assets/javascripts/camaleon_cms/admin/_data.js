@@ -676,13 +676,15 @@ function cama_get_tinymce_settings(settings){
             // - When the join also removes the list, the element goes with it.
             var childrenOfKey = [];
             var readTemplates = function () {
-                var parents = [];
+                // A parent gets this object at its first template element, because a search in a list of
+                // the parents took long for thousands of lists.
+                var read = {};
                 childrenOfKey = [];
                 if (editor.selection.getRng().toString()) return;
                 tinymce.each(editor.getBody().querySelectorAll('template'), function (template) {
                     var parent = parentOf(template);
-                    if (parents.indexOf(parent) >= 0) return;
-                    parents.push(parent);
+                    if (parent.camaRead === read) return;
+                    parent.camaRead = read;
                     childrenOfKey.push([].slice.call(childrenOf(parent)));
                 });
             };
