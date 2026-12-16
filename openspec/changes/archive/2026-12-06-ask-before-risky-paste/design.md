@@ -1382,9 +1382,16 @@ before the plugin reads the list, for each role.
 - For TinyMCE, a list or an item that holds only a `template` element is empty. The Backspace or the
   Delete key can join the last item of an inner list with the item around it. The plugin then
   removed the inner list with the `template` element (probe).
-- So each `template` element in a list gets the `data-mce-bookmark` attribute at such a key. For
-  TinyMCE, an element with that attribute is content. The editor gives the name to the `addTempAttr`
-  method of TinyMCE, so no save and no undo level holds it.
+- So each `template` element in a list gets a `data-mce-bookmark` attribute with the mark of the editor.
+  For TinyMCE, an element with that attribute is content. A save removes the mark, as each other mark of
+  the editor.
+- The element gets the mark when content goes into the document, and at the end of a list command. With a
+  mark only at the next key, that key added an undo level that changes nothing (probe).
+- The first version gave the name to the `addTempAttr` method of TinyMCE. That method also removed an
+  attribute and a text of the author with that name (probe).
+- A list can start with a text or a block that is no list item. The caret is at the start of an item only
+  after the editor put that child into an `li` element. So the editor tests the place of the caret after
+  that change (probe).
 - The plugin reads an item only to the first list in it, and drops what stands after that list
   (probe). So a node that goes into an `li` element stands before the first list in it.
 - The lists are those that the selection touches, each with its outer list and its inner lists.
@@ -1591,6 +1598,7 @@ stays, for each role.
   the difference, so a save removes that value (a limit).
 - The attribute that the parse function puts into a `pre` start tag (D11) has the random value in its
   name. So it cannot have the name of an attribute of the author.
+- The `data-mce-bookmark` attribute of a `template` element in a list (D13) follows the same rule.
 
 Three options lost:
 

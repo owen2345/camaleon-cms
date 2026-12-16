@@ -2113,8 +2113,8 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(in_the_list(list, 'two', 'Outdent')).to eq("<ul><li>one#{template}</li></ul><p>two</p>")
     end
 
-    # At the Backspace key at the start of a list, the list plugin makes a paragraph of the first item, and
-    # reads each child of the list as an item. When it joins the last item of an inner list with another
+    # At the Backspace key at the start of a list, the list plugin makes a paragraph of the first item. It
+    # then reads each child of the list as an item. When it joins the last item of an inner list with another
     # item, it removes a list that TinyMCE reads as empty. A template element in the list went both times.
     it 'keeps a template element of a list at each place of the Backspace key and the Delete key' do
       open_editor_as
@@ -2142,8 +2142,89 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       [[list, 'one', 1, 8], [list, 'one', 1, 46], [inner, 'two', 1, 8], [inner, 'one', 1, 46]].each do |place|
         expect(key_at.call(*place)).to eq(place.first)
       end
-      raw = page.evaluate_script("tinymce.get('post_content').getContent({ format: 'raw' })")
-      expect(raw).not_to include('data-mce-bookmark')
+    end
+
+    # The list plugin reads a child that is no li element as an item. Only after the editor put that child into
+    # an li element, the caret is at the start of an item.
+    it 'keeps a template element at the Backspace key at the start of a list that starts with a text or a block' do
+      open_editor_as
+      template = '<template x-for="i in items"><li x-text="i"></li></template>'
+      backspace = lambda do |content|
+        in_the_list(content, 'one')
+        page.execute_script(<<~JS)
+          var editor = tinymce.get('post_content');
+          editor.selection.setCursorLocation(editor.selection.getRng().startContainer, 0);
+          editor.fire('keydown', { keyCode: 8 });
+        JS
+        content_now
+      end
+
+      expect(backspace.call("<ul>one#{template}<li>two</li></ul>")).to eq("<p>one#{template}</p><ul><li>two</li></ul>")
+      expect(backspace.call("<ul><p>one</p>#{template}</ul>")).to include(template)
+    end
+
+    # The caret can be in an element, for example before an image. There, the list plugin changes no list.
+    it 'changes no list at the Backspace key with the caret in an element, as the list plugin' do
+      open_editor_as
+      list = '<ul><template x-for="i in items"><li x-text="i"></li></template>' \
+             '<li><img src="/favicon.ico" alt="" />z</li></ul>'
+
+      in_the_list(list, 'z')
+      page.execute_script(<<~JS)
+        var editor = tinymce.get('post_content');
+        editor.selection.setCursorLocation(editor.getBody().querySelector('ul > li'), 0);
+        editor.fire('keydown', { keyCode: 8 });
+      JS
+      expect(content_now).to eq(list)
+    end
+
+    # A list command can make a list around a template element. The next key then added an undo level for the
+    # attribute that the editor gives the template element.
+    it 'adds no undo level at a key that changes nothing after a command makes a list' do
+      open_editor_as
+      content = '<p>a<template><li>t</li></template></p>'
+      state = page.evaluate_script(<<~JS, content)
+        (function (content) {
+          var editor = tinymce.get('post_content');
+          editor.setContent(content);
+          editor.undoManager.clear();
+          editor.undoManager.add();
+          editor.focus();
+          editor.selection.setCursorLocation(editor.getBody().querySelector('p').firstChild, 1);
+          editor.execCommand('InsertUnorderedList');
+          editor.setDirty(false);
+          editor.fire('keydown', { keyCode: 46 });
+          editor.undoManager.add();
+          var dirty = editor.isDirty();
+          editor.undoManager.undo();
+          return [dirty, editor.getContent().replace(/\\n/g, '')];
+        })(arguments[0])
+      JS
+
+      expect(state).to eq([false, content])
+    end
+
+    # The editor gives a template element in a list an attribute that TinyMCE reads as content. An attribute of
+    # the author with that name, and a text with that name, are not from the editor.
+    it 'removes only its own data-mce-bookmark attribute at a save' do
+      open_editor_as
+      content = '<p data-mce-bookmark="x">a</p><pre>&lt;i data-mce-bookmark="1"&gt;</pre>' \
+                '<ul><li>b</li><template><li>c</li></template></ul>'
+      after_undo = page.evaluate_script(<<~JS, content)
+        (function (content) {
+          var editor = tinymce.get('post_content');
+          editor.setContent(content);
+          editor.undoManager.clear();
+          editor.undoManager.add();
+          editor.insertContent('Q');
+          editor.undoManager.add();
+          editor.undoManager.undo();
+          return editor.getContent().replace(/\\n/g, '');
+        })(arguments[0])
+      JS
+
+      expect(through_the_editor(content).delete("\n")).to eq(content)
+      expect(after_undo).to eq(content)
     end
 
     # The list plugin reads an item only to the first list in it. A template element after that list went.

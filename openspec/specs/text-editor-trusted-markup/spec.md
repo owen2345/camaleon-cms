@@ -1209,8 +1209,8 @@ value.
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. A loose child of a list is no `li`, `ul` or `ol` element. Before a list
 command, the editor SHALL put each loose child in an outermost list that the selection touches into
-an `li` element. The same SHALL apply before a key that changes a list. Only a `template` element
-SHALL stay at the Enter, Backspace and Delete keys, but not at the start of a list. A block SHALL
+an `li` element. The same SHALL apply before a key that changes a list. A `template` element SHALL
+stay at the Enter, Delete and Backspace keys, except Backspace at the start of a list. A block SHALL
 get its own `li` element.
 
 #### Scenario: A link directly in a list and a list command
@@ -1276,6 +1276,7 @@ get its own `li` element.
 - **WHEN** the administrator presses the Backspace key at the start of the first item
 - **THEN** a paragraph holds the text of that item
 - **AND** the content holds the `template` element with its content
+- **AND** the same applies to a list that starts with a text or a block that is in no `li` element
 
 #### Scenario: A template element in a list that loses its last item
 
@@ -1284,6 +1285,14 @@ get its own `li` element.
 - **THEN** the text of the item goes into the item around the inner list
 - **AND** the inner list stays with the `template` element
 - **AND** the Delete key at the end of the text before the inner list does the same
+
+#### Scenario: A data-mce-bookmark attribute of the author
+
+- **GIVEN** a `p` element of the author with the attribute `data-mce-bookmark="x"`, and a list with a
+  `template` element
+- **WHEN** the editor of an administrator gets that content
+- **THEN** the editor returns the `p` element with that attribute, and the `template` element with no
+  `data-mce-bookmark` attribute
 
 #### Scenario: A list that the selection does not touch
 

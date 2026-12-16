@@ -281,8 +281,9 @@ function cama_get_tinymce_settings(settings){
             // - A template element between two list items can hold the items of a script of the page,
             //   such as an Alpine x-for list. TinyMCE leaves it in its place at the Enter, Backspace and
             //   Delete keys, so the editor does too. The list plugin deletes its content at the Tab key,
-            //   at most list commands and at the start of a list (atStartOfList). So at the Tab key, at
-            //   each list command and at that start, it goes into the li element beside it.
+            //   at most list commands, and at the Backspace key at the start of a list (atStartOfList).
+            //   So at that start, at the Tab key and at each list command, it goes into the li element
+            //   beside it.
             var listChange = /^(indent|outdent|insertunorderedlist|insertorderedlist|insertdefinitionlist|removelist)$/i;
             // A form element gives each of its controls as a property under the name of the control,
             // also under a name such as "parentNode". So this code reads the tree of the document
@@ -340,7 +341,9 @@ function cama_get_tinymce_settings(settings){
                     list.removeChild(item);
                 }
             };
-            var itemsOfLists = function (templateStays) {
+            // A true value of "saved" adds no undo level, because a call before this one did. The result
+            // is true when the function changed a list.
+            var itemsOfLists = function (templateStays, saved) {
                 var body = editor.getBody(), rng = editor.selection.getRng(), lists = body.querySelectorAll('ul,ol'), changed = [];
                 for (var i = 0; i < lists.length; i++) {
                     var outer = lists[i], loose = false, node;
@@ -348,7 +351,7 @@ function cama_get_tinymce_settings(settings){
                     for (node = lists[i].firstChild; node && !loose; node = nextOf(node)) loose = !isListOrItem(node, templateStays);
                     if (loose && rng.intersectsNode(outer)) changed.push(lists[i]);
                 }
-                if (!changed.length) return;
+                if (!changed.length) return false;
                 // The move of a node resets a range that ends in it. So the two ends are set again.
                 var end = function (container, offset) {
                     return changed.indexOf(container) < 0 ? [container, offset] : [container, container.childNodes[offset] || null, true];
@@ -359,11 +362,12 @@ function cama_get_tinymce_settings(settings){
                     else if (saved[1]) setBefore.call(again, saved[1]);
                     else set.call(again, saved[0], saved[0].childNodes.length);
                 };
-                editor.undoManager.add();
+                if (!saved) editor.undoManager.add();
                 for (var c = 0; c < changed.length; c++) itemsOfList(changed[c], templateStays);
                 place(from, again.setStart, again.setStartBefore);
                 place(to, again.setEnd, again.setEndBefore);
                 editor.selection.setRng(again);
+                return true;
             };
             editor.on('BeforeExecCommand', function (e) { if (listChange.test(e.command)) itemsOfLists(); }, true);
             // At the Backspace key at the start of a list, the list plugin makes a paragraph of the
@@ -378,13 +382,20 @@ function cama_get_tinymce_settings(settings){
                     while (node && node !== root && nodeNameOf(node) !== 'LI') node = parentOf(node);
                     return !!node && node !== root;
                 };
-                if (!rng.collapsed || !inItem(start)) return false;
+                if (!rng.collapsed || !inItem(editor.selection.getStart())) return false;
+                // As in the plugin, a caret in an element is in a text at that place: the child at the
+                // caret, else the text before that child, else the text after it.
                 if (children.length) {
-                    // For the plugin, the caret after the last text of an item is at the end of that text.
-                    offset = nodeNameOf(start) === 'LI' && offset >= children.length ? 1 : 0;
-                    start = children[Math.min(rng.startOffset, children.length - 1)];
+                    var child = children[Math.min(offset, children.length - 1)], before = previousOf(child), after = nextOf(child);
+                    offset = offset >= children.length ? 1 : 0;
+                    start = child;
+                    if (nodeTypeOf(child) !== 3) {
+                        offset = before && nodeTypeOf(before) === 3 ? 1 : 0;
+                        if (offset) start = before;
+                        else if (after && nodeTypeOf(after) === 3) start = after;
+                    }
                 }
-                if (nodeTypeOf(start) === 3 && offset > 0) return false;
+                if (nodeTypeOf(start) === 3 && offset > 0 && start.nodeValue) return false;
                 var walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT), node;
                 walker.currentNode = start;
                 while ((node = walker.previousNode())) {
@@ -394,18 +405,28 @@ function cama_get_tinymce_settings(settings){
                 return true;
             };
             // Tab, Enter, Backspace and Delete. A template element stays in its place at the last three,
-            // but not at the start of a list.
+            // except at Backspace at the start of a list.
             // - For TinyMCE, a list or an item that holds only a template element is empty. So the list
             //   plugin removed an inner list with such an element when its last item went.
             // - For TinyMCE, an element with a data-mce-bookmark attribute is content. So each template
-            //   element in a list gets it. No save and no undo level holds that attribute (addTempAttr).
-            editor.on('PreInit', function () { editor.serializer.addTempAttr('data-mce-bookmark'); });
+            //   element in a list gets that attribute, with the mark of the editor as its value. Content
+            //   gets it when TinyMCE writes it into the document, and a new list gets it at the end of the
+            //   command. So a key adds no undo level for it.
+            var keepTemplates = function () {
+                tinymce.each(editor.getBody().querySelectorAll('ul template,ol template,dl template'), function (template) {
+                    var value = template.getAttribute('data-mce-bookmark');
+                    if (!isMarked(value)) template.setAttribute('data-mce-bookmark', withMark(value));
+                });
+            };
+            editor.on('PreInit', function () { editor.serializer.addAttributeFilter('data-mce-bookmark', takeMarksOff); });
+            editor.on('SetContent', keepTemplates);
+            editor.on('ExecCommand', function (e) { if (listChange.test(e.command)) keepTemplates(); }, true);
             editor.on('keydown', function (e) {
                 if (e.keyCode !== 9 && e.keyCode !== 13 && e.keyCode !== 8 && e.keyCode !== 46) return;
-                tinymce.each(editor.getBody().querySelectorAll('ul template,ol template,dl template'), function (template) {
-                    template.setAttribute('data-mce-bookmark', '1');
-                });
-                itemsOfLists(e.keyCode !== 9 && !(e.keyCode === 8 && atStartOfList()));
+                keepTemplates();
+                var changed = itemsOfLists(e.keyCode !== 9);
+                // The caret can be in a child that is an item only after that call.
+                if (e.keyCode === 8 && atStartOfList()) itemsOfLists(false, changed);
             }, true);
 
             // An element can have two attributes with one name. The HTML parser keeps the first one, so
