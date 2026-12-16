@@ -1711,6 +1711,16 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(editor_content).to include('<p>a b</p>')
       expect(paste('<p>a <style>s{}</style> b</p>')).to include('<p>a b</p>')
       expect(paste('<p>a<!--n--> <script>x()</script> b<div onclick="x()">c</div></p>')).to include('<p>a b</p>')
+      expect(paste('a <noscript>n</noscript> b')).to include('a <noscript>n</noscript> b')
+    end
+
+    # The word at the other side of the white space is in the document then, and not in the paste.
+    it 'keeps the space beside a script or style element at the start of a paste for a role that is not trusted' do
+      open_editor_as_writer
+
+      ['<script>x()</script> one', ' <style>s{}</style>one'].each do |markup|
+        expect(paste(markup)).to eq('<p>written one</p>')
+      end
     end
 
     it 'gives no keep button to a role without post_content_unfiltered_html' do

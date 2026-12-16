@@ -1890,6 +1890,31 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq("<div>\n<p>a</p>\n<script>x()</script>\n<p>b</p>\n</div>")
   end
 
+  # White space can also be a character reference, such as "&#32;". The editor read only the characters.
+  it 'keeps the white space that a character reference gives beside an element that shows nothing' do
+    open_editor_as
+
+    { '<p>a&#32;<script>x()</script>b</p>' => '<p>a <script>x()</script>b</p>',
+      '<p>a&#10;<style>p{}</style>&Tab;b</p>' => '<p>a <style>p{}</style> b</p>',
+      '<p>a&#32<meta name="m" />&#x20;b</p>' => '<p>a <meta name="m" /> b</p>' }.each do |written, stored|
+      expect(through_the_editor(written)).to eq(stored)
+      expect(through_the_editor(stored)).to eq(stored)
+    end
+  end
+
+  # The markup of an insert can start or end with such an element. The word at the other side of the white
+  # space is then in the document, and not in the markup. The editor read only the markup.
+  it 'keeps the white space beside an element that shows nothing at the start and at the end of an insert' do
+    open_editor_as
+
+    { ' <style>p{}</style>b' => '<p>x <style>p{}</style>by</p>',
+      'b<style>p{}</style> ' => '<p>xb<style>p{}</style> y</p>',
+      '<script>a()</script> b' => '<p>x<script>a()</script> by</p>',
+      '<em><noscript>n</noscript> b</em>' => '<p>x<em><noscript>n</noscript> b</em>y</p>' }.each do |markup, stored|
+      expect(insert_at_caret('<p>xy</p>', markup, caret: 'p')).to eq(stored)
+    end
+  end
+
   # Such elements can stand side by side, also with a comment between them. The editor read the
   # neighbour as a block, so a space went, and the serializer added a line feed.
   it 'keeps the white space beside two elements that show nothing, and beside a comment' do
@@ -1902,6 +1927,19 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
       expect(stored).to eq(content)
       expect(through_the_editor(stored)).to eq(content)
+    end
+  end
+
+  # TinyMCE removes a last br element only after the editor decided on the line feed there. At a read, it
+  # keeps a line feed before a title element as a space. The second save then gave other markup.
+  it 'stores the line feed beside an element that shows nothing in the same way at each save' do
+    open_editor_as
+
+    { '<div>a<script>x()</script><br></div>' => "<div>a<script>x()</script>\n</div>",
+      '<p><style>p{}</style><title>t</title>b</p>' => "<p>\n<style>p{}</style><title>t</title>b</p>" }
+      .each do |written, stored|
+      expect(through_the_editor(written)).to eq(stored)
+      expect(through_the_editor(stored)).to eq(stored)
     end
   end
 
@@ -1940,6 +1978,67 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(through_the_editor(noscript))).to eq(noscript)
     expect(through_the_editor("<pre>a\n<style>x</style>\n  b</pre>")).to eq("<pre>a\n\n  b</pre>")
     expect(through_the_editor("<p><code>a<style>x</style>\n  b</code></p>")).to eq("<p><code>a\n  b</code></p>")
+  end
+
+  # As for a trusted role, the word at the other side of the white space can be beside the caret.
+  it 'keeps the white space beside an element that shows nothing in an insert for another role' do
+    open_editor_as_writer
+
+    { ' <style>p{}</style>b' => '<p>x by</p>', 'b<style>p{}</style> ' => '<p>xb y</p>',
+      'a <script>a()</script> b' => '<p>xa by</p>',
+      '<em><noscript>n</noscript> b</em>' => '<p>x<em><noscript>n</noscript> b</em>y</p>' }.each do |markup, stored|
+      expect(insert_at_caret('<p>xy</p>', markup, caret: 'p')).to eq(stored)
+    end
+    # An image beside the caret shows something too.
+    image = '<img src="/favicon.ico" alt="" />'
+    expect(insert_at_caret("<p>#{image}</p>", ' <style>p{}</style>b')).to eq("<p>#{image} b</p>")
+  end
+
+  # TinyMCE keeps a param element of a table cell in the document, and removes the white space before it at a
+  # save.
+  it 'keeps the white space beside a param element in a table cell for another role' do
+    open_editor_as_writer
+    cell = '<table><tbody><tr><td>b <span> <param name="p"> w</span></td></tr></tbody></table>'
+
+    expect(through_the_editor(cell).delete("\n")).to include('<td>b <span>w</span></td>')
+  end
+
+  # TinyMCE reads a noscript element as a block, and keeps it in a pre element.
+  it 'keeps the white space beside a noscript element that goes into a pre element for another role' do
+    open_editor_as_writer
+
+    expect(insert_at_caret('<pre>xy</pre>', ' <noscript>n</noscript> b', caret: 'pre'))
+      .to eq('<pre>x <noscript>n</noscript> by</pre>')
+  end
+
+  # A paste can replace a text that starts in one paragraph and ends in another.
+  it 'keeps the white space at the two ends of a paste over two paragraphs for another role' do
+    open_editor_as_writer
+    content = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), range = editor.dom.createRng();
+        editor.setContent('<p>xa</p><p>by</p>');
+        editor.focus();
+        range.setStart(editor.getBody().firstChild.firstChild, 1);
+        range.setEnd(editor.getBody().lastChild.firstChild, 1);
+        editor.selection.setRng(range);
+        editor.execCommand('mceInsertClipboardContent', false, { content: ' <style>p{}</style>one<meta name="m"> ' });
+        return editor.getContent();
+      })()
+    JS
+
+    expect(content).to eq('<p>x one y</p>')
+  end
+
+  # The editor of that role also removes an svg element, and its tag makes no node in the tree of TinyMCE. The
+  # title element in it was then directly beside the white space.
+  it 'keeps the white space beside an svg element that holds an element that shows nothing for another role' do
+    open_editor_as_writer
+
+    { '<p>Go <svg><title>t</title><path d="M0 0"></path></svg> now</p>' => '<p>Go now</p>',
+      '<p>one <svg><style>p{}</style></svg>two</p>' => '<p>one two</p>' }.each do |written, stored|
+      expect(through_the_editor(written)).to eq(stored)
+    end
   end
 
   # The editor of that role keeps a noscript element. White space that stands alone between that element
@@ -1981,6 +2080,13 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     { '<p>a</p><b></b> <script>x()</script> <b></b><p>b</p>' => '<p>a</p><p>b</p>',
       '<template> <style>x</style></template><p>b</p>' => '<p>b</p>',
       '<p>a <b> <script>x()</script></b></p>' => '<p>a</p>',
+      '<p>a <em class="e"><meta name="m"> </em>b</p>' => '<p>a b</p>',
+      '<p>a<em class="e"> <script>x()</script> </em> b</p>' => '<p>a b</p>',
+      '<p>a<em> <meta name="m"></em><script>x()</script> <b> <meta name="m"> </b>c</p>' => '<p>a c</p>',
+      '<p><em> <meta name="m"></em> b</p>' => '<p>b</p>',
+      # A browser draws no space at the end of a button.
+      '<p><button>go </button> <script>x()</script> b</p>' => '<p><button>go</button> b</p>',
+      '<p>a <?php echo 1 ?> <script>x()</script> b</p>' => '<p>a <?php echo 1 ?> b</p>',
       '<p><span>a</span> <meta name="m"><noscript>n</noscript></p>' =>
         '<p><span>a</span><noscript>n</noscript></p>' }.each do |written, stored|
       expect(through_the_editor(written).delete("\n")).to eq(stored)

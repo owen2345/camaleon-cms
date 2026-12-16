@@ -67,8 +67,9 @@ outside media content (probe).
 
 The test ignores white space, which is no item. The filter also removes the white space beside a
 `script` element at the start or the end of a block. With that white space in the test, the dialog box
-opened for such a paste (probe). A paste that holds nothing but white space without its items still
-opens it: its default choice keeps a selected text.
+opened for such a paste (probe). Without its items, a paste at the end of a line can hold nothing but
+white space, which goes there. The dialog box then still opens, because its default choice keeps a
+selected text.
 
 A part that the filter removes and the editor keeps makes the two results differ, so the dialog box
 opens. An example is the `data-mce-selected` attribute beside an item that the editor removes
@@ -1423,6 +1424,10 @@ and adds no line feed there.
   element. The copy for the serializer gets the same comment.
 - White space is content when a text or the tag of an inline element stands at its other side.
   White space between such an element and a block is formatting, and goes as before.
+- The markup of an insert or a paste can start or end with such an element. So the function also reads if
+  a text or an image stands beside the caret on its line. Without that rule, the space went (probe).
+- White space can be a character reference such as `&#32;`. The first version read only the characters,
+  and that space went (probe).
 - A `br` element ends a line, and a page shows no white space there. With that element read as content,
   the second save of two `script` elements before a `br` element stored one more empty line (probe).
 - The function that removes the comments from the tree keeps the white space before such an
@@ -1431,6 +1436,10 @@ and adds no line feed there.
 - A text or an inline element can stand at a side of a `script`, `style` or `title` element.
   A serializer filter puts the `wbr` mark of D10 at that side. The line feed of the serializer
   goes with the mark. Beside a block, the line feed stays, so stored content keeps its lines.
+- TinyMCE removes a last `br` element with no attribute after that filter. So the filter reads such an
+  element as the end of its block. Else the second save stored one more line feed (probe).
+- At the next read, TinyMCE keeps a line feed between such an element and a `title` element as a space.
+  So the filter writes no line feed there before a text (probe).
 - The parser makes one space of each group of white space, as for each other text.
 - A line feed that an earlier save wrote between two words becomes a space. A page showed that
   line feed as a space, so the page does not change.
@@ -1568,14 +1577,26 @@ also for a role that is not trusted.
   element such as `<b></b>`, and a save stored an empty line for the space beside it (probe).
 - One function has that test, for the markup and for the copy of the document. With a test for each of
   them, the second save of some content removed a space that the first save kept (probe).
+- Between two such parts, one space stays, and each other white space goes. The first version kept each
+  white space beside such an element. In nested elements, the first save then stored two or more spaces,
+  and the second save one (probe).
+- The space stays in the text with the fewest elements around it. At the end of a `button` element, a
+  browser draws no space before the next text (probe).
+- A processing instruction shows something too, because the page can write a text there.
+- An element such as `svg`, which that editor removes, can hold a `title` element. The test reads each
+  element that shows nothing between the two parts, also in an `svg` element. Without that rule, the two
+  words beside an icon stood together (probe).
+- As in D14, the test also reads if a text or an image stands beside the caret of an insert or a paste.
+- A `noscript` element is a block for TinyMCE, and TinyMCE keeps it in a `pre` element. So an insert with
+  such an element into a `pre` element gets the texts of D12 too (probe).
 - A character reference such as `&#32;` gives white space too.
 - At the top level, white space alone beside a `noscript` element gets no such text. TinyMCE makes a
   paragraph of it there (probe).
 - The paste filter and the paste listener write the same texts. The test of D1 compares the default
   choice with the paste as it came, and both now keep the space. So a paste whose only item is a
   `script` element between two words opens no dialog box for that role.
-- That editor keeps a `noscript` element. So the copy for the serializer gets the same texts beside
-  such an element.
+- That editor keeps a `noscript` element. A `param` element in a table cell also stays in its document
+  (probe). So the copy for the serializer gets the same texts beside each element that shows nothing.
 - A caret in a `pre` element keeps the rules of D12. In a `pre` or `code` element of the markup,
   each white-space character stays, through the `_cama-in-` text of D12.
 

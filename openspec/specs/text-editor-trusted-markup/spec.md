@@ -860,6 +860,18 @@ Between such an element and a block, the line feed of TinyMCE SHALL stay.
 - **THEN** the editor returns that markup with its space
 - **AND** a space between a `script` element and an element such as `my-tag` stays
 
+#### Scenario: A character reference of white space beside the element
+
+- **WHEN** the editor of an administrator gets `<p>a&#32;<script>x()</script>b</p>`
+- **THEN** the editor returns `<p>a <script>x()</script>b</p>`
+
+#### Scenario: An insert that starts with white space and such an element
+
+- **GIVEN** the editor of an administrator with the caret between the two letters of `<p>xy</p>`
+- **WHEN** a script inserts a space, a `style` element and `b`
+- **THEN** the content holds the space between `x` and the `style` element
+- **AND** a paste of that markup keeps the space too
+
 #### Scenario: A line feed of an earlier save
 
 - **GIVEN** an earlier save wrote a line feed before and after a `script` element between two words
@@ -871,6 +883,8 @@ Between such an element and a block, the line feed of TinyMCE SHALL stay.
 - **WHEN** the editor of an administrator gets a `p` element, a `script` element and a `p` element
 - **THEN** the editor returns a line feed before and after the `script` element, as before
 - **AND** white space between the `script` element and a block goes, as before
+- **AND** a second save returns the same markup, also when a last `br` element followed the `script`
+  element
 
 ### Requirement: The text editor of a trusted role keeps the white space of a pre element that holds a code element
 
@@ -1908,6 +1922,26 @@ apply to content, to an insert and to a paste, and also beside a `noscript` elem
 - **WHEN** the content editor of a post gets
   `<p><span>a</span> <noscript>x</noscript> <span>b</span></p>`
 - **THEN** the editor returns that content, also after a second save
+
+#### Scenario: An insert or a paste that starts with white space and such an element for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **AND** the caret is between the two letters of `<p>xy</p>`
+- **WHEN** that user pastes a space, a `style` element and `b`
+- **THEN** the content holds `<p>x by</p>`
+- **AND** an insert of that markup by a script gives the same
+
+#### Scenario: White space in nested elements between two words for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets `<p>a<em> <script>x()</script> </em> b</p>`
+- **THEN** the editor returns `<p>a b</p>`, also after a second save
+
+#### Scenario: An svg element with a title element between two words for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets `<p>a <svg><title>t</title></svg> b</p>`
+- **THEN** the editor returns `<p>a b</p>`, because it removes the two elements
 
 #### Scenario: A character reference before such white space for that role
 
