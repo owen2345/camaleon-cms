@@ -35,7 +35,7 @@ Before pushing, `AGENTS.md` "Verify before pushing" passes, as scoped there.
 
 ### E. OpenSpec Files
 
-`AGENTS.md` "OpenSpec" says which work needs an OpenSpec change. These rules keep the files of a change short:
+`AGENTS.md` "OpenSpec" says which work needs an OpenSpec change. These rules keep the OpenSpec files short, also when a commit corrects a requirement directly:
 
 - **Requirement:** state one rule that a plugin, a theme, a host app or a role depends on. Do not describe how the code obeys the rule.
 - **Scenarios:** write one to three for each requirement: the normal case, and the refusal or the limit that defines the rule. Write each other edge case as an RSpec example only. CI runs an RSpec example, but `openspec validate` reads only the structure of a scenario.
