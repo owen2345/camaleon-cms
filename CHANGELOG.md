@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Tooling:** The ImageMagick step of the CI spec jobs no longer reads the Microsoft package source, whose errors stopped the jobs. It now tries the install up to five times. Development-only. [#1390](https://github.com/owen2345/camaleon-cms/pull/1390).
+- **Tooling:** The spec jobs of CI now install ImageMagick without the Microsoft package source, because an error of that source stopped a job. A job now tries the install up to five times. Development-only. [#1390](https://github.com/owen2345/camaleon-cms/pull/1390).
 
 - **Docs:** The agent documents now ask for an OpenSpec change only for a public contract, the security policy or a cross-cutting design. They limit the number of scenarios and the length of a `design.md`, and they say when to delete archived changes. Development-only. [#1389](https://github.com/owen2345/camaleon-cms/pull/1389).
 
