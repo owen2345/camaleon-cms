@@ -200,11 +200,36 @@ RSpec.describe 'Character references in the text editor of a post', :js do
     expect(round_trip(content)).to eq(content)
   end
 
-  # The paste plugin reads a paste with a parser of its own. A browser writes each reference of a
-  # text that it copies with its ";", so a paste from a browser holds no such reference.
-  it 'reads a reference of a pasted markup as TinyMCE does (a known limit)' do
-    expect(paste_command('<p title="Tom &amp Jerry">t</p>'))
-      .to eq(%(<p>written</p>\n<p title="Tom &amp;amp Jerry">t</p>))
+  # The paste plugin reads a paste with a parser of its own. The paste listener of Camaleon gives
+  # that parser each such reference in a form that TinyMCE and a browser read in the same way.
+  it 'reads a reference of a pasted markup as a browser reads it' do
+    expect(paste_command('<p title="Tom &amp Jerry">t &#8217s</p>'))
+      .to eq(%(<p>written</p>\n<p title="Tom &amp; Jerry">t &rsquo;s</p>))
+  end
+
+  # The paste plugin reads markup with only p, div, span and br tags as plain text, before the paste
+  # listener of Camaleon. So the first paste listener gives that markup the same form.
+  it 'reads a reference of a paste event that holds only markup of p elements as a browser reads it' do
+    pasted = page.evaluate_async_script(<<~JS)
+      var done = arguments[0], editor = tinymce.get('post_content');
+      editor.setContent('<p>one</p>');
+      editor.focus();
+      editor.selection.select(editor.getBody(), true);
+      editor.selection.collapse(false);
+      var clipboard = new DataTransfer();
+      clipboard.setData('text/html', '<p>x &#8217s y</p>');
+      editor.getBody().dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+      setTimeout(function () { done(editor.getContent()); }, 100);
+    JS
+
+    expect(pasted).to eq('<p>onex &rsquo;s y</p>')
+  end
+
+  # The media plugin makes a placeholder of a pasted media element with a parser of its own.
+  it 'reads a reference in the content of a pasted video element as TinyMCE does (a known limit)' do
+    pasted = paste_command('<video controls="controls"><source src="/a.mp4" title="Tom &amp Jerry" /></video>')
+
+    expect(pasted).to include('<source src="/a.mp4" title="Tom &amp;amp Jerry" />')
   end
 
   # An editor of a page with its own setup has no parse function of Camaleon.

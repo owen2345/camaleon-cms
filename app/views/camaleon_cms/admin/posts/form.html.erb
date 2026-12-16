@@ -31,7 +31,7 @@
                         <%= f.text_field :title, :class => "form-control required translatable required_all_langs title-post" %>
                     </div>
                     <% if @post.manage_content?(@post_type) %>
-                        <div class="form-group">
+                        <div class="form-group"<%= cama_paste_keep_attribute(@post) %>>
                             <%= f.label t('camaleon_cms.admin.sidebar.content') %> <em class="text-danger">*</em><br>
                             <%= f.text_area :content, :class => "form-control tinymce_textarea required translatable", :height => '520px', :style => "width: 100%" %>
                         </div>

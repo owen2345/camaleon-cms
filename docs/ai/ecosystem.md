@@ -425,6 +425,8 @@ Changes that look free from inside this repository and are not:
   TinyMCE reads some character references in another way than a browser, such as `&amp` with no
   `;`. The parse function writes such a reference again in a form that both read in the same way.
   A caller of `editor.parser.parse`, and a node filter, then get the value that a browser reads.
+  A paste listener after the listener of Camaleon reads a paste with each such reference in
+  that form.
   The page break of `camaleon_editor` holds no character reference.
 
   The filter of Camaleon is the first node filter of each element name. A node filter that a
@@ -438,8 +440,178 @@ Changes that look free from inside this repository and are not:
   name. The parser and the serializer of the editor then keep each URL value. The paste filter of
   `camaleon_editor` makes a parser with `editor.settings` for a paste that spells a script. That
   parser now keeps a script URL of such a paste. The paste filter of Camaleon and the paste
-  plugin still remove it. No surveyed repository sets or reads `allow_script_urls` on its default
+  plugin still remove it, unless a trusted role keeps the paste. No surveyed repository sets or reads `allow_script_urls` on its default
   branch.
+- **Asking the author before a paste loses an item that can run code** breaks three examples of
+  the suite of `camaleon_editor`. A grep of the local checkouts of plugins, themes and host apps
+  ran on 2026-12-06. The suite of `camaleon_editor` ran against the branch on that date.
+  - These editors get the dialog box. Their pages do not mark the field, so only an administrator
+    gets the keep button there:
+    - the editors of `cama_subscriber` and `camaleon-ecommerce`
+    - the editors of `cama-ecommerce-theme` and `camaleon-cms-efashion`
+    - the editors of the `sky` and `e_shop` themes of `camaleon_website`
+    - the grid editor of `camaleon_editor`
+  - `data-cama-paste-keep="true"` on a field, or on an element around it, is a contract. It gives
+    each user of that page the keep button, which pastes the markup with no filter, and the
+    editor rules of the next item. A plugin sets it only when its save stores markup that can run
+    from that user. `tinymce_global_settings.paste_keep` is the value for an administrator.
+  - The view helper `cama_paste_keep_attribute(record)` is a contract too. It writes
+    `data-cama-paste-keep="true"` when the save scan trusts the user of the request for the markup
+    of the record, else nothing.
+  - No surveyed repository calls `mceInsertClipboardContent`, which now returns before the insert
+    when the dialog box opens. None sets `paste_preprocess` or `paste_postprocess`.
+  - A paste of plain text with the caret in a `pre` element goes in as text. The listener of
+    Camaleon cancels that `PastePreProcess` event and inserts the text. A later paste listener
+    gets the cancelled event, and the paste plugin sends no `PastePostProcess` event for that
+    paste.
+  - A paste with a block element goes into a `pre` element as lines. A paste listener after the
+    listener of Camaleon reads those lines, with no tag of a block.
+  - On a page with a `PastePostProcess` listener, a pasted `p` element can hold an inline element
+    around a block. A paste listener after the listener of Camaleon then reads a `div` element in the
+    place of that `p` element.
+  - Each editor keeps an element open after a `/` directly before the end of its start tag, as
+    a browser does. For a role that is not trusted, a paste listener after the listener of
+    Camaleon reads a space after that `/`.
+  - Markup that goes into a `pre` element keeps its white space when it holds no block element.
+    A paste listener after the listener of Camaleon then reads a text that starts with
+    `_cama-in-` in the place of each group of white space. A filter of `editor.parser` reads
+    that text too. The content of the editor does not hold that text.
+  - In a pasted `pre` element, such a text also stands for a line feed after a tag at the start of the
+    element. A later paste listener and a `PastePostProcess` listener read that text. The insert of the
+    paste holds the line feed.
+  - For a role that is not trusted, a `pre` element that holds a `code` element has those texts
+    too. A filter of `editor.parser` or `editor.serializer` reads them there. So does a
+    `PreProcess` or `PostProcess` listener, in `e.node` and in `e.content`. The `GetContent`
+    event and the result of `getContent` hold none.
+  - `camaleon_editor` removes pasted scripts in a `PastePreProcess` listener after the listener of
+    Camaleon. After the default choice, that listener reads the filtered markup, as before. After
+    the keep choice, Camaleon inserts the paste as content, and that listener does not read it.
+  - Three examples of `text_editor_scripts_spec.rb` of `camaleon_editor` paste a script as an
+    administrator and read the content in the same call. The paste now waits for the dialog box, so
+    they fail. The plugin must choose the default button in its paste helper. The examples are:
+    - "takes the scripts out of pasted markup"
+    - "takes out a pasted script that carries the id of a text editor, and leaves that editor in
+      place"
+    - "runs no handler of pasted markup"
+- **Wider rules for the text editor of a trusted role** break five examples of `camaleon_editor`. One
+  is on its `master` branch, and four are only on the branch of its open PR #32. The editor of an
+  administrator, and of a role in a marked field, keeps each element, each attribute and each script
+  URL (`text-editor-trusted-markup`).
+  - The editors of the consumers of the item above get these rules for an administrator.
+  - The four examples of PR #32 are in `text_editor_protect_spec.rb`. They give the editor of an
+    administrator a tag that TinyMCE does not know, such as `<my-tag>` or `<x-y>`. They expect that
+    the editor drops the tag. The editor now keeps it as an element and writes its end tag.
+  - The example of `master` is in `text_editor_scripts_spec.rb`. It gives a page its own rule for the
+    `script` element. Its name starts with "leaves a rule that a page's own lists hold for the script".
+    The editor of an administrator now also keeps an attribute that the rule does not name.
+  - The plugin must run these examples as a role with no trust, or expect the new content. The
+    open PR #32 of `camaleon_editor` takes that change of its specs, and the change of its paste
+    helper, after this change is on `master`.
+  - The editor of a trusted role keeps an element with no content that has an attribute. An
+    attribute that the editor does not write at a save does not count. An example is an attribute
+    with a `data-mce-` name other than `data-mce-tabindex`. `camaleon_editor` tests
+    with a `data-mce-kept-tag` attribute if the editor removes an element.
+  - The editor of a trusted role keeps an attribute name with a character outside letters,
+    digits, `_`, `:` and `-`, such as `@click`. A paste listener after the listener of Camaleon
+    reads such an attribute under a name that starts with `data-cama-name-`. The paste listener
+    of `camaleon_editor` reads no attribute name, and keeps those names.
+  - The `PreProcess` and `PostProcess` events of that editor give those names too, in `e.node` and
+    in `e.content`. So do the filters of `editor.parser` and `editor.serializer`. The `GetContent`
+    event and the result of `getContent` hold the names of the author. So do the `BeforeSetContent`
+    and `SetContent` events of the insert of a paste. They keep the `data-cama-name-` names only when
+    the parser of TinyMCE reads the markup in another way with the names of the author.
+  - An attribute filter that a plugin adds for such a name runs under the `data-cama-name-` name,
+    and gets that name as its name argument. `camaleon_editor` adds a serializer filter for the
+    name of each attribute that holds a protected part. Without this rule, it stored that part
+    as an escaped comment.
+  - In the editor of each role, a `wbr` element with a `data-cama-br` attribute follows a `br`
+    element that has an attribute. The `PreProcess` and `PostProcess` events and the filters of
+    `editor.serializer` give that `wbr` element. The result of `getContent` does not hold it.
+    For a role that is not trusted, a filter of `editor.parser` also gets a comment that starts
+    with `cama-br-` after such a `br` element.
+  - The editor of a trusted role also puts other marks of its own into the markup that TinyMCE
+    reads. Each mark holds a random value. The text `data-cama-type-` stands for the text
+    `data-mce-type` in a start tag. The text `data-cama-empty-` is the value of an empty `href`
+    or `src` attribute at a save. A text that starts with `_cama-ws-` stands for a group of white
+    space in a `pre` element that holds a `code` element.
+  - An element name can hold a character such as U+00A0. The parser and the serializer of that
+    editor then get a name that starts with `cama-tag-`. The `PreProcess` and `PostProcess`
+    events give that name, and so do the filters of `editor.parser` and `editor.serializer`. The
+    document and the result of `getContent` hold the name of the author.
+  - A `wbr` element with a `data-cama-indent` attribute stands beside a block in a `pre` or `code`
+    element at a save. It also stands beside an element such as `title` or `style` in an `svg`
+    or `math` element.
+    Between two words, it stands beside a `script`, `style` or `title` element too.
+  - Two more marks are comments. A comment that starts with `cama-space-` stands between
+    white space and a block in a `pre` or `code` element. Between two words, it also stands
+    between white space and an element that shows nothing, such as `script` or `meta`. A comment that
+    starts with `cama-br-` stands after a `br` element with an attribute, before an end tag or a
+    block.
+  - For a role that is not trusted, a text stands for the white space beside a `script`, `style` or
+    similar element. That text starts with `_cama-gap-`. A paste listener after the listener of
+    Camaleon reads it, and so does a filter of `editor.parser`. The document of that editor can still
+    hold such an element, for example a `noscript` element. Beside it, the `PreProcess` and
+    `PostProcess` events of each read give the text too. The stored content does not hold it.
+  - In the document of the editor of each role, a `table` or `a` element with an empty
+    `class` attribute has a `data-cama-class` attribute. A `pre` or `textarea` element whose
+    markup has a line feed directly after its start tag has a `data-cama-lf` attribute. In the
+    editor of a trusted role, a `div` element around a top-level inline element that holds a
+    block has a `data-cama-block` attribute. There, a `p` element around a top-level `script`,
+    `style`, `title`, `meta` or `param` element has a `data-cama-root` attribute.
+  - The value of a mark of the editor is `cama-mark-` and then lower-case letters and digits. Each
+    editor removes the marks at a save. An attribute of the author with another value stays, for
+    example `data-cama-block="hero"`. When the editor must mark an element with such an attribute,
+    the mark holds the value of the author after a colon.
+  - An insert can leave an empty paragraph at the end of the content. In the document of the editor of
+    each role, that paragraph has a mark in a `data-cama-rest` attribute. A save removes the mark. It
+    also removes the paragraph while that is empty.
+  - In the document of the editor of each role, a `template` element in a list has a mark in a
+    `data-mce-bookmark` attribute. TinyMCE then reads the list as a list with content.
+  - The marks of the editor are thus in six attributes: `data-cama-class`, `data-cama-lf`,
+    `data-cama-block`, `data-cama-root`, `data-cama-rest` and `data-mce-bookmark`. The `PreProcess`
+    event and the `raw` format of `getContent` hold the six marks. The `PostProcess` event and the
+    default format hold none.
+  - Into a paste, Camaleon writes only the `data-cama-block` mark. A paste listener after its listener
+    reads that mark, and each `data-cama-` mark that the pasted markup already holds. A node filter of
+    `editor.parser` reads the `data-cama-class`, `data-cama-lf` and `data-cama-block` marks. The editor
+    writes the other three marks into the document after the parse.
+  - A node filter of `editor.serializer` reads each of the six marks but `data-cama-lf`. The node
+    filter of Camaleon for the `pre` and `textarea` elements runs first and removes that one.
+  - TinyMCE runs the attribute filters of the serializer after its node filters. An attribute filter
+    for the name of a mark reads no mark, because the filter of Camaleon for that name runs first. An
+    attribute filter for another name, such as `class`, can read a mark of the same element.
+  - Before each parse, Camaleon writes an attribute whose name starts with `data-cama-first-` into a
+    `pre` start tag that another tag follows directly. Its own node filter removes the attribute in
+    the same parse. That filter runs before a filter that a plugin adds in its `PreInit` listener,
+    which thus reads no such attribute. A `PreInit` listener with the `prepend` argument runs earlier.
+  - An insert and a paste run the `mceInsertContent` command of TinyMCE. During that command, Camaleon gives
+    some elements around the caret an attribute whose name starts with `data-cama-insert-`. A
+    `SetContent` listener can read it in the document. No save and no undo level holds it. Camaleon wraps
+    the `execCommand` method of the editor, and removes the attribute there when the command fails.
+  - `camaleon_editor` gives `editor.schema.getSpecialElements().script` an object of its own with an
+    `exec` method. Camaleon calls that method to find the end of the text of a script, as TinyMCE does.
+  - For a paste that holds the text `<script`, the paste listener of `camaleon_editor` writes the
+    markup again with a parser of TinyMCE. That parser removes a last `br` element, also when it
+    has an attribute.
+  - Camaleon wraps the `undo`, `redo` and `extra` methods of `editor.undoManager` in each editor. While
+    such a method writes an undo level, a `BeforeSetContent` listener of Camaleon can add a line feed at
+    the start of a `pre` element. The `BeforeSetContent` listener of `camaleon_editor` runs before it,
+    and reads the level as TinyMCE keeps it.
+  - Camaleon wraps the `normalize` method of `editor.selection` in each editor. TinyMCE calls that method
+    after a key, a mouse click and a change of the focus. TinyMCE can put the caret into a node that shows nothing, such as a
+    comment or a `style` element. In place of that, the caret now stays where it was.
+  - Camaleon adds the rule `*[*]` to the schema of the editor, and not to the
+    `extended_valid_elements` setting. `camaleon_editor` reads that setting, and one of its
+    examples compares it.
+  - No surveyed repository calls `editor.schema.addValidElements` (2026-12-14). Camaleon wraps
+    that method and `editor.schema.getElementRule` in the editor of a trusted role. So each
+    element keeps each attribute after such a call.
+  - No surveyed repository calls `editor.schema.addValidChildren`,
+    `editor.schema.addCustomElements` or `editor.schema.setValidElements` (2026-12-15). Camaleon
+    wraps those three methods in the editor of a trusted role. So a call in a paste listener or in
+    a node filter keeps its rules.
+  - After a call of `setValidElements`, the editor of a trusted role still keeps each element and
+    each attribute.
 - **The `CamaleonCms::MultipartEncodingGuard` middleware** (#1319) changes no surveyed consumer. It
   goes directly after `ActionDispatch::Executor` in the stack of each host. It answers a multipart
   request with a 400 when the param parser of Rack raises an encoding error. No surveyed consumer

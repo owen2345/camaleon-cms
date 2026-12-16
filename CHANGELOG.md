@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- **Feature:** Before a paste with an event handler, a script or another item that can run code, a text editor now asks the author. A role that the save scan trusts for the field can keep the paste. The editor of such a role now keeps all markup. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384).
+  - Upgrade notes: [paste](docs/upgrading-to-2.9.5.md#a-text-editor-asks-before-a-paste-with-code), [editor](docs/upgrading-to-2.9.5.md#the-text-editor-of-a-trusted-role-keeps-all-markup).
+
+- **Fix:** A text editor no longer removes an empty first line of a `pre` or `textarea` element at a save. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-keeps-a-line-feed-at-the-start-of-a-pre-element).
+
+- **Fix:** Plain text, and markup with no block element, now keep their lines and indents at a caret in a `pre` element. Pasted markup with a block element, such as a code block of a page, now goes into a `pre` element as lines. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-paste-of-plain-text-into-a-pre-element-keeps-its-lines).
+
+- **Fix:** A text editor now keeps an element open after a `/` before the end of its start tag, as a browser does. So `<i class="fa" /> Done` keeps its text in the `i` element at a save. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-keeps-an-element-open-after-a-slash-in-its-start-tag).
+
+- **Fix:** A text editor no longer removes a `br` element with an attribute at the end of a block, such as `<br style="clear: both">`. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-keeps-a-last-br-element-that-has-an-attribute).
+
+- **Fix:** A list command now puts a link or a text that stands directly in a list into an `li` element. The Tab, Enter, Backspace and Delete keys do the same. Before, a link lost its tag in the editor of a trusted role. A text or a comment stopped most list commands with an error. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-list-command-keeps-a-child-of-a-list-that-is-no-list-item).
+
+- **Fix:** A text editor now keeps each line feed and indent after a `code` element in a `pre` element, for each role. Before, TinyMCE made one space of each group of white space there, at each read and at each save. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-keeps-the-lines-after-a-code-element-in-a-pre-element).
+
+- **Fix:** A text editor no longer stores an empty line after a horizontal line that the author inserts at the end of the last paragraph. The same applies to each other inserted block with no text. After an insert at its end, a paragraph now keeps its `id` attribute. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-stores-no-empty-line-after-an-inserted-block).
+
+- **Fix:** A text editor no longer joins the two words beside a `script` or `style` element that it removes. So a paste of `a<script>x()</script> b` gives `a b`, and not `ab`. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-keeps-the-space-beside-a-script-or-style-element).
+
+- **Developer tooling:** A commit that changes only the descriptions of specs now runs the lint alone, as a comment-only commit does. `AGENTS.md` "Verify before pushing" says so. [#1384](https://github.com/owen2345/camaleon-cms/pull/1384).
+
 - **Tooling:** A Claude Code hook now asks for the clarity check of `docs/ai/prose.md` at the end of a turn. It asks the first time that a session ends a turn on a branch with Markdown changes. It asks again when the Markdown files of the branch changed since the last run of that session on that branch. The prose standard now asks for British English, and it states four more rules of ASD-STE100. Development-only. [#1387](https://github.com/owen2345/camaleon-cms/pull/1387).
 
 - **Security fix:** The save scan now refuses each `data-mce-` attribute for a role that it does not trust. It refuses a `data-*` or `aria-*` name with a dot, and a tag or a value that TinyMCE reads in another way than a browser. Before, a later save by an administrator in a text editor stored a script, a handler or a `javascript:` link. A text editor now keeps the first of two attributes with one name, and removes no URL value. [#1386](https://github.com/owen2345/camaleon-cms/pull/1386).

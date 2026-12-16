@@ -72,9 +72,12 @@ what theme/plugin developers should know.
 | Lets a role without `media_unfiltered_upload`, or a visitor through a contact form, upload SVG, XML, XHTML, XSL or HTML files | The upload scan now reads the content of the DTD of such a file. List the stored files that the scan now refuses ([details](#the-upload-scan-reads-the-content-of-a-dtd)). The scan also refuses a file with a fatal XML error ([details](#an-upload-that-is-not-well-formed-xml-is-refused)), a file with an `xml-stylesheet` instruction and an XSLT stylesheet ([details](#an-upload-with-a-stylesheet-instruction-or-an-xslt-stylesheet-is-refused)). In a file of each type, the scan also refuses a blocked URI scheme that a named reference such as `&colon;` completes ([details](#the-upload-scan-reads-a-named-reference-in-a-uri-scheme)). It also reads an HTML file as a browser parses it ([details](#the-upload-scan-reads-an-html-file-as-a-browser-parses-it)) |
 | Has authors who save a `video`, `audio`, `iframe` or `object` element in a text editor, or a page that needs the HTML filter of the TinyMCE media plugin | The text editors no longer filter the content of such an element, so its scripts and `on*` attributes stay. A page that needs the filter gives `media_filter_html: true` to `cama_get_tinymce_settings`. A `tinymce_global_settings["settings"]` handler turns it on for the editors of Camaleon ([details](#the-text-editors-keep-the-content-of-a-media-element)) |
 | Has authors who paste markup with event handlers, such as `onclick`, into a text editor | A paste now loses its `on*` attributes, scripts, comments, `srcdoc` attributes, script URLs and `data-mce-` attributes. It also loses `base` elements, `meta` refreshes, raw text elements whose text holds `<`, and `data:` URLs of SVG `use` elements. A drop of dragged markup is a paste too. Content that an author writes does not change ([details](#a-paste-loses-its-event-handlers-and-scripts)) |
+| Has authors who paste markup with event handlers into a text editor, or a plugin with a text editor of its own | Before such a paste, the editor now asks the author in a dialog box. An administrator, and a role that is permitted to store such markup, can keep the paste as it came. A script that calls `mceInsertClipboardContent` gets the insert only after the choice of the author, or none ([details](#a-text-editor-asks-before-a-paste-with-code)) |
+| Has administrators, or roles that the save scan trusts for unfiltered markup, who write scripts or event handlers in a text editor | The text editor of such a role now keeps each element, each attribute and each script URL. Before, TinyMCE removed some of them at each save. A handler that needs no action, such as `onerror` of an image, now runs in the editor of such a role ([details](#the-text-editor-of-a-trusted-role-keeps-all-markup)) |
 | Has a role other than an administrator that stores content with a `data-mce-` attribute, such as `data-mce-src`, or with a `data-*` or `aria-*` name that holds a dot, or with an attribute value with no quotes that holds a quote or a no-break space, or with a tag that TinyMCE reads in another way than the browser, or with a character reference such as `&#106q;` or `&ltp;`, or the character U+FEFF, in an attribute value | The save of such a value is now refused, unless the role is trusted for the owner of the value, as for other markup outside the allowlist. Run the scan task ([details](#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save)) |
 | Has content with two attributes of one name on an element, such as two `style` attributes | A save in a text editor now keeps the first one, as a browser shows it. Before, it kept the second `style`, `href` or `src` ([details](#a-text-editor-keeps-the-first-of-two-attributes-with-one-name)) |
 | Has content with a character reference that needs no `;` for a browser, such as `&amp` or `&copy` before a space | A save in a text editor now keeps the value that the page shows, and stores `&amp` as `&amp;`. Before, it stored `&amp;amp`, and the page then showed `&amp` ([details](#a-text-editor-reads-a-character-reference-as-a-browser-reads-it)) |
+| Has content with a `/` before the end of the start tag of an element that can have content, such as `<i class="fa fa-check" />` | A save in a text editor now keeps that element open, as a page shows it. Write `<i class="fa fa-check"></i>` for an element with no content ([details](#a-text-editor-keeps-an-element-open-after-a-slash-in-its-start-tag)) |
 | Has a trusted role that saves a script URL in a text editor, or content with an `href` or `src` that holds the text `javascript:` | A save in a text editor no longer removes such a value, so a trusted role can store a script URL there. The save scan still refuses it for each other role ([details](#the-text-editors-remove-no-url-value)) |
 
 ---
@@ -1717,6 +1720,498 @@ when it removes something, or when the paste has a `video`, `audio` or `object` 
 listener then gets the markup as the TinyMCE serializer writes it, for example with quotes around
 each attribute value.
 
+### A text editor asks before a paste with code
+
+The section above lists what a paste loses. Before the editor removes an item that can run code or
+hide markup, it now asks the author. These are items:
+
+- An `on*` attribute, a script URL and a `srcdoc` attribute.
+- A `script` element, a `base` element and a `meta` refresh.
+- A comment, a CDATA section and a processing instruction.
+- A raw text element whose text holds `<`.
+- A `data:` URL of an SVG `use` element or of an SVG animation attribute.
+- A helper element of an editor, with a `data-mce-bogus` attribute, that holds one of these items.
+
+The editor then inserts nothing and opens a dialog box. The dialog box shows each item as text, for
+example `<div onclick="track()">`. A comment and a `script` element show their whole text. The
+dialog box has these buttons:
+
+- **Paste without them** pastes without the items, as the section above says. It is the default
+  button, and the Enter key chooses it. When nothing stays of the paste, the editor inserts nothing,
+  and a selected text stays.
+- **Keep them** inserts the markup of the paste event. The paste filter of Camaleon and the later
+  paste filters of TinyMCE do not change it. Only a trusted role gets this button, and the editor
+  of that role keeps the markup
+  ([next section](#the-text-editor-of-a-trusted-role-keeps-all-markup)).
+- **Cancel** pastes nothing. The Escape key and the close button do the same.
+
+A paste with no item opens no dialog box. For a role with no keep button, a paste opens no dialog
+box either when the filter changes nothing that the editor inserts. For example, the editor removes
+the `onerror` attribute of a pasted `img` element itself. With an attribute of an editor in the
+paste, such as `data-mce-selected`, that role can still get the dialog box. The filter removes an
+attribute with a `data-mce-` name, and the editor keeps it at the insert.
+
+After **Keep them**, Camaleon does not judge the paste. The list tells the author what the filter
+found, and it is no guarantee of what runs. For example, a browser reads the markup after `<!--->`
+as markup, and the dialog box shows it as the text of a comment. Before you keep a paste from a page
+that you do not trust, read the list.
+
+Two steps run before the dialog box, so they also apply to a kept paste:
+
+- The editor keeps only the first of two attributes with one name
+  ([below](#a-text-editor-keeps-the-first-of-two-attributes-with-one-name)).
+- TinyMCE filters a paste that it reads as content of Microsoft Word, for example a paste with a
+  `class` attribute that starts with `Mso`. That filter removes each item, so such a paste opens
+  no dialog box.
+
+The dialog box shows each value as a browser reads it, also for a character reference with no
+`;`, such as `&#97lert(1)`. A kept paste holds the same value
+([below](#a-text-editor-reads-a-character-reference-as-a-browser-reads-it)).
+
+A kept paste holds each `style` attribute of the copied markup. Chrome adds such attributes to
+copied markup. In Chrome, TinyMCE removes them from each other paste of markup from another page.
+A kept paste from Chrome also holds the `meta` element with the charset that Chrome puts before
+copied markup.
+
+**Who gets the keep button.** The button follows the save scan
+([permissions](security/permissions.md#the-remedy-rule-reject-dont-transform)):
+
+- An administrator gets it in each text editor.
+- A role with `post_content_unfiltered_html` for the post type gets it in the content of a post,
+  and in the `editor` custom fields of that post.
+- A role with `settings` or `custom_fields` gets it in the `editor` custom fields of each other
+  record, such as a category. A role with `theme_settings` gets it in those of the theme.
+
+**For plugin and theme developers.**
+
+- An editor with the settings of `cama_get_tinymce_settings` gets the dialog box. On your page, only
+  an administrator gets the keep button.
+- If your plugin stores markup that can run from a role that is no administrator, you can give that
+  role the keep button. For that, add `data-cama-paste-keep="true"` to the field or to an element
+  around it. Add it only when your save stores such markup from that role.
+- In an admin view of a record, `<%= cama_paste_keep_attribute(record) %>` in a start tag writes
+  that attribute. It does so only when the save scan trusts the user for the markup of that
+  record.
+- If your host app has its own copy of the admin layout, add `paste_keep` to
+  `tinymce_global_settings` in it. Copy the value from the layout of Camaleon. Without it, an
+  administrator gets no keep button in a field that the page does not mark.
+- `mceInsertClipboardContent` returns before the insert when the dialog box opens. A script that
+  reads the content directly after the command then reads the content before the paste.
+- `mceInsertClipboardContent` can take a `content` and a `text` value in one call. When the dialog
+  box opens for the `content` value, the editor does not insert the `text` value.
+- After the default choice, Camaleon pastes the filtered markup with that command. A
+  `paste_preprocess` filter thus runs two times for such a paste, and Camaleon does not use its
+  second result. A `PastePreProcess` listener that you add after the start of the editor reads
+  the filtered markup. It also reads the first paste event, which waits for the dialog box. So it
+  runs also for a paste that the author then cancels or keeps, and two times for a paste of the
+  default choice.
+- After **Keep them**, Camaleon inserts the markup of the paste event with `insertContent`. A
+  change that a `paste_preprocess` filter, a `PastePreProcess` listener or a `paste_postprocess`
+  filter makes does not reach a kept paste. A plugin that removes something from each paste does
+  not remove it from a kept paste.
+- While the dialog box is open, the editor inserts no other paste.
+- A paste filter that runs before the listener of Camaleon, such as a `paste_preprocess` filter,
+  can cancel a paste with `preventDefault`. The editor then inserts nothing and opens no dialog box.
+
+### The text editor of a trusted role keeps all markup
+
+TinyMCE removes from the content what its rules do not permit, and it does so at each save. So the
+editor removed markup that an administrator wrote in the source view, or kept in a paste. Examples
+are the `onerror` attribute of an `img` element and a `script` element outside a media element.
+Other examples are a `javascript:` URL in a link, a `style` element and an `svg` element.
+
+The editor of a trusted role now keeps each element, each attribute and each script URL. A trusted
+role is a role that gets the keep button of the section above, in the same fields. The editor of
+another role keeps the rules of TinyMCE. For example, it removes the `onerror` attribute and the
+`script` element when such a role saves content, as before. A `javascript:` URL stays in each
+editor ([below](#the-text-editors-remove-no-url-value)), and the save scan refuses it from such
+a role.
+
+What you must know:
+
+- A handler that needs no action of the user now runs in the editor of a trusted role. An example
+  is `onerror` of an image that does not load. It runs each time such a role opens the content,
+  with the session of that role.
+- The other rules of TinyMCE stay. For example, a `b` element becomes a `strong` element, and
+  the editor writes each attribute name in lower case.
+- A page can give the `valid_elements`, `invalid_elements` or `valid_children` setting. The
+  editor of a trusted role keeps each element in its place, so those settings remove or move
+  no element there. The editor of another role applies those settings as before. In the editor
+  of a trusted role, TinyMCE still applies these rules:
+  - A rule of the page with a required attribute, such as `img[!src]`, removes an element that
+    does not have that attribute.
+  - A rule of the page such as `strong![class]` removes an element that has no attribute.
+  - TinyMCE gives the `span` element a rule that needs a `data-mce-type` attribute, when the
+    settings of the page have no rule for it. That applies to `span` in `invalid_elements`. It
+    also applies to a `valid_elements` list with no `span` rule, when the page gives an
+    `extended_valid_elements` value with no `span` rule too.
+- TinyMCE removes an element of some kinds when it has no content, for example a `strong`, `sub`
+  or `table` element. The editor of a trusted role keeps such an element when it has an
+  attribute, for example `<strong class="caret"></strong>`. It still removes such an element
+  with no attribute. An attribute that the editor does not write at a save does not count, for
+  example a `data-mce-kept-tag` attribute. For this rule, Camaleon wraps
+  `tinymce.html.Node.prototype.isEmpty` on a page with such an editor. The wrapper changes the
+  result only for the editor of a trusted role.
+- TinyMCE fills a block of some kinds with a space when it has no content, for example a `td`
+  or `h2` element. It then removes what the block holds. The editor of a trusted role keeps
+  such a block as it is when it holds an element with an attribute, for example
+  `<td><i class="icon"></i></td>`.
+- TinyMCE removes an element that holds a block where its rules permit none, with the
+  attributes of the element. An example is `<a class="card" href="/x"><div>text</div></a>`. The
+  editor of a trusted role now keeps such an element when it reads content, writes content,
+  pastes and inserts at the caret.
+- TinyMCE also removes or moves an element that its rules do not permit in its parent. Examples
+  are a `dt` element in a `div` element and a `span` element directly in a `ul` element. The
+  editor of a trusted role now keeps such an element in its place. The rules of TinyMCE stay
+  for a pair of names that the HTML parser of a browser can move or ignore. An example is an
+  `li` element in an `li` element. Those rules also stay for a list that the author pastes into
+  a list item.
+- As before, a paste of a list into a list item can lose a child of the pasted list that is no
+  `li` element. Examples are a text directly in the list and an `img` element after the last `li`
+  element.
+- With the `fix_list_elements` setting of Camaleon, TinyMCE moves a list that is directly in a
+  list into the `li` element before it. The editor of a trusted role now keeps such a list in
+  its place, and Camaleon turns that setting off for it. A page that gives `fix_list_elements`
+  keeps its value. A paste into a list item still gets that repair, because TinyMCE joins the
+  pasted list with the list of the caret.
+- A browser moves a block out of a `p` element and out of a `table` element. So the editor of a
+  trusted role writes a `p` element that holds a block in an inline element as a `div` element.
+  A block directly in a `p` element, or in a `table` element outside a cell, still moves as
+  before. A `p` element that holds a `search`, `listing`, `plaintext` or `xmp` element becomes a
+  `div` element too.
+- A browser ends an open heading at a heading end tag of each level, such as `</h4>` after
+  `<h3>`. The editor of a trusted role now ends the heading there too. Before, TinyMCE ignored
+  such an end tag, and the text after it stayed in that heading.
+- A browser ends the name of an element only at a white-space character of HTML. TinyMCE also
+  ended it at a character such as U+00A0, and made attributes of the rest of the name. The
+  editor of a trusted role now keeps such an element with its whole name.
+- In its document, the editor puts a `div` element with a `data-cama-block` attribute around a
+  top-level inline element that holds a block. A save removes that mark of the editor. It removes the
+  `div` element too when the next read gives the same document without it. Else it stores the `div`
+  element, for example when text stands beside the inline element. After an insert of such an element
+  into the text of a paragraph, that paragraph is a `div` element.
+- In its document, the editor puts a `p` element with a `data-cama-root` attribute around a
+  top-level `script`, `style`, `title`, `meta` or `param` element. A save stores no such `p`
+  element.
+- The editor marks elements of its document with attributes such as `data-cama-block` and
+  `data-cama-root`. The value of such a mark starts with `cama-mark-` and lower-case letters and digits.
+  A save removes only the marks. An attribute of the author with another value stays, for example
+  `data-cama-block="hero"`.
+- After an insert, TinyMCE empties the last block of the insert when it holds only elements with
+  no content. The editor of a trusted role keeps that block when it holds an element with an
+  attribute, for example `<p><i class="icon"></i></p>`.
+- TinyMCE splits a `p` element at a block that it holds, and moves the block out. It then
+  removes a part of the `p` element that has no content. The editor of a trusted role now keeps
+  a part that holds an element with an attribute, for example `<div class="clearfix"></div>`
+  after a block. A part of the `p` element that holds only a `br` element with an attribute
+  stays too, for example `<br style="clear: both">`. TinyMCE still removes a part that holds
+  only a `br` element with no attribute. A later paste listener, and a filter of
+  `editor.parser`, read a comment that starts with `cama-br-` after a `br` element with an
+  attribute.
+- The parser of TinyMCE reads only letters, digits, `_`, `:` and `-` in an attribute name. It
+  made `click` of `@click`, and two attributes of `x-on:click.prevent`. The editor of a trusted
+  role now keeps such a name, in content, in an insert and in a paste. The editor of another
+  role still changes it.
+- For that rule, the editor of a trusted role gives the parser of TinyMCE a name that starts with
+  `data-cama-name-`. A paste listener that runs after the listener of Camaleon reads that name
+  in the markup of the paste. The stored content holds the name of the author.
+- The `PreProcess` and `PostProcess` events of that editor, and the filters of `editor.parser`
+  and `editor.serializer`, give that name too. An attribute filter that a plugin adds for a name
+  such as `@click` runs for that attribute. It gets the `data-cama-name-` name as its name
+  argument.
+- TinyMCE can cut a start tag at the first `>` of a quoted value. It does so when only one
+  white-space character stands between that value and the end of the tag. An example is a
+  closing `>` on its own line after `@click="items.filter(i => i.on)"`. It also does so when
+  another character directly follows that value. The editor of a trusted role now reads such a
+  tag to its end, and the editor of another role still cuts it.
+- A quote in an attribute name, or in a value with no quotes, also makes TinyMCE read a start
+  tag with another end. An example is `<div a"b title="x>y" >`. The editor of a trusted role
+  now reads such a tag as a browser reads it.
+- A browser reads a `/` directly after the name of an element as white space, for example in
+  `<div/class="k">`. TinyMCE reads such a tag as text. Each editor now reads it as a browser
+  reads it, for each role.
+- TinyMCE reads a `/` directly before the end of a start tag as the end of an element with no
+  content. A browser ignores that `/` and keeps the element open, unless the element is void
+  or is an SVG or a MathML element. Each editor now reads that `/` as a browser reads it, for
+  each role. So `<i class="fa fa-check" /> Done` becomes `<i class="fa fa-check"> Done</i>`, as
+  the page shows it.
+- A part of an `svg` or `math` element can hold HTML, such as a `foreignObject` element. The
+  editor of a trusted role reads a `/` in a start tag there as a browser reads it. So
+  `<div class="a" />text</div>` in a `foreignObject` element stays one `div` element with its
+  text.
+- At a save, TinyMCE wrote a line feed before and after a `title` or `style` element in an `svg`
+  element. A second save added a space. The editor of a trusted role now adds no white space
+  in an `svg` or `math` element.
+- TinyMCE read no end of an SVG element when a value of its start tag holds a `/`. So after
+  `<use xlink:href="/icons.svg#a"/>`, the next elements went into that `use` element at a
+  save, and the page did not show them. The editor of a trusted role now ends such an element
+  as a browser ends it.
+- TinyMCE reads the content of a `title` or `style` element as raw text, to the end tag of that
+  name. So `<title/>` in an `svg` element took the rest of the content as its text. The editor
+  of another role then showed no content, and a save stored nothing. Each editor now
+  ends such an element as a browser ends it.
+- TinyMCE removes the last `br` element of a block at each save. Each editor now keeps such a
+  `br` element when a save writes one of its attributes, for each role
+  ([below](#a-text-editor-keeps-a-last-br-element-that-has-an-attribute)).
+- TinyMCE removes an `href` or `src` attribute with an empty value at each save, for example
+  from `<a href="" onclick="go()">go</a>`. The editor of a trusted role now keeps such an
+  attribute. It still removes a `style` attribute that holds no declaration, because TinyMCE
+  writes each `style` value again. A `PostProcess` listener reads a value that starts with
+  `data-cama-empty-` in the place of such an empty value.
+- An empty `class` attribute stays. In its document, TinyMCE keeps a class of its own on a
+  `table` element and on an `a` element with no `href` value. TinyMCE thus removes an empty
+  `class` attribute from those two elements. Each editor now keeps that attribute on those two
+  elements too, for each role. For this, a `table` or `a` element with an empty `class`
+  attribute has a `data-cama-class` attribute in the document of the editor. A save removes that
+  mark.
+- The parser of TinyMCE removes the `href`, `src` and `on*` attributes of an element whose start
+  tag holds the text `data-mce-type`, also in a value. An example is
+  `title="the data-mce-type attribute"`. The editor of a trusted role now keeps those attributes.
+  A later paste listener, and a filter of `editor.parser` or `editor.serializer`, read a text
+  that starts with `data-cama-type-` in the place of the text `data-mce-type`.
+- TinyMCE gives its own elements a `data-mce-type` attribute with the value `bookmark` or
+  `format-caret`. TinyMCE reads each element with a `data-mce-type` attribute as its own, and
+  removes that attribute at each save. The editor of a trusted role now removes a
+  `data-mce-type` attribute with another value before TinyMCE reads the markup. The element
+  then keeps its `href`, `src` and `on*` attributes.
+- TinyMCE moves the content out of an `a` element that has an `id` or a `name` attribute and no
+  `href` value. An example is `<a id="open" class="btn">Open</a>`. The editor of a trusted role
+  now keeps the content in that element, and the author can edit it there. For this, Camaleon
+  gives that editor `allow_html_in_named_anchor: true`, unless the page gives that setting. A
+  paste listener after the listener of Camaleon reads a `data-cama-name-` name in the place of
+  the `id` and `name` attributes of such an element.
+- At each save, TinyMCE writes a line feed before and after a block. It reads each line feed
+  in a `pre` or `code` element as content. So each save added line feeds to a `pre` or `code`
+  element that holds a block. The editor of a trusted role now adds no line feed there. A
+  `PostProcess` listener, and a filter of `editor.serializer`, find a `wbr` element with a
+  `data-cama-indent` attribute beside a block in a `pre` or `code` element. They also find it
+  beside an element such as `title` or `style` in an `svg` or `math` element.
+- TinyMCE reads some elements with no visible content as blocks, such as `script` and `meta`.
+  So it removed the white space beside such an element between two words. The serializer wrote
+  a line feed before and after a `script`, `style` or `title` element, which a page shows as a
+  space.
+- The editor of a trusted role now keeps that white space as one space, and adds no line feed
+  there. Two such elements side by side keep it too. Between such an element and a block, the
+  line feed stays. A filter of `editor.parser`
+  or `editor.serializer` finds the `cama-space-` comment and the `data-cama-indent` mark there.
+- TinyMCE removes the white space directly before a block, also in a `pre` or `code` element,
+  where a browser shows it. The editor of a trusted role now keeps the white space before a
+  block in a `pre` or `code` element. This applies to content, to an insert and to a paste. For
+  this, the editor puts a comment that starts with `cama-space-` between the white space and
+  the block. A later paste listener, and a filter of `editor.parser` or `editor.serializer`,
+  read that comment. The stored content does not hold that comment.
+- In a `pre` element, the parser of TinyMCE keeps the white space only to the end tag of an inner
+  `code`, `pre` or `script` element. After that end tag, each line feed and each indent became
+  one space. The editor of a trusted role now keeps the white space of a `pre` element that
+  holds a `code` element, also in a paste. For this, the parser gets a text that starts with
+  `_cama-ws-` in the place of each group of white space in that `pre` element. A later paste
+  listener, and a filter of `editor.parser` or `editor.serializer`, read that text. The stored
+  content does not hold that text.
+- The media plugin shows a media element as a placeholder, and a browser moves that placeholder
+  out of an `svg` or `math` element. The editor of a trusted role now keeps a `video`, `audio`,
+  `iframe` or `object` element in such an element in its place, with no placeholder. A browser
+  reads it there as an SVG or a MathML element. A node filter that a plugin adds to
+  `editor.parser` for one of those four names does not get such an element.
+- For these rules, Camaleon wraps `editor.parser.parse`, `editor.serializer.serialize` and
+  `editor.dom.isEmpty` of the editor of a trusted role. It also wraps the `addAttributeFilter`
+  method of `editor.parser` and of `editor.serializer`, and the `addNodeFilter` method of
+  `editor.parser`. It wraps `editor.schema.addValidElements` and `editor.schema.getElementRule`
+  too. So a list of attributes in a rule of a plugin limits no attribute in that editor.
+- Camaleon also wraps `editor.schema.addValidChildren` and `editor.schema.addCustomElements` there,
+  so a child rule that a plugin adds in a listener stays. After a call of the wrapped
+  `editor.schema.setValidElements`, that editor still keeps each element and each attribute.
+- TinyMCE cannot take a format off a format element that holds a block, when the selection ends
+  at the end of that block. An example is the Bold command in `<strong><p>text</p></strong>`.
+  Such a command now changes nothing. The author gets a message, and the console shows the
+  error. For this, Camaleon wraps `editor.formatter.remove` and `editor.formatter.toggle` of the
+  editor of a trusted role. The string of the message is `editor.format_failed` in the
+  JavaScript locale files.
+- A key that joins two blocks can still change an element that holds a block, because the
+  browser does that join. An example is the Delete key at the end of a paragraph before such an
+  element.
+- The editor of a trusted role keeps each URL of a `style` attribute, for example a background
+  with an SVG `data:` URL. Before, TinyMCE removed a script URL and an SVG `data:` URL there. It
+  also cut a URL with no quotes at `;`, for example `url(data:image/png;base64,AAAA)`. The
+  editor of another role still does both.
+- The editor writes such a URL in single quotes. In a URL with no quotes, a bracket with no
+  backslash before it is not valid CSS, and the editor still cuts such a URL.
+- After the Enter key, TinyMCE copies a format element with its attributes into the new
+  paragraph. The editor of a trusted role does not store that copy when the author types
+  nothing in it. A save then stores the new paragraph as an empty line. For another role,
+  TinyMCE does so only for a kind that it removes when empty, such as `strong`.
+- The editor also keeps a `base` element and a `meta` element with a refresh, and they act in the
+  editor. A `base` element changes the URLs of the document of the editor. A refresh loads another
+  page into the editor, and the author cannot change the content there. A save still stores the
+  content. To remove the element, open the source view before the time of the refresh.
+- A page that gives `media_filter_html: true` keeps the filter of the media plugin
+  ([above](#the-text-editors-keep-the-content-of-a-media-element)). That filter still removes
+  the `script` tags and the `on*` attributes of media content, also for a trusted role and from
+  a kept paste.
+- A page that gives `allow_script_urls: false` gets the URL filter of TinyMCE
+  ([below](#the-text-editors-remove-no-url-value)). That filter then removes a script URL also
+  for a trusted role, and from a kept paste.
+- The editor of a plugin or a theme with the settings of `cama_get_tinymce_settings` gets these
+  rules for an administrator. For another role, it gets them only with
+  `data-cama-paste-keep="true"` on the field or on an element around it.
+
+### A text editor keeps a line feed at the start of a `pre` element
+
+A browser ignores one line feed directly after the `<pre>` tag. TinyMCE wrote the text of a `pre`
+element back as its document holds it, without that line feed. So a save in a text editor removed
+an empty first line of a `pre` element from the page.
+
+Now a save in a text editor keeps an empty first line of a `pre` element, for each role. A paste
+keeps that line too when a page has a `PastePostProcess` listener. The same applies to a
+`textarea` element.
+
+A browser also ignores one line feed directly after the start tag of a `pre` element. Each editor
+now writes that line feed again at a save, for each role. A paste keeps that line feed too when a
+page has a `PastePostProcess` listener. For this, a `pre` element with that line feed in its
+markup has a `data-cama-lf` attribute in the document of the editor. TinyMCE removes an element
+with no content of some kinds, such as a `b` element. A line feed after such an element at the
+start of a `pre` element now stays too.
+
+The paste filter can also remove a part there, such as a comment. In a paste, a text that starts with
+`_cama-in-` stands for such a line feed. A later paste listener and a `PastePostProcess` listener read
+that text. The stored content holds the line feed.
+
+### A text editor keeps a last `br` element that has an attribute
+
+TinyMCE removes the last `br` element of a block at each save, and does not read its attributes.
+So a save in a text editor removed `<br style="clear: both">` at the end of a `div` element. The
+content after a floated image then moved up on the page.
+
+Now a text editor keeps the last `br` element of a block when that element has an attribute, for
+each role. A last `br` element with no attribute still goes at a save. The editor of a role that
+is not trusted removes an attribute such as `onclick`. So a last `br` element with only that
+attribute goes too.
+
+- A `PreProcess` or `PostProcess` listener, and a filter of `editor.serializer`, find a `wbr`
+  element with a `data-cama-br` attribute after such a `br` element.
+- For a role that is not trusted, a filter of `editor.parser` finds a comment that starts with
+  `cama-br-` after such a `br` element. The content of the editor holds neither of the two.
+- As TinyMCE does, the editor stores a comment start with no end (`<!--`) as text. The markup after
+  it is content.
+
+### A text editor keeps an element open after a slash in its start tag
+
+TinyMCE read a `/` directly before the end of a start tag as the end of an element with no
+content. A browser ignores that `/` for an HTML element that can have content, and keeps the
+element open. So a page showed `<i class="fa fa-check" /> Done` as one `i` element with the text
+in it. A save in a text editor then moved the text out of that element.
+
+Now a text editor reads that `/` as a browser reads it, for each role. A save stores
+`<i class="fa fa-check"> Done</i>`, which a page shows as it showed the content before the save.
+An element that can have no content still ends at that `/`, such as a `br` or an `img` element.
+A text editor now also reads a `/` directly after the name of an element as a browser reads it.
+So `<br/ >` is a `br` element, and no text.
+
+Chrome keeps 512 open elements at most. Past that number of open elements, such a `/` ends the
+element, as before.
+
+What you must do: write `<i class="fa fa-check"></i>` for an element with no content. A `/`
+before the end of the start tag does not end such an element on a page.
+
+### A text editor stores no empty line after an inserted block
+
+An insert can put a block with no text at the end of the content, such as a horizontal line. TinyMCE
+then keeps an empty paragraph for the caret. A save stored that paragraph as a `<br />` element.
+
+Now a save does not store that paragraph while it is empty, for each role. The author can still type
+in it. An empty line that the author makes with the Enter key stays. After an insert at the end of a
+heading, a save still stores an empty heading after the block. An insert can itself end with an empty
+`p` element. Camaleon does not remove that paragraph.
+
+An insert or a paste after the text of a block with an `id` attribute now leaves that attribute on the
+block. TinyMCE gave it to the empty part after the inserted block, or removed it. A link to the block then
+had another target, or none. In a block with no text, an insert of another block can still replace that
+block, with its attribute.
+
+The paragraph is not in the stored content. So it goes when the author opens the content again, and
+also after a save of the Source code dialog box. To type after the block then, the author selects
+**Insert > New line at the end**.
+
+In the document of the editor, that paragraph has a `data-cama-rest` attribute. A save removes it.
+
+### A text editor keeps the space beside a `script` or `style` element
+
+The text editor of a role that is not trusted removes a `script` or a `style` element. TinyMCE also
+removed the white space beside that element, and two words then stood together. Now one space stays,
+so `a<script>x()</script> b` becomes `a b`. That editor keeps a `noscript` element, and now it also
+keeps the space beside it.
+
+For this, a text that starts with `_cama-gap-` takes the place of that space. A filter of
+`editor.parser` and a later paste listener read that text. The document of the editor can still hold
+such an element, for example a `noscript` element. Beside it, the `PreProcess` and `PostProcess`
+events give the text too. The stored content does not hold it.
+
+### A list command keeps a child of a list that is no list item
+
+The list plugin of TinyMCE reads each child of a `ul` or `ol` element as a list item. So a list
+command gave the name `li` to a child with another name. In the editor of a trusted role,
+`<ul class="nav"><a href="/x">one</a></ul>` then lost its link. A text or a comment directly in
+a list stopped most list commands with an error, for each role.
+
+Now a text editor puts each such child into an `li` element before a list command, for each
+role. It does the same before the Tab, Enter, Backspace and Delete keys in such a list.
+
+- A block gets an `li` element of its own. Inline nodes that follow one another share one.
+- A comment, white space, or a `script`, `style` or `template` element alone goes into the
+  nearest `li` element of the list. A list with no other `li` element keeps it in an `li`
+  element of its own.
+- A `template` element between two list items stays in its place at the Enter, Backspace and
+  Delete keys. The Tab key and a list command still move it into the `li` element before it. So does
+  the Backspace key at the start of a list, which makes a paragraph of the first item. Without that
+  move, the list plugin deletes its content at most of these places.
+- A list that the selection does not touch stays as written, and so does a `dl` element.
+
+### A paste of plain text into a `pre` element keeps its lines
+
+TinyMCE wrote a paste of plain text as markup, with a `br` element for each line feed. In a `pre`
+element, each line then lost its indent, and an empty line of the text split the `pre` element.
+
+Now a paste of plain text with the caret in a `pre` element goes in as text, for each role. The
+text keeps each line feed, each indent and each empty line. A character such as `<` stays text.
+
+Markup that goes into a `pre` element now keeps its white space too, when it holds no block
+element. An example is a `span` element with lines of code from a web page, which became one line
+before. A paste and an insert by a command both keep that white space, for each role.
+
+TinyMCE cannot put a block element into a `pre` element. TinyMCE split the `pre` element and put
+the blocks between the two parts. Code that is copied from an editor has a `div` element for each
+line, and a code block of a page is a `pre` element. So such a paste left the code block. Now a
+paste with a block element goes into the `pre` element as lines, for each role. Each other
+element of the paste stays, such as a `span` or a `b` element.
+
+- The `smart_paste` setting of the paste plugin does not apply to a paste of plain text into a
+  `pre` element. A URL in the pasted text stays text.
+- A paste listener after the listener of Camaleon gets a paste of plain text into a `pre`
+  element as a cancelled `PastePreProcess` event. The paste plugin sends no `PastePostProcess`
+  event for that paste.
+- The lines do not hold the tags of the blocks, so each attribute of such a tag goes. The
+  dialog box still shows an item of such a tag. The keep button inserts the paste as it came,
+  with the rules of TinyMCE.
+- The cells of a table row are one line, with a tab character between two cells. A list item
+  is one line, with no list mark. A `code` element in a pasted `pre` element loses its tags.
+- A `p` element gets an empty line before it and after it. A `br` element is a line feed. White
+  space between the tags of two blocks goes. A paste listener after the listener of Camaleon
+  reads such a paste as lines.
+- Markup that goes into a `pre` element holds a text that starts with `_cama-in-` in the place
+  of each group of white space. A paste listener after the listener of Camaleon reads that
+  text, and so does a filter of `editor.parser`. The content of the editor does not hold that
+  text.
+
+### A text editor keeps the lines after a `code` element in a `pre` element
+
+TinyMCE made one space of each group of white space after a `code` element in a `pre` element. It
+did so at each read and at each save, so lines of code became one line. Each text editor now keeps
+that white space, for each role.
+
+For this, the parser and the serializer get a text in the place of each group of white space. That
+text starts with `_cama-ws-` in the editor of a trusted role, and with `_cama-in-` in each other
+editor. A filter of `editor.parser` or `editor.serializer` reads it. So does a `PreProcess` or
+`PostProcess` listener, in `e.node` and in `e.content`. The stored content does not hold that text.
+
 ### A `data-mce-` attribute, a name with a dot or a value that the editor splits is refused at save
 
 The save scan admits each `data-*` attribute by the form of its name. TinyMCE keeps its own state in
@@ -1818,7 +2313,8 @@ and the save scan did not read it.
 Now `cama_get_tinymce_settings` sets the TinyMCE setting `allow_script_urls` to true in its `setup`.
 The text editors thus remove no URL value, and they keep the first of two attributes with one
 name. The save scan still refuses a script URL of a role that it does not trust. A paste still
-loses such a value, because the paste plugin of TinyMCE removes it.
+loses such a value, because the paste plugin of TinyMCE removes it. A paste that a trusted role
+keeps holds the value.
 
 For a trusted role, such as an administrator, two things change:
 
@@ -1851,15 +2347,15 @@ and digits after `&#` as one number, so `it&#8217s` lost its `s`.
 Now the text editors read each character reference as a browser reads it. A save keeps the value
 and the text that the page shows. For example, the editor stores `Tom &amp Jerry` as
 `Tom &amp; Jerry`, and `?a=1&reg#top` as `?a=1&reg;#top`. Content with no such reference does not
-change.
+change. A paste reads each reference in the same way, except in the content of a `video`, `audio` or
+`object` element.
 
 These limits stay:
 
 - An editor of a page that gives its own `setup` to `cama_get_tinymce_settings`, or that starts
   TinyMCE without that function, reads a reference as TinyMCE does.
-- A paste keeps the reading of TinyMCE. A browser writes each reference of a text that it copies
-  with its `;`, so a paste from a browser holds no such reference.
-- The content of a `video`, `audio` or `object` element stays as written.
+- The content of a `video`, `audio` or `object` element stays as written. In a paste, that content
+  keeps the reading of TinyMCE.
 - TinyMCE still removes each U+FEFF at a save.
 - A save stores the carriage return of a reference such as `&#13;` as a line feed, in an attribute
   value and in a `pre` element.
