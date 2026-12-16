@@ -2493,6 +2493,29 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
         .to eq("<p>onetwo</p><ul>#{template}<li>three</li></ul>")
     end
 
+    # The element of an inline editor stays in the page after the page removes the editor.
+    it 'leaves no listener for the delete keys on the element of a removed inline editor' do
+      open_editor_as
+      page.execute_script(<<~JS)
+        $('<div id="inline_editor"><p>a</p></div>').appendTo('body');
+        tinymce.init(cama_get_tinymce_settings({ selector: '#inline_editor', inline: true }));
+      JS
+      wait_for_editor('inline_editor')
+      errors = page.evaluate_script(<<~JS)
+        (function () {
+          var element = document.getElementById('inline_editor'), errors = [];
+          var listener = function (e) { errors.push(e.message); };
+          tinymce.get('inline_editor').remove();
+          window.addEventListener('error', listener);
+          element.dispatchEvent(new InputEvent('beforeinput', { inputType: 'deleteContentBackward' }));
+          window.removeEventListener('error', listener);
+          return errors;
+        })()
+      JS
+
+      expect(errors).to eq([])
+    end
+
     # After each key, TinyMCE moves a caret at the start of a text into the node before that text. The next
     # insert stopped with an error, or broke that node.
     it 'inserts a block beside a node that shows nothing after a key at the start of the text after it' do

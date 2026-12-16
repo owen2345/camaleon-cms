@@ -575,7 +575,7 @@ function cama_get_tinymce_settings(settings){
             });
             editor.on('init', function () {
                 editor.on('keydown', putTemplatesBack);
-                editor.getBody().addEventListener('beforeinput', function (e) { if (/^delete/.test(e.inputType)) readTemplates(); });
+                editor.dom.bind(editor.getBody(), 'beforeinput', function (e) { if (/^delete/.test(e.inputType)) readTemplates(); });
             });
             editor.on('keydown', function (e) {
                 childrenOfKey = [];
