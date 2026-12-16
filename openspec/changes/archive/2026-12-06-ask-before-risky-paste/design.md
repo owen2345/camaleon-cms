@@ -1397,6 +1397,8 @@ before the plugin reads the list, for each role.
 - A list can start with a text or a block that is no list item. The caret is at the start of an item only
   after the editor put that child into an `li` element. So the editor tests the place of the caret after
   that change (probe).
+- That change leaves a `template` element in its place, and can move a comment past it. When the element
+  then goes into an `li` element too, the editor puts it back beside its neighbours (probe).
 - The plugin reads an item only to the first list in it, and drops what stands after that list
   (probe). So a node that goes into an `li` element stands before the first list in it.
 - The lists are those that the selection touches, each with its outer list and its inner lists.

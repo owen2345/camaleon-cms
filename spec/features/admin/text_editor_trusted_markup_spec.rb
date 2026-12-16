@@ -2285,6 +2285,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
       expect(backspace.call("<ul>one#{template}<li>two</li></ul>")).to eq("<p>one#{template}</p><ul><li>two</li></ul>")
       expect(backspace.call("<ul><p>one</p>#{template}</ul>")).to include(template)
+      # The comments around the template element stay on their sides of it.
+      expect(backspace.call("<ul><!-- a -->#{template}<!-- b --><li>one</li><li>two</li></ul>"))
+        .to eq("<p><!-- a -->#{template}<!-- b -->one</p><ul><li>two</li></ul>")
     end
 
     # The caret can be in an element, for example before an image. There, the list plugin changes no list.

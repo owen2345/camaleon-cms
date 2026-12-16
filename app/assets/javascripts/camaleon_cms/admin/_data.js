@@ -396,7 +396,10 @@ function cama_get_tinymce_settings(settings){
             };
             // A true value of "saved" adds no undo level, because a call before this one did. The result
             // is true when the function changed a list.
-            var itemsOfLists = function (templateStays, saved) {
+            // - An earlier call, at which the template elements stay, moves a comment into an li element on
+            //   the other side of one. "templates" holds each template element of a list with its
+            //   neighbours before that call. In one li element with a neighbour, it goes back beside it.
+            var itemsOfLists = function (templateStays, saved, templates) {
                 var body = editor.getBody(), rng = editor.selection.getRng(), lists = body.querySelectorAll('ul,ol'), changed = [];
                 for (var i = 0; i < lists.length; i++) {
                     var outer = lists[i], loose = false, node;
@@ -417,6 +420,11 @@ function cama_get_tinymce_settings(settings){
                 };
                 if (!saved) editor.undoManager.add();
                 for (var c = 0; c < changed.length; c++) itemsOfList(changed[c], templateStays);
+                for (var t = (templates || []).length - 1; t >= 0; t--) {
+                    var template = templates[t][0], before = templates[t][1], after = templates[t][2], item = parentOf(template);
+                    if (after && parentOf(after) === item) item.insertBefore(template, after);
+                    else if (before && parentOf(before) === item) item.insertBefore(template, nextOf(before));
+                }
                 place(from, again.setStart, again.setStartBefore);
                 place(to, again.setEnd, again.setEndBefore);
                 editor.selection.setRng(again);
@@ -477,9 +485,12 @@ function cama_get_tinymce_settings(settings){
             editor.on('keydown', function (e) {
                 if (e.keyCode !== 9 && e.keyCode !== 13 && e.keyCode !== 8 && e.keyCode !== 46) return;
                 keepTemplates();
+                var templates = [].map.call(editor.getBody().querySelectorAll('ul>template,ol>template'), function (template) {
+                    return [template, previousOf(template), nextOf(template)];
+                });
                 var changed = itemsOfLists(e.keyCode !== 9);
                 // The caret can be in a child that is an item only after that call.
-                if (e.keyCode === 8 && atStartOfList()) itemsOfLists(false, changed);
+                if (e.keyCode === 8 && atStartOfList()) itemsOfLists(false, changed, templates);
             }, true);
 
             // An element can have two attributes with one name. The HTML parser keeps the first one, so
