@@ -1721,6 +1721,8 @@ function cama_get_tinymce_settings(settings){
                     }
                     var type = nodeTypeOf(next), name = type === 1 ? nodeNameOf(next).toLowerCase() : '';
                     if (type === 3 && text.test(next.nodeValue)) return true;
+                    // A processing instruction, which is a comment in an HTML document (gapParts).
+                    if (!trusted && (type === 7 || (type === 8 && next.nodeValue.charAt(0) === '?'))) return true;
                     if (name && !showsNoContent.test(name)) {
                         if (name === 'br' || tinymceBlock(name)) return false;
                         var children = childrenOf(next);
@@ -1732,9 +1734,11 @@ function cama_get_tinymce_settings(settings){
                     next = beside(next);
                 }
             };
+            // "keeps" is true for a caret in an element such as code, whose white space the parser keeps.
             var sidesOfCaret = function () {
-                var rng = editor.selection.getRng();
-                return { before: showsBeside(rng.startContainer, rng.startOffset, true), after: showsBeside(rng.endContainer, rng.endOffset) };
+                var rng = editor.selection.getRng(), whiteSpace = editor.schema.getWhiteSpaceElements();
+                var keeps = editor.dom.getParent(rng.startContainer, function (node) { return hasOwn(whiteSpace, String(nodeNameOf(node))); });
+                return { before: showsBeside(rng.startContainer, rng.startOffset, true), after: showsBeside(rng.endContainer, rng.endOffset), keeps: !!keeps };
             };
             // The test of that white space. It reads the markup that the editor gets (markGaps), and a
             // copy of the document for the serializer (markGapsOfTree). The two give it each text, each
@@ -1756,7 +1760,7 @@ function cama_get_tinymce_settings(settings){
             // level. For such markup, "sides" says if something shows before and after the caret there
             // (sidesOfCaret). For other markup, it has no value.
             var gapParts = function (sides) {
-                var parts = [], opened = openElements(), shownBefore = [], shown = 0, inPre = 0;
+                var parts = [], opened = openElements(), shownBefore = [], shown = 0, inPre = sides && sides.keeps ? 1 : 0;
                 var rawText = editor.schema.getSpecialElements(), voidElements = editor.schema.getShortEndedElements();
                 var whiteSpace = editor.schema.getWhiteSpaceElements();
                 var add = function (part) {
@@ -2869,6 +2873,8 @@ function cama_get_tinymce_settings(settings){
                         var marks = [], node, m;
                         for (node = root; node; node = node.walk()) {
                             if (node.type === 8 && (node.value === spaceMark || node.value === breakComment)) marks.push(node);
+                            // TinyMCE can read the markup after an instruction such as <?php ?> into it.
+                            if (node.type === 7 && node.value) node.value = withoutComments(node.value);
                         }
                         for (m = 0; m < marks.length; m++) {
                             // The white space before an element that shows nothing stays (showsNoContent).

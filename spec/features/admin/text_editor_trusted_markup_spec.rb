@@ -2040,9 +2040,20 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       '<em><noscript>n</noscript> b</em>' => '<p>x<em><noscript>n</noscript> b</em>y</p>' }.each do |markup, stored|
       expect(insert_at_caret('<p>xy</p>', markup, caret: 'p')).to eq(stored)
     end
-    # An image beside the caret shows something too.
+    # An image or a processing instruction beside the caret shows something too.
     image = '<img src="/favicon.ico" alt="" />'
     expect(insert_at_caret("<p>#{image}</p>", ' <style>p{}</style>b')).to eq("<p>#{image} b</p>")
+    expect(insert_at_caret('<p><?php echo 1 ?></p>', ' <style>p{}</style>b')).to eq('<p><?php echo 1 ?> b</p>')
+    # A code element keeps each white-space character, also that of an insert.
+    expect(insert_at_caret('<p><code>xy</code></p>', ' <style>p{}</style> ', caret: 'code'))
+      .to eq('<p><code>x  y</code></p>')
+  end
+
+  # TinyMCE can read the markup after an empty processing instruction into that instruction.
+  it 'stores no mark of the editor in the text of a processing instruction' do
+    open_editor_as
+
+    expect(insert_at_caret('<p>x</p>', '<?php ?> <meta name="m">')).not_to include('cama-')
   end
 
   # TinyMCE keeps a param element of a table cell in the document, and removes the white space before it at a

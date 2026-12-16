@@ -1444,6 +1444,8 @@ and adds no line feed there.
 - The function that removes the comments from the tree keeps the white space before such an
   element. It still removes the white space before a comment of D10 that stands before another
   element, with no `pre` or `code` element around it.
+- TinyMCE can read the markup after an instruction such as `<?php ?>` into that instruction. So the same
+  function also removes the comments of D10 from the text of an instruction (probe).
 - A text or an inline element can stand at a side of a `script`, `style` or `title` element.
   A serializer filter puts the `wbr` mark of D10 at that side. The line feed of the serializer
   goes with the mark. Beside a block, the line feed stays, so stored content keeps its lines.
@@ -1610,6 +1612,7 @@ also for a role that is not trusted.
   element that shows nothing between the two parts, also in an `svg` element. Without that rule, the two
   words beside an icon stood together (probe).
 - As in D14, the test also reads if a text or an image stands beside the caret of an insert or a paste.
+  For this role, a processing instruction there counts too.
 - A `noscript` element is a block for TinyMCE, and TinyMCE keeps it in a `pre` element. So an insert with
   such an element into a `pre` element gets the texts of D12 too (probe).
 - A character reference such as `&#32;` gives white space too.
@@ -1621,7 +1624,8 @@ also for a role that is not trusted.
 - That editor keeps a `noscript` element. A `param` element in a table cell also stays in its document
   (probe). So the copy for the serializer gets the same texts beside each element that shows nothing.
 - A caret in a `pre` element keeps the rules of D12. In a `pre` or `code` element of the markup,
-  each white-space character stays, through the `_cama-in-` text of D12.
+  each white-space character stays, through the `_cama-in-` text of D12. The same applies to an insert
+  at a caret in a `code` element (probe).
 
 ### D19: An attribute of the author with the name of an editor mark keeps its value
 
