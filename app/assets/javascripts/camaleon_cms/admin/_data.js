@@ -271,7 +271,7 @@ function cama_get_tinymce_settings(settings){
                     giveTokens(insert);
                 });
             });
-            editor.on('BeforeExecCommand', function (e) { if (String(e.command).toLowerCase() === 'mceinsertcontent') inserts.push({}); });
+            editor.on('BeforeExecCommand', function (e) { if (String(e.command).toLowerCase() === 'mceinsertcontent') inserts.push({ paste: !!e.value && e.value.paste === true }); });
             // TinyMCE fires no ExecCommand event for an insert that stops with an error. The tokens of such an
             // insert go here.
             var execCommand = editor.execCommand;
@@ -535,6 +535,86 @@ function cama_get_tinymce_settings(settings){
                 return true;
             };
             editor.on('BeforeExecCommand', function (e) { if (listChange.test(e.command)) itemsOfLists(); }, true);
+            // At a paste of one list into a list item, TinyMCE puts the li elements of the pasted list beside
+            // that item. It lost each other child of the pasted list, and also a text or an element such as
+            // img directly after that list.
+            // - So each such child goes into an li element, as at a list command (itemsOfList). A list directly
+            //   in the pasted list goes into the li element before it, as with fix_list_elements.
+            // - With a text or such an element after the list, the pasted list goes into the item whole.
+            //   An empty text node after it prevents the other way of TinyMCE.
+            // - With the caret in an inline element, TinyMCE runs no node filter for the paste. So this code
+            //   changes the tree that the parse function returns.
+            var hidesInList = function (node) {
+                if (node.type === 3) return !/[^ \t\r\n]/.test(node.value);
+                return node.type !== 1 || /^(template|link|br)$/.test(node.name) || showsNoContent.test(node.name);
+            };
+            var isList = function (node) { return node.name === 'ul' || node.name === 'ol'; };
+            var itemsOfPastedList = function (list) {
+                var made = [], run = null, node = list.firstChild, next, i;
+                for (; node; node = next) {
+                    next = node.next;
+                    if (node.name === 'li') { run = null; continue; }
+                    if (isList(node)) {
+                        run = null;
+                        if (node.prev && node.prev.name === 'li') { node.prev.append(node); continue; }
+                        var holder = new tinymce.html.Node('li', 1);
+                        holder.attr('style', 'list-style-type: none');
+                        node.wrap(holder);
+                        continue;
+                    }
+                    var block = tinymceBlock(node.name);
+                    if (!run || block) {
+                        run = new tinymce.html.Node('li', 1);
+                        list.insert(run, node, true);
+                        made.push(run);
+                    }
+                    run.append(node);
+                    if (block) run = null;
+                }
+                for (i = 0; i < made.length; i++) {
+                    var item = made[i], before = item.prev, after = item.next, child = item.firstChild;
+                    while (child && hidesInList(child)) child = child.next;
+                    while (before && before.name !== 'li') before = before.prev;
+                    while (after && after.name !== 'li') after = after.next;
+                    if (child || (!before && !after)) continue;
+                    var start = before ? null : after.firstChild;
+                    while (item.firstChild) {
+                        if (start) after.insert(item.firstChild, start, true);
+                        else (before || after).append(item.firstChild);
+                    }
+                    item.remove();
+                }
+                // TinyMCE drops a last li element that holds nothing or only a br element. With no other li
+                // element, it then stops with an error. So such a list gets an empty li element to drop.
+                if (made.length && list.firstChild === list.lastChild) list.append(new tinymce.html.Node('li', 1));
+            };
+            var keepPastedList = function (root) {
+                var insert = inserts[inserts.length - 1], item = insert && insert.paste && blockOf(editor.selection.getNode());
+                if (!item || nodeNameOf(item) !== 'LI') return;
+                var list = root.firstChild, last = root.lastChild;
+                if (list && list.name === 'meta') list = list.next;
+                if (last && last.attr('id') === 'mce_marker') last = last.prev;
+                if (!list || !last || !isList(list) || (last !== list && last.prev !== list)) return;
+                // TinyMCE drops a node after the list when it has no child node, or only a br element or a
+                // non-breaking space. With another node there, the pasted list goes into the item whole.
+                var held = last.firstChild, dropped = !held || (held === last.lastChild && (held.name === 'br' || held.value === '\u00a0'));
+                if (last !== list && !dropped) return;
+                // A text with only white space is no content. So is a br element or an empty block with
+                // no attribute.
+                var plain = (last.name === 'br' || (tinymceBlock(last.name) && last.name !== 'hr')) && !last.attributes.length;
+                if (last === list || plain || (last.type === 3 && !shows.test(last.value))) { itemsOfPastedList(list); return; }
+                var end = new tinymce.html.Node('#text', 3);
+                end.value = '';
+                root.insert(end, last);
+            };
+            editor.on('init', function () {
+                var parse = editor.parser.parse;
+                editor.parser.parse = function (markup, args) {
+                    var root = parse.apply(this, arguments);
+                    if (args && args.context) keepPastedList(root);
+                    return root;
+                };
+            });
             // At the Backspace key at the start of a list, the list plugin makes a paragraph of the
             // first item. It reads each child of the list as an item then, as at a list command.
             // - True at such a place: no list item holds the content before the caret.
@@ -2413,7 +2493,7 @@ function cama_get_tinymce_settings(settings){
                 // - The settings of the page win: a page that gives fix_list_elements gets its value.
                 // - TinyMCE joins a pasted list with the list of the caret, and reads only the li
                 //   elements of the pasted list. So a paste into a list item still gets that
-                //   repair (below).
+                //   repair (itemsOfPastedList, above).
                 if (!settings || !('fix_list_elements' in settings)) editor.settings.fix_list_elements = false;
                 editor.on('VisualAid', function (e) {
                     var anchorClass = editor.settings.visual_anchor_class || 'mce-item-anchor';
@@ -2808,23 +2888,14 @@ function cama_get_tinymce_settings(settings){
                     var resumePasteParse = function () {
                         if (pasteParse && pasteParse.commands.length) endRules(pasteParse.commands.pop());
                     };
-                    // TinyMCE joins a pasted list with the list of the caret, and reads only the li
-                    // elements of the pasted list. With another child in that list, it lost the
-                    // child, or stopped with an error. So for a paste into a list item, a ul and
-                    // an ol element keep the rules of TinyMCE. Those rules move most such children out.
-                    // TinyMCE still loses some of them, such as a text directly in the list.
-                    var rulesOfPaste = function () {
-                        var block = editor.dom.getParent(editor.selection.getStart(), editor.dom.isBlock);
-                        return block && block.nodeName === 'LI' ? { ul: true, ol: true } : {};
-                    };
                     var parseWithPasteRules = parseOfPaste;
                     parseOfPaste = function (markup) {
-                        return withRules(rulesOfPaste(), function () { return parseWithPasteRules(markup); });
+                        return withRules({}, function () { return parseWithPasteRules(markup); });
                     };
                     beforePasteParse = function () {
                         // A listener of a paste can start this paste. The time of the first one then ends.
                         endPasteParse();
-                        var started = pasteParse = { time: startRules(rulesOfPaste()), commands: [] };
+                        var started = pasteParse = { time: startRules({}), commands: [] };
                         tinymce.util.Delay.setEditorTimeout(editor, function () { if (pasteParse === started) endPasteParse(); }, 0);
                     };
                     // A p element cannot hold a block: a browser ends the p element before the block
@@ -3736,23 +3807,6 @@ function cama_get_tinymce_settings(settings){
                     editor.parser.addNodeFilter = function (names, callback) {
                         return addNodeFilter.call(this, names, callback === keepFirstOfEach ? callback : onlyHtml(callback));
                     };
-                    // The repair of TinyMCE for a list directly in a list (fix_list_elements), for
-                    // the markup of a paste into a list item. TinyMCE reads that markup with the
-                    // element of the caret as its context.
-                    editor.parser.addNodeFilter('ul,ol', function (nodes, name, args) {
-                        if (!insert || !insert.paste || !insert.inListItem || !args || !args.context) return;
-                        for (var i = nodes.length - 1; i >= 0; i--) {
-                            var list = nodes[i], parent = list.parent;
-                            if (!parent || (parent.name !== 'ul' && parent.name !== 'ol')) continue;
-                            if (list.prev && list.prev.name === 'li') {
-                                list.prev.append(list);
-                            } else {
-                                var item = new tinymce.html.Node('li', 1);
-                                item.attr('style', 'list-style-type: none');
-                                list.wrap(item);
-                            }
-                        }
-                    });
                     // TinyMCE parses an insert two times when the caret element cannot hold it. It
                     // parses the markup, and then the top block of the caret with that markup. The
                     // rules are the same for the two. A block in an inline element must not go into
@@ -3789,8 +3843,6 @@ function cama_get_tinymce_settings(settings){
                             if (!insert.strictNames) {
                                 insert.strictNames = aroundTheCaret();
                                 insert.inParagraph = !!editor.dom.getParent(editor.selection.getNode(), 'p');
-                                var caretBlock = editor.dom.getParent(editor.selection.getNode(), editor.dom.isBlock);
-                                insert.inListItem = !!caretBlock && caretBlock.nodeName === 'LI';
                             }
                             strictNames = insert.strictNames;
                         } else if (args && args.selection) {

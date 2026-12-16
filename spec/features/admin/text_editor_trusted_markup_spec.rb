@@ -2990,29 +2990,76 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(result).to eq(["<p>one</p>#{card}", false])
   end
 
-  # TinyMCE joins a pasted list with the list of the caret, and reads only the li elements of the
-  # pasted list. So a pasted list keeps the rules of TinyMCE in a paste into a list item.
-  it 'pastes a list with a child that is no li element into a list item, as each other editor does' do
-    open_editor_as
-    paste = lambda do |content, caret, markup|
-      page.evaluate_script(<<~JS, content, caret, markup)
-        (function (content, caret, markup) {
+  # At a paste of one list into a list item, TinyMCE reads only the li elements of the pasted list.
+  describe 'a paste of a list into a list item' do
+    def paste_into(content, selector, markup)
+      page.evaluate_script(<<~JS, content, selector, markup)
+        (function (content, selector, markup) {
           var editor = tinymce.get('post_content');
           editor.setContent(content);
           editor.focus();
-          editor.selection.setCursorLocation(editor.getBody().querySelector(caret).firstChild, 1);
+          editor.selection.setCursorLocation(editor.getBody().querySelector(selector).firstChild, 1);
           editor.execCommand('mceInsertClipboardContent', false, { content: markup });
           return editor.getContent().replace(/\\n/g, '');
         })(arguments[0], arguments[1], arguments[2])
       JS
     end
-    list = '<ul><span class="x">t</span><li>new</li></ul>'
 
-    expect(paste.call('<ul><li>ab</li><li>cd</li></ul>', 'li', '<ul><a href="/x">item</a></ul>'))
-      .to eq('<ul><li>a<a href="/x">item</a>b</li><li>cd</li></ul>')
-    expect(paste.call('<ul><li>ab</li><li>cd</li></ul>', 'li', list))
-      .to eq('<ul><li>a<span class="x">t</span><ul><li>new</li></ul>b</li><li>cd</li></ul>')
-    expect(paste.call('<p>ab</p>', 'p', list)).to eq("<p>a</p>#{list}<p>b</p>")
+    def paste_into_item(markup)
+      paste_into('<ul><li>ab</li></ul>', 'li', markup)
+    end
+
+    it 'puts each child that is no li element into an li element' do
+      open_editor_as
+
+      { '<ul><a href="/x">item</a></ul>' => '<li><a href="/x">item</a></li>',
+        '<ul><span class="x">t</span><li>new</li></ul>' => '<li><span class="x">t</span></li><li>new</li>',
+        '<ul><li>x</li><div class="k">y</div><li>z</li></ul>' => '<li>x</li><li><div class="k">y</div></li><li>z</li>',
+        '<ul><li>x</li><img src="/favicon.ico" alt="" /></ul>' =>
+          '<li>x</li><li><img src="/favicon.ico" alt="" /></li>',
+        '<ul><li>x</li>one <b>two</b></ul>' => '<li>x</li><li>one <strong>two</strong></li>' }.each do |markup, items|
+        expect(paste_into_item(markup)).to eq("<ul><li>a</li>#{items}<li>b</li></ul>")
+      end
+      # A paste into a paragraph, and a paste with a paragraph after the list, keep the list as written.
+      list = '<ul><span class="x">t</span><li>new</li></ul>'
+      expect(paste_into('<p>ab</p>', 'p', list)).to eq("<p>a</p>#{list}<p>b</p>")
+      expect(paste_into_item("#{list}<p>c</p>")).to eq("<ul><li>a#{list}<p>c</p>b</li></ul>")
+    end
+
+    # With the caret in an inline element, TinyMCE runs no node filter for the paste.
+    it 'keeps each child of the list at a caret in an inline element' do
+      open_editor_as
+      pasted = '<ul><a href="/x">item</a><li>x</li><ul><li>in</li></ul>text</ul>'
+
+      expect(paste_into('<ul><li><strong>ab</strong></li></ul>', 'strong', pasted))
+        .to eq('<ul><li><strong>a</strong></li><li><a href="/x">item</a></li><li>x<ul><li>in</li></ul></li>' \
+               '<li>text</li><li><strong>b</strong></li></ul>')
+    end
+
+    it 'puts a child that shows nothing into the li element beside it' do
+      open_editor_as
+
+      { '<ul><style>p{}</style><li>x</li></ul>' => '<li><style>p{}</style>x</li>',
+        '<ul><li>x</li><style>p{}</style><li>y</li></ul>' => '<li>x<style>p{}</style></li><li>y</li>',
+        '<ul><template><li>t</li></template><li>x</li></ul>' => '<li><template><li>t</li></template>x</li>',
+        # With no content in the only li element, TinyMCE stopped with an error.
+        '<ul><br class="k" /><li></li></ul>' => '<li><br class="k" /></li>' }.each do |markup, items|
+        expect(paste_into_item(markup)).to eq("<ul><li>a</li>#{items}<li>b</li></ul>")
+      end
+    end
+
+    it 'keeps a text in the list, and a text or an image after the list, for another role' do
+      open_editor_as_writer
+
+      expect(paste_into_item('<ul><li>x</li>text</ul>')).to eq('<ul><li>a</li><li>x</li><li>text</li><li>b</li></ul>')
+      ['text', '<img src="/favicon.ico" alt="" />', '<hr class="k" />'].each do |after|
+        expect(paste_into_item("<ul><li>x</li></ul>#{after}")).to eq("<ul><li>a<ul><li>x</li></ul>#{after}b</li></ul>")
+      end
+      # White space or an empty block after the list is no content.
+      ["\n", '<p></p>', '<br />'].each do |after|
+        expect(paste_into_item("<ul><li>x</li></ul>#{after}")).to eq('<ul><li>a</li><li>x</li><li>b</li></ul>')
+      end
+    end
   end
 
   # No insert follows a paste that a later paste listener cancels. A timer then ends the time of
