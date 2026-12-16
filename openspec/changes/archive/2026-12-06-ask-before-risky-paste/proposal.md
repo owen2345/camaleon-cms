@@ -49,7 +49,8 @@ Non-goals:
 ### New Capabilities
 
 - `text-editor-trusted-markup`: the text editor of a trusted role keeps each element, each
-  attribute and each script URL of its content.
+  attribute and each script URL of its content. Some of its requirements apply to each role, such as
+  the one on a change of a list.
 - `text-editor-pre-line-feed`: a text editor keeps a line feed at the start of a `pre` element at
   a save.
 - `text-editor-pre-text-paste`: a text editor pastes plain text into a `pre` element as text, and
@@ -61,8 +62,9 @@ Non-goals:
   say which role gets the keep button, and what the keep button pastes.
 - `text-editor-character-references`: a paste now reads a character reference as a browser reads
   it.
-- `text-editor-empty-paragraphs`: a text editor stores no empty paragraph that an insert leaves at
-  the end of the content.
+- `text-editor-empty-paragraphs`: a text editor stores no empty paragraph that an insert leaves
+  after the inserted block. After an insert at the end of the text of a block, that block keeps its
+  `id` attribute.
 
 ## Impact
 

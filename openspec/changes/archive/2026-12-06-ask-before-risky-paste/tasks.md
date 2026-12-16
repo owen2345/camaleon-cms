@@ -85,6 +85,10 @@
   Verify: its examples for content and for a paste pass
 - [x] 6.8 Keep the value of the author in an attribute with the name of an editor mark (D19). Verify:
   its examples pass for both roles
+- [x] 6.9 Keep a `template` element of a list at the Enter, Backspace and Delete keys (D13). Verify: the
+  examples of a `template` element in a list pass
+- [x] 6.10 Leave the `id` attribute of a split block on the part with its text (D17). Verify: the
+  examples of the `id` attribute pass
 
 ## 7. Checks
 

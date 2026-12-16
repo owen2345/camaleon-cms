@@ -1101,6 +1101,8 @@ ignore SHALL keep the rules of TinyMCE. An example is an `li` element in an `li`
 - **WHEN** an administrator pastes it into the text of a list item
 - **THEN** the editor moves the `span` element out of the pasted list, as TinyMCE does
 - **AND** the list item holds the `span` element and the pasted list
+- **AND** a text directly in the pasted `ul` element does not go into the content, as in each other
+  editor
 
 #### Scenario: A p element with no end tag in a custom element
 

@@ -1866,6 +1866,9 @@ What you must know:
   for a pair of names that the HTML parser of a browser can move or ignore. An example is an
   `li` element in an `li` element. Those rules also stay for a list that the author pastes into
   a list item.
+- As before, a paste of a list into a list item can lose a child of the pasted list that is no
+  `li` element. Examples are a text directly in the list and an `img` element after the last `li`
+  element.
 - With the `fix_list_elements` setting of Camaleon, TinyMCE moves a list that is directly in a
   list into the `li` element before it. The editor of a trusted role now keeps such a list in
   its place, and Camaleon turns that setting off for it. A page that gives `fix_list_elements`

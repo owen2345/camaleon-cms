@@ -602,10 +602,10 @@ function cama_get_tinymce_settings(settings){
                 if (e.keyCode === 8 && atStartOfList()) itemsOfLists(false, changed, templates);
                 if (e.keyCode === 8 || e.keyCode === 46) readTemplates();
             }, true);
-            // After a key and a mouse click, TinyMCE moves a caret at the start of a text into the node before
-            // that text. With a comment, a processing instruction or a template element there, the next insert
-            // stopped with an error, or broke that element. The same applied to the text of an element such as
-            // style (showsNoContent) or textarea. So such a caret stays in its place.
+            // After a key, a mouse click and a change of the focus, TinyMCE moves a caret at the start of a text
+            // into the node before that text. With a comment, a processing instruction or a template element
+            // there, the next insert stopped with an error, or broke that element. The same applied to the text
+            // of an element such as style (showsNoContent) or textarea. So such a caret stays in its place.
             editor.on('init', function () {
                 var normalize = editor.selection.normalize;
                 editor.selection.normalize = function () {
