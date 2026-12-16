@@ -2119,6 +2119,10 @@ in it. An empty line that the author makes with the Enter key stays. After an in
 heading, a save still stores an empty heading after the block. After an insert that itself ends with an
 empty `p` element, a save still stores that paragraph.
 
+An insert or a paste at the end of a block with an `id` attribute now leaves that attribute on the block.
+TinyMCE gave it to the empty part after the inserted block, or removed it. A link to the block then had
+another target, or none.
+
 The paragraph is not in the stored content. So it goes when the author opens the content again, and
 also after a save of the Source code dialog box. To type after the block then, the author selects
 **Insert > New line at the end**.

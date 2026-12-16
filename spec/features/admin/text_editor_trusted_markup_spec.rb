@@ -236,6 +236,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(insert_at_caret('<p>one</p>', '<div>two</div>&nbsp;')).to eq('<p>one</p><div>two</div><p>&nbsp;</p>')
     # TinyMCE makes a non-breaking space of a space at the end of an insert.
     expect(insert_at_caret('<p>one</p>', '<div>two</div> ')).to eq('<p>one</p><div>two</div>')
+    expect(insert_at_caret('<p>one</p>', '<hr /><!-- note --> ')).to eq('<p>one</p><hr /><p><!-- note -->&nbsp;</p>')
+    # Here the author wrote the non-breaking space, after the place of the insert.
+    expect(insert_at_caret('<p>a&nbsp;</p>', '<hr /> ', caret: 'p')).to eq('<p>a</p><hr /><p>&nbsp;</p>')
     # TinyMCE puts an element for the caret there, and the text that the author types goes into it.
     expect(content_after_a_line("editor.execCommand('Bold');")).to eq('<p class="lead">one</p><hr />')
     typed = "editor.execCommand('Bold'); editor.dom.select('#_mce_caret strong')[0].firstChild.nodeValue += 'two';"
@@ -273,6 +276,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p>a</p><hr /><p id="anchor"></p>')
     expect(insert_at_caret('<blockquote><p>a</p></blockquote><p></p>', '<hr />', caret: 'p'))
       .to eq('<blockquote><p>a</p><hr /></blockquote><br />')
+    # For a paragraph in a container, TinyMCE makes new elements of all paragraphs of that container.
+    expect(insert_at_caret('<div><p>a</p><p class="k"></p></div>', '<hr />', caret: 'p'))
+      .to eq('<div><p>a</p><hr /><p class="k"></p></div>')
     # TinyMCE removes the inserted element, and the caret stays in the paragraph of the author.
     expect(insert_at_caret('<p>a</p><p id="anchor"></p>', '<blockquote></blockquote>'))
       .to eq('<p>a</p><p id="anchor"></p>')
@@ -284,6 +290,15 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     open_editor_as
 
     expect(insert_at_caret('<p id="x">one</p>', '<hr />')).to eq('<p id="x">one</p><hr />')
+    # The attribute goes to no other paragraph of a container.
+    expect(insert_at_caret('<blockquote><p>a</p><p id="x">b</p></blockquote>', '<hr />', caret: '#x'))
+      .to eq('<blockquote><p>a</p><p id="x">b</p><hr /></blockquote>')
+    # A save stores the empty part of a heading, with no id attribute.
+    expect(insert_at_caret('<h2 id="x">one</h2>', '<hr />')).to eq('<h2 id="x">one</h2><hr /><h2>&nbsp;</h2>')
+    expect(insert_at_caret('<p id="x">one</p>', '<hr />two')).to eq('<p id="x">one</p><hr /><p>two</p>')
+    # With a paragraph after the block, TinyMCE keeps no last part, and it dropped the attribute.
+    expect(insert_at_caret('<h2 id="x">a</h2><p>b</p>', '<p>new</p>', caret: 'h2'))
+      .to eq('<h2 id="x">a</h2><p>new</p><p>b</p>')
     # An empty paragraph has no first part after the insert.
     expect(insert_at_caret('<p>a</p><p id="x"></p>', '<hr />')).to eq('<p>a</p><hr /><p id="x"></p>')
   end
@@ -296,12 +311,13 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     # A listener of a plugin can insert content during that insert.
     page.execute_script(<<~JS)
       var editor = tinymce.get('post_content');
-      editor.on('BeforeExecCommand', function insertOnce() {
-        editor.off('BeforeExecCommand', insertOnce);
-        editor.insertContent('b');
+      editor.on('BeforeExecCommand', function (e) {
+        if (e.value === '<hr />') editor.insertContent('b');
       });
     JS
     expect(insert_at_caret('<p>a</p>', '<hr />')).to eq('<p>ab</p><hr />')
+    expect(insert_at_caret('<p>a</p><p id="anchor"></p>', '<hr />', caret: 'p'))
+      .to eq('<p>ab</p><hr /><p id="anchor"></p>')
   end
 
   # Each element name that the schema does not know got a second rule of its own. The two sets of

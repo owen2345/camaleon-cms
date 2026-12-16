@@ -101,12 +101,15 @@ The editor SHALL NOT return it while it has no content.
 - **GIVEN** a paragraph with text, and after it an empty paragraph with an `id` attribute
 - **WHEN** the author inserts a horizontal line at the end of the first paragraph
 - **THEN** the editor returns the empty paragraph with its `id` attribute after the `hr` element
+- **AND** the same applies to two such paragraphs in a `div`, `blockquote`, `td` or `li` element
 
 #### Scenario: A paragraph with an id attribute (an exception)
 
 - **GIVEN** a paragraph with text and an `id` attribute at the end of the content
 - **WHEN** the author inserts a horizontal line at the end of that paragraph
 - **THEN** the editor returns the paragraph with its `id` attribute, and then the `hr` element
+- **AND** the same insert at the end of a heading with an `id` attribute leaves it on that heading
+- **AND** a paragraph after the heading does not change that
 - **AND** an empty paragraph with an `id` attribute, at the place of the same insert, stays after the
   `hr` element
 
