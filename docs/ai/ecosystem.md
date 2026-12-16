@@ -597,6 +597,10 @@ Changes that look free from inside this repository and are not:
     such a method writes an undo level, a `BeforeSetContent` listener of Camaleon can add a line feed at
     the start of a `pre` element. The `BeforeSetContent` listener of `camaleon_editor` runs before it,
     and reads the level as TinyMCE keeps it.
+  - Camaleon also wraps the `add` method of `editor.undoManager`. When the author deletes the empty
+    first line of a `pre` element, the last undo level holds one more comment during that call. Only a
+    `BeforeAddUndo` listener that runs after the listener of Camaleon can read that comment, in
+    `e.lastLevel.content`.
   - In the editor of a trusted role, Camaleon wraps the `execCommand` method of the document of the
     editor. Before a delete in content with two or more `style` or `link` elements, Camaleon adds an
     empty text node at the end of the body. Without that node, the delete can run without end in Chrome,

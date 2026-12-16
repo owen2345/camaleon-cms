@@ -380,7 +380,45 @@ function cama_get_tinymce_settings(settings){
             editor.on('BeforeSetContent', function (e) {
                 if (writesLevel > 0 && e.format === 'raw' && typeof e.content === 'string') e.content = lineFeedForBrowser(e.content);
             });
+            // TinyMCE also compares two levels as a browser reads them. A browser ignores a line feed at the
+            // start of a pre element, so the delete of an empty first line was no change for TinyMCE. The
+            // Undo button stayed off, and an undo did not bring the line back.
+            // - For the time of the comparison, the stored level thus gets a comment when the first line
+            //   of such an element changed. TinyMCE then adds the new level.
+            // - TinyMCE adds the level of a typed change only at the next command, arrow key or blur. So the
+            //   level of such a delete comes at the end of its key.
+            var levelDocument = document.implementation.createHTMLDocument(''), comparedLevel = null, currentLevel = null;
+            var emptyFirstLines = function (root) {
+                return [].map.call(root.querySelectorAll('pre,textarea'), function (element) { return /^[\r\n]/.test(element.textContent) ? 1 : 0; }).join('');
+            };
+            var firstLineChanged = function (level) {
+                if (!level || !/<(?:pre|textarea)/i.test(level.content)) return false;
+                levelDocument.body.innerHTML = lineFeedForBrowser(level.content);
+                var before = emptyFirstLines(levelDocument.body), now = emptyFirstLines(editor.getBody());
+                return before.length === now.length && before !== now;
+            };
+            var restoreLevel = function () {
+                if (comparedLevel) comparedLevel.level.content = comparedLevel.content;
+                comparedLevel = null;
+            };
+            editor.on('BeforeAddUndo', function (e) {
+                if (!firstLineChanged(e.lastLevel)) return;
+                comparedLevel = { level: e.lastLevel, content: e.lastLevel.content };
+                e.lastLevel.content += '<!-- -->';
+            });
+            editor.on('AddUndo', restoreLevel);
+            editor.on('AddUndo Undo Redo', function (e) { currentLevel = e.level; });
+            editor.on('keyup', function (e) {
+                var manager = editor.undoManager;
+                if ((e.keyCode !== 8 && e.keyCode !== 46) || !manager.typing || !firstLineChanged(currentLevel)) return;
+                manager.typing = false;
+                manager.add({}, e);
+            });
             editor.on('PreInit', function () {
+                var add = editor.undoManager.add;
+                editor.undoManager.add = function () {
+                    try { return add.apply(this, arguments); } finally { restoreLevel(); }
+                };
                 tinymce.each(['undo', 'redo', 'extra'], function (name) {
                     var write = editor.undoManager[name];
                     editor.undoManager[name] = function () {
