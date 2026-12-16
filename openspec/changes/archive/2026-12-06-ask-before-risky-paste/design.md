@@ -1378,6 +1378,17 @@ before the plugin reads the list, for each role.
   as an Alpine `x-for` list. At the Enter, Backspace and Delete keys, TinyMCE leaves that
   element in its place (probe). The maintainer decided on 2026-12-15 that the editor leaves it
   there too.
+- The Backspace and the Delete key can join a paragraph with the last item of the list before it. A browser
+  removes what stands between the two, such as a `template` element at the end of that list (probe). So the
+  editor reads the `template` elements before a delete of no text, and puts a removed one back beside its
+  neighbour. When the join removes the list, the element goes with it (a limit). A comment at that place
+  goes, as before.
+- Some keys of macOS and of a touch screen delete with another key code. So the editor also reads the
+  `template` elements at the `beforeinput` event of a browser (probe).
+- TinyMCE can move the caret after a key, a mouse click or a change of the focus. From the start of a text, it
+  goes into the node before that text. Examples are a comment, a processing instruction, and a `template` or
+  `style` element. The next insert then stopped with an error, or broke the element (probe). So the editor
+  leaves such a caret in its place.
 - At the Tab key and at most list commands, the list plugin deletes the content of such a
   `template` element (probe). A command that only changes the type of the list keeps it. At that key
   and at each list command, the element still goes into the `li` element before it.

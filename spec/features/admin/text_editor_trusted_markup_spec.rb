@@ -2458,6 +2458,58 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       end
     end
 
+    # A browser joins the paragraph with the last item of the list before it, and removes what stands between
+    # the two. The keys go to the document of the editor, as the keys of an author do.
+    it 'keeps a template element that ends a list when a key joins the paragraph after the list with its last item' do
+      open_editor_as
+      template = '<template x-for="i in items"><li x-text="i"></li></template>'
+      key_at = lambda do |content, text, offset, key|
+        in_the_list(content, text)
+        page.execute_script(<<~JS, offset)
+          var editor = tinymce.get('post_content');
+          editor.selection.setCursorLocation(editor.selection.getRng().startContainer, arguments[0]);
+        JS
+        page.driver.browser.action.send_keys(key).perform
+        content_now
+      end
+      list = "<ul><li>one</li><!-- c -->#{template}#{template}</ul><p>two</p>"
+
+      expect(key_at.call(list, 'two', 0, :backspace)).to eq("<ul><li>onetwo</li>#{template}#{template}</ul>")
+      expect(key_at.call(list, 'one', 3, :delete)).to eq("<ul><li>onetwo</li>#{template}#{template}</ul>")
+      expect(key_at.call("<dl><dt>one</dt>#{template}</dl><p>two</p>", 'two', 0, :backspace))
+        .to eq("<dl><dt>onetwo</dt>#{template}</dl>")
+      expect(key_at.call("<ul><li>one#{template}</li></ul><p>two</p>", 'two', 0, :backspace))
+        .to eq("<ul><li>onetwo#{template}</li></ul>")
+      # The template element stands before the first item here, and that item goes.
+      expect(key_at.call("<p>one</p><ul>#{template}<li>two</li><li>three</li></ul>", 'one', 3, :delete))
+        .to eq("<p>onetwo</p><ul>#{template}<li>three</li></ul>")
+    end
+
+    # After each key, TinyMCE moves a caret at the start of a text into the node before that text. The next
+    # insert stopped with an error, or broke that node.
+    it 'inserts a block beside a node that shows nothing after a key at the start of the text after it' do
+      open_editor_as
+      ['<!-- c -->', '<template x-for="i in items"><li x-text="i"></li></template>'].each do |hidden|
+        in_the_list("<ul>#{hidden}<li>one</li><li>two</li></ul>", 'one')
+        page.execute_script(<<~JS)
+          var editor = tinymce.get('post_content');
+          editor.selection.setCursorLocation(editor.selection.getRng().startContainer, 0);
+        JS
+        page.driver.browser.action.send_keys(:backspace).perform
+        page.execute_script("tinymce.get('post_content').insertContent('<hr />');")
+
+        expect(content_now).to eq("<p>#{hidden}</p><hr /><p>one</p><ul><li>two</li></ul>")
+      end
+      in_the_list('<p><style>p{}</style>one</p>', 'one')
+      page.execute_script(<<~JS)
+        var editor = tinymce.get('post_content');
+        editor.selection.setCursorLocation(editor.selection.getRng().startContainer, 0);
+        editor.fire('keyup', { keyCode: 36 });
+        editor.insertContent('<hr />');
+      JS
+      expect(content_now).to eq('<p><style>p{}</style></p><hr /><p>one</p>')
+    end
+
     # The list plugin reads a child that is no li element as an item. Only after the editor put that child into
     # an li element, the caret is at the start of an item.
     it 'keeps a template element at the Backspace key at the start of a list that starts with a text or a block' do

@@ -597,6 +597,9 @@ Changes that look free from inside this repository and are not:
     such a method writes an undo level, a `BeforeSetContent` listener of Camaleon can add a line feed at
     the start of a `pre` element. The `BeforeSetContent` listener of `camaleon_editor` runs before it,
     and reads the level as TinyMCE keeps it.
+  - Camaleon wraps the `normalize` method of `editor.selection` in each editor. TinyMCE calls that method
+    after a key and a mouse click. TinyMCE can put the caret into a node that shows nothing, such as a
+    comment or a `style` element. In place of that, the caret now stays where it was.
   - Camaleon adds the rule `*[*]` to the schema of the editor, and not to the
     `extended_valid_elements` setting. `camaleon_editor` reads that setting, and one of its
     examples compares it.

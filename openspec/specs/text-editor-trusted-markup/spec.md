@@ -1236,10 +1236,10 @@ value.
 
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. A loose child of a list is no `li`, `ul` or `ol` element. Before a list
-command, the editor SHALL put each loose child in an outermost list that the selection touches into
-an `li` element. The same SHALL apply before a key that changes a list. A `template` element SHALL
-stay at the Enter, Delete and Backspace keys, except Backspace at the start of a list. A block SHALL
-get its own `li` element.
+command or a key that changes a list, the editor SHALL put each loose child into an `li` element.
+This applies to each outermost list that the selection touches. A block SHALL get its own `li`
+element. A `template` element SHALL stay in its list at the Enter, Delete and Backspace keys, except
+Backspace at its start.
 
 #### Scenario: A link directly in a list and a list command
 
@@ -1305,6 +1305,18 @@ get its own `li` element.
 - **THEN** a paragraph holds the text of that item
 - **AND** the content holds the `template` element with its content
 - **AND** the same applies to a list that starts with a text or a block that is in no `li` element
+- **AND** a horizontal line that the administrator then inserts stands between that `template` element and the
+  text
+
+#### Scenario: A template element between the last list item and a paragraph
+
+- **GIVEN** the editor of an administrator with a list that ends with a `template` element, and a paragraph
+  after that list
+- **WHEN** the administrator presses the Backspace key at the start of the paragraph
+- **THEN** the last `li` element also holds the text of the paragraph
+- **AND** the `template` element still ends the list
+- **AND** the Delete key at the end of the last `li` element does the same
+- **AND** the `template` element goes only when the key removes the whole list
 
 #### Scenario: A template element in a list that loses its last item
 

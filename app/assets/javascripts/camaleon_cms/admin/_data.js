@@ -531,7 +531,50 @@ function cama_get_tinymce_settings(settings){
             editor.on('PreInit', function () { editor.serializer.addAttributeFilter('data-mce-bookmark', takeMarksOff); });
             editor.on('SetContent', keepTemplates);
             editor.on('ExecCommand', function (e) { if (listChange.test(e.command)) keepTemplates(); }, true);
+            // With no selected text, a Backspace or a Delete key deletes one character or joins two blocks. A join
+            // of a paragraph with the last item of the list before it also removed a template element between
+            // the two. So the editor reads the template elements before the delete, each with the other child
+            // nodes of its parent. After the delete, it puts a removed one back after the nearest child node
+            // before it. When each of those nodes went too, it goes before the nearest one after it.
+            // - The list plugin changes the document at the keydown event, and a browser between its
+            //   beforeinput and input events. Some keys of macOS and of a touch screen give only these two.
+            // - When the join also removes the list, the element goes with it.
+            var childrenOfKey = [];
+            var readTemplates = function () {
+                var parents = [];
+                childrenOfKey = [];
+                if (editor.selection.getRng().toString()) return;
+                tinymce.each(editor.getBody().querySelectorAll('template'), function (template) {
+                    var parent = parentOf(template);
+                    if (parents.indexOf(parent) >= 0) return;
+                    parents.push(parent);
+                    childrenOfKey.push([].slice.call(childrenOf(parent)));
+                });
+            };
+            var putTemplatesBack = function () {
+                var body = editor.getBody();
+                var nearest = function (nodes, from, step) {
+                    for (var n = from + step; n >= 0 && n < nodes.length; n += step) if (Node.prototype.contains.call(body, nodes[n])) return nodes[n];
+                    return null;
+                };
+                tinymce.each(childrenOfKey, function (nodes) {
+                    for (var n = 0; n < nodes.length; n++) {
+                        if (nodeNameOf(nodes[n]) !== 'TEMPLATE' || Node.prototype.contains.call(body, nodes[n])) continue;
+                        var before = nearest(nodes, n, -1), near = before || nearest(nodes, n, 1);
+                        if (near) parentOf(near).insertBefore(nodes[n], before ? nextOf(before) : near);
+                    }
+                });
+            };
+            editor.on('input keyup', function () {
+                putTemplatesBack();
+                childrenOfKey = [];
+            });
+            editor.on('init', function () {
+                editor.on('keydown', putTemplatesBack);
+                editor.getBody().addEventListener('beforeinput', function (e) { if (/^delete/.test(e.inputType)) readTemplates(); });
+            });
             editor.on('keydown', function (e) {
+                childrenOfKey = [];
                 if (e.keyCode !== 9 && e.keyCode !== 13 && e.keyCode !== 8 && e.keyCode !== 46) return;
                 keepTemplates();
                 var templates = [].map.call(editor.getBody().querySelectorAll('ul>template,ol>template'), function (template) {
@@ -540,7 +583,22 @@ function cama_get_tinymce_settings(settings){
                 var changed = itemsOfLists(e.keyCode !== 9);
                 // The caret can be in a child that is an item only after that call.
                 if (e.keyCode === 8 && atStartOfList()) itemsOfLists(false, changed, templates);
+                if (e.keyCode === 8 || e.keyCode === 46) readTemplates();
             }, true);
+            // After a key and a mouse click, TinyMCE moves a caret at the start of a text into the node before
+            // that text. With a comment, a processing instruction or a template element there, the next insert
+            // stopped with an error, or broke that element. The same applied to the text of an element such as
+            // style (showsNoContent) or textarea. So such a caret stays in its place.
+            editor.on('init', function () {
+                var normalize = editor.selection.normalize;
+                editor.selection.normalize = function () {
+                    var before = editor.selection.getRng().cloneRange(), after = normalize.apply(this, arguments), node = after.startContainer;
+                    var name = nodeNameOf(nodeTypeOf(node) === 3 ? parentOf(node) : node);
+                    if (!after.collapsed || (nodeTypeOf(node) !== 7 && nodeTypeOf(node) !== 8 && !/^(TEMPLATE|TEXTAREA)$/.test(name) && !showsNoContent.test(name))) return after;
+                    editor.selection.setRng(before);
+                    return before;
+                };
+            });
 
             // An element can have two attributes with one name. The HTML parser keeps the first one, so
             // a page shows the first one and the save scan reads only the first one. TinyMCE reads a
