@@ -1602,8 +1602,9 @@ and a save does not store it.
   attribute. A last part with content of the author also keeps the attribute, as before.
 - After a command such as Bold, TinyMCE puts an element of its own at the caret. That element is no
   content. The text that the author then types goes into it, and that text is content (probe).
-- An empty inline element with no attribute, such as `span`, is also no content. It shows nothing, and the
-  last part then had the `id` attribute (probe).
+- An empty inline element with no attribute, such as `span`, is also no content, because a browser shows
+  nothing for it. TinyMCE removes some other empty elements when it splits the block, such as `small`. When
+  the last part is then empty, the editor gives the `id` attribute to the first part (probe).
 - The Enter key copies the attributes of a paragraph. The author then wants the empty lines. So at the
   `NewBlock` event, the editor removes the mark from the new paragraph and from the one before it.
 - The first version removed the mark from each paragraph. After the Enter key at another place, a

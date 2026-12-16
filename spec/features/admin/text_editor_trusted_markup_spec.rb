@@ -342,8 +342,11 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     # A last part with content of the author keeps the attribute.
     expect(insert_at_caret('<p id="x">ab</p>', '<hr />', caret: 'p')).to eq('<p>a</p><hr /><p id="x">b</p>')
     expect(insert_at_caret('<p id="">a</p>', '<hr />')).to eq('<p id="">a</p><hr />')
-    # An empty inline element with no attribute is no content.
-    expect(insert_at_caret('<p id="x">a<span></span></p>', '<hr />', caret: 'p')).to eq('<p id="x">a</p><hr />')
+    # An empty span element is no content. TinyMCE removes the other empty elements when it splits the block.
+    %w[span small abbr button x-el].each do |name|
+      expect(insert_at_caret("<p id=\"x\">a<#{name}></#{name}></p>", '<hr />', caret: 'p'))
+        .to eq('<p id="x">a</p><hr />')
+    end
     expect(insert_at_caret('<p id="x">a<span class="k"></span></p>', '<hr />', caret: 'p'))
       .to eq('<p>a</p><hr /><p id="x"><span class="k"></span></p>')
     expect(insert_at_caret("<p id=\"x\">\u{2003}</p>", '<hr />')).to eq('<p id="x">&emsp;</p><hr />')

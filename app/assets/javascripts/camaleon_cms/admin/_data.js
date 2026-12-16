@@ -215,6 +215,20 @@ function cama_get_tinymce_settings(settings){
                 do node = previousOf(node); while (node && nodeTypeOf(node) !== 1);
                 return node;
             };
+            // True for a text, or an element with no child nodes, that is content of the author. An empty inline
+            // element with no attribute of the author is no content, because it shows nothing.
+            var shows = /[^ \t\r\n\f\u00a0\ufeff\u200b]/;
+            var isContent = function (node) {
+                var tag = nodeNameOf(node);
+                if (nodeTypeOf(node) === 3) return !showsNoContent.test(nodeNameOf(parentOf(node))) && shows.test(node.nodeValue);
+                if (tag === 'BR' || childrenOf(node).length || showsNoContent.test(tag)) return false;
+                return (tag !== 'A' && !hasOwn(editor.schema.getTextInlineElements(), tag)) || [].some.call(node.attributes, ofAuthor);
+            };
+            var holdsContent = function (element) {
+                var walker = editor.getDoc().createTreeWalker(element, 5, null, false), node;
+                while ((node = walker.nextNode())) if (isContent(node)) return true;
+                return false;
+            };
             // Gives the tokens of an insert:
             // - "s" is for the block at the caret. Each part of that block then has the token.
             // - "c" is for each element around that block, and "b" for the element before it.
@@ -222,7 +236,6 @@ function cama_get_tinymce_settings(settings){
             //   caret in its block, TinyMCE puts it in the next text or before the next br element. So the loop
             //   reads the nodes after the caret, up to that one.
             // A true value of insert.whole says that nothing of the author stands after the caret in its block.
-            // An empty inline element with no attribute of the author shows nothing, so it is no content.
             var giveTokens = function (insert) {
                 var range = editor.selection.getRng(), node = range.startContainer, offset = range.startOffset;
                 var block = blockOf(editor.selection.getStart()), body = editor.getBody();
@@ -233,16 +246,14 @@ function cama_get_tinymce_settings(settings){
                     giveToken(elementBefore(block), 'b' + insert.number);
                     for (var around = parentOf(block); around && around !== body; around = parentOf(around)) giveToken(around, 'c' + insert.number);
                 }
-                var shows = /[^ \t\r\n\f\u00a0\ufeff\u200b]/, walker = editor.getDoc().createTreeWalker(body, 5, null, false), next = node;
+                var walker = editor.getDoc().createTreeWalker(body, 5, null, false), next = node;
                 insert.whole = nodeTypeOf(node) !== 3 || !shows.test(node.nodeValue.slice(offset));
                 if (nodeTypeOf(node) === 1 && offset) for (next = childrenOf(node)[offset - 1]; childrenOf(next).length;) next = childrenOf(next)[childrenOf(next).length - 1];
                 walker.currentNode = next;
                 while ((next = walker.nextNode())) {
                     var text = nodeTypeOf(next) === 3, tag = nodeNameOf(next), inside = !!block && Node.prototype.contains.call(block, next);
                     if (tag === 'P') giveToken(next, 'a' + insert.number);
-                    if (showsNoContent.test(text ? nodeNameOf(parentOf(next)) : tag)) continue;
-                    var inline = tag === 'A' || hasOwn(editor.schema.getTextInlineElements(), tag);
-                    var content = text ? shows.test(next.nodeValue) : tag !== 'BR' && !childrenOf(next).length && (!inline || [].some.call(next.attributes, ofAuthor));
+                    var content = isContent(next);
                     if (inside && content) insert.whole = false;
                     if (text ? content : tag === 'BR' && !inside) break;
                 }
@@ -294,8 +305,9 @@ function cama_get_tinymce_settings(settings){
                 // TinyMCE gives the id attribute of a split block to its last part, or drops it with that part. That
                 // attribute can be the target of a link. So the first part gets it back. A last part with content
                 // of the author keeps it. A paste of a list gives it to each part, and only one part keeps it.
+                // At the split, TinyMCE removes some empty elements, such as small. The last part is then empty.
                 var withId = tokens.s.filter(function (part) { return insert.id !== null && attributeOf(part, 'id') === insert.id; });
-                var keeper = insert.whole || !withId.length ? tokens.s[0] : withId[0];
+                var keeper = insert.whole || !withId.length || !holdsContent(withId[0]) ? tokens.s[0] : withId[0];
                 if (insert.id !== null && keeper) {
                     tinymce.each(withId, function (part) { if (part !== keeper) Element.prototype.removeAttribute.call(part, 'id'); });
                     if (withId.indexOf(keeper) < 0) Element.prototype.setAttribute.call(keeper, 'id', insert.id);
