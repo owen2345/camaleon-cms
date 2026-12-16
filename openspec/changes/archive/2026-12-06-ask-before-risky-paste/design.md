@@ -933,9 +933,9 @@ The rules:
   TinyMCE then lost that child, or stopped with an error and split the list item (probe). So
   for a paste into a list item, a `ul` and an `ol` element keep the rules of TinyMCE in that
   parse. Those rules move most such children out of the pasted list, for example a `span` element.
-- In such a paste, TinyMCE still loses some of those children, and the `master` branch does so too (probe).
+- A paste of a list into a list item can still lose a child of that list that is no `li` element (a limit).
   Examples are a text directly in the list, a `style` element, and an `img` or `hr` element after the last
-  `li` element (a limit).
+  `li` element. The `master` branch loses them too (probe).
 - A browser moves a block out of a `p` element, and each child out of a part of a table. With
   such a pair in the second set, the browser made copies of the elements around the block
   (probe).
