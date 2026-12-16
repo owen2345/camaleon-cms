@@ -138,6 +138,6 @@ A commit is **docs-only** when it touches only documentation (`.md` files, `READ
 
 4. **Archive the OpenSpec change before merge.** For work that you planned with OpenSpec, run the `openspec-archive-change` skill on the branch. Commit the result in the PR. When the skill asks, choose the sync: it syncs the delta specs into `openspec/specs/<capability>/spec.md` and moves the change to `openspec/changes/archive/YYYY-MM-DD-<name>/`. `master` never carries a completed-but-unarchived change, and every box in `tasks.md`, the archive task included, is checked before the branch merges.
 
-    The archive holds the changes since the last release. After a release, delete the archived changes that the release contains, in a docs-only PR. Before you delete a change, read its `design.md`. If a decision still applies, copy it into the requirement or into the document of its subject, for example `docs/security/permissions.md`. Git keeps the deleted files.
+    After a release, delete the archived changes that the release contains, in a docs-only PR. Then the archive holds only the changes since the last release. Before you delete a change, read its `design.md`. If a decision still applies, copy it into the requirement or into the document of its subject, for example `docs/security/permissions.md`. Git keeps the deleted files.
 
 5. **Quality gate.** Self-audit against `docs/ai/criteria.md` before completion.
