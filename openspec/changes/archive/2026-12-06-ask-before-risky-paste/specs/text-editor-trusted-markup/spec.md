@@ -858,6 +858,7 @@ Between such an element and a block, the line feed of TinyMCE SHALL stay.
 - **WHEN** the editor of an administrator gets `<p>a<!-- c --> <script>x()</script>b</p>`
 - **THEN** the editor returns that markup with its space
 - **AND** a space between a `script` element and an element such as `my-tag` stays
+- **AND** that space stays when an element that TinyMCE removes, such as `<b></b>`, stands beside it
 
 #### Scenario: A character reference of white space beside the element
 
@@ -870,6 +871,15 @@ Between such an element and a block, the line feed of TinyMCE SHALL stay.
 - **WHEN** a script inserts a space, a `style` element and `b`
 - **THEN** the content holds the space between `x` and the `style` element
 - **AND** a paste of that markup keeps the space too
+
+#### Scenario: A paste that ends with white space at each side of such an element
+
+- **GIVEN** the editor of an administrator with the caret at the end of the `strong` element in
+  `<p><strong>a</strong>b</p>`
+- **WHEN** the administrator pastes `c`, a space, a `style` element and a space
+- **THEN** the content holds one space before the `style` element, and none after it
+- **AND** a paste of a `meta` element with a space at each side, at the start of `<p>a</p>`, changes
+  nothing in the content
 
 #### Scenario: A line feed of an earlier save
 

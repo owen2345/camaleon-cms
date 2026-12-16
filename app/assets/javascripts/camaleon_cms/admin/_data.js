@@ -1748,7 +1748,7 @@ function cama_get_tinymce_settings(settings){
             // A gap is what stands between two parts of one line that show something. The white space of a
             // gap with an element that shows nothing becomes one space.
             // - That space stays in the text with the fewest elements around it. A browser draws no space at
-            //   the end of an element such as a button, where the first white space of a gap can be.
+            //   the start and at the end of a button element. So a text in such an element comes last.
             // - Each other white space of the gap goes. Else the first save stored two spaces, and the second
             //   save one. Beside such an element at the start or at the end of a line, all white space goes.
             // - The editor keeps a noscript element. So such an element ends a gap and starts the next one.
@@ -1798,7 +1798,8 @@ function cama_get_tinymce_settings(settings){
                     // - "place" is for the caller.
                     text: function (text, start, stop, place) {
                         if (!text) return;
-                        add({ text: text, start: start, stop: stop, place: place, shows: start < stop, keeps: inPre > 0, atTop: !sides && !opened.names.length, depth: opened.names.length });
+                        var depth = opened.names.length + (opened.find('button') < 0 ? 0 : 1e6);
+                        add({ text: text, start: start, stop: stop, place: place, shows: start < stop, keeps: inPre > 0, atTop: !sides && !depth, depth: depth });
                     },
                     instruction: function () { add({ shows: true }); },
                     startTag: function (name) {
@@ -1870,7 +1871,12 @@ function cama_get_tinymce_settings(settings){
                     if (end > markup.length) break;
                     textTo(match.index);
                     if (name) parts.startTag(name);
-                    if (tag.charAt(1) === '?') parts.instruction();
+                    if (tag.charAt(1) === '?') {
+                        parts.instruction();
+                        // TinyMCE writes a line feed after each processing instruction. Before a noscript
+                        // element, it is no white space of a gap. Else the second save stored one more space.
+                        if (/^\r?\n<noscript[\s>]/i.test(markup.substr(end, 12))) end = markupToken.lastIndex = markup.indexOf('<', end);
+                    }
                     if (tag.charAt(1) === '/') parts.endTag(tag.slice(2, -1).toLowerCase());
                     else if (name && match[2] && emptyMark(match[2])) parts.endTag(name);
                     var endTag = name && hasOwn(rawText, name) && rawText[name];
@@ -3038,10 +3044,24 @@ function cama_get_tinymce_settings(settings){
                         // - afterRun holds an edit for each place directly after such an element
                         //   where white space follows. The edit puts the comment of spaceMark
                         //   there when a text or the tag of an inline element follows.
-                        var inlineBefore = !!sides && sides.before, afterRun = [], spaceCarried = false;
+                        // - spaceKept is true when white space before such an element got that comment.
+                        // - TinyMCE removes an element of some kinds with no attribute and no content,
+                        //   such as <b></b>. So the walk reads through it too. "emptied" is the name of
+                        //   such an element up to its end tag. "noSpaceYet" is true after an element
+                        //   that shows nothing, up to the next white space or content.
+                        var inlineBefore = !!sides && sides.before, afterRun = [], spaceCarried = false, spaceKept = false;
+                        var emptied = '', noSpaceYet = false;
                         var endRun = function (content) {
                             for (var r = 0; content && r < afterRun.length; r++) afterRun[r][2] = spaceComment;
                             afterRun = [];
+                            spaceKept = noSpaceYet = false;
+                        };
+                        var spaceFollows = function (place) {
+                            noSpaceYet = !startsWithSpace.test(startOfText(text, place));
+                            if (noSpaceYet) return;
+                            var afterElement = [place, place, ''];
+                            tagEdits.push(afterElement);
+                            afterRun.push(afterElement);
                         };
                         var readGap = function (to) {
                             if (!region || gapFrom >= to) return;
@@ -3111,10 +3131,6 @@ function cama_get_tinymce_settings(settings){
                                 var closed = match[6].slice(1).toLowerCase(), closedAt = text.indexOf('>', at);
                                 if (shorterName.test(match[6].slice(1))) tagEdits.push([match.index + 2, at, carriedTag(lowerCase(match[6].slice(1)))]);
                                 gapFrom = closedAt < 0 ? text.length : closedAt + 1;
-                                if (comments) {
-                                    inlineBefore = !tinymceBlock(closed);
-                                    endRun(inlineBefore);
-                                }
                                 tracker.end(closed);
                                 // TinyMCE reads an end tag only with a ">" directly after its name.
                                 var endAt = text.charAt(at) === '>' ? opened.find(closed) : -1;
@@ -3124,6 +3140,15 @@ function cama_get_tinymce_settings(settings){
                                     endAt = nearHeading;
                                     tagEdits.push([match.index + 2, at, tags[endAt]]);
                                 }
+                                // TinyMCE also ignores an end tag with no open element of its name.
+                                if (comments && (closed === emptied || (endAt < 0 && text.charAt(at) === '>' && closed !== 'br'))) {
+                                    spaceCarried = spaceHere;
+                                    if (noSpaceYet && !spaceHere) spaceFollows(gapFrom);
+                                } else if (comments) {
+                                    inlineBefore = !tinymceBlock(closed);
+                                    endRun(inlineBefore);
+                                }
+                                emptied = '';
                                 if (endAt < 0) spaceCarried = spaceHere;
                                 if (endAt >= 0) {
                                     var openBefore = open;
@@ -3352,9 +3377,17 @@ function cama_get_tinymce_settings(settings){
                                 var hidden = showsNoContent.test(element);
                                 if (spaceBefore && ((depth > 0 && tinymceBlock(element)) || (hidden && inlineBefore))) {
                                     edits.push([match.index, match.index, spaceComment]);
+                                    // In an inline element, TinyMCE removes the white space before a param element.
+                                    spaceKept = element !== 'param';
+                                }
+                                var rule = !hidden && !/\S/.test(text.slice(tagNameEnd, at)) && editor.schema.getElementRule(element);
+                                var closeAt = rule && rule.removeEmpty && !tinymceBlock(element) ? text.indexOf('<', at) : -1;
+                                if (closeAt >= 0 && text.substr(closeAt, element.length + 3).toLowerCase() === '</' + element + '>' && !showsText(text.slice(at + 1, closeAt))) {
+                                    emptied = element;
+                                    spaceCarried = spaceBefore;
                                 }
                                 // Each other tag ends a run of elements that show nothing.
-                                if (!hidden) {
+                                if (!hidden && !emptied) {
                                     // A br element ends a line, and a page shows no white space there.
                                     inlineBefore = element !== 'br' && !tinymceBlock(element);
                                     endRun(inlineBefore);
@@ -3395,17 +3428,22 @@ function cama_get_tinymce_settings(settings){
                             }
                             // White space directly after an element that shows nothing: the tokens
                             // after it decide (endRun).
-                            if (comments && showsNoContent.test(element) && (isVoid || isRaw) && startsWithSpace.test(startOfText(text, at))) {
-                                var afterElement = [at, at, ''];
-                                tagEdits.push(afterElement);
-                                afterRun.push(afterElement);
-                            }
+                            if (comments && showsNoContent.test(element) && (isVoid || isRaw)) spaceFollows(at);
                             tagStart.lastIndex = gapFrom = at;
                         }
                         // TinyMCE ends an element with no end tag at the end of the markup.
                         readGap(text.length);
                         if (region) endRegion();
-                        if (comments) endRun(showsText(text.slice(gapFrom)) || (!!sides && sides.after));
+                        // After the end of an insert or a paste, the text after the caret follows. TinyMCE makes
+                        // a non-breaking space of the last space there. With another space in that gap, a page
+                        // showed two spaces, so the last one goes.
+                        if (comments) {
+                            if (!showsText(text.slice(gapFrom))) {
+                                if (!sides || !sides.after || !inlineBefore) afterRun = [];
+                                else if (spaceKept && afterRun.length && (spaceCarried || afterRun[afterRun.length - 1][0] === gapFrom)) afterRun.pop();
+                            }
+                            endRun(true);
+                        }
                         // The edits of the tags and the texts of the groups, in the sequence of
                         // the markup.
                         for (var t = 0, g = 0; t < tagEdits.length || g < kept.length;) {
@@ -3614,13 +3652,22 @@ function cama_get_tinymce_settings(settings){
                         if (args.format === 'tree' || !editor.settings.indent) return;
                         var before = tinymce.makeMap(editor.settings.indent_before || ''), after = tinymce.makeMap(editor.settings.indent_after || '');
                         // The node at that side that decides. Another element that shows nothing
-                        // does not, and a mark of such an element does not. Null for a last br element
-                        // with no attribute, which TinyMCE removes after this filter.
+                        // does not, and a mark of such an element does not. White space alone, which an
+                        // insert can leave there, does not either: the next read removes it, and the
+                        // second save then stored another line feed. Null for a last br element with
+                        // no attribute, which TinyMCE removes after this filter.
+                        // - Each node that the walk passes keeps the answer for this call of the filter. Else
+                        //   a save of thousands of such elements took seconds.
                         var beside = function (node, next) {
-                            var sibling = next ? node.next : node.prev;
-                            while (sibling && sibling.type === 1 && (showsNoContent.test(sibling.name) || indentMarkOf(sibling) !== undefined)) {
+                            var key = next ? 'camaAfter' : 'camaBefore', passed = [], sibling = node;
+                            var known = function () { return !!sibling && !!sibling[key] && sibling[key].nodes === nodes; };
+                            while (sibling && !known() && (sibling === node || blank(sibling) ||
+                                (sibling.type === 1 && (showsNoContent.test(sibling.name) || indentMarkOf(sibling) !== undefined)))) {
+                                passed.push(sibling);
                                 sibling = next ? sibling.next : sibling.prev;
                             }
+                            if (known()) sibling = sibling[key].decides;
+                            for (var p = 0; p < passed.length; p++) passed[p][key] = { nodes: nodes, decides: sibling };
                             return next && sibling && sibling.name === 'br' && !sibling.next && !hasAttribute(sibling) ? null : sibling;
                         };
                         // True when no line feed of another element stands at that side.

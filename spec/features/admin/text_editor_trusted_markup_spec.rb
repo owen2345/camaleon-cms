@@ -1933,11 +1933,39 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
   end
 
+  # TinyMCE makes a non-breaking space of a space at the end of a paste. With another space before the
+  # element, a page showed two spaces.
+  it 'keeps one space at the end of a paste that ends with an element that shows nothing' do
+    open_editor_as
+    paste_at = lambda do |content, selector, offset, markup|
+      page.evaluate_script(<<~JS, content, selector, offset, markup)
+        (function (content, selector, offset, markup) {
+          var editor = tinymce.get('post_content');
+          editor.setContent(content);
+          editor.focus();
+          editor.selection.setCursorLocation(editor.getBody().querySelector(selector).firstChild, offset);
+          editor.execCommand('mceInsertClipboardContent', false, { content: markup });
+          return editor.getContent();
+        })(arguments[0], arguments[1], arguments[2], arguments[3])
+      JS
+    end
+
+    expect(paste_at.call('<p><b>a</b>b</p>', 'strong', 1, 'c <style>p{}</style> '))
+      .to eq('<p><strong>ac <style>p{}</style></strong>b</p>')
+    # At the start of a line, white space shows nothing.
+    expect(paste_at.call('<p>a</p>', 'p', 0, ' <meta name="m"> ')).to eq('<p>a</p>')
+  end
+
   # Such elements can stand side by side, also with a comment between them. The editor read the
   # neighbour as a block, so a space went, and the serializer added a line feed.
   it 'keeps the white space beside two elements that show nothing, and beside a comment' do
     open_editor_as
 
+    # TinyMCE removes an element such as <b></b>, and the space beside it went too.
+    expect(through_the_editor('<p>a<script>x()</script><b></b> b</p>')).to eq('<p>a<script>x()</script> b</p>')
+    expect(through_the_editor('<p>a <b></b><script>x()</script>b</p>')).to eq('<p>a <script>x()</script>b</p>')
+    # It ignores an end tag with no start tag.
+    expect(through_the_editor('<p>a<script>x()</script></b> b</p>')).to eq('<p>a<script>x()</script> b</p>')
     ['<p>a<script>x()</script><script>y()</script>b</p>', '<p>a<meta name="m" /> <meta name="n" />b</p>',
      '<p>a<!-- c --> <script>x()</script>b</p>', '<p>a<script>x()</script> <!-- c -->b</p>',
      '<p>a<script>x()</script> <my-tag>b</my-tag></p>'].each do |content|
@@ -1959,6 +1987,11 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(through_the_editor(written)).to eq(stored)
       expect(through_the_editor(stored)).to eq(stored)
     end
+    # An insert can leave white space alone between two such elements. The next read removes it.
+    insert_at_caret('<p>a</p>', '<script>x()</script> <title>t</title>')
+    stored = page.evaluate_script("tinymce.get('post_content').getContent()")
+    expect(stored).to eq("<p>a<script>x()</script>\n<title>t</title>\n</p>")
+    expect(through_the_editor(stored)).to eq(stored)
   end
 
   # A save writes a line feed between two such elements, and the empty line after them as a br element. The
@@ -2066,7 +2099,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
     ['<p><span>a</span> <noscript>x</noscript> <span>b</span></p>',
      '<p><a href="/x">a</a> <noscript>x</noscript>b</p>',
-     '<div><i class="icon"></i> <noscript>x</noscript> text</div>'].each do |content|
+     '<div><i class="icon"></i> <noscript>x</noscript> text</div>',
+     # TinyMCE writes the line feed after the processing instruction, so it is no space of the author.
+     "<p><?php echo 1 ?>\n<noscript>x</noscript>b</p>"].each do |content|
       expect(through_the_editor(content)).to eq(content)
     end
     # TinyMCE leaves an empty text beside such an element, for example after an insert there.
@@ -2104,6 +2139,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       '<p><em> <meta name="m"></em> b</p>' => '<p>b</p>',
       # A browser draws no space at the end of a button.
       '<p><button>go </button> <script>x()</script> b</p>' => '<p><button>go</button> b</p>',
+      '<p><button>go </button><script>x()</script><span> </span>b</p>' => '<p><button>go</button><span> </span>b</p>',
       '<p>a <?php echo 1 ?> <script>x()</script> b</p>' => '<p>a <?php echo 1 ?> b</p>',
       '<p><span>a</span> <meta name="m"><noscript>n</noscript></p>' =>
         '<p><span>a</span><noscript>n</noscript></p>' }.each do |written, stored|

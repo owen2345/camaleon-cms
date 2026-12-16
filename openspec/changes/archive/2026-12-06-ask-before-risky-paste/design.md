@@ -1432,6 +1432,11 @@ and adds no line feed there.
   White space between such an element and a block is formatting, and goes as before.
 - The markup of an insert or a paste can start or end with such an element. So the function also reads if
   a text or an image stands beside the caret on its line. Without that rule, the space went (probe).
+- At the end of a paste, TinyMCE makes a non-breaking space of the last space. With another space in the
+  same gap, a page showed two spaces (probe). So the last one goes then.
+- TinyMCE removes an element of some kinds with no attribute and no content, such as `<b></b>`. It also
+  ignores an end tag with no start tag. The function reads through the two. Without that rule, the space
+  beside them went (probe). It does not read through two such elements, one in the other (a limit).
 - White space can be a character reference such as `&#32;`. The first version read only the characters,
   and that space went (probe).
 - A `br` element ends a line, and a page shows no white space there. With that element read as content,
@@ -1446,6 +1451,10 @@ and adds no line feed there.
   element as the end of its block. Else the second save stored one more line feed (probe).
 - At the next read, TinyMCE keeps a line feed between such an element and a `title` element as a space.
   So the filter writes no line feed there before a text (probe).
+- An insert can leave white space alone between two such elements at the end of a line. The next read
+  removes it. So the filter reads through it. Else the second save stored one more line feed (probe).
+- Each node that the filter reads through keeps the answer. Without that rule, a save of 4,000 `script`
+  elements side by side took 4 seconds (probe).
 - The parser makes one space of each group of white space, as for each other text.
 - A line feed that an earlier save wrote between two words becomes a space. A page showed that
   line feed as a space, so the page does not change.
@@ -1592,8 +1601,11 @@ also for a role that is not trusted.
   white space beside such an element. In nested elements, the first save then stored two or more spaces,
   and the second save one (probe).
 - The space stays in the text with the fewest elements around it. At the end of a `button` element, a
-  browser draws no space before the next text (probe).
-- A processing instruction shows something too, because the page can write a text there.
+  browser draws no space before the next text (probe). So a text in a `button` element comes last, also
+  when no other text has fewer elements around it.
+- A processing instruction shows something too, because the page can write a text there. TinyMCE writes a
+  line feed after it. Before a `noscript` element, that line feed is no white space of a gap. Else the
+  second save stored one more space (probe).
 - An element such as `svg`, which that editor removes, can hold a `title` element. The test reads each
   element that shows nothing between the two parts, also in an `svg` element. Without that rule, the two
   words beside an icon stood together (probe).
