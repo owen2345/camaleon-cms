@@ -713,6 +713,30 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(tags).to eq(40_000)
   end
 
+  # The speed of the machine changes each time, so the example compares two times of one editor. With eight times
+  # as many attributes, a save took about 65 times as long. Now it takes about eight times as long.
+  it 'writes a tag with thousands of attributes in a time that grows with their number' do
+    open_editor_as
+    few, many = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        return [2000, 16000].map(function (count) {
+          var tag = '<p', times = [];
+          for (var a = 0; a < count; a++) tag += ' a' + a + '="1"';
+          editor.setContent(tag + '>x</p>');
+          for (var run = 0; run < 5; run++) {
+            var start = performance.now();
+            editor.getContent();
+            times.push(performance.now() - start);
+          }
+          return Math.min.apply(null, times);
+        });
+      })()
+    JS
+
+    expect(many).to be < few * 25
+  end
+
   # TinyMCE ends a comment at "-->" and at "--!>", and reads a comment start with no end as text.
   it 'keeps an attribute name with other characters after a comment that ends with --!>' do
     open_editor_as

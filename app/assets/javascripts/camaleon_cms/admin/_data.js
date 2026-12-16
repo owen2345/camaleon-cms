@@ -3970,15 +3970,22 @@ function cama_get_tinymce_settings(settings){
                         return other && writtenName(other[1]) ? 'data-mce-p-' + nameStart + paragraph_mark + other[1] : null;
                     };
                     var lastBreak = function (element) { return element.nodeName === 'BR' && domHasAttribute(element); };
+                    // The names of the attributes. For a tag with thousands of attributes, Chrome takes long to
+                    // make a node of each one. Internet Explorer has no getAttributeNames method.
+                    var attributeNamesOf = function (element) {
+                        var read = Element.prototype.getAttributeNames;
+                        return read ? read.call(element) : [].map.call(attributesOf(element), function (attribute) { return attribute.name; });
+                    };
                     // True when the serializer must get another name or another value for an
                     // attribute of the element. An element with a data-mce-type attribute is an
-                    // element of TinyMCE, and keeps each "data-mce-type" text.
-                    var otherNames = function (element) {
+                    // element of TinyMCE, and keeps each "data-mce-type" text. "typed" is false when the
+                    // markup of the document has no such text. Then the test reads no value.
+                    var otherNames = function (element, typed) {
                         var attributes = attributesOf(element), placeholder = !!attributes.getNamedItem('data-mce-object');
-                        var masks = !attributes.getNamedItem(typeText);
-                        for (var a = 0; a < attributes.length; a++) {
-                            if (nameForSerializer(attributes[a].name, placeholder) !== null) return true;
-                            if (masks && attributes[a].value.indexOf(typeText) >= 0) return true;
+                        var masks = typed && !attributes.getNamedItem(typeText), names = attributeNamesOf(element);
+                        for (var a = 0; a < names.length; a++) {
+                            if (nameForSerializer(names[a], placeholder) !== null) return true;
+                            if (masks && attributeOf(element, names[a]).indexOf(typeText) >= 0) return true;
                         }
                         return false;
                     };
@@ -4085,7 +4092,7 @@ function cama_get_tinymce_settings(settings){
                     };
                     var forTheSerializer = function (node) {
                         if (!node || node.nodeType !== 1) return node;
-                        var all = elementsOf(node), changed = [], i, a;
+                        var all = elementsOf(node), changed = [], typed = String(node.outerHTML).indexOf(typeText) >= 0, i, a;
                         // No selector when the node holds no white-space element.
                         var selector = whiteSpaceSelector();
                         // querySelector does not read the content of a template element. The list
@@ -4097,7 +4104,7 @@ function cama_get_tinymce_settings(settings){
                         for (i = 1; i < all.length; i++) spaceBefore[i] = spaceBeside(all[i], false, node, known);
                         for (i = all.length - 1, known = {}; i > 0; i--) spaceAfter[i] = spaceBeside(all[i], true, node, known);
                         for (i = 0; i < all.length; i++) {
-                            if (lastBreak(all[i]) || otherNames(all[i]) || emptyUrls(all[i]).length || (i > 0 && afterSpace(all[i], node, all.hosts)) ||
+                            if (lastBreak(all[i]) || otherNames(all[i], typed) || emptyUrls(all[i]).length || (i > 0 && afterSpace(all[i], node, all.hosts)) ||
                                 (i > 0 && onlyPlaceholder(all[i])) || spaceBefore[i] || spaceAfter[i] ||
                                 outerWhiteSpace(all[i], node, selector) || (i > 0 && otherTag(all[i]))) changed.push(i);
                         }
@@ -4115,7 +4122,7 @@ function cama_get_tinymce_settings(settings){
                                 if (placeholderBreak) Node.prototype.replaceChild.call(parentOf(copied), placeholderBreak, copied);
                                 continue;
                             }
-                            if (otherNames(written)) {
+                            if (otherNames(written, typed)) {
                                 // The code puts each attribute in again, so that the sequence stays.
                                 var map = attributesOf(copied), attributes = [].slice.call(map);
                                 var placeholder = !!map.getNamedItem('data-mce-object'), masks = !map.getNamedItem(typeText);
