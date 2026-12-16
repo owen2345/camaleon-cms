@@ -44,6 +44,14 @@ element. A paste through a document of the paste plugin SHALL keep those line fe
 - **THEN** a page shows the stored `pre` element with two line feeds before that text
 - **AND** a second save stores the same markup, for each role
 - **AND** a paste of that markup keeps the two line feeds too
+- **AND** a paste with a comment in the place of the `b` element keeps them too, after the choice to
+  paste without the items
+
+#### Scenario: A pasted pre element that writes its line feeds as character references
+
+- **WHEN** an author pastes `<pre>&#10;&#10;abc</pre>`
+- **THEN** a page shows the stored `pre` element with one line feed before that text
+- **AND** the same applies on a page with a `PastePostProcess` listener, and to a `textarea` element
 
 #### Scenario: A pre element with no line feed after its start tag
 

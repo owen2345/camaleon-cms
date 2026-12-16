@@ -1702,6 +1702,14 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(paste("<pre>a\n<code>b</code>\n  c</pre><!--note-->")).to include("<pre>a\n<code>b</code>\n  c</pre>")
     end
 
+    # A browser ignores a line feed directly after the start tag. The line feed of the paste stood there after
+    # the filter removed the comment.
+    it 'keeps the line feed after a comment that the default choice removes from a pasted pre element' do
+      open_editor_as
+
+      expect(paste("<pre><!--c-->\nabc</pre>")).to include("<pre>\n\nabc</pre>")
+    end
+
     # The parsers of the paste filter and of the paste plugin removed the space beside the element.
     it 'keeps the space beside a pasted script or style element for a role that is not trusted' do
       open_editor_as_writer

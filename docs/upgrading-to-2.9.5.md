@@ -2068,6 +2068,10 @@ markup has a `data-cama-lf` attribute in the document of the editor. TinyMCE rem
 with no content of some kinds, such as a `b` element. A line feed after such an element at the
 start of a `pre` element now stays too.
 
+The paste filter can also remove a part there, such as a comment. In a paste, a text that starts with
+`_cama-in-` stands for such a line feed. A later paste listener and a `PastePostProcess` listener read
+that text. The stored content holds the line feed.
+
 ### A text editor keeps a last `br` element that has an attribute
 
 TinyMCE removes the last `br` element of a block at each save, and does not read its attributes.

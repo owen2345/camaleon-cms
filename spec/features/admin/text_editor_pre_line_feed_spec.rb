@@ -207,8 +207,8 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
   end
 
   # At a reset of the form, TinyMCE writes the markup that its document had at the start, and a browser
-  # reads that markup again.
-  it 'keeps an empty first line of a pre element at a reset of the form' do
+  # reads that markup again. The Cancel command of the save plugin reads the same markup.
+  it 'keeps an empty first line of a pre element at a reset of the form and at the Cancel command' do
     open_editor_as
     page.execute_script(<<~JS)
       tinymce.get('post_content').remove();
@@ -216,16 +216,19 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
       tinymce.init(cama_get_tinymce_settings({ selector: '#post_content' }));
     JS
     wait_for_editor
-    content = page.evaluate_script(<<~JS)
+    contents = page.evaluate_script(<<~JS)
       (function () {
-        var editor = tinymce.get('post_content');
-        editor.setContent('<p>other</p>');
-        editor.fire('reset');
-        return editor.getContent();
+        var editor = tinymce.get('post_content'), contents = [];
+        [function () { editor.fire('reset'); }, function () { editor.execCommand('mceCancel'); }].forEach(function (run) {
+          editor.setContent('<p>other</p>');
+          run();
+          contents.push(editor.getContent());
+        });
+        return contents;
       })()
     JS
 
-    expect(content).to eq("<pre>\n\nabc</pre>")
+    expect(contents).to eq(["<pre>\n\nabc</pre>"] * 2)
   end
 
   # A browser keeps a line feed at the start of a textarea element in an svg element. So the markup
@@ -308,17 +311,39 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
     expect(paste_after_content("<pre><b></b>\nabc</pre>")).to include("<pre>\n\nabc</pre>")
     expect(paste_after_content("<pre><b></b>\r\nabc</pre>")).to include("<pre>\n\nabc</pre>")
     expect(paste_after_content("<pre><code>a</code>\nb</pre>")).to include("<pre><code>a</code>\nb</pre>")
+    expect(paste_after_content("<pre><b></b>\n<code>a</code> b</pre>")).to include("<pre>\n\n<code>a</code> b</pre>")
   end
 
-  it 'keeps those line feeds of a paste for a role that is not trusted, also with a PastePostProcess listener' do
+  it 'keeps the line feeds after an element with no content in a pasted pre element, for another role' do
     open_editor_as_writer
 
-    expect(paste_after_content("<pre><b></b>\n\nabc</pre>")).to include("<pre>\n\n\nabc</pre>")
-    page.execute_script("tinymce.get('post_content').on('PastePostProcess', function () {})")
-    expect(paste_after_content("<pre><b></b>\n\nabc</pre>")).to include("<pre>\n\n\nabc</pre>")
+    2.times do
+      expect(paste_after_content("<pre><b></b>\n\nabc</pre>")).to include("<pre>\n\n\nabc</pre>")
+      expect(paste_after_content("<pre><b></b>\n<code>a</code> b</pre>")).to include("<pre>\n\n<code>a</code> b</pre>")
+      page.execute_script("tinymce.get('post_content').on('PastePostProcess', function () {})")
+    end
   end
 
-  # The editor of that role removes the svg element. The textarea element is then an HTML element, and
+  # The paste filter of that role removes the script element with no question.
+  it 'keeps the line feed after a script element that the paste filter removes from a pre element' do
+    open_editor_as_writer
+
+    expect(paste_after_content("<pre><script>x()</script>\nabc</pre>")).to include("<pre>\n\nabc</pre>")
+  end
+
+  # A browser reads such a reference as a line feed, and ignores the first one.
+  it 'keeps the line feeds that a character reference gives in a pasted pre or textarea element' do
+    open_editor_as
+
+    2.times do
+      expect(paste_after_content('<pre>&#10;&#10;abc</pre>')).to include("<pre>\n\nabc</pre>")
+      expect(paste_after_content('<p><textarea>&#10;&#10;abc</textarea></p>'))
+        .to include("<textarea>\n\nabc</textarea>")
+      page.execute_script("tinymce.get('post_content').on('PastePostProcess', function () {})")
+    end
+  end
+
+  # The editor of another role removes the svg element. The textarea element is then an HTML element, and
   # a browser ignores the line feed after its start tag.
   it 'keeps two line feeds of a pasted textarea element in an svg element for a role that is not trusted' do
     open_editor_as_writer

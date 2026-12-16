@@ -476,6 +476,9 @@ Changes that look free from inside this repository and are not:
     A paste listener after the listener of Camaleon then reads a text that starts with
     `_cama-in-` in the place of each group of white space. A filter of `editor.parser` reads
     that text too. The content of the editor does not hold that text.
+  - In a pasted `pre` element, such a text also stands for a line feed after a tag at the start of the
+    element. A later paste listener and a `PastePostProcess` listener read that text. The insert of the
+    paste holds the line feed.
   - For a role that is not trusted, a `pre` element that holds a `code` element has those texts
     too. A filter of `editor.parser` or `editor.serializer` reads them there. So does a
     `PreProcess` or `PostProcess` listener, in `e.node` and in `e.content`. The `GetContent`

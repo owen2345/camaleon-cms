@@ -251,8 +251,9 @@ function cama_get_tinymce_settings(settings){
             //   redo and extra methods of the undo manager.
             // - TinyMCE keeps content with an iframe element as fragments, and writes them with no
             //   event. So those fragments get the line feed when TinyMCE stores them.
-            // - A reset of the form writes the content of the start in the same way. TinyMCE reads its
-            //   startContent property only there, so that property holds the line feed.
+            // - A reset of the form writes the content of the start (startContent) in the same way. The
+            //   Cancel command of the save plugin (mceCancel) gives that content to the parser of the
+            //   editor. Each of them needs the line feed, so that property holds it.
             var writesLevel = 0;
             editor.on('BeforeAddUndo', function (e) {
                 var fragments = e.level && e.level.fragments;
@@ -635,8 +636,10 @@ function cama_get_tinymce_settings(settings){
             //   a reference can stand directly before the white space, with no ";". The "_" ends it.
             // - A "-" after "<!-", or before "->", makes the start or the end of a comment.
             var insertMark = '_cama-in-' + paragraph_mark + '-';
-            var insertMarked = new RegExp(insertMark + '([sntr]+)_', 'g'), whiteSpaceGroup = /[ \t\r\n]+/g;
-            var letterOf = { ' ': 's', '\n': 'n', '\t': 't', '\r': 'r' }, characterOf = { s: ' ', n: '\n', t: '\t', r: '\r' };
+            // The letter "f" stands for a line feed at the start of a pasted pre element (feedMark).
+            var insertMarked = new RegExp(insertMark + '([sntrf]+)_', 'g'), whiteSpaceGroup = /[ \t\r\n]+/g;
+            var letterOf = { ' ': 's', '\n': 'n', '\t': 't', '\r': 'r' }, characterOf = { s: ' ', n: '\n', t: '\t', r: '\r', f: '\n' };
+            var feedMark = insertMark + 'f_';
             // In markup, a character reference can give a white-space character, such as "&#10;".
             // The parser of TinyMCE reads such a reference as that character. So a group of white
             // space in markup holds those references too. The text of a document holds none.
@@ -3940,9 +3943,20 @@ function cama_get_tinymce_settings(settings){
             //   name makes a tag of its own. So the markup gets the names of the author only when the parse
             //   function reads it in the same way with them. Else the names stay, and the parse function
             //   puts them back in its tree (restoreTree).
+            // - A browser ignores one line feed directly after a pre start tag. So a line feed of the
+            //   paste there (feedMark) becomes two line feeds.
+            var feedsInMarkup = function (markup) {
+                var parts = markup.split(feedMark), out = parts[0];
+                for (var i = 1; i < parts.length; i++) {
+                    var before = parts[i - 1], tagAt = before.toLowerCase().lastIndexOf('<pre');
+                    var directly = tagAt >= 0 && /^<pre(?:\s(?:"[^"]*"|'[^']*'|[^"'>])*)?>$/i.test(before.slice(tagAt));
+                    out += (directly ? '\n\n' : '\n') + parts[i];
+                }
+                return out;
+            };
             editor.on('BeforeSetContent', function (e) {
                 if (e.selection !== true || e.paste !== true || typeof e.content !== 'string') return;
-                var named = unmarkGroups(withoutComments(e.content)), restored = restoreNames(named);
+                var named = unmarkGroups(withoutComments(feedsInMarkup(e.content))), restored = restoreNames(named);
                 e.content = restored === named || carryNames(restored) === carryNames(named) ? restored : named;
             }, true);
 
@@ -4251,28 +4265,59 @@ function cama_get_tinymce_settings(settings){
                     asking = true;
                 };
 
-                // The parser of the paste plugin removes an element with no content of some kinds, such as
-                // a b element. A line feed after such an element at the start of a pre element is then
-                // directly after the start tag, where a browser ignores it. So the paste gets one more line
-                // feed there, as content gets it (tagAfterPre).
+                // A browser ignores one line feed directly after the start tag of a pre element. Without this
+                // function, a paste lost another line feed there.
+                // - The paste filter removes a part such as a comment. The parser of the paste plugin removes
+                //   an element with no content of some kinds, such as a b element. A line feed after such a
+                //   part then stands directly after the start tag. So a text of the editor takes the place
+                //   of that line feed before the filter reads the paste (feedMark). The insert puts the line
+                //   feed back, and adds the one that a browser ignores (feedsInMarkup).
+                // - A browser also ignores a reference such as "&#10;" at that place. The code for the place
+                //   reads only a plain line feed (lineFeedForBrowser). So the reference becomes a plain one.
                 var firstLinesOfPaste = function (markup) {
-                    var marked = tagAfterPre(markup), changed = false;
-                    if (marked === markup) return markup;
-                    try {
-                        var tree = parseOfPaste(marked);
-                        for (var node = tree.firstChild; node; node = node.walk()) {
-                            if (node.name !== 'pre' || node.attr(firstName) === undefined) continue;
-                            node.attr(firstName, null);
-                            var first = node.firstChild, text = first && first.type === 3 ? first.value.replace(/^\r\n?/, '\n') : '';
-                            if (!startsWithLineFeed(text)) continue;
-                            first.value = '\n' + text;
-                            changed = true;
+                    var rawText = editor.schema.getSpecialElements(), source = markup + '>', out = '', index = 0, from = 0, match;
+                    // The state is 1 directly after a pre start tag, and 2 after a later tag with no text
+                    // before it. It is also 2 after each tag of a block in a pre element, because the parser
+                    // of TinyMCE ends the pre element there for a role that is not trusted. Else it is 0.
+                    var state = 0, depth = 0;
+                    var lineFeed = /^(?:\r\n?|\n|&#0*10(?![0-9]);?|&#[xX]0*[aA](?![0-9a-fA-F]);?|&NewLine;)/;
+                    var textTo = function (to) {
+                        if (!state || from >= to) return;
+                        var feed = lineFeed.exec(markup.substr(from, 24)), next = feed ? from + feed[0].length : to;
+                        if (feed) {
+                            out += markup.slice(index, from) + (state === 1 ? '\n' : feedMark);
+                            index = next;
                         }
-                        return changed ? new tinymce.html.Serializer({ validate: editor.settings.validate }, editor.schema).serialize(tree) : markup;
-                    } catch (error) {
-                        // As for pasteWithBlocks, the paste plugin then gets the markup as before.
-                        return markup;
+                        // The text can hold only the line feed that a browser ignores.
+                        if (!feed || state === 2 || next < to) state = 0;
+                    };
+                    markupToken.lastIndex = 0;
+                    while ((match = markupToken.exec(source))) {
+                        var tag = match[0], end = match.index + tag.length, name = match[1] ? match[1].toLowerCase() : '';
+                        // As the parser: a token that needs the added ">" is text.
+                        if (end > markup.length) break;
+                        textTo(match.index);
+                        var isEnd = tag.charAt(1) === '/', element = isEnd ? tag.slice(2, -1).toLowerCase() : name;
+                        if (element === 'pre') {
+                            depth = Math.max(0, depth + (isEnd ? -1 : 1));
+                            state = !isEnd ? 1 : depth ? 2 : 0;
+                        } else if (state || (depth && element && tinymceBlock(element))) state = 2;
+                        var endTag = name && hasOwn(rawText, name) && rawText[name];
+                        if (isEndPattern(endTag)) {
+                            // The text of a textarea element is raw, and a browser ignores its first line feed too.
+                            var first = name === 'textarea' && lineFeed.exec(markup.substr(end, 24));
+                            if (first) {
+                                out += markup.slice(index, end) + '\n';
+                                index = end + first[0].length;
+                            }
+                            endTag.lastIndex = end;
+                            var closed = endTag.exec(markup);
+                            end = markupToken.lastIndex = closed ? closed.index + closed[0].length : markup.length;
+                        }
+                        from = end;
                     }
+                    textTo(markup.length);
+                    return index ? out + markup.slice(index) : markup;
                 };
                 // With a PastePostProcess listener of a page or a plugin, the paste plugin puts a
                 // paste into a document of its own. It reads the markup back from that document. A
@@ -4284,7 +4329,6 @@ function cama_get_tinymce_settings(settings){
                 //   reads back then holds the line feeds of the paste.
                 // - A paste with no such listener does not go through that document, and stays.
                 var forPasteDocument = function (markup) {
-                    markup = firstLinesOfPaste(markup);
                     return editor.hasEventListeners('PastePostProcess') ? lineFeedForBrowser(pasteWithBlocks(markup)) : markup;
                 };
 
@@ -4361,7 +4405,9 @@ function cama_get_tinymce_settings(settings){
                     // plugin get the paste from sameReferences. So each of them reads each
                     // character reference as a browser reads it. The list of the dialog box shows
                     // the value that a kept paste holds.
-                    var asItCame = e.content, asBrowser = sameReferences(asItCame), without = filterPaste(asBrowser);
+                    var asItCame = e.content, asBrowser = sameReferences(asItCame);
+                    if (!preOfSelection()) asBrowser = firstLinesOfPaste(asBrowser);
+                    var without = filterPaste(asBrowser);
                     // The paste plugin parses the paste after this listener (carryNames).
                     e.content = forPasteDocument(forPreElement(carryNames(without.content !== null ? without.content : asBrowser, null, true, !!preOfSelection(), sidesOfCaret())));
                     // A second insert moves the content under the place of the first paste.

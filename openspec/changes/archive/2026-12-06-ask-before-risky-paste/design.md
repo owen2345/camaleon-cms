@@ -1243,9 +1243,12 @@ was.
   an attribute whose name is `data-cama-first-` and the random value of the editor. For such an
   element, a first text with a line feed gets one more line feed, which the browser ignores. The
   parser filter removes the attribute.
-- The paste plugin parses a paste before the parse function, and removes the same elements. So the
-  paste listener of Camaleon reads such a paste with that attribute first, and adds the line feed to
-  the paste (probe).
+- The paste plugin parses a paste before the parse function, and removes the same elements. The paste
+  filter also removes an item there, such as a comment. So the paste listener of Camaleon first writes a
+  text of D12 in the place of such a line feed, with the letter `f`. The insert of the paste makes a line
+  feed of that text, and writes the one that a browser ignores before it (probe).
+- The first version parsed such a paste one more time and wrote it again. It did not see the items of the
+  filter. Beside a `code` element in the `pre` element, the paste still lost the line feed (probe).
 - A format command can give a marked `pre` element another name, such as `p`. So each editor
   removes the mark from each element, and not only from a `pre` element.
 - A browser keeps the line feed after the start tag of an SVG or a MathML element with the
@@ -1267,7 +1270,8 @@ was.
   So those fragments still get the line feed when TinyMCE stores them. Content with an `iframe`
   element and such a `pre` element thus keeps that `change` event (a stated limit).
 - At a reset of the form, TinyMCE writes its `startContent` property into the document in the same way.
-  So that property gets the line feed at the start of the editor. TinyMCE reads it only there (probe).
+  The Cancel command of the `save` plugin gives that property to the parser of the editor. So the
+  property gets the line feed at the start of the editor (probe).
 - The rule does not name the `listing` element. TinyMCE removes that element for a role that is
   not trusted, and makes one space of its white space for a trusted role (probe).
 - A page or a plugin can have a `PastePostProcess` listener. The paste plugin then puts a paste
