@@ -15,8 +15,9 @@ rules:
     - Define testable requirements and scenarios for behavior or contract
       changes.
     - Do not create specifications for implementation-only details.
-    - Write one to three scenarios for each requirement. Write the other edge
-      cases as RSpec examples (docs/ai/workflows.md Phase 2E).
+    - Write one to three scenarios for each requirement, or more only where
+      docs/ai/workflows.md Phase 2E allows it. Write the other edge cases as
+      RSpec examples.
   design:
     - Record decisions, alternatives, and risks only when they affect
       implementation.
