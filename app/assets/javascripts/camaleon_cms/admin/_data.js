@@ -2750,7 +2750,8 @@ function cama_get_tinymce_settings(settings){
                     // TinyMCE joins a pasted list with the list of the caret, and reads only the li
                     // elements of the pasted list. With another child in that list, it lost the
                     // child, or stopped with an error. So for a paste into a list item, a ul and
-                    // an ol element keep the rules of TinyMCE, which move such a child out.
+                    // an ol element keep the rules of TinyMCE. Those rules move most such children out.
+                    // TinyMCE still loses some of them, such as a text directly in the list.
                     var rulesOfPaste = function () {
                         var block = editor.dom.getParent(editor.selection.getStart(), editor.dom.isBlock);
                         return block && block.nodeName === 'LI' ? { ul: true, ol: true } : {};
