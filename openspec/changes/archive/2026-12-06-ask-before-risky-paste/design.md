@@ -1433,12 +1433,21 @@ and adds no line feed there.
 - The markup of an insert or a paste can start or end with such an element. So the function also reads if
   a text or an image stands beside the caret on its line. Without that rule, the space went (probe).
 - At the end of a paste, TinyMCE makes a non-breaking space of the last space. With another space in the
-  same gap, a page showed two spaces (probe). So the last one goes then.
+  same gap, or directly before the caret, a page showed two spaces (probe). So the last one goes then. In an
+  element such as `code`, it stays as a non-breaking space, because that element keeps each space.
+- For an insert, TinyMCE makes that character before the editor reads the markup, so a page still shows two
+  spaces (a limit). The same applies to a paste that the author keeps in the dialog box. It also applies
+  to a paste with only a `param` element, or only an element that TinyMCE removes, between two spaces.
+- TinyMCE moves a loose text out of a `table` element, and a comment of D10 can then stand between two blocks.
+  The serializer wrote a line feed at each side of it (probe). So the filter for the line feeds puts its
+  mark beside such a comment too.
 - TinyMCE removes an element of some kinds with no attribute and no content, such as `<b></b>`. It also
   ignores an end tag with no start tag. The function reads through the two. Without that rule, the space
   beside them went (probe). It does not read through two such elements, one in the other (a limit).
 - White space can be a character reference such as `&#32;`. The first version read only the characters,
-  and that space went (probe).
+  and that space went (probe). The pattern now reads a run of characters in one step. One step for each
+  character stopped with an error at ten million spaces. Three million references in one run still stop it
+  (probe, a limit).
 - A `br` element ends a line, and a page shows no white space there. With that element read as content,
   the second save of two `script` elements before a `br` element stored one more empty line (probe).
 - The function that removes the comments from the tree keeps the white space before such an

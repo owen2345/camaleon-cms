@@ -882,6 +882,9 @@ Between such an element and a block, the line feed of TinyMCE SHALL stay.
 - **THEN** the content holds one space before the `style` element, and none after it
 - **AND** a paste of a `meta` element with a space at each side, at the start of `<p>a</p>`, changes
   nothing in the content
+- **AND** a paste of a `style` element and a space, after the space in `<p>a <b>y</b></p>`, adds no second
+  space
+- **AND** the same paste in a `code` element keeps each space
 
 #### Scenario: A line feed of an earlier save
 

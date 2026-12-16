@@ -2047,6 +2047,56 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p><strong>ac <style>p{}</style></strong>b</p>')
     # At the start of a line, white space shows nothing.
     expect(paste_at.call('<p>a</p>', 'p', 0, ' <meta name="m"> ')).to eq('<p>a</p>')
+    # The space of the content before the caret counts too.
+    expect(paste_at.call('<p>a <b>y</b></p>', 'p', 2, '<style>p{}</style> '))
+      .to eq('<p>a <style>p{}</style><strong>y</strong></p>')
+    expect(paste_at.call('<p>a<b>y</b></p>', 'p', 1, ' <style>p{}</style> <param name="p"> '))
+      .to eq('<p>a <style>p{}</style> <param name="p" /><strong>y</strong></p>')
+    # A code element keeps each white-space character.
+    expect(paste_at.call('<p><code>xy</code></p>', 'code', 1, 'c <style>p{}</style> '))
+      .to eq('<p><code>xc <style>p{}</style> y</code></p>')
+  end
+
+  # TinyMCE moves a loose text out of a table element. The comment of the editor for the space beside that text then
+  # stood between two blocks, and the serializer wrote a line feed at each side of it.
+  it 'writes one line feed between a title element and a text that TinyMCE moves out of a table' do
+    open_editor_as
+
+    expect(through_the_editor('<table>a <title>t</title></table>')).to eq("<p>a</p>\n<title>t</title>")
+    expect(through_the_editor('<table><title>t</title> a</table>')).to eq("<title>t</title>\n<p>a</p>")
+    expect(through_the_editor('<table>a <meta name="m"><title>t</title> b</table>'))
+      .to eq("<p>a</p>\n<meta name=\"m\" />\n<title>t</title>\n<p>b</p>")
+  end
+
+  # TinyMCE moves a pasted param element out of an inline element, and removes the space of the content before it.
+  it 'keeps the space before the caret in an inline element at a paste of a param element and a space' do
+    open_editor_as
+    content = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p><b>a y</b></p>');
+        editor.focus();
+        editor.selection.setCursorLocation(editor.getBody().querySelector('strong').firstChild, 2);
+        editor.execCommand('mceInsertClipboardContent', false, { content: '<param name="p"> ' });
+        return editor.getContent();
+      })()
+    JS
+
+    expect(content).to end_with('<param name="p" /><strong> y</strong></p>')
+  end
+
+  # The pattern for white space stopped with an error at about ten million characters.
+  it 'reads twelve million spaces beside a script element for a role without post_content_unfiltered_html' do
+    open_editor_as_writer
+    content = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>a' + new Array(12000001).join(' ') + '<script>x()</script>b</p>');
+        return editor.getContent();
+      })()
+    JS
+
+    expect(content).to eq('<p>a b</p>')
   end
 
   # Such elements can stand side by side, also with a comment between them. The editor read the

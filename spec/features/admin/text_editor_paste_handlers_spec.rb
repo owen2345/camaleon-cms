@@ -1771,6 +1771,14 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
         expect(editor_content).to include('pasted')
         expect(editor_content).not_to include('script')
       end
+      # In a code element too, the editor inserts the same content with the script element and without it.
+      page.execute_script(<<~JS)
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p><code>xy</code></p>');
+        editor.selection.setCursorLocation(editor.getBody().querySelector('code').firstChild, 1);
+        editor.execCommand('mceInsertClipboardContent', false, { content: ' <b id="i"></b><b> <script>x()</script> </b>' });
+      JS
+      expect(dialog_open?).to be(false)
       # Without the script element, this paste holds nothing. The default choice then keeps a selected text.
       start_paste(' <script>x()</script> ')
 

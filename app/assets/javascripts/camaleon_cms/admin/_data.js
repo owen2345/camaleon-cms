@@ -755,7 +755,7 @@ function cama_get_tinymce_settings(settings){
             // In markup, a character reference can give a white-space character, such as "&#10;".
             // The parser of TinyMCE reads such a reference as that character. So a group of white
             // space in markup holds those references too. The text of a document holds none.
-            var markupWhiteSpace = /(?:[ \t\r\n]|&#0*(?:9|10|13|32)(?![0-9]);?|&#[xX]0*(?:9|[aAdD]|20)(?![0-9a-fA-F]);?|&Tab;|&NewLine;)+/g;
+            var markupWhiteSpace = /(?:[ \t\r\n]+|&#0*(?:9|10|13|32)(?![0-9]);?|&#[xX]0*(?:9|[aAdD]|20)(?![0-9a-fA-F]);?|&Tab;|&NewLine;)+/g;
             var whiteSpacePart = /&#[xX]([0-9a-fA-F]+);?|&#([0-9]+);?|&(Tab|NewLine);|[ \t\r\n]/g;
             // The start of the text at that place: a whole character reference, or two characters.
             var startOfText = function (text, at) {
@@ -1784,10 +1784,14 @@ function cama_get_tinymce_settings(settings){
                 }
             };
             // "keeps" is true for a caret in an element such as code, whose white space the parser keeps.
+            // "spaced" is true for a caret directly after white space in a text, and "inline" for a caret in an
+            // inline element.
             var sidesOfCaret = function () {
                 var rng = editor.selection.getRng(), whiteSpace = editor.schema.getWhiteSpaceElements();
                 var keeps = editor.dom.getParent(rng.startContainer, function (node) { return hasOwn(whiteSpace, String(nodeNameOf(node))); });
-                return { before: showsBeside(rng.startContainer, rng.startOffset, true), after: showsBeside(rng.endContainer, rng.endOffset), keeps: !!keeps };
+                var start = rng.startContainer, inText = nodeTypeOf(start) === 3, holder = inText ? parentOf(start) : start;
+                var spaced = inText && /[ \t\r\n]/.test(start.nodeValue.charAt(rng.startOffset - 1)), inline = holder !== editor.getBody() && !editor.dom.isBlock(holder);
+                return { before: showsBeside(start, rng.startOffset, true), after: showsBeside(rng.endContainer, rng.endOffset), keeps: !!keeps, spaced: spaced, inline: inline };
             };
             // The test of that white space. It reads the markup that the editor gets (markGaps), and a
             // copy of the document for the serializer (markGapsOfTree). The two give it each text, each
@@ -1904,9 +1908,13 @@ function cama_get_tinymce_settings(settings){
                     }
                 };
             };
-            var markGaps = function (markup, inContext) {
+            // The test for the dialog box ignores white space. For a true value of "forTest", a paste in an
+            // element such as code thus gets the texts of a paste in another element.
+            var markGaps = function (markup, inContext, forTest) {
                 if (trusted || typeof markup !== 'string' || !hiddenTag.test(markup)) return markup;
-                var rawText = editor.schema.getSpecialElements(), source = markup + '>', match, from = 0, parts = gapParts(inContext && sidesOfCaret());
+                var sides = inContext && sidesOfCaret();
+                if (forTest) sides.keeps = false;
+                var rawText = editor.schema.getSpecialElements(), source = markup + '>', match, from = 0, parts = gapParts(sides);
                 var textTo = function (to) {
                     var text = markup.slice(from, to), start = 0, stop = text.length, run;
                     // A character reference can give white space too, such as "&#32;".
@@ -3100,16 +3108,18 @@ function cama_get_tinymce_settings(settings){
                         //   where white space follows. The edit puts the comment of spaceMark
                         //   there when a text or the tag of an inline element follows.
                         // - spaceKept is true when white space before such an element got that comment.
+                        // - A true value of spaceBeforeCaret stands for white space of the document before the
+                        //   caret.
                         // - TinyMCE removes an element of some kinds with no attribute and no content,
                         //   such as <b></b>. So the walk reads through it too. "emptied" is the name of
                         //   such an element up to its end tag. "noSpaceYet" is true after an element
                         //   that shows nothing, up to the next white space or content.
-                        var inlineBefore = !!sides && sides.before, afterRun = [], spaceCarried = false, spaceKept = false;
+                        var inlineBefore = !!sides && sides.before, afterRun = [], spaceCarried = false, spaceKept = false, spaceBeforeCaret = !!sides && sides.spaced;
                         var emptied = '', noSpaceYet = false;
                         var endRun = function (content) {
                             for (var r = 0; content && r < afterRun.length; r++) afterRun[r][2] = spaceComment;
                             afterRun = [];
-                            spaceKept = noSpaceYet = false;
+                            spaceKept = noSpaceYet = spaceBeforeCaret = false;
                         };
                         var spaceFollows = function (place) {
                             noSpaceYet = !startsWithSpace.test(startOfText(text, place));
@@ -3430,10 +3440,12 @@ function cama_get_tinymce_settings(settings){
                             if (comments && at < text.length) {
                                 var spaceBefore = spaceHere;
                                 var hidden = showsNoContent.test(element);
+                                // TinyMCE moves a param element out of an inline element, and removes the white
+                                // space before it.
+                                if (element === 'param' && sides && sides.inline) spaceBeforeCaret = false;
                                 if (spaceBefore && ((depth > 0 && tinymceBlock(element)) || (hidden && inlineBefore))) {
                                     edits.push([match.index, match.index, spaceComment]);
-                                    // In an inline element, TinyMCE removes the white space before a param element.
-                                    spaceKept = element !== 'param';
+                                    spaceKept = spaceKept || element !== 'param';
                                 }
                                 var rule = !hidden && !/\S/.test(text.slice(tagNameEnd, at)) && editor.schema.getElementRule(element);
                                 var closeAt = rule && rule.removeEmpty && !tinymceBlock(element) ? text.indexOf('<', at) : -1;
@@ -3489,13 +3501,16 @@ function cama_get_tinymce_settings(settings){
                         // TinyMCE ends an element with no end tag at the end of the markup.
                         readGap(text.length);
                         if (region) endRegion();
-                        // After the end of an insert or a paste, the text after the caret follows. TinyMCE makes
-                        // a non-breaking space of the last space there. With another space in that gap, a page
-                        // showed two spaces, so the last one goes.
+                        // After the end of a paste, the text after the caret follows. TinyMCE makes a non-breaking
+                        // space of the last space there. With another space in that gap, a page showed two
+                        // spaces, so the last one goes.
+                        // - For an insert, TinyMCE makes that character before this function reads the markup.
+                        //   So there it stays.
+                        // - An element such as code keeps each space of a paste.
                         if (comments) {
-                            if (!showsText(text.slice(gapFrom))) {
+                            if (!showsText(text.slice(gapFrom)) && !(sides && sides.keeps)) {
                                 if (!sides || !sides.after || !inlineBefore) afterRun = [];
-                                else if (spaceKept && afterRun.length && (spaceCarried || afterRun[afterRun.length - 1][0] === gapFrom)) afterRun.pop();
+                                else if ((spaceKept || spaceBeforeCaret) && afterRun.length && (spaceCarried || afterRun[afterRun.length - 1][0] === gapFrom)) afterRun.pop();
                             }
                             endRun(true);
                         }
@@ -3730,17 +3745,25 @@ function cama_get_tinymce_settings(settings){
                             if (sibling) return sibling.type !== 1 || !map[sibling.name];
                             return !!node.parent.parent && !before[node.parent.name];
                         };
+                        // TinyMCE moves a loose text out of a table element. The comment for the space beside it
+                        // (spaceMark) can then stand directly beside a block. The serializer wrote a line feed at
+                        // each side of that comment. True for such a comment beside the element.
+                        var loose = function (node, sibling, next) {
+                            var near = next ? node.next : node.prev;
+                            return !!sibling && near.type === 8 && near.value === spaceMark && (next ? near.next : near.prev) === sibling;
+                        };
                         for (var i = 0; i < nodes.length; i++) {
                             var node = nodes[i], up = node.parent;
                             while (up && !/^(pre|code|svg|math)$/.test(up.name)) up = up.parent;
                             if (up || !node.parent || node.camaIndent) continue;
                             node.camaIndent = true;
-                            var none = inline(node, beside(node, false), after);
+                            var sideBefore = beside(node, false), sideAfter = beside(node, true);
+                            var none = inline(node, sideBefore, after) || loose(node, sideBefore, false);
                             // At the next read, TinyMCE keeps a line feed between such an element and a
                             // title element as a space.
-                            if (name === 'title' && node.prev) none = none || inline(node, beside(node, true), before);
+                            if (name === 'title' && node.prev) none = none || inline(node, sideAfter, before);
                             if (before[name] && none) node.parent.insert(indentMark(indentStart), node, true);
-                            if (after[name] && inline(node, beside(node, true), before)) node.parent.insert(indentMark(indentEnd), node);
+                            if (after[name] && (inline(node, sideAfter, before) || loose(node, sideAfter, true))) node.parent.insert(indentMark(indentEnd), node);
                         }
                     });
                     // The name that the serializer gets for an attribute of the document, or null
@@ -4366,7 +4389,7 @@ function cama_get_tinymce_settings(settings){
                     var parser = new tinymce.html.DomParser({}, editor.schema);
                     parser.addNodeFilter('meta', function (nodes) { for (var i = 0; i < nodes.length; i++) nodes[i].remove(); });
                     return unmarkGroups(new tinymce.html.Serializer({ validate: editor.settings.validate }, editor.schema)
-                        .serialize(parser.parse(trusted ? markup : plain ? openTags(markup) : markGaps(openTags(markup), true), { forced_root_block: false, isRootContent: true })));
+                        .serialize(parser.parse(trusted ? markup : plain ? openTags(markup) : markGaps(openTags(markup), true, true), { forced_root_block: false, isRootContent: true })));
                 };
 
                 var label = function (key, english) { return typeof I18n === 'function' ? I18n('paste.' + key, english) : english; };
