@@ -1780,10 +1780,11 @@ function cama_get_tinymce_settings(settings){
                 }
                 return false;
             };
-            // The last p element with content keeps the id attribute, and the clone method copies none. A
-            // part with only white space goes.
+            // - The last p element with content keeps the id attribute, and the clone method copies none.
+            // - A part with only white space goes. When each part goes, the p element keeps its attributes
+            //   and stands before the first list, as a browser reads such markup.
             var splitAtLists = function (paragraph) {
-                var run = [], shows = false, last = null, found = false, next;
+                var run = [], shows = false, last = null, first = null, next;
                 for (var child = paragraph.firstChild; child; child = next) {
                     next = child.next;
                     if (child.type !== 1 || !closesParagraph.test(child.name)) {
@@ -1795,22 +1796,25 @@ function cama_get_tinymce_settings(settings){
                     while (run.length) part.append(run.shift());
                     if (shows) last = paragraph.parent.insert(part, paragraph, true);
                     paragraph.parent.insert(child, paragraph, true);
-                    found = true;
+                    first = first || child;
                     shows = false;
                 }
+                // TinyMCE gives each element of an insert an attribute with a data-mce- name.
+                var written = [].some.call(paragraph.attributes, function (attribute) { return attribute.name.indexOf('data-mce-') !== 0; });
                 // TinyMCE puts a br element after a list whose items have no text.
-                if (found && holdsNothing(paragraph)) {
+                if (first && holdsNothing(paragraph)) {
                     if (last && paragraph.attr('id') !== undefined) last.attr('id', paragraph.attr('id'));
-                    paragraph.remove();
+                    if (last || !written) paragraph.remove();
+                    else paragraph.parent.insert(paragraph.empty(), first, true);
                 }
-                return found;
+                return !!first;
             };
             var blocksOutOf = function (paragraph, ofPaste) {
                 if (!holdsBlock(paragraph)) return false;
                 if (!trusted && !permitsItsBlock(paragraph)) return splitAtLists(paragraph);
                 var only = !ofPaste && !paragraph.attributes.length;
                 for (var child = paragraph.firstChild; child && only; child = child.next) {
-                    if (child.type === 8 || (child.type === 3 && !/\S/.test(child.value))) continue;
+                    if (child.type === 8 || (child.type === 3 && !/[^ \t\r\n]/.test(child.value))) continue;
                     only = child.type === 1 && (closesParagraph.test(child.name) || holdsBlock(child));
                 }
                 if (only) paragraph.unwrap(); else paragraph.name = 'div';
@@ -2454,8 +2458,20 @@ function cama_get_tinymce_settings(settings){
                     };
                     editor.parser.addNodeFilter('p', blockParagraphs(true));
                     editor.serializer.addNodeFilter('p', blockParagraphs(false));
+                    // True when empty paragraphs stand after the element, and no inline element after them.
+                    // A save writes such a paragraph as a br element.
+                    var linesAfter = function (block) {
+                        for (var next = block.next, found = false; next; next = next.next) {
+                            if (blank(next) || indentMarkOf(next) !== undefined) continue;
+                            if (next.name !== 'p' || hasAttribute(next) || !holdsNothing(next)) break;
+                            // A save removes the empty part of an insert.
+                            if (!isMarked(next.attr('data-cama-rest'))) found = true;
+                        }
+                        return found && !(next && next.type === 1 && !tinymceBlock(next.name) && !closesParagraph.test(next.name));
+                    };
                     editor.serializer.addNodeFilter('div', function (nodes, name, args) {
-                        nextBlock: for (var i = 0; i < nodes.length; i++) {
+                        // The last element goes first, because linesAfter reads what stands after an element.
+                        nextBlock: for (var i = nodes.length - 1; i >= 0; i--) {
                             var block = nodes[i], lines = [], a, child;
                             if (!block.parent || block.attr('data-cama-block') !== editorMark) continue;
                             for (a = 0; a < block.attributes.length; a++) {
@@ -2464,22 +2480,25 @@ function cama_get_tinymce_settings(settings){
                             // TinyMCE removes the last br element of a block that has no attribute
                             // of the content.
                             var last = block.lastChild && block.lastChild.name === 'br' && !hasAttribute(block.lastChild) ? block.lastChild : null;
-                            // At the next read, inline elements side by side get one p element. It becomes
-                            // a div element again only when one of them ends a p element. An svg element
-                            // with a block in a foreignObject element alone does not. So such a run keeps
-                            // the div element. "run" is 1 for a run with no such element, and 2 with one.
-                            // A save writes an empty paragraph as a br element. At the next read, that br
-                            // element is in the run. So it keeps no div element, and becomes an empty
-                            // paragraph again (lines).
-                            var run = 0;
+                            // At the next read, inline elements side by side (a run) get one p element. It
+                            // becomes a div element again only when one of them ends a p element.
+                            // - An svg element whose blocks are all in a foreignObject element ends none. So
+                            //   a run of only such elements keeps the div element. "run" is 1 for such a
+                            //   run, and 2 for a run with an element that ends a p element.
+                            // - A save writes an empty paragraph as a br element. Such a br element in a run
+                            //   keeps no div element, and becomes an empty paragraph again (lines).
+                            // - TinyMCE removes a br element at the end of a run at the next read. So such a
+                            //   br element keeps the div element (trailing and linesAfter).
+                            var run = 0, trailing = false;
                             for (child = block.firstChild; child; child = child.next) {
                                 if (blank(child) || ofTinymce(child) || child === last) continue;
                                 var isBlock = child.type === 1 && closesParagraph.test(child.name), isLine = child.name === 'br' && !hasAttribute(child);
                                 if (child.type !== 1 || !(isBlock || isLine || holdsBlock(child)) || (isBlock && run === 1)) continue nextBlock;
                                 if (isLine) lines.push(child);
+                                trailing = isLine;
                                 run = isBlock ? 0 : run === 2 || endsParagraph(child) ? 2 : 1;
                             }
-                            if (run === 1) continue;
+                            if (run === 1 || trailing || (run && linesAfter(block))) continue;
                             for (a = 0; a < lines.length && !args.no_events && args.format !== 'tree'; a++) {
                                 var line = new tinymce.html.Node('p', 1);
                                 line.attr('data-cama-paragraph', paragraph_mark);

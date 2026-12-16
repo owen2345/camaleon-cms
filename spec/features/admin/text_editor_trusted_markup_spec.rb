@@ -2244,6 +2244,24 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<p>one<br><a class="k"><div>d</div></a></p>').delete("\n")).to eq(content)
   end
 
+  # At the next read, TinyMCE puts the inline element and the br elements after it into one p element, and
+  # removes the last br element of that element. Each save then stored one empty line less.
+  it 'keeps the empty lines after an inline element that holds a block at each save' do
+    open_editor_as
+    link = '<a href="/x"><div>card</div></a>'
+    stored = ->(content) { through_the_editor(content).delete("\n") }
+
+    ["#{link}<br><br>", "<p>#{link}<br><br></p>", "<div>#{link}<br /><br /></div>"].each do |content|
+      expect(stored.call(content)).to eq("<div>#{link}<br /><br /></div>")
+    end
+    # TinyMCE removes one last br element at the first read, as in each other block.
+    expect(stored.call("#{link}<br>")).to eq(link)
+    # A save writes an empty paragraph as a br element, so it gives the same place.
+    paragraphs = "<div>#{link}</div><br /><p>after</p>"
+    expect(stored.call("#{link}<p></p><p>after</p>")).to eq(paragraphs)
+    expect(stored.call(paragraphs)).to eq(paragraphs)
+  end
+
   # The schema of TinyMCE does not know a search element, and a browser ends a p element before it.
   # TinyMCE puts a p element around such an element at the top level, and each save then added br
   # elements. For the editor of a trusted role, a search element is a block.
@@ -2524,12 +2542,15 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     { '<p class="k">a<li>b</li>c</p>' => '<p class="k">a</p><ul><li>b</li></ul><p class="k">c</p>',
       '<p><li>b</li></p>' => '<ul><li>b</li></ul>',
       '<p><li>b</li><br class="x"></p>' => '<ul><li>b</li></ul><p><br class="x" /></p>',
-      '<p class="k"><li></li></p>' => '<ul><li></li></ul>',
+      '<p class="k"><li></li></p>' => '<p class="k"></p><ul><li></li></ul>',
+      '<p id="i" class="k"> <li>a</li> <li>b</li></p>' => '<p id="i" class="k"></p><ul><li>a</li><li>b</li></ul>',
       '<p id="i">a<li>b</li></p>' => '<p id="i">a</p><ul><li>b</li></ul>',
       '<p><li>b</li><br><li>c</li></p>' => '<ul><li>b</li></ul><br /><ul><li>c</li></ul>' }.each do |written, expected|
       expect(stored.call(written)).to eq(expected)
       expect(stored.call(expected)).to eq(expected)
     end
+    # TinyMCE gives each element of an insert an attribute of its own.
+    expect(insert_at_caret('<p>x</p>', '<p><li>a</li></p>')).to eq('<p>x</p><ul><li>a</li></ul>')
   end
 
   # With a child rule of a plugin, TinyMCE keeps a block in a p element. The browser moved it out, and
@@ -2539,6 +2560,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     page.execute_script("tinymce.get('post_content').schema.addValidChildren('+p[article]')")
 
     expect(through_the_editor('<p><article>a</article></p>')).to eq('<article>a</article>')
+    # A non-breaking space is content.
+    expect(through_the_editor('<p>&nbsp;<article>a</article></p>').delete("\n"))
+      .to eq('<div>&nbsp;<article>a</article></div>')
     expect(through_the_editor('<p class="k">x<article>a</article>y</p>').delete("\n"))
       .to eq('<div class="k">x<article>a</article>y</div>')
     page.execute_script(<<~JS)

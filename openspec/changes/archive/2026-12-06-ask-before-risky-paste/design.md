@@ -960,6 +960,8 @@ A `p` element that holds a block:
   element at its blocks. So the `p` element still holds that list, and the document got the same empty
   `p` elements (probe). The parser of that editor splits the `p` element there, as TinyMCE does for
   each other list.
+- Such a `p` element can hold nothing but the list. With an attribute, it then stays before the list, with
+  no content, as a browser reads it. The first version removed it with its attributes (probe).
 - An inline element can stand between the two, such as a link around the `li` element. That `p` element
   stays, and the browser copies the link into the list item. The first version removed the `p` element,
   and a save then lost the link (probe).
@@ -973,11 +975,14 @@ A `p` element that holds a block:
   a `br` element for it (probe). So the `p` element around such an element becomes a `div`
   element too.
 - At the next read, inline elements side by side get one `p` element from TinyMCE. So at a save, such a
-  run keeps its `div` element when none of its elements gives a block away. Without that rule, the
-  second save stored a `p` element around an `svg` element (probe).
+  run keeps its `div` element when each of its elements keeps its blocks. Without that rule, the second
+  save stored a `p` element around an `svg` element (probe).
 - A save writes an empty paragraph as a `br` element. At the next read, that `br` element is in such a
   run. It keeps no `div` element, and a save writes it as before. Without that rule, the second save
   stored a `div` element around it and the inline element after it (probe).
+- TinyMCE removes a `br` element at the end of such a run at the next read. So a run that ends with a
+  `br` element keeps its `div` element. So does a run before an empty paragraph, which a save writes as a
+  `br` element. Without that rule, each save stored one empty line less (probe).
 
 The end of an open element:
 

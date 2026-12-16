@@ -592,6 +592,13 @@ rules too.
 - **WHEN** the editor of an administrator returns that content, and then gets it again
 - **THEN** each save stores a `br` element and the `a` element, with no `div` element around them
 
+#### Scenario: Empty lines after an inline element that holds a block
+
+- **GIVEN** a top-level `a` element that holds a `div` element, and two `br` elements after it
+- **WHEN** the editor of an administrator returns that content, and then gets it again
+- **THEN** each save stores the `a` element and the two `br` elements, in one `div` element
+- **AND** an empty paragraph after such an `a` element stays as one `br` element at each save
+
 #### Scenario: A p element that holds a block in an svg element
 
 - **GIVEN** a `p` element that holds text and an `svg` element, and that `svg` element holds a
@@ -1680,6 +1687,8 @@ a change of a list, and the rules that other specs give each editor.
 - **THEN** the editor returns a list whose item holds the `a` element with its text
 - **AND** a `p` element with a text, an `li` element and a second text becomes a `p` element, a list
   and a second `p` element
+- **AND** a `p` element with a `class` attribute that holds only an `li` element becomes an empty `p`
+  element with that attribute, and a list
 
 #### Scenario: A dt element in a div element for that role
 

@@ -1883,10 +1883,10 @@ What you must know:
   ended it at a character such as U+00A0, and made attributes of the rest of the name. The
   editor of a trusted role now keeps such an element with its whole name.
 - In its document, the editor puts a `div` element with a `data-cama-block` attribute around a
-  top-level inline element that holds a block. A save removes that mark of the editor. It stores the
-  `div` element only when the inline element has text beside it, or another inline element that
-  holds no block. After an insert of such an element into the text of a paragraph, that
-  paragraph is a `div` element.
+  top-level inline element that holds a block. A save removes that mark of the editor. It removes the
+  `div` element too when the next read gives the same document without it. Else it stores the `div`
+  element, for example when text stands beside the inline element. After an insert of such an element
+  into the text of a paragraph, that paragraph is a `div` element.
 - In its document, the editor puts a `p` element with a `data-cama-root` attribute around a
   top-level `script`, `style`, `title`, `meta` or `param` element. A save stores no such `p`
   element.
