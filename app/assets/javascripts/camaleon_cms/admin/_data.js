@@ -577,11 +577,13 @@ function cama_get_tinymce_settings(settings){
             //   parser finds no white space in it. The parse function then puts the white space back.
             // - Markup that holds a block element gets no such texts (linesOfBlocks, below).
             // The spec text-editor-pre-text-paste holds the cases.
-            // TinyMCE reads each letter and digit after "&#" as the number of a character reference. Such a
-            // reference can stand directly before the white space, with no ";". So each text in the place of
-            // white space starts with "-", which ends the reference.
-            var insertMark = '-cama-in-' + paragraph_mark + '-';
-            var insertMarked = new RegExp(insertMark + '([sntr]+)-', 'g'), whiteSpaceGroup = /[ \t\r\n]+/g;
+            // Each text in the place of white space starts and ends with "_", so that it joins no markup of
+            // the author.
+            // - TinyMCE reads each letter and digit after "&#" as the number of a character reference. Such
+            //   a reference can stand directly before the white space, with no ";". The "_" ends it.
+            // - A "-" after "<!-", or before "->", makes the start or the end of a comment.
+            var insertMark = '_cama-in-' + paragraph_mark + '-';
+            var insertMarked = new RegExp(insertMark + '([sntr]+)_', 'g'), whiteSpaceGroup = /[ \t\r\n]+/g;
             var letterOf = { ' ': 's', '\n': 'n', '\t': 't', '\r': 'r' }, characterOf = { s: ' ', n: '\n', t: '\t', r: '\r' };
             // In markup, a character reference can give a white-space character, such as "&#10;".
             // The parser of TinyMCE reads such a reference as that character. So a group of white
@@ -595,7 +597,7 @@ function cama_get_tinymce_settings(settings){
                     return letterOf[String.fromCharCode(code)];
                 });
             };
-            var markGroup = function (group) { return insertMark + lettersOf(group) + '-'; };
+            var markGroup = function (group) { return insertMark + lettersOf(group) + '_'; };
             var unmarkGroups = function (text) {
                 if (text.indexOf(gapMark) >= 0) text = text.replace(gapRun, ' ');
                 if (text.indexOf(insertMark) < 0) return text;
@@ -1574,7 +1576,7 @@ function cama_get_tinymce_settings(settings){
             //   space in the markup (gapMark). The unmarkGroups function makes one space of it again.
             // - The text takes the place only between two parts of one line that show something.
             // - The editor of a trusted role has this rule in carryNames (spaceMark, below).
-            var gapMark = '-cama-gap-' + paragraph_mark + '-', hiddenTag = /<(?:script|style|title|meta|param|noscript)/i;
+            var gapMark = '_cama-gap-' + paragraph_mark + '_', hiddenTag = /<(?:script|style|title|meta|param|noscript)/i;
             var gapRun = new RegExp('(?:' + gapMark + ')+', 'g');
             // The test of that white space. It reads the markup that the editor gets (markGaps), and a
             // copy of the document for the serializer (markGapsOfTree). The two give it each text, each
@@ -2625,9 +2627,9 @@ function cama_get_tinymce_settings(settings){
                     //   markup again without the texts.
                     // - The paste filter gets those texts too, so a paste without its items keeps
                     //   that white space.
-                    var shieldStart = '-cama-ws-' + paragraph_mark + '-';
-                    var shielded = new RegExp(shieldStart + '([sntr]+)-', 'g');
-                    var shield = function (run) { return shieldStart + lettersOf(run) + '-'; };
+                    var shieldStart = '_cama-ws-' + paragraph_mark + '-';
+                    var shielded = new RegExp(shieldStart + '([sntr]+)_', 'g');
+                    var shield = function (run) { return shieldStart + lettersOf(run) + '_'; };
                     var unshield = function (text) {
                         if (text.indexOf(shieldStart) < 0) return text;
                         return text.replace(shielded, function (all, letters) {

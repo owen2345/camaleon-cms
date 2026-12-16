@@ -2001,7 +2001,7 @@ What you must know:
   `code`, `pre` or `script` element. After that end tag, each line feed and each indent became
   one space. The editor of a trusted role now keeps the white space of a `pre` element that
   holds a `code` element, also in a paste. For this, the parser gets a text that starts with
-  `-cama-ws-` in the place of each group of white space in that `pre` element. A later paste
+  `_cama-ws-` in the place of each group of white space in that `pre` element. A later paste
   listener, and a filter of `editor.parser` or `editor.serializer`, read that text. The stored
   content does not hold that text.
 - The media plugin shows a media element as a placeholder, and a browser moves that placeholder
@@ -2126,7 +2126,7 @@ removed the white space beside that element, and two words then stood together. 
 so `a<script>x()</script> b` becomes `a b`. That editor keeps a `noscript` element, and now it also
 keeps the space beside it.
 
-For this, a text that starts with `-cama-gap-` takes the place of that space. A filter of
+For this, a text that starts with `_cama-gap-` takes the place of that space. A filter of
 `editor.parser` and a later paste listener read that text. Beside a `noscript` element, the
 `PreProcess` and `PostProcess` events give it too. The stored content does not hold it.
 
@@ -2181,7 +2181,7 @@ element of the paste stays, such as a `span` or a `b` element.
 - A `p` element gets an empty line before it and after it. A `br` element is a line feed. White
   space between the tags of two blocks goes. A paste listener after the listener of Camaleon
   reads such a paste as lines.
-- Markup that goes into a `pre` element holds a text that starts with `-cama-in-` in the place
+- Markup that goes into a `pre` element holds a text that starts with `_cama-in-` in the place
   of each group of white space. A paste listener after the listener of Camaleon reads that
   text, and so does a filter of `editor.parser`. The content of the editor does not hold that
   text.
@@ -2193,7 +2193,7 @@ did so at each read and at each save, so lines of code became one line. Each tex
 that white space, for each role.
 
 For this, the parser and the serializer get a text in the place of each group of white space. That
-text starts with `-cama-ws-` in the editor of a trusted role, and with `-cama-in-` in each other
+text starts with `_cama-ws-` in the editor of a trusted role, and with `_cama-in-` in each other
 editor. A filter of `editor.parser` or `editor.serializer` reads it. So does a `PreProcess` or
 `PostProcess` listener, in `e.node` and in `e.content`. The stored content does not hold that text.
 

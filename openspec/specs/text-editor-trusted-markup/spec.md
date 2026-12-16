@@ -910,7 +910,7 @@ holds such an element.
 
 - **GIVEN** a plugin with a `PreProcess` listener and a `PostProcess` listener
 - **WHEN** the editor of an administrator writes a `pre` element that holds a `code` element
-- **THEN** each listener reads a text that starts with `-cama-ws-` in the place of each group of
+- **THEN** each listener reads a text that starts with `_cama-ws-` in the place of each group of
   white space
 - **AND** the result of `getContent` holds no such text
 
@@ -1861,7 +1861,7 @@ This SHALL apply at each read, at each save and at each paste.
 - **GIVEN** a plugin with a node filter of `editor.parser` for the `pre` element
 - **WHEN** the editor of a role that is not trusted reads a `pre` element that holds a `code`
   element
-- **THEN** the filter reads a text that starts with `-cama-in-` in the place of each group of
+- **THEN** the filter reads a text that starts with `_cama-in-` in the place of each group of
   white space
 - **AND** the content of the editor does not hold that text
 - **AND** a `PreProcess` listener and a `PostProcess` listener read those texts too
@@ -1906,3 +1906,10 @@ apply to content, to an insert and to a paste, and also beside a `noscript` elem
 - **WHEN** the content editor of a post gets `<p>&#65 <style>x</style>b</p>`, with no `;` after the
   number
 - **THEN** the editor returns `<p>A b</p>`
+
+#### Scenario: A text that is nearly the start of a comment before such white space for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the content editor of a post gets `<p>a <!- <style>x</style> b</p>` and then
+  `<p>c --></p>`
+- **THEN** the editor returns the two paragraphs, with `<!-` and `-->` as text

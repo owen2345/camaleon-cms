@@ -1147,8 +1147,10 @@ The line feeds of the serializer:
   as that character, so a group of white space in markup holds those references too (probe).
 - A numeric reference with no `;` can stand directly before such a group. The parser read the
   first letters of the text of the editor as a part of that reference. The rest of that text
-  stayed in the content (probe). So each such text starts with `-`, which ends the reference. The
+  stayed in the content (probe). So each such text starts with `_`, which ends the reference. The
   first version put a `;` before the text. That did not help after `&#` or `&#x` with no digit (probe).
+- The second version started each such text with `-`. After `<!-`, that text then made the start of a
+  comment (probe). So each such text now also ends with `_`.
 - The paste filter gets the texts with the mark and the comments of the editor. The filter
   shows each other comment as an item, and no comment of the editor. So a paste without its
   items keeps each white space that the texts and the comments keep (probe).
@@ -1342,8 +1344,8 @@ was.
   between two tags is the text that the parser of TinyMCE reads there. The paste listener and
   the paste filter write the same texts, so the parser of the paste plugin keeps that white
   space too.
-- A text with that mark starts with `-cama-in-`. A `-cama-in-` text is another text than the
-  `-cama-ws-` text of D10, because the parse function of each role puts a `-cama-in-` text back.
+- A text with that mark starts with `_cama-in-`. A `_cama-in-` text is another text than the
+  `_cama-ws-` text of D10, because the parse function of each role puts a `_cama-in-` text back.
 
 ### D13: A change of a list puts each child of the list in a list item
 
@@ -1452,7 +1454,7 @@ kept those lines.
 **Decision** (the maintainer, 2026-12-14): the editor of each other role keeps that white space
 too.
 
-- The parse function writes the `-cama-in-` texts of D12 in each `pre` element that holds a
+- The parse function writes the `_cama-in-` texts of D12 in each `pre` element that holds a
   white-space element. It puts the white space back in the tree.
 - That function counts the tags of the markup, and TinyMCE can read broken markup in another
   way. So the tree decides, as in D10. With such a text outside each white-space element, the
@@ -1540,7 +1542,7 @@ the same (probe). The `master` branch did so too.
 **Decision** (the maintainer asked for this fix on 2026-12-15): one space stays between the two words,
 also for a role that is not trusted.
 
-- Before a parse, a text that starts with `-cama-gap-` takes the place of such white space. The
+- Before a parse, a text that starts with `_cama-gap-` takes the place of such white space. The
   parser finds no white space in it. After the parse, the editor makes one space of that text.
 - White space is content only between two parts of one line that show something. Such a part is a text,
   an element such as `img`, or an inline element with no content that TinyMCE keeps. An example is
@@ -1559,7 +1561,7 @@ also for a role that is not trusted.
 - That editor keeps a `noscript` element. So the copy for the serializer gets the same texts beside
   such an element.
 - A caret in a `pre` element keeps the rules of D12. In a `pre` or `code` element of the markup,
-  each white-space character stays, through the `-cama-in-` text of D12.
+  each white-space character stays, through the `_cama-in-` text of D12.
 
 ### D19: An attribute of the author with the name of an editor mark keeps its value
 

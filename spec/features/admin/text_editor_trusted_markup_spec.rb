@@ -1336,7 +1336,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
         return [texts[0], editor.getContent()];
       })()
     JS
-    expect(seen.first).to match(/\A-cama-in-[0-9a-z]+-nss-y\z/)
+    expect(seen.first).to match(/\A_cama-in-[0-9a-z]+-nss_y\z/)
     expect(seen.last).to eq("<pre>x<code>k</code>\n  y</pre>")
   end
 
@@ -1396,8 +1396,6 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<pre><code>x</code>&#10 y</pre>')).to eq("<pre><code>x</code>\n y</pre>")
   end
 
-  # TinyMCE ignores an end tag with no open element of its name. So white space before such a tag
-  # is directly before the block after it, where the parser removes it.
   # TinyMCE reads each letter and digit after "&#" as the number of a reference. So it read the start of the
   # text that takes the place of white space, and a save stored the rest of that text.
   it 'stores no part of its own text after a character reference with no ";"' do
@@ -1419,6 +1417,26 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
   end
 
+  # A text of the editor takes the place of white space. When that text started with "-", it made the start
+  # of a comment with a "<!-" before it. The markup up to the next "-->" was then a comment.
+  it 'stores the text "<!-" before white space as text' do
+    open_editor_as
+
+    expect(through_the_editor("<pre><code>a</code>\n<!- note -->\nb</pre>"))
+      .to eq("<pre><code>a</code>\n&lt;!- note --&gt;\nb</pre>")
+  end
+
+  it 'stores the text "<!-" before white space as text for another role' do
+    open_editor_as_writer
+
+    expect(through_the_editor("<pre><code>a</code>\n<!- note -->\nb</pre>"))
+      .to eq("<pre><code>a</code>\n&lt;!- note --&gt;\nb</pre>")
+    expect(through_the_editor('<p>a <!- <style>x</style> b</p><p>c --></p>'))
+      .to eq("<p>a &lt;!- b</p>\n<p>c --&gt;</p>")
+  end
+
+  # TinyMCE ignores an end tag with no open element of its name. So white space before such a tag
+  # is directly before the block after it, where the parser removes it.
   it 'keeps the white space before a stray end tag and a block in a pre element' do
     open_editor_as
 

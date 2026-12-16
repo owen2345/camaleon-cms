@@ -474,7 +474,7 @@ Changes that look free from inside this repository and are not:
     Camaleon reads a space after that `/`.
   - Markup that goes into a `pre` element keeps its white space when it holds no block element.
     A paste listener after the listener of Camaleon then reads a text that starts with
-    `-cama-in-` in the place of each group of white space. A filter of `editor.parser` reads
+    `_cama-in-` in the place of each group of white space. A filter of `editor.parser` reads
     that text too. The content of the editor does not hold that text.
   - For a role that is not trusted, a `pre` element that holds a `code` element has those texts
     too. A filter of `editor.parser` or `editor.serializer` reads them there. So does a
@@ -528,7 +528,7 @@ Changes that look free from inside this repository and are not:
   - The editor of a trusted role also puts other marks of its own into the markup that TinyMCE
     reads. Each mark holds a random value. The text `data-cama-type-` stands for the text
     `data-mce-type` in a start tag. The text `data-cama-empty-` is the value of an empty `href`
-    or `src` attribute at a save. A text that starts with `-cama-ws-` stands for a group of white
+    or `src` attribute at a save. A text that starts with `_cama-ws-` stands for a group of white
     space in a `pre` element that holds a `code` element.
   - An element name can hold a character such as U+00A0. The parser and the serializer of that
     editor then get a name that starts with `cama-tag-`. The `PreProcess` and `PostProcess`
@@ -544,7 +544,7 @@ Changes that look free from inside this repository and are not:
     starts with `cama-br-` stands after a `br` element with an attribute, before an end tag or a
     block.
   - For a role that is not trusted, a text stands for the white space beside a `script`, `style` or
-    similar element. That text starts with `-cama-gap-`. A paste listener after the listener of
+    similar element. That text starts with `_cama-gap-`. A paste listener after the listener of
     Camaleon reads it, and so does a filter of `editor.parser`. Beside a `noscript` element, the
     `PreProcess` and `PostProcess` events of each read give it too. The stored content does not hold
     it.
