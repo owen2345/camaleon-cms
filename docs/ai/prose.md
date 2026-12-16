@@ -77,7 +77,7 @@ For each session and branch, the hook records a checksum of the names and the co
 - Use the simple present, the simple past or the simple future tense. Do not use the present perfect.
 - Use "can" for ability and "must" for obligation. Do not use "would", "should", "may" or "might".
 - In a requirement of an OpenSpec spec, write SHALL or MUST for an obligation. `openspec validate --strict` fails a requirement that has neither.
-- Keep the body of an OpenSpec requirement under 500 characters. `openspec validate --strict` fails a longer body. Put examples and edge cases in scenarios, or split the requirement.
+- Keep the body of an OpenSpec requirement under 500 characters. `openspec validate --strict` fails a longer body. Move the examples and edge cases into scenarios and RSpec examples, as `docs/ai/workflows.md` Phase 2E says, or split the requirement.
 - Do not use the "-ing" form of a verb. A technical name such as "closing tag" is correct.
 - Use a verb for an action, and not a noun. Write "the scan refuses the value", not "the scan does a refusal of the value".
 - Do not use a phrasal verb, which is a verb with a second word that changes its meaning. Write "continue", not "carry on", and "find", not "find out".
