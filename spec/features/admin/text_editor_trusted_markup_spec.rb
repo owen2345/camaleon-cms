@@ -360,22 +360,26 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<ul><li id="x">a</li><li>n</li><li>b</li></ul>')
   end
 
-  # A test of each element after the caret took 9 seconds here.
-  it 'inserts a block at the start of a document with 50,000 paragraphs in a short time' do
+  # With the caret at the start, an insert tested each paragraph after it, and the browser counted the siblings for
+  # each test. The speed of the machine changes each time, so the example compares two times of one document.
+  it 'inserts a block at the start of a long document about as fast as at its end' do
     open_editor_as
-    millis = page.evaluate_script(<<~JS)
+    at_start, at_end = page.evaluate_script(<<~JS)
       (function () {
-        var editor = tinymce.get('post_content');
-        editor.setContent(new Array(50001).join('<p>a</p>'));
+        var editor = tinymce.get('post_content'), body = editor.getBody(), times = [[], []];
+        editor.setContent(new Array(10001).join('<p>a</p>'));
         editor.focus();
-        editor.selection.setCursorLocation(editor.getBody().firstChild.firstChild, 1);
-        var start = performance.now();
-        editor.insertContent('<hr />');
-        return performance.now() - start;
+        for (var run = 0; run < 6; run++) {
+          editor.selection.setCursorLocation(run % 2 ? body.lastChild.firstChild : body.firstChild.firstChild, 1);
+          var start = performance.now();
+          editor.insertContent('<h2>b</h2>');
+          times[run % 2].push(performance.now() - start);
+        }
+        return times.map(function (list) { return Math.min.apply(null, list); });
       })()
     JS
 
-    expect(millis).to be < 10_000
+    expect(at_start).to be < at_end * 2
   end
 
   # TinyMCE fires no event after an insert that stops with an error.
