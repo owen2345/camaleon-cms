@@ -132,6 +132,10 @@ release* — go green in turn.
   and three attached files (`.gem`, `.sha256`, `.sha512`).
 - Locally: `gem fetch camaleon_cms -v 2.9.3`
 
+## Step 5 — Clean the OpenSpec archive
+
+Delete the archived OpenSpec changes that the release contains, in a docs-only PR. `docs/ai/workflows.md` Phase 4 says how.
+
 ## What the workflow checks
 
 Every check runs *before* anything is published, because pushing to RubyGems is the only step that
