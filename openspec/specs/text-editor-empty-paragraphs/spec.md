@@ -96,6 +96,19 @@ content and no `id` attribute. An insert that ends with an empty `p` element is 
 
 - **WHEN** a script inserts a `div` element and then one space at the end of the content
 - **THEN** the editor returns the `div` element with no paragraph after it
+- **AND** the same applies at the end of a paragraph that another paragraph follows
+
+#### Scenario: A comment after the place of the insert
+
+- **GIVEN** a paragraph with text, and a comment after it
+- **WHEN** the author inserts a horizontal line at the end of that paragraph
+- **THEN** the editor returns the `hr` element and the comment, with no empty paragraph between them
+
+#### Scenario: An insert that replaces all text of a container
+
+- **GIVEN** the content is one `div` element with no attribute, and that element holds one paragraph
+- **WHEN** the author selects all content and inserts a horizontal line
+- **THEN** the editor returns only the `hr` element
 
 #### Scenario: An empty paragraph of the author after the place of the insert
 
@@ -103,6 +116,7 @@ content and no `id` attribute. An insert that ends with an empty `p` element is 
 - **WHEN** the author inserts a horizontal line at the end of the first paragraph
 - **THEN** the editor returns the empty paragraph with its `id` attribute after the `hr` element
 - **AND** the same applies to two such paragraphs in a `div`, `blockquote`, `td` or `li` element
+- **AND** the same applies with the caret between the two paragraphs
 
 #### Scenario: A paragraph with an id attribute (an exception)
 
@@ -113,6 +127,7 @@ content and no `id` attribute. An insert that ends with an empty `p` element is 
 - **AND** a paragraph after the heading does not change that
 - **AND** an empty paragraph with an `id` attribute, at the place of the same insert, stays after the
   `hr` element
+- **AND** with text after the caret, only the part with that text has the `id` attribute
 
 #### Scenario: The Bold command in the empty paragraph after a horizontal line
 

@@ -1549,19 +1549,35 @@ and a save does not store it.
   editor. At a save, a paragraph with that mark goes when it holds nothing, only white space or
   only one `br` element. Else only the mark goes, for example when the insert put a comment there.
 - With an empty paragraph of the author after the block, TinyMCE moves the caret into that paragraph. The
-  first version gave it the mark too, and a save removed it with its attributes (probe). So the editor
-  reads the place of the caret before the insert. Only a paragraph that was the last element of its
-  parent can leave an empty part.
+  first version gave it the mark too, and a save removed it with its attributes (probe).
+- So for the time of an insert, the editor gives an attribute to some elements. They are the block at the
+  caret, the elements around it and the element before it. Each paragraph to which TinyMCE can move the caret
+  gets the attribute too. TinyMCE copies that attribute to each part of a split block, and to each new element
+  that it makes of an old one. After the insert, the attribute thus tells which elements the author had.
 - The second version knew the elements of the author from before the insert. In a container such as a `div`
   element, TinyMCE makes new elements at an insert. That version thus removed the paragraph there (probe).
+- The third version counted the elements before and after the caret. At an insert, TinyMCE can remove an
+  empty `strong` element, and a browser can remove a `div` element. The count was then wrong (probe). In a
+  document with 50,000 paragraphs, the count took 9 seconds (probe).
+- The elements get the attribute after the delete of the selected content, and before the insert. At that
+  delete, a browser removes an empty `div` element, but not one with an attribute (probe).
+- The name of the attribute is `data-cama-insert-` and the random value of the editor. TinyMCE has a list of
+  attributes that no save and no undo level holds. The editor adds the name to that list.
+- TinyMCE fires no event after an insert that stops with an error. So the editor wraps the `execCommand` method
+  of TinyMCE, and removes the attribute there. Else a copy of the document gave it to another editor (probe).
+- A comment or a `script` element after the paragraph is no place for the caret. TinyMCE then keeps the empty
+  part before it (probe). So the node after that part does not decide.
+- An element with `contenteditable="false"` can hold an editable paragraph. After an insert in that paragraph,
+  TinyMCE selects the outer element, and the editor does not find the empty part (a limit).
 - A non-breaking space is content. The first version read it as white space, and a save removed the
   paragraph that a script inserted as `&nbsp;` after a block (probe).
 - TinyMCE makes a non-breaking space of a space at the end of an insert. So after an insert that ends with
   such a space, a paragraph with only that character gets the mark too (probe).
 - TinyMCE gives the `id` attribute of a split block to the last part. It drops the attribute when no last
   part stays, for example before another paragraph (probe). A link to the block then had no target. So the
-  editor gives the attribute back to the first part, for each block. That part is the block at the place
-  of the caret before the insert.
+  editor gives the attribute back to the first part, for each block.
+- A paste of a list into an `li` element splits that element, and TinyMCE gave the `id` attribute to the two
+  parts (probe). Now one part has it.
 - After an insert in an empty paragraph, there is no first part. The last part then stays with its `id`
   attribute. A last part with content of the author also keeps the attribute, as before.
 - After a command such as Bold, TinyMCE puts an element of its own at the caret. That element is no
@@ -1571,7 +1587,8 @@ and a save does not store it.
 - The first version removed the mark from each paragraph. After the Enter key at another place, a
   save then stored the empty line after a horizontal line again (probe).
 - When the inserted markup itself ends with an empty `p` element, the paragraph gets no mark. The
-  caller of the insert wants that empty line.
+  caller of the insert wants that empty line. The text `{$caret}` in that markup tells TinyMCE where to put
+  the caret. With other markup after that text, no paragraph gets a mark.
 - The paragraph is not in the stored content. So it goes when the author opens the content again, and
   also after a save of the Source code dialog box (probe). The author then uses the menu item "New line
   at the end".

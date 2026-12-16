@@ -303,6 +303,99 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(insert_at_caret('<p>a</p><p id="x"></p>', '<hr />')).to eq('<p>a</p><hr /><p id="x"></p>')
   end
 
+  # Inserts the markup after the JavaScript code in "select" sets the selection.
+  def insert_after(select, content, markup)
+    page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), body = editor.getBody();
+        editor.setContent(#{content.to_json});
+        editor.focus();
+        #{select}
+        editor.insertContent(#{markup.to_json});
+        return editor.getContent().replace(/\\n/g, '');
+      })()
+    JS
+  end
+
+  # At an insert, TinyMCE and the browser can remove elements around the caret, or join them. A count of the
+  # elements before and after the caret then took the empty part for a paragraph of the author, and the reverse.
+  it 'tells the empty part of an insert from a paragraph of the author at each place of the caret' do
+    open_editor_as
+
+    # The browser removes a div element with no attribute when all its text goes.
+    expect(insert_after('editor.selection.select(body, true);', '<div><p>ab</p></div>', '<hr />')).to eq('<hr />')
+    # A comment after the paragraph is no place for the caret.
+    expect(insert_at_caret('<p>a</p><!-- more -->', '<hr />', caret: 'p')).to eq('<p>a</p><hr /><!-- more -->')
+    # TinyMCE does not split an li element that holds a text. The empty part goes into that element.
+    expect(insert_at_caret('<ul><li>a</li></ul>', '<p>b<hr>', caret: 'li')).to eq('<ul><li>a<p>b</p><hr /></li></ul>')
+    # With a space at its end, an insert leaves that part also before another paragraph.
+    expect(insert_at_caret('<p>a</p><p>b</p>', '<hr /> ', caret: 'p')).to eq('<p>a</p><hr /><p>b</p>')
+    expect(insert_at_caret('<p>a</p>', '<hr /><br> ')).to eq('<p>a</p><hr />')
+    # With the caret between two blocks, the paragraph after it is one of the author.
+    expect(insert_after('editor.selection.setCursorLocation(body, 1);', '<p>a</p><p class="k"></p>', '<hr />'))
+      .to eq('<p>a</p><hr /><p class="k"></p>')
+  end
+
+  it 'leaves the id attribute of a split block on one element' do
+    open_editor_as
+
+    # A last part with content of the author keeps the attribute.
+    expect(insert_at_caret('<p id="x">ab</p>', '<hr />', caret: 'p')).to eq('<p>a</p><hr /><p id="x">b</p>')
+    expect(insert_at_caret('<p id="">a</p>', '<hr />')).to eq('<p id="">a</p><hr />')
+    expect(insert_at_caret("<p id=\"x\">\u{2003}</p>", '<hr />')).to eq('<p id="x">&emsp;</p><hr />')
+    # TinyMCE removes the empty strong element beside the paragraph during the insert.
+    beside = "body.firstChild.appendChild(editor.dom.create('strong'));\n" \
+             "editor.selection.setCursorLocation(body.querySelector('#x').firstChild, 1);"
+    expect(insert_after(beside, '<div><p id="x">a</p></div>', '<hr />')).to eq('<div><p id="x">a</p><hr /></div>')
+    # After a delete of the selected content, the browser joins the paragraph after the table with the heading.
+    to_the_cell = "var range = editor.dom.createRng(), cell = body.querySelector('td').firstChild;\n" \
+                  "range.setStart(body.firstChild.firstChild, 1); range.setEnd(cell, cell.nodeValue.length);\n" \
+                  'editor.selection.setRng(range);'
+    table = '<h2 id="x">ab</h2><table><tbody><tr><td>cell</td></tr></tbody></table><p>next</p>'
+    expect(insert_after(to_the_cell, table, '<hr />').scan('id="x"').length).to eq(1)
+    # A paste of a list into an li element gave the attribute to the two parts of that element.
+    in_the_item = "editor.selection.setCursorLocation(body.querySelector('#x').firstChild, 1);\n" \
+                  "editor.execCommand('mceInsertClipboardContent', false, { content: '<ul><li>n</li></ul>' });"
+    expect(insert_after(in_the_item, '<ul><li id="x">ab</li></ul>', ''))
+      .to eq('<ul><li id="x">a</li><li>n</li><li>b</li></ul>')
+  end
+
+  # A test of each element after the caret took 9 seconds here.
+  it 'inserts a block at the start of a document with 50,000 paragraphs in a short time' do
+    open_editor_as
+    millis = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent(new Array(50001).join('<p>a</p>'));
+        editor.focus();
+        editor.selection.setCursorLocation(editor.getBody().firstChild.firstChild, 1);
+        var start = performance.now();
+        editor.insertContent('<hr />');
+        return performance.now() - start;
+      })()
+    JS
+
+    expect(millis).to be < 10_000
+  end
+
+  # TinyMCE fires no event after an insert that stops with an error.
+  it 'leaves no attribute of its own in the document after an insert that stops with an error' do
+    open_editor_as
+    document = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<div><p>a</p><p>b</p></div>');
+        editor.focus();
+        editor.selection.setCursorLocation(editor.getBody().querySelector('p').firstChild, 1);
+        editor.once('SetContent', function () { throw new Error('a listener of a plugin'); });
+        try { editor.insertContent('<hr />'); } catch (error) {}
+        return editor.getBody().innerHTML;
+      })()
+    JS
+
+    expect(document).not_to include('data-cama-insert-')
+  end
+
   it 'keeps an empty paragraph after an inserted horizontal line for another role' do
     open_editor_as_writer
 

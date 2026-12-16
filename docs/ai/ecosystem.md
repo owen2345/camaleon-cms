@@ -584,6 +584,10 @@ Changes that look free from inside this repository and are not:
     `pre` start tag that another tag follows directly. Its own node filter removes the attribute in
     the same parse. That filter runs before a filter that a plugin adds in its `PreInit` listener,
     which thus reads no such attribute. A `PreInit` listener with the `prepend` argument runs earlier.
+  - An insert and a paste run the `mceInsertContent` command of TinyMCE. During that command, Camaleon gives
+    some elements around the caret an attribute whose name starts with `data-cama-insert-`. A
+    `SetContent` listener can read it in the document. No save and no undo level holds it. Camaleon wraps
+    the `execCommand` method of the editor, and removes the attribute there when the command fails.
   - `camaleon_editor` gives `editor.schema.getSpecialElements().script` an object of its own with an
     `exec` method. Camaleon calls that method to find the end of the text of a script, as TinyMCE does.
   - For a paste that holds the text `<script`, the paste listener of `camaleon_editor` writes the

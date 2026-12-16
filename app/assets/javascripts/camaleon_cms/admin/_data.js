@@ -148,9 +148,9 @@ function cama_get_tinymce_settings(settings){
             // - So that part gets an attribute with the mark of the editor. A save does not store a
             //   part with the mark and no content.
             // - The caret can also go into an empty paragraph of the author after the block. Such a
-            //   paragraph gets no mark. So the listener reads the place of the caret before the insert
-            //   (placesBefore). Only a paragraph that was the last element of its parent leaves a part
-            //   there. The elements are no help, because TinyMCE can make new ones of the author's.
+            //   paragraph gets no mark. After the insert, the elements alone do not tell it, because TinyMCE
+            //   can make new ones of the author's. So before the insert, the elements around the caret get
+            //   a token (giveTokens, below).
             // - An insert of an element that TinyMCE removes leaves the caret in the same place, and
             //   then gives no mark either.
             // - TinyMCE makes a non-breaking space of a space at the end of an insert. A part with only
@@ -182,59 +182,98 @@ function cama_get_tinymce_settings(settings){
                 var last = Math.max(markup.lastIndexOf('<p'), markup.lastIndexOf('<P'));
                 return last >= 0 && emptyParagraph.test(markup.slice(last));
             };
-            // The place of a block: its index among the elements of its parent, and the same numbers for the
-            // elements around it. The elementAt function gives the element at a place.
-            var elementsIn = function (parent) {
-                return [].filter.call(childrenOf(parent), function (node) { return nodeTypeOf(node) === 1; });
+            // The tokens of an insert stand in one attribute of an element, for the time of the insert. TinyMCE
+            // copies each attribute but id to each part of a split block, and to each new element that it
+            // makes of an old one.
+            // - The name of the attribute has the mark of the editor. No save and no undo level holds the
+            //   attribute (addTempAttr).
+            // - A token is a letter and the number of the insert. A listener can insert content during an
+            //   insert, so an element can have the tokens of two inserts.
+            var tokenName = 'data-cama-insert-' + paragraph_mark, inserts = [], insertNumber = 0;
+            var attributeOf = function (element, name) { return Element.prototype.getAttribute.call(element, name); };
+            var giveToken = function (element, token) {
+                if (element) Element.prototype.setAttribute.call(element, tokenName, (attributeOf(element, tokenName) || '') + token + ' ');
             };
-            var placeOf = function (block) {
-                for (var numbers = [], node = block; node && node !== editor.getBody(); node = parentOf(node)) {
-                    numbers.unshift(elementsIn(parentOf(node)).indexOf(node));
-                }
-                return { index: numbers.pop(), around: numbers.join() };
-            };
-            var elementAt = function (place) {
-                var numbers = (place.around ? place.around.split(',') : []).concat(place.index), node = editor.getBody();
-                for (var n = 0; node && n < numbers.length; n++) node = elementsIn(node)[numbers[n]];
-                return node;
+            // Takes the tokens of that insert away, and returns the elements of each letter in the sequence of
+            // the document.
+            var takeTokens = function (number) {
+                var found = { a: [], b: [], c: [], s: [] };
+                [].forEach.call(editor.getBody().querySelectorAll('[' + tokenName + ']'), function (element) {
+                    var left = attributeOf(element, tokenName).split(' ').filter(function (token) {
+                        if (token.slice(1) === String(number)) found[token.charAt(0)].push(element);
+                        return token && token.slice(1) !== String(number);
+                    });
+                    Element.prototype.removeAttribute.call(element, tokenName);
+                    tinymce.each(left, function (token) { giveToken(element, token); });
+                });
+                return found;
             };
             var blockOf = function (element) { return editor.dom.getParent(element, editor.dom.isBlock); };
-            // A listener can insert content during an insert, so each insert has its own place. An insert that
-            // stops with an error leaves its place, and only the last places stay.
-            var placesBefore = [], noSpaces = function (text) { return text.replace(/[\s\u00a0\ufeff]+/g, ''); };
-            editor.on('BeforeExecCommand', function (e) {
-                if (String(e.command).toLowerCase() !== 'mceinsertcontent') return;
-                var start = blockOf(editor.selection.getStart()), end = blockOf(editor.selection.getEnd()), place = placeOf(start);
-                // The number of elements after the selection in the parent of its first block.
-                var range = editor.selection.getRng(), siblings = start ? elementsIn(parentOf(start)).slice(place.index + 1) : [];
-                place.after = siblings.filter(function (element) { return !range.intersectsNode(element); }).length;
-                place.atEnd = !sidesOfCaret().after;
-                place.id = start && Element.prototype.getAttribute.call(start, 'id');
-                if (place.id) {
-                    // "split" is true when a text or an element such as an image stands before the caret in its
-                    // block. Else the insert leaves no first part. "whole" is true when no such part stands
-                    // after the caret. The last part then holds nothing of the author.
-                    var part = range.cloneRange(), holds = function (block, caret) {
-                        return !!noSpaces(part.toString()) || [].some.call(Element.prototype.querySelectorAll.call(block, ':not(br)'), function (element) {
-                            return part.intersectsNode(element) && !Node.prototype.contains.call(element, caret);
-                        });
-                    };
-                    part.collapse(true);
-                    part.setStart(start, 0);
-                    place.name = nodeNameOf(start);
-                    place.text = noSpaces(part.toString());
-                    place.split = holds(start, range.startContainer);
-                    part.setStart(range.endContainer, range.endOffset);
-                    if (end) part.setEnd(end, childrenOf(end).length);
-                    place.whole = !!end && !holds(end, range.endContainer);
+            var elementBefore = function (node) {
+                do node = previousOf(node); while (node && nodeTypeOf(node) !== 1);
+                return node;
+            };
+            // Gives the tokens of an insert:
+            // - "s" is for the block at the caret. Each part of that block then has the token.
+            // - "c" is for each element around that block, and "b" for the element before it.
+            // - "a" is for each p element of the author in which TinyMCE can put the caret. With nothing after the
+            //   caret in its block, TinyMCE puts it in the next text or before the next br element. So the loop
+            //   reads the nodes after the caret, up to that one.
+            // A true value of insert.whole says that nothing of the author stands after the caret in its block.
+            var giveTokens = function (insert) {
+                var range = editor.selection.getRng(), node = range.startContainer, offset = range.startOffset;
+                var block = blockOf(editor.selection.getStart()), body = editor.getBody();
+                insert.id = block ? attributeOf(block, 'id') : null;
+                insert.atEnd = !sidesOfCaret().after;
+                if (block) {
+                    giveToken(block, 's' + insert.number);
+                    giveToken(elementBefore(block), 'b' + insert.number);
+                    for (var around = parentOf(block); around && around !== body; around = parentOf(around)) giveToken(around, 'c' + insert.number);
                 }
-                placesBefore = placesBefore.slice(-8);
-                placesBefore.push(place);
+                var shows = /[^ \t\r\n\f\u00a0\ufeff\u200b]/, walker = editor.getDoc().createTreeWalker(body, 5, null, false), next = node;
+                insert.whole = nodeTypeOf(node) !== 3 || !shows.test(node.nodeValue.slice(offset));
+                if (nodeTypeOf(node) === 1 && offset) for (next = childrenOf(node)[offset - 1]; childrenOf(next).length;) next = childrenOf(next)[childrenOf(next).length - 1];
+                walker.currentNode = next;
+                while ((next = walker.nextNode())) {
+                    var text = nodeTypeOf(next) === 3, tag = nodeNameOf(next), inside = !!block && Node.prototype.contains.call(block, next);
+                    if (tag === 'P') giveToken(next, 'a' + insert.number);
+                    if (showsNoContent.test(text ? nodeNameOf(parentOf(next)) : tag)) continue;
+                    var content = text ? shows.test(next.nodeValue) : tag !== 'BR' && !childrenOf(next).length;
+                    if (inside && content) insert.whole = false;
+                    if (text ? content : tag === 'BR' && !inside) break;
+                }
+            };
+            // TinyMCE first deletes the selected content, then it parses its marker for the caret, and then it
+            // puts the insert into the document. A delete can remove a block, or join two blocks, and an
+            // attribute on a div element changes that. So the elements get the tokens at that parse.
+            editor.on('PreInit', function () {
+                editor.serializer.addTempAttr(tokenName);
+                editor.parser.addAttributeFilter('id', function (nodes) {
+                    var insert = inserts[inserts.length - 1];
+                    if (!insert || insert.number || !nodes.some(function (node) { return node.attr('id') === 'mce_marker'; })) return;
+                    insert.number = ++insertNumber;
+                    giveTokens(insert);
+                });
             });
+            editor.on('BeforeExecCommand', function (e) { if (String(e.command).toLowerCase() === 'mceinsertcontent') inserts.push({}); });
+            // TinyMCE fires no ExecCommand event for an insert that stops with an error. The tokens of such an
+            // insert go here.
+            var execCommand = editor.execCommand;
+            editor.execCommand = function () {
+                var running = inserts.length;
+                try { return execCommand.apply(this, arguments); } finally {
+                    while (inserts.length > running) {
+                        var stopped = inserts.pop().number;
+                        if (stopped && editor.getBody()) takeTokens(stopped);
+                    }
+                }
+            };
             editor.on('ExecCommand', function (e) {
                 if (String(e.command).toLowerCase() !== 'mceinsertcontent') return;
-                var value = e.value && typeof e.value === 'object' ? e.value.content : e.value, before = placesBefore.pop();
-                if (typeof value !== 'string' || !before) return;
+                var value = e.value && typeof e.value === 'object' ? e.value.content : e.value, insert = inserts.pop();
+                if (!insert || !insert.number) return;
+                var tokens = takeTokens(insert.number);
+                if (typeof value !== 'string') return;
                 var blocks = editor.schema.getBlockElements(), rawText = editor.schema.getSpecialElements();
                 var source = value + '>', found, block = false;
                 markupToken.lastIndex = 0;
@@ -248,33 +287,44 @@ function cama_get_tinymce_settings(settings){
                     }
                 }
                 if (!block) return;
-                // TinyMCE gives the id attribute of a split block to its last part, or drops it. That attribute
-                // can be the target of a link. So the first part gets it back, which is the block at the place of
-                // the caret before the insert. A last part with content of the author keeps it.
-                var first = before.split ? elementAt(before) : null;
-                if (first && nodeNameOf(first) === before.name && !Element.prototype.hasAttribute.call(first, 'id') && noSpaces(textOf(first)).indexOf(before.text) === 0) {
-                    var parts = elementsIn(parentOf(first)), last = parts.length - 1 - before.after;
-                    while (last > before.index && (nodeNameOf(parts[last]) !== before.name || Element.prototype.getAttribute.call(parts[last], 'id') !== before.id)) last--;
-                    if (before.whole || last <= before.index) {
-                        if (last > before.index) Element.prototype.removeAttribute.call(parts[last], 'id');
-                        Element.prototype.setAttribute.call(first, 'id', before.id);
-                    }
+                // TinyMCE gives the id attribute of a split block to its last part, or drops it with that part. That
+                // attribute can be the target of a link. So the first part gets it back. A last part with content
+                // of the author keeps it. A paste of a list gives it to each part, and only one part keeps it.
+                var withId = tokens.s.filter(function (part) { return insert.id !== null && attributeOf(part, 'id') === insert.id; });
+                var keeper = insert.whole || !withId.length ? tokens.s[0] : withId[0];
+                if (insert.id !== null && keeper) {
+                    tinymce.each(withId, function (part) { if (part !== keeper) Element.prototype.removeAttribute.call(part, 'id'); });
+                    if (withId.indexOf(keeper) < 0) Element.prototype.setAttribute.call(keeper, 'id', insert.id);
                 }
-                // The empty last part of a split paragraph. After an insert in an empty paragraph, there is no
-                // first part, and the last part stays with its id attribute. A save also stores the empty part
-                // of a heading, as before.
-                var rest = blockOf(editor.selection.getStart()), place = placeOf(rest);
-                if (!rest || rest.nodeName !== 'P' || before.after !== 0 || nextOf(rest) || place.around !== before.around || !(place.index > before.index)) return;
-                if (Element.prototype.querySelector.call(rest, ':not(br)') || Element.prototype.querySelectorAll.call(rest, 'br').length > 1 || endsWithParagraph(value)) return;
-                // After an insert that ends with white space, TinyMCE leaves a non-breaking space in that part. With
-                // nothing of the author after the caret on its line, that space goes, also before a last br.
-                var nodes = [].filter.call(childrenOf(rest), function (child) {
-                    return nodeNameOf(child) !== 'BR' || child.attributes.length > (child.hasAttribute('data-mce-bogus') ? 1 : 0);
-                });
-                if (before.atEnd && /[ \t\r\n]$/.test(value) && nodes.length === 1 && nodes[0] === childrenOf(rest)[0] && nodes[0].nodeValue === '\u00a0') {
+                // The empty part stands beside the block of the caret, or in that block when TinyMCE does not split it,
+                // such as an li element. After an insert of nothing, the element before it is the same one. A save
+                // also stores the empty part of a heading, as before.
+                var rest = blockOf(editor.selection.getStart()), parent = rest && parentOf(rest), before = rest && elementBefore(rest);
+                if (!rest || nodeNameOf(rest) !== 'P' || !previousOf(rest) || tokens.a.indexOf(rest) >= 0) return;
+                if (parent !== editor.getBody() && tokens.c.concat(tokens.s).indexOf(parent) < 0) return;
+                if (tokens.s.indexOf(rest) >= 0 && (!before || tokens.b.indexOf(before) >= 0)) return;
+                // The text {$caret} in the markup tells TinyMCE where to put the caret.
+                if (endsWithParagraph(value) || /\{\$caret\}\s*\S/.test(value)) return;
+                // With the caret before a block, a br element at the end of the insert is an empty line of the author.
+                var lastTag = value.slice(value.lastIndexOf('<'));
+                if (tokens.s.indexOf(rest) < 0 && nextOf(rest) && /^<br(?:\s[^>]*)?>\s*$/i.test(lastTag)) return;
+                // After an insert that ends with white space, TinyMCE leaves a non-breaking space in that part, also in
+                // an element such as strong. With nothing of the author after the caret on its line, that space
+                // goes, also beside a br element. A start tag before that space is an element of the insert.
+                var leaves = [], walker = editor.getDoc().createTreeWalker(rest, NodeFilter.SHOW_ALL, null, false), leaf, started = /^<([a-z][^\s\/>]*)(?:[\s\/][^>]*)?>\s+$/i.exec(lastTag);
+                while ((leaf = walker.nextNode())) {
+                    if (childrenOf(leaf).length) continue;
+                    if (nodeNameOf(leaf) !== 'BR' || leaf.attributes.length > (leaf.hasAttribute('data-mce-bogus') ? 1 : 0)) leaves.push(leaf);
+                }
+                var breaks = Element.prototype.querySelectorAll.call(rest, 'br').length;
+                var ownElement = !!started && !hasOwn(editor.schema.getShortEndedElements(), started[1].toLowerCase()) && !!Element.prototype.querySelector.call(rest, ':not(br)');
+                if (breaks < 2 && !ownElement && insert.atEnd && /[ \t\r\n]$/.test(value) && leaves.length === 1 && leaves[0].nodeValue === '\u00a0') {
                     editor.dom.setHTML(rest, '<br data-mce-bogus="1">');
                     editor.selection.setCursorLocation(rest, 0);
                 }
+                if (breaks > 1 || Element.prototype.querySelector.call(rest, ':not(br)')) return;
+                // After an insert in an empty paragraph, there is no first part, and the last part stays with its
+                // id attribute.
                 if (/[^ \t\r\n]/.test(rest.textContent) || rest.hasAttribute('id')) return;
                 rest.setAttribute('data-cama-rest', withMark(rest.getAttribute('data-cama-rest')));
             });
@@ -346,7 +396,6 @@ function cama_get_tinymce_settings(settings){
             };
             var parentOf = domGetter('parentNode'), previousOf = domGetter('previousSibling'), nextOf = domGetter('nextSibling');
             var childrenOf = domGetter('childNodes'), nodeTypeOf = domGetter('nodeType'), nodeNameOf = domGetter('nodeName');
-            var textOf = domGetter('textContent');
             var isListOrItem = function (node, templateStays) {
                 if (nodeTypeOf(node) !== 1) return false;
                 return /^(LI|UL|OL)$/.test(nodeNameOf(node)) || (templateStays === true && nodeNameOf(node) === 'TEMPLATE');
@@ -2076,7 +2125,7 @@ function cama_get_tinymce_settings(settings){
                         for (var a = 0; a < br.attributes.length; a++) {
                             var name = br.attributes[a].name, value = br.attributes[a].value;
                             if (name === 'data-mce-tabindex') return true;
-                            if (name.indexOf('data-mce-') === 0) continue;
+                            if (name.indexOf('data-mce-') === 0 || name === tokenName) continue;
                             if (name !== 'class' || !value || value.replace(/(?:^|\s)mce-item-\w+(?!\S)/g, '').length > 0) return true;
                         }
                         return false;
@@ -2418,7 +2467,7 @@ function cama_get_tinymce_settings(settings){
                     // attribute, and the copy argument is that value.
                     var ofContent = function (name, value, copy, element) {
                         if (name === 'data-mce-tabindex') return true;
-                        if (name.indexOf('data-mce-') === 0 || (/^data-cama-(block|root|rest)$/.test(name) && authorValue(value) === undefined)) return false;
+                        if (name.indexOf('data-mce-') === 0 || name === tokenName || (/^data-cama-(block|root|rest)$/.test(name) && authorValue(value) === undefined)) return false;
                         if (name === 'data-cama-paragraph') return value !== paragraph_mark;
                         if (name === 'class') return !value || value.replace(/(?:^|\s)mce-item-\w+(?!\S)/g, '').length > 0;
                         return name !== 'style' || !!(copy || styles.serialize(styles.parse(value), element));
