@@ -2175,6 +2175,20 @@ the list. Now a text editor keeps this content, for each role:
 
 As before, the paste plugin of TinyMCE removes each `meta` element of a paste.
 
+### A text editor wraps three more methods
+
+Notes for plugin developers:
+
+- Each text editor wraps `editor.parser.parse`. At a paste of a list into a list item, the wrapper
+  changes the tree that the parse returns. No node filter gets these changes.
+- Each text editor wraps the `add` method of `editor.undoManager`. At a delete of the empty first line
+  of a `pre` element, the last undo level holds one more comment. The `AddUndo` listener of Camaleon
+  removes it.
+- The editor of a trusted role wraps the `execCommand` method of its document. For an inline editor,
+  that document is the page. The content can hold two or more `style` or `link` elements. Before a
+  delete in such content, the editor adds an empty text node at the end of its body. Without that node, the delete can run
+  without end in Chrome.
+
 ### A paste of plain text into a `pre` element keeps its lines
 
 TinyMCE wrote a paste of plain text as markup, with a `br` element for each line feed. In a `pre`
