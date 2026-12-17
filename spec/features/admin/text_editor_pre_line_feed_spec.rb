@@ -400,8 +400,10 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
     2.times do
       expect(paste_after_content('<pre>&#10;&#10;abc</pre>')).to include("<pre>\n\nabc</pre>")
       expect(paste_after_content("<pre>&##{'0' * 40}10;&#10;abc</pre>")).to include("<pre>\n\nabc</pre>")
-      expect(paste_after_content('<p><textarea>&#10;&#10;abc</textarea></p>'))
-        .to include("<textarea>\n\nabc</textarea>")
+      ['&#10;', "&##{'0' * 40}10;"].each do |first|
+        expect(paste_after_content("<p><textarea>#{first}&#10;abc</textarea></p>"))
+          .to include("<textarea>\n\nabc</textarea>")
+      end
       page.execute_script("tinymce.get('post_content').on('PastePostProcess', function () {})")
     end
   end
