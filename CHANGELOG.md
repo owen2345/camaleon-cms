@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fix:** The text editor of a trusted role now reads markup with missing or wrong end tags as a browser reads it. A save thus stores what a page shows. A block in a paragraph can leave an empty line after a save. [#1394](https://github.com/owen2345/camaleon-cms/pull/1394). [Upgrade notes](docs/upgrading-to-2.9.5.md#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser).
+
 - **Tooling:** The specs now test four behaviours of the text editor that no spec example covered. Some long comments in the JavaScript of the editor are now shorter. Development-only. [#1393](https://github.com/owen2345/camaleon-cms/pull/1393).
 
 - **Fix:** A save of a custom field group no longer loses a new field at random. Before, two fields that an author added in one second sometimes got the same input names, and the server read them as one field. [#1392](https://github.com/owen2345/camaleon-cms/pull/1392).
