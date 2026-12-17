@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Tooling:** Four rules of the text editor setup now have a spec example that fails without them, and its long comments are shorter. Development-only. [#1393](https://github.com/owen2345/camaleon-cms/pull/1393).
+- **Tooling:** The specs now test four behaviours of the text editor that no spec example covered. Some long comments in the JavaScript of the editor are now shorter. Development-only. [#1393](https://github.com/owen2345/camaleon-cms/pull/1393).
 
 - **Fix:** A save of a custom field group no longer loses a new field at random. Before, two fields that an author added in one second sometimes got the same input names, and the server read them as one field. [#1392](https://github.com/owen2345/camaleon-cms/pull/1392).
 
