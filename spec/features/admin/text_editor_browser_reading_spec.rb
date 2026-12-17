@@ -122,6 +122,28 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
                          '<p>a <i>b</p><p>c</p>').delete("\n")).to eq('<p>one</p><p>a <i>b</i></p><p><i>c</i></p>')
   end
 
+  # Before a no-break space, TinyMCE adds a space after the marker of the caret. A browser must not put
+  # the marker and that space into an element with no end tag.
+  it 'adds no element at the caret of an insert over a selection before a no-break space' do
+    open_editor_as
+
+    content = page.evaluate_script(<<~JS, unclosed)
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>x&nbsp;y</p>');
+        editor.focus();
+        var text = editor.getBody().querySelector('p').firstChild, range = editor.dom.createRng();
+        range.setStart(text, 0);
+        range.setEnd(text, 1);
+        editor.selection.setRng(range);
+        editor.insertContent(markup);
+        return editor.getContent();
+      })(arguments[0])
+    JS
+
+    expect(content).to eq("#{as_a_page}\n<p>y</p>")
+  end
+
   # A browser drops the tag of a table cell outside a table. TinyMCE puts a cell of an insert into the
   # table of the caret, so the editor reads the cells as they are written.
   it 'inserts table cells as table cells' do
