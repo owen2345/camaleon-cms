@@ -3108,6 +3108,15 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
         expect(paste_into_item("<ul><li>x</li></ul>#{after}")).to eq('<ul><li>a</li><li>x</li><li>b</li></ul>')
       end
     end
+
+    # TinyMCE drops only one node after the list, and then puts the li elements of the list beside the item. A second
+    # br element is a line break of the author, so the list goes into the item, and the two br elements stay.
+    it 'keeps two br elements after the list' do
+      open_editor_as_writer
+
+      expect(paste_into_item('<ul><li>x</li></ul><br /><br />'))
+        .to eq('<ul><li>a<ul><li>x</li></ul><br /><br />b</li></ul>')
+    end
   end
 
   # No insert follows a paste that a later paste listener cancels. A timer then ends the time of
