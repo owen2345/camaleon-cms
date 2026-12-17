@@ -196,6 +196,15 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(through_the_editor("<p>one</p>#{'<i>x' * 9000}").scan('<i>').size).to eq(9000)
   end
 
+  # A form element gives each of its controls as a property under the name of the control. The read must
+  # not stop with an error when the markup ends in such a form element.
+  it 'reads markup that ends in a form element with a control named removeChild' do
+    open_editor_as
+
+    expect(through_the_editor('<p>a</p><form><input name="removeChild">'))
+      .to eq("<p>a</p>\n<form><input name=\"removeChild\" type=\"text\" /></form>")
+  end
+
   # A browser ignores a line feed directly after the start tag of a pre element.
   it 'keeps the first empty line of a pre element' do
     open_editor_as

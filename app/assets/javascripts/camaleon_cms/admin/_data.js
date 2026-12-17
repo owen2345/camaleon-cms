@@ -3900,6 +3900,8 @@ function cama_get_tinymce_settings(settings){
                     // at the end of the markup makes Chrome use the parser of a page. The comment goes after
                     // the read. When the markup ends in an open tag or comment, that comment is a part of it.
                     // The markup is then read again alone.
+                    // - The parent of that comment can be a form element, which gives each of its controls
+                    //   as a property. So the comment goes with the method of the class.
                     var endMark = 'cama-end-' + paragraph_mark, lastChildOf = domGetter('lastChild');
                     var writtenByBrowser = function (markup, part) {
                         var holder = holderFor(document.implementation.createHTMLDocument(''), part);
@@ -3910,7 +3912,7 @@ function cama_get_tinymce_settings(settings){
                             last = next;
                             next = lastChildOf(nodeNameOf(last) === 'TEMPLATE' ? last.content : last);
                         }
-                        if (nodeTypeOf(last) === 8 && last.nodeValue === endMark) parentOf(last).removeChild(last);
+                        if (nodeTypeOf(last) === 8 && last.nodeValue === endMark) Node.prototype.removeChild.call(parentOf(last), last);
                         else holder.innerHTML = source;
                         return holder.innerHTML;
                     };
