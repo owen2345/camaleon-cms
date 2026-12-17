@@ -2186,8 +2186,8 @@ Notes for plugin developers:
   removes it.
 - The editor of a trusted role wraps the `execCommand` method of its document. For an inline editor,
   that document is the page. The content can hold two or more `style` or `link` elements. Before a
-  delete in such content, the editor adds an empty text node at the end of its body. Without that node, the delete can run
-  without end in Chrome.
+  delete in such content, the editor adds an empty text node at the end of its body. Without that
+  node, the delete can run without end in Chrome.
 
 ### A paste of plain text into a `pre` element keeps its lines
 
