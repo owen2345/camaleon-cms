@@ -2168,7 +2168,7 @@ item. TinyMCE lost a text directly in the pasted list, and a text or an `img` el
 the list. Now a text editor keeps this content, for each role:
 
 - A text or an element such as `img` after the pasted list stays after it. Both then go into the list
-  item that holds the caret, and the pasted list stays as written.
+  item that holds the caret.
 - White space, a `br` element and an empty block other than `hr` are no content. With no content after
   the pasted list, TinyMCE puts its `li` elements beside the item, as before. A text directly in the
   pasted list then gets an `li` element of its own.

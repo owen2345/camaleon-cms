@@ -1325,8 +1325,8 @@ This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. At a paste of one list into a list item, TinyMCE puts the `li`
 elements of the pasted list beside that item. The editor SHALL let it do so only when no content
 follows the list. Then the editor SHALL keep a text directly in the list. The editor of a trusted
-role SHALL also put each other child into an `li` element. Else the editor SHALL keep the list as
-written, and the content after it.
+role SHALL also put each other child into an `li` element. Else the pasted list SHALL go into the
+item, with the content after it.
 
 #### Scenario: A child that is no list item
 
