@@ -713,6 +713,46 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(tags).to eq(40_000)
   end
 
+  # The speed of the machine changes each time, so the example compares two times of one editor. With eight times
+  # as many attributes, a save took about 65 times as long. Now it takes about eight times as long.
+  it 'writes a tag with thousands of attributes in a time that grows with their number' do
+    open_editor_as
+    few, many = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        return [2000, 16000].map(function (count) {
+          var tag = '<p', times = [];
+          for (var a = 0; a < count; a++) tag += ' a' + a + '="1"';
+          editor.setContent(tag + '>x</p>');
+          for (var run = 0; run < 5; run++) {
+            var start = performance.now();
+            editor.getContent();
+            times.push(performance.now() - start);
+          }
+          return Math.min.apply(null, times);
+        });
+      })()
+    JS
+
+    expect(many).to be < few * 25
+  end
+
+  # A script can give an element an attribute whose name has a capital letter. For an HTML element, getAttribute reads
+  # the name in lower case, and finds no such attribute.
+  it 'writes an attribute whose name has a capital letter in content with a data-mce-type text' do
+    open_editor_as
+    content = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p title="data-mce-type">x</p><p>y</p>');
+        editor.getBody().lastChild.setAttributeNS(null, 'dataX', '1');
+        return editor.getContent().replace(/\\n/g, '');
+      })()
+    JS
+
+    expect(content).to eq('<p title="data-mce-type">x</p><p datax="1">y</p>')
+  end
+
   # TinyMCE ends a comment at "-->" and at "--!>", and reads a comment start with no end as text.
   it 'keeps an attribute name with other characters after a comment that ends with --!>' do
     open_editor_as
@@ -2990,29 +3030,93 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(result).to eq(["<p>one</p>#{card}", false])
   end
 
-  # TinyMCE joins a pasted list with the list of the caret, and reads only the li elements of the
-  # pasted list. So a pasted list keeps the rules of TinyMCE in a paste into a list item.
-  it 'pastes a list with a child that is no li element into a list item, as each other editor does' do
-    open_editor_as
-    paste = lambda do |content, caret, markup|
-      page.evaluate_script(<<~JS, content, caret, markup)
-        (function (content, caret, markup) {
+  # At a paste of one list into a list item, TinyMCE reads only the li elements of the pasted list.
+  describe 'a paste of a list into a list item' do
+    def paste_into(content, selector, markup)
+      page.evaluate_script(<<~JS, content, selector, markup)
+        (function (content, selector, markup) {
           var editor = tinymce.get('post_content');
           editor.setContent(content);
           editor.focus();
-          editor.selection.setCursorLocation(editor.getBody().querySelector(caret).firstChild, 1);
+          editor.selection.setCursorLocation(editor.getBody().querySelector(selector).firstChild, 1);
           editor.execCommand('mceInsertClipboardContent', false, { content: markup });
           return editor.getContent().replace(/\\n/g, '');
         })(arguments[0], arguments[1], arguments[2])
       JS
     end
-    list = '<ul><span class="x">t</span><li>new</li></ul>'
 
-    expect(paste.call('<ul><li>ab</li><li>cd</li></ul>', 'li', '<ul><a href="/x">item</a></ul>'))
-      .to eq('<ul><li>a<a href="/x">item</a>b</li><li>cd</li></ul>')
-    expect(paste.call('<ul><li>ab</li><li>cd</li></ul>', 'li', list))
-      .to eq('<ul><li>a<span class="x">t</span><ul><li>new</li></ul>b</li><li>cd</li></ul>')
-    expect(paste.call('<p>ab</p>', 'p', list)).to eq("<p>a</p>#{list}<p>b</p>")
+    def paste_into_item(markup)
+      paste_into('<ul><li>ab</li></ul>', 'li', markup)
+    end
+
+    it 'puts each child that is no li element into an li element' do
+      open_editor_as
+
+      { '<ul><a href="/x">item</a></ul>' => '<li><a href="/x">item</a></li>',
+        '<ul><span class="x">t</span><li>new</li></ul>' => '<li><span class="x">t</span></li><li>new</li>',
+        '<ul><li>x</li><div class="k">y</div><li>z</li></ul>' => '<li>x</li><li><div class="k">y</div></li><li>z</li>',
+        '<ul><li>x</li><img src="/favicon.ico" alt="" /></ul>' =>
+          '<li>x</li><li><img src="/favicon.ico" alt="" /></li>',
+        '<ul><li>x</li>one <b>two</b></ul>' => '<li>x</li><li>one <strong>two</strong></li>' }.each do |markup, items|
+        expect(paste_into_item(markup)).to eq("<ul><li>a</li>#{items}<li>b</li></ul>")
+      end
+      # A paste into a paragraph, and a paste with a paragraph after the list, keep the list as written.
+      list = '<ul><span class="x">t</span><li>new</li></ul>'
+      expect(paste_into('<p>ab</p>', 'p', list)).to eq("<p>a</p>#{list}<p>b</p>")
+      expect(paste_into_item("#{list}<p>c</p>")).to eq("<ul><li>a#{list}<p>c</p>b</li></ul>")
+    end
+
+    # TinyMCE drops a node after the list when that node shows nothing, also an element with an attribute.
+    it 'keeps an element with an attribute and only white space after the list' do
+      open_editor_as
+
+      expect(paste_into_item('<ul><li>x</li></ul><span class="k"> </span>'))
+        .to eq('<ul><li>a<ul><li>x</li></ul><span class="k"> </span>b</li></ul>')
+    end
+
+    # With the caret in an inline element, TinyMCE runs no node filter for the paste.
+    it 'keeps each child of the list at a caret in an inline element' do
+      open_editor_as
+      pasted = '<ul><a href="/x">item</a><li>x</li><ul><li>in</li></ul>text</ul>'
+
+      expect(paste_into('<ul><li><strong>ab</strong></li></ul>', 'strong', pasted))
+        .to eq('<ul><li><strong>a</strong></li><li><a href="/x">item</a></li><li>x<ul><li>in</li></ul></li>' \
+               '<li>text</li><li><strong>b</strong></li></ul>')
+    end
+
+    it 'puts a child that shows nothing into the li element beside it' do
+      open_editor_as
+
+      { '<ul><style>p{}</style><li>x</li></ul>' => '<li><style>p{}</style>x</li>',
+        '<ul><li>x</li><style>p{}</style><li>y</li></ul>' => '<li>x<style>p{}</style></li><li>y</li>',
+        '<ul><template><li>t</li></template><li>x</li></ul>' => '<li><template><li>t</li></template>x</li>',
+        # With no content in the only li element, TinyMCE stopped with an error.
+        '<ul><br class="k" /><li></li></ul>' => '<li><br class="k" /></li>' }.each do |markup, items|
+        expect(paste_into_item(markup)).to eq("<ul><li>a</li>#{items}<li>b</li></ul>")
+      end
+    end
+
+    it 'keeps a text in the list, and a text or an image after the list, for another role' do
+      open_editor_as_writer
+
+      expect(paste_into_item('<ul><li>x</li>text</ul>')).to eq('<ul><li>a</li><li>x</li><li>text</li><li>b</li></ul>')
+      ['text', '<img src="/favicon.ico" alt="" />', '<hr class="k" />'].each do |after|
+        expect(paste_into_item("<ul><li>x</li></ul>#{after}")).to eq("<ul><li>a<ul><li>x</li></ul>#{after}b</li></ul>")
+      end
+      # White space or an empty block after the list is no content.
+      ["\n", '<p></p>', '<br />'].each do |after|
+        expect(paste_into_item("<ul><li>x</li></ul>#{after}")).to eq('<ul><li>a</li><li>x</li><li>b</li></ul>')
+      end
+    end
+
+    # TinyMCE drops only one node after the list, and then puts the li elements of the list beside the item. A second
+    # br element is a line break of the author, so the list goes into the item, and the two br elements stay.
+    it 'keeps two br elements after the list' do
+      open_editor_as_writer
+
+      expect(paste_into_item('<ul><li>x</li></ul><br /><br />'))
+        .to eq('<ul><li>a<ul><li>x</li></ul><br /><br />b</li></ul>')
+    end
   end
 
   # No insert follows a paste that a later paste listener cancels. A timer then ends the time of

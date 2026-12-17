@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fix:** A paste of a list into a list item lost some content. A text editor now keeps a text directly in the pasted list, and a text or an image directly after it. [#1391](https://github.com/owen2345/camaleon-cms/pull/1391). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-paste-of-a-list-into-a-list-item-keeps-its-content).
+
+- **Fix:** In a text editor, an undo now brings back a deleted empty first line of a `pre` element. [#1391](https://github.com/owen2345/camaleon-cms/pull/1391). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-wraps-three-more-methods).
+
 - **Tooling:** The spec jobs of CI now install ImageMagick without the Microsoft package source, because an error of that source stopped a job. A job now tries the install up to five times. Development-only. [#1390](https://github.com/owen2345/camaleon-cms/pull/1390).
 
 - **Docs:** The agent documents now ask for an OpenSpec change only for a public contract, the security policy or a cross-cutting design. They limit the number of scenarios and the length of a `design.md`, and they say when to delete archived changes. Development-only. [#1389](https://github.com/owen2345/camaleon-cms/pull/1389).

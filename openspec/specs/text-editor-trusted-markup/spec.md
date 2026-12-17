@@ -1059,19 +1059,6 @@ its parent, such as a `dt` element in a `div` element. The editor of a trusted r
 such an element in its place. A pair of names that the HTML parser of a browser can move or
 ignore SHALL keep the rules of TinyMCE. An example is an `li` element in an `li` element.
 
-#### Scenario: A dt and a dd element in a div element
-
-- **WHEN** the editor of an administrator gets a `div` element that holds a `dt` element with a
-  `class` attribute and a `dd` element
-- **THEN** the editor returns the same markup
-
-#### Scenario: A div element in a dl element
-
-- **GIVEN** a `dl` element that holds a `div` element with a `class` attribute
-- **AND** that `div` element holds a `dt` and a `dd` element
-- **WHEN** the editor of an administrator gets it
-- **THEN** the editor returns the same markup
-
 #### Scenario: An inline element directly in a list or in an option element
 
 - **GIVEN** a `ul` element that holds a `span` element with a `class` attribute before its `li`
@@ -1095,16 +1082,6 @@ ignore SHALL keep the rules of TinyMCE. An example is an `li` element in an `li`
 - **WHEN** the editor of an administrator gets them
 - **THEN** the editor returns the two `a` elements one after the other, as TinyMCE does
 - **AND** the editor returns the two `li` elements one after the other, as TinyMCE does
-
-#### Scenario: A paste of a list into a list item
-
-- **GIVEN** a `ul` element that holds a `span` element with a `class` attribute before its `li`
-  element
-- **WHEN** an administrator pastes it into the text of a list item
-- **THEN** the editor moves the `span` element out of the pasted list, as TinyMCE does
-- **AND** the list item holds the `span` element and the pasted list
-- **AND** a text directly in the pasted `ul` element does not go into the content, as in each other
-  editor
 
 #### Scenario: A p element with no end tag in a custom element
 
@@ -1201,9 +1178,9 @@ in a part that holds HTML, such as `foreignObject`, SHALL keep its placeholder.
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. The settings of Camaleon give `fix_list_elements`. TinyMCE then
 moves a list, a `ul` or an `ol` element, that is directly in a list into the `li` element
-before it. The editor of a trusted role SHALL return such a list in its place. A paste into a
-list item SHALL still get that repair. A page that gives `fix_list_elements` SHALL keep its
-value.
+before it. The editor of a trusted role SHALL return such a list in its place. When TinyMCE joins a
+pasted list with the list of the caret, the paste SHALL still get that repair. A page that gives
+`fix_list_elements` SHALL keep its value.
 
 #### Scenario: A list directly in a list
 
@@ -1341,6 +1318,32 @@ Backspace at its start.
 - **GIVEN** content with two lists that each hold a child that is no `li` element
 - **WHEN** an administrator runs a list command with the caret in the second list
 - **THEN** the first list stays as written
+
+### Requirement: A paste of a list into a list item keeps the content of the paste
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. At a paste of one list into a list item, TinyMCE puts the `li`
+elements of the pasted list beside that item. The editor SHALL let it do so only when no content
+follows the list. Then the editor SHALL keep a text directly in the list. The editor of a trusted
+role SHALL also put each other child into an `li` element. Else the pasted list SHALL go into the
+item, with the content after it.
+
+#### Scenario: A child that is no list item
+
+- **WHEN** an administrator pastes a `ul` element that holds an `a` element and then an `li` element
+  into a list item
+- **THEN** the `a` element is in an `li` element of its own, before the pasted `li` element
+
+#### Scenario: A style element in the pasted list
+
+- **WHEN** an administrator pastes a `ul` element that holds an `li` element and then a `style`
+  element into a list item
+- **THEN** the pasted `li` element holds the `style` element
+
+#### Scenario: A text after the list
+
+- **WHEN** a user pastes a `ul` element and then a text into a list item
+- **THEN** the list item holds the pasted list and the text
 
 ### Requirement: The text editor of a trusted role keeps an element with no content that has an attribute
 

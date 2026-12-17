@@ -271,7 +271,7 @@ function cama_get_tinymce_settings(settings){
                     giveTokens(insert);
                 });
             });
-            editor.on('BeforeExecCommand', function (e) { if (String(e.command).toLowerCase() === 'mceinsertcontent') inserts.push({}); });
+            editor.on('BeforeExecCommand', function (e) { if (String(e.command).toLowerCase() === 'mceinsertcontent') inserts.push({ paste: !!e.value && e.value.paste === true }); });
             // TinyMCE fires no ExecCommand event for an insert that stops with an error. The tokens of such an
             // insert go here.
             var execCommand = editor.execCommand;
@@ -380,7 +380,52 @@ function cama_get_tinymce_settings(settings){
             editor.on('BeforeSetContent', function (e) {
                 if (writesLevel > 0 && e.format === 'raw' && typeof e.content === 'string') e.content = lineFeedForBrowser(e.content);
             });
+            // TinyMCE also compares two levels as a browser reads them. A browser ignores a line feed at the
+            // start of a pre element, so the delete of an empty first line was no change for TinyMCE. The
+            // Undo button stayed off, and an undo did not bring the line back.
+            // - For the time of the comparison, the stored level thus gets a comment when the first line
+            //   of such an element changed. TinyMCE then adds the new level.
+            // - TinyMCE adds the level of a typed change only at the next command, arrow key or blur. So the
+            //   level of such a delete comes at the end of its key.
+            var levelDocument = document.implementation.createHTMLDocument(''), comparedLevel = null, currentLevel = null;
+            var emptyFirstLines = function (root) {
+                return [].map.call(root.querySelectorAll('pre,textarea'), function (element) { return /^[\r\n]/.test(element.textContent) ? 1 : 0; }).join('');
+            };
+            var firstLineChanged = function (level) {
+                if (!level || !/<(?:pre|textarea)/i.test(level.content)) return false;
+                levelDocument.body.innerHTML = lineFeedForBrowser(level.content);
+                var before = emptyFirstLines(levelDocument.body), now = emptyFirstLines(editor.getBody());
+                return before.length === now.length && before !== now;
+            };
+            var restoreLevel = function () {
+                if (comparedLevel) comparedLevel.level.content = comparedLevel.content;
+                comparedLevel = null;
+            };
+            editor.on('BeforeAddUndo', function (e) {
+                if (!firstLineChanged(e.lastLevel)) return;
+                comparedLevel = { level: e.lastLevel, content: e.lastLevel.content };
+                e.lastLevel.content += '<!-- -->';
+            });
+            editor.on('AddUndo', restoreLevel);
+            editor.on('AddUndo Undo Redo', function (e) { currentLevel = e.level; });
+            editor.on('keyup', function (e) {
+                var manager = editor.undoManager;
+                if ((e.keyCode !== 8 && e.keyCode !== 46) || !manager.typing || !firstLineChanged(currentLevel)) return;
+                manager.typing = false;
+                manager.add({}, e);
+            });
             editor.on('PreInit', function () {
+                // A BeforeAddUndo listener can call this method again. The level of the outer call then
+                // keeps its comment until the end of that call.
+                var add = editor.undoManager.add;
+                editor.undoManager.add = function () {
+                    var outer = comparedLevel;
+                    comparedLevel = null;
+                    try { return add.apply(this, arguments); } finally {
+                        restoreLevel();
+                        comparedLevel = outer;
+                    }
+                };
                 tinymce.each(['undo', 'redo', 'extra'], function (name) {
                     var write = editor.undoManager[name];
                     editor.undoManager[name] = function () {
@@ -497,6 +542,88 @@ function cama_get_tinymce_settings(settings){
                 return true;
             };
             editor.on('BeforeExecCommand', function (e) { if (listChange.test(e.command)) itemsOfLists(); }, true);
+            // At a paste of one list into a list item, TinyMCE puts the li elements of the pasted list beside
+            // that item. It lost each other child of the pasted list, and also a text or an element such as
+            // img directly after that list.
+            // - So each such child goes into an li element, as at a list command (itemsOfList). A list directly
+            //   in the pasted list goes into the li element before it, as with fix_list_elements.
+            // - With a text or such an element after the list, the pasted list goes into the item whole.
+            //   An empty text node after it prevents the other way of TinyMCE.
+            // - With the caret in an inline element, TinyMCE runs no node filter for the paste. So this code
+            //   changes the tree that the parse function returns.
+            var hidesInList = function (node) {
+                if (node.type === 3) return !/[^ \t\r\n]/.test(node.value);
+                return node.type !== 1 || /^(template|link|br)$/.test(node.name) || showsNoContent.test(node.name);
+            };
+            var isList = function (node) { return node.name === 'ul' || node.name === 'ol'; };
+            var itemsOfPastedList = function (list) {
+                var made = [], run = null, node = list.firstChild, next, i;
+                for (; node; node = next) {
+                    next = node.next;
+                    if (node.name === 'li') { run = null; continue; }
+                    if (isList(node)) {
+                        run = null;
+                        if (node.prev && node.prev.name === 'li') { node.prev.append(node); continue; }
+                        var holder = new tinymce.html.Node('li', 1);
+                        holder.attr('style', 'list-style-type: none');
+                        node.wrap(holder);
+                        continue;
+                    }
+                    var block = tinymceBlock(node.name);
+                    if (!run || block) {
+                        run = new tinymce.html.Node('li', 1);
+                        list.insert(run, node, true);
+                        made.push(run);
+                    }
+                    run.append(node);
+                    if (block) run = null;
+                }
+                for (i = 0; i < made.length; i++) {
+                    var item = made[i], before = item.prev, after = item.next, child = item.firstChild;
+                    while (child && hidesInList(child)) child = child.next;
+                    while (before && before.name !== 'li') before = before.prev;
+                    while (after && after.name !== 'li') after = after.next;
+                    if (child || (!before && !after)) continue;
+                    var start = before ? null : after.firstChild;
+                    while (item.firstChild) {
+                        if (start) after.insert(item.firstChild, start, true);
+                        else (before || after).append(item.firstChild);
+                    }
+                    item.remove();
+                }
+                // TinyMCE drops a last li element that holds nothing or only a br element. With no other li
+                // element, it then stops with an error. So such a list gets an empty li element to drop.
+                if (made.length && list.firstChild === list.lastChild) list.append(new tinymce.html.Node('li', 1));
+            };
+            var keepPastedList = function (root) {
+                var insert = inserts[inserts.length - 1], item = insert && insert.paste && blockOf(editor.selection.getNode());
+                if (!item || nodeNameOf(item) !== 'LI') return;
+                var list = root.firstChild, last = root.lastChild;
+                if (list && list.name === 'meta') list = list.next;
+                if (last && last.attr('id') === 'mce_marker') last = last.prev;
+                if (!list || !last || !isList(list) || (last !== list && last.prev !== list)) return;
+                // TinyMCE drops a node after the list when the node shows nothing (isEmpty), also an element
+                // with an attribute. It also drops a node with only a br element or a non-breaking space. With
+                // another node there, the pasted list goes into the item whole.
+                var held = last.firstChild, dropped = last.isEmpty(editor.schema.getNonEmptyElements()) ||
+                    (held === last.lastChild && (held.name === 'br' || held.value === '\u00a0'));
+                if (last !== list && !dropped) return;
+                // A text with only white space is no content. So is a br element or an empty block with
+                // no attribute.
+                var plain = (last.name === 'br' || (tinymceBlock(last.name) && last.name !== 'hr')) && !last.attributes.length;
+                if (last === list || plain || (last.type === 3 && !shows.test(last.value))) { itemsOfPastedList(list); return; }
+                var end = new tinymce.html.Node('#text', 3);
+                end.value = '';
+                root.insert(end, last);
+            };
+            editor.on('init', function () {
+                var parse = editor.parser.parse;
+                editor.parser.parse = function (markup, args) {
+                    var root = parse.apply(this, arguments);
+                    if (args && args.context) keepPastedList(root);
+                    return root;
+                };
+            });
             // At the Backspace key at the start of a list, the list plugin makes a paragraph of the
             // first item. It reads each child of the list as an item then, as at a list command.
             // - True at such a place: no list item holds the content before the caret.
@@ -558,13 +685,15 @@ function cama_get_tinymce_settings(settings){
             // - When the join also removes the list, the element goes with it.
             var childrenOfKey = [];
             var readTemplates = function () {
-                var parents = [];
+                // A parent gets this object at its first template element, because a search in a list of
+                // the parents took long for thousands of lists.
+                var read = {};
                 childrenOfKey = [];
                 if (editor.selection.getRng().toString()) return;
                 tinymce.each(editor.getBody().querySelectorAll('template'), function (template) {
                     var parent = parentOf(template);
-                    if (parents.indexOf(parent) >= 0) return;
-                    parents.push(parent);
+                    if (parent.camaRead === read) return;
+                    parent.camaRead = read;
                     childrenOfKey.push([].slice.call(childrenOf(parent)));
                 });
             };
@@ -2373,9 +2502,9 @@ function cama_get_tinymce_settings(settings){
                 // directly in a ul or ol element into the li element before it. A browser keeps
                 // such a list in its place, so the editor of a trusted role keeps it too.
                 // - The settings of the page win: a page that gives fix_list_elements gets its value.
-                // - TinyMCE joins a pasted list with the list of the caret, and reads only the li
-                //   elements of the pasted list. So a paste into a list item still gets that
-                //   repair (below).
+                // - TinyMCE can join a pasted list with the list of the caret, and read only the li
+                //   elements of the pasted list. So such a paste into a list item still gets that
+                //   repair (itemsOfPastedList, above). With content after the list, it does not join.
                 if (!settings || !('fix_list_elements' in settings)) editor.settings.fix_list_elements = false;
                 editor.on('VisualAid', function (e) {
                     var anchorClass = editor.settings.visual_anchor_class || 'mce-item-anchor';
@@ -2384,6 +2513,29 @@ function cama_get_tinymce_settings(settings){
                     for (var i = 0; i < marked.length; i++) {
                         if (marked[i].firstChild && editor.dom.hasClass(marked[i], anchorClass)) editor.dom.removeClass(marked[i], anchorClass);
                     }
+                });
+                // Before a delete of the selected content, Chrome moves each style and link element of it to
+                // the end of the editor, so that the page keeps its styles. With two such elements and no
+                // node after the selection, Chrome 159 found the moved elements again and did not stop. The
+                // tab then stayed busy, for example when the author selected all the content and typed.
+                // - So a text node with no character goes after the content before such a delete. It is no
+                //   content, and a save does not store it.
+                // - TinyMCE makes most deletes itself, and needs no such node. For each other one, the
+                //   browser fires a beforeinput event, or TinyMCE calls execCommand of the document.
+                // - The document of an inline editor is the page, which stays when the page removes the editor.
+                //   Such an editor has no body.
+                var endOfContent = function () {
+                    var body = editor.getBody(), last = body && body.lastChild;
+                    if (!last || editor.selection.isCollapsed() || (nodeTypeOf(last) === 3 && !last.nodeValue)) return;
+                    if (body.querySelectorAll('style,link').length > 1) body.appendChild(editor.getDoc().createTextNode(''));
+                };
+                editor.on('init', function () {
+                    var doc = editor.getDoc(), execCommand = doc.execCommand;
+                    doc.execCommand = function (command) {
+                        if (/delete$/i.test(command)) endOfContent();
+                        return execCommand.apply(this, arguments);
+                    };
+                    editor.dom.bind(editor.getBody(), 'beforeinput', endOfContent);
                 });
                 // TinyMCE gives all the schemas of the page one map of the elements that are
                 // content, unless the settings name those elements. So the settings of this
@@ -2747,23 +2899,14 @@ function cama_get_tinymce_settings(settings){
                     var resumePasteParse = function () {
                         if (pasteParse && pasteParse.commands.length) endRules(pasteParse.commands.pop());
                     };
-                    // TinyMCE joins a pasted list with the list of the caret, and reads only the li
-                    // elements of the pasted list. With another child in that list, it lost the
-                    // child, or stopped with an error. So for a paste into a list item, a ul and
-                    // an ol element keep the rules of TinyMCE. Those rules move most such children out.
-                    // TinyMCE still loses some of them, such as a text directly in the list.
-                    var rulesOfPaste = function () {
-                        var block = editor.dom.getParent(editor.selection.getStart(), editor.dom.isBlock);
-                        return block && block.nodeName === 'LI' ? { ul: true, ol: true } : {};
-                    };
                     var parseWithPasteRules = parseOfPaste;
                     parseOfPaste = function (markup) {
-                        return withRules(rulesOfPaste(), function () { return parseWithPasteRules(markup); });
+                        return withRules({}, function () { return parseWithPasteRules(markup); });
                     };
                     beforePasteParse = function () {
                         // A listener of a paste can start this paste. The time of the first one then ends.
                         endPasteParse();
-                        var started = pasteParse = { time: startRules(rulesOfPaste()), commands: [] };
+                        var started = pasteParse = { time: startRules({}), commands: [] };
                         tinymce.util.Delay.setEditorTimeout(editor, function () { if (pasteParse === started) endPasteParse(); }, 0);
                     };
                     // A p element cannot hold a block: a browser ends the p element before the block
@@ -2869,8 +3012,11 @@ function cama_get_tinymce_settings(settings){
                     // - At a save, a p element with the mark and no other attribute goes when it
                     //   holds only such elements. Else only the mark goes.
                     // - Each editor removes the mark at a save, because a copy can bring it there.
+                    // - TinyMCE adds an undo level after a command, and then fires the NodeChange event. So the
+                    //   listener runs after a command too. Else a paste that left such an element at the top
+                    //   level gave two undo levels, with and without that p element.
                     var looseAtTop = /^(script|style|title|meta|param)$/i;
-                    editor.on('NodeChange', function () {
+                    editor.on('NodeChange ExecCommand', function () {
                         // With the forced_root_block setting off, TinyMCE puts no element there.
                         if (!editor.settings.forced_root_block) return;
                         var body = editor.getBody(), node = body && body.firstChild, run = null, next;
@@ -3675,23 +3821,6 @@ function cama_get_tinymce_settings(settings){
                     editor.parser.addNodeFilter = function (names, callback) {
                         return addNodeFilter.call(this, names, callback === keepFirstOfEach ? callback : onlyHtml(callback));
                     };
-                    // The repair of TinyMCE for a list directly in a list (fix_list_elements), for
-                    // the markup of a paste into a list item. TinyMCE reads that markup with the
-                    // element of the caret as its context.
-                    editor.parser.addNodeFilter('ul,ol', function (nodes, name, args) {
-                        if (!insert || !insert.paste || !insert.inListItem || !args || !args.context) return;
-                        for (var i = nodes.length - 1; i >= 0; i--) {
-                            var list = nodes[i], parent = list.parent;
-                            if (!parent || (parent.name !== 'ul' && parent.name !== 'ol')) continue;
-                            if (list.prev && list.prev.name === 'li') {
-                                list.prev.append(list);
-                            } else {
-                                var item = new tinymce.html.Node('li', 1);
-                                item.attr('style', 'list-style-type: none');
-                                list.wrap(item);
-                            }
-                        }
-                    });
                     // TinyMCE parses an insert two times when the caret element cannot hold it. It
                     // parses the markup, and then the top block of the caret with that markup. The
                     // rules are the same for the two. A block in an inline element must not go into
@@ -3728,8 +3857,6 @@ function cama_get_tinymce_settings(settings){
                             if (!insert.strictNames) {
                                 insert.strictNames = aroundTheCaret();
                                 insert.inParagraph = !!editor.dom.getParent(editor.selection.getNode(), 'p');
-                                var caretBlock = editor.dom.getParent(editor.selection.getNode(), editor.dom.isBlock);
-                                insert.inListItem = !!caretBlock && caretBlock.nodeName === 'LI';
                             }
                             strictNames = insert.strictNames;
                         } else if (args && args.selection) {
@@ -3854,15 +3981,27 @@ function cama_get_tinymce_settings(settings){
                         return other && writtenName(other[1]) ? 'data-mce-p-' + nameStart + paragraph_mark + other[1] : null;
                     };
                     var lastBreak = function (element) { return element.nodeName === 'BR' && domHasAttribute(element); };
+                    // The names of the attributes. For a tag with thousands of attributes, Chrome takes long to
+                    // make a node of each one. Internet Explorer has no getAttributeNames method.
+                    var attributeNamesOf = function (element) {
+                        var read = Element.prototype.getAttributeNames;
+                        return read ? read.call(element) : [].map.call(attributesOf(element), function (attribute) { return attribute.name; });
+                    };
                     // True when the serializer must get another name or another value for an
                     // attribute of the element. An element with a data-mce-type attribute is an
-                    // element of TinyMCE, and keeps each "data-mce-type" text.
-                    var otherNames = function (element) {
+                    // element of TinyMCE, and keeps each "data-mce-type" text. "typed" is false when the
+                    // markup of the document has no such text. Then the test reads no value.
+                    var otherNames = function (element, typed) {
                         var attributes = attributesOf(element), placeholder = !!attributes.getNamedItem('data-mce-object');
-                        var masks = !attributes.getNamedItem(typeText);
-                        for (var a = 0; a < attributes.length; a++) {
-                            if (nameForSerializer(attributes[a].name, placeholder) !== null) return true;
-                            if (masks && attributes[a].value.indexOf(typeText) >= 0) return true;
+                        var masks = typed && !attributes.getNamedItem(typeText), names = attributeNamesOf(element);
+                        for (var a = 0; a < names.length; a++) {
+                            if (nameForSerializer(names[a], placeholder) !== null) return true;
+                            if (!masks) continue;
+                            // For an HTML element, getAttribute reads the name in lower case. A script can give
+                            // such an element a name with a capital letter, so that value comes from its node.
+                            var value = /[A-Z]/.test(names[a]) ? null : attributeOf(element, names[a]);
+                            if (value === null) value = attributes[a].value;
+                            if (value.indexOf(typeText) >= 0) return true;
                         }
                         return false;
                     };
@@ -3969,7 +4108,7 @@ function cama_get_tinymce_settings(settings){
                     };
                     var forTheSerializer = function (node) {
                         if (!node || node.nodeType !== 1) return node;
-                        var all = elementsOf(node), changed = [], i, a;
+                        var all = elementsOf(node), changed = [], typed = String(node.outerHTML).indexOf(typeText) >= 0, i, a;
                         // No selector when the node holds no white-space element.
                         var selector = whiteSpaceSelector();
                         // querySelector does not read the content of a template element. The list
@@ -3981,7 +4120,7 @@ function cama_get_tinymce_settings(settings){
                         for (i = 1; i < all.length; i++) spaceBefore[i] = spaceBeside(all[i], false, node, known);
                         for (i = all.length - 1, known = {}; i > 0; i--) spaceAfter[i] = spaceBeside(all[i], true, node, known);
                         for (i = 0; i < all.length; i++) {
-                            if (lastBreak(all[i]) || otherNames(all[i]) || emptyUrls(all[i]).length || (i > 0 && afterSpace(all[i], node, all.hosts)) ||
+                            if (lastBreak(all[i]) || otherNames(all[i], typed) || emptyUrls(all[i]).length || (i > 0 && afterSpace(all[i], node, all.hosts)) ||
                                 (i > 0 && onlyPlaceholder(all[i])) || spaceBefore[i] || spaceAfter[i] ||
                                 outerWhiteSpace(all[i], node, selector) || (i > 0 && otherTag(all[i]))) changed.push(i);
                         }
@@ -3999,7 +4138,7 @@ function cama_get_tinymce_settings(settings){
                                 if (placeholderBreak) Node.prototype.replaceChild.call(parentOf(copied), placeholderBreak, copied);
                                 continue;
                             }
-                            if (otherNames(written)) {
+                            if (otherNames(written, typed)) {
                                 // The code puts each attribute in again, so that the sequence stays.
                                 var map = attributesOf(copied), attributes = [].slice.call(map);
                                 var placeholder = !!map.getNamedItem('data-mce-object'), masks = !map.getNamedItem(typeText);

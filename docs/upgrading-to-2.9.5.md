@@ -1864,16 +1864,12 @@ What you must know:
   are a `dt` element in a `div` element and a `span` element directly in a `ul` element. The
   editor of a trusted role now keeps such an element in its place. The rules of TinyMCE stay
   for a pair of names that the HTML parser of a browser can move or ignore. An example is an
-  `li` element in an `li` element. Those rules also stay for a list that the author pastes into
-  a list item.
-- As before, a paste of a list into a list item can lose a child of the pasted list that is no
-  `li` element. Examples are a text directly in the list and an `img` element after the last `li`
-  element.
+  `li` element in an `li` element.
 - With the `fix_list_elements` setting of Camaleon, TinyMCE moves a list that is directly in a
   list into the `li` element before it. The editor of a trusted role now keeps such a list in
   its place, and Camaleon turns that setting off for it. A page that gives `fix_list_elements`
-  keeps its value. A paste into a list item still gets that repair, because TinyMCE joins the
-  pasted list with the list of the caret.
+  keeps its value. A paste into a list item still gets that repair when TinyMCE joins the pasted
+  list with the list of the caret. With content after the pasted list, TinyMCE does not join them.
 - A browser moves a block out of a `p` element and out of a `table` element. So the editor of a
   trusted role writes a `p` element that holds a block in an inline element as a `div` element.
   A block directly in a `p` element, or in a `table` element outside a cell, still moves as
@@ -2164,6 +2160,38 @@ role. It does the same before the Tab, Enter, Backspace and Delete keys in such 
   the Backspace key at the start of a list, which makes a paragraph of the first item. Without that
   move, the list plugin deletes its content at most of these places.
 - A list that the selection does not touch stays as written, and so does a `dl` element.
+
+### A paste of a list into a list item keeps its content
+
+At a paste of one list into a list item, TinyMCE puts the `li` elements of the pasted list beside that
+item. TinyMCE lost a text directly in the pasted list, and a text or an `img` element directly after
+the list. Now a text editor keeps this content, for each role:
+
+- A text or an element such as `img` after the pasted list stays after it. Both then go into the list
+  item that holds the caret.
+- White space is no content. A `br` element or an empty block with no attribute is no content too,
+  but an `hr` element is content. With nothing after the pasted list, or only one such node, TinyMCE
+  puts its `li` elements beside the item, as before. A text directly in the pasted list then gets an
+  `li` element of its own.
+- In that case, the editor of a trusted role puts each other child of the pasted list, such as `a`,
+  into an `li` element too. A `style` or `template` element goes into the `li` element beside it.
+
+As before, the paste plugin of TinyMCE removes each `meta` element of a paste.
+
+### A text editor wraps three more methods
+
+Notes for plugin developers:
+
+- Each text editor wraps `editor.parser.parse`. At a paste of a list into a list item, the wrapper
+  changes the tree that the parse returns. The node filters run before that change, so they do not
+  see it.
+- Each text editor wraps the `add` method of `editor.undoManager`. At a delete of the empty first line
+  of a `pre` element, the last undo level holds an extra comment, `<!-- -->`. The `AddUndo` listener
+  of Camaleon removes it.
+- The editor of a trusted role wraps the `execCommand` method of its document. For an inline editor,
+  that document is the page. Before a delete, the editor adds an empty text node at the end of its
+  body. It does so only when the content holds two or more `style` or `link` elements. Without that
+  node, the delete can run without end in Chrome.
 
 ### A paste of plain text into a `pre` element keeps its lines
 
