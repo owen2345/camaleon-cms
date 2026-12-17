@@ -3258,8 +3258,8 @@ function cama_get_tinymce_settings(settings){
                     // White space in markup can be a character reference, such as "&#32;" (markupWhiteSpace).
                     // So can the white space beside an element that shows nothing. The two tests read only
                     // the end or the start of a text.
-                    var oneSpace = '(?:[ \\t\\r\\n]|&#0*(?:9|10|13|32)(?![0-9]);?|&#[xX]0*(?:9|[aAdD]|20)(?![0-9a-fA-F]);?|&Tab;|&NewLine;)';
-                    var startsWithSpace = new RegExp('^' + oneSpace), spaceReference = new RegExp('^' + oneSpace + '$'), everySpace = new RegExp(oneSpace, 'g');
+                    var spaceOrReference = '(?:[ \\t\\r\\n]|&#0*(?:9|10|13|32)(?![0-9]);?|&#[xX]0*(?:9|[aAdD]|20)(?![0-9a-fA-F]);?|&Tab;|&NewLine;)';
+                    var startsWithSpace = new RegExp('^' + spaceOrReference), spaceReference = new RegExp('^' + spaceOrReference + '$'), everySpace = new RegExp(spaceOrReference, 'g');
                     var endsWithSpace = function (text) {
                         var reference = text.lastIndexOf('&');
                         return /[ \t\r\n]$/.test(text) || (reference >= 0 && spaceReference.test(text.slice(reference)));
@@ -4656,7 +4656,7 @@ function cama_get_tinymce_settings(settings){
                     // True when the editor inserts something of the filtered paste. The parser of
                     // TinyMCE stops with an error for some markup. The paste command then gets
                     // that markup, as for a paste with no dialog box.
-                    var inserts = function () {
+                    var pastesSomething = function () {
                         try { return /[^\t\n\f\r ]/.test(asTheEditorReads(withoutComments(without))); } catch (error) { return true; }
                     };
                     var dialog = editor.windowManager.open({
@@ -4673,7 +4673,7 @@ function cama_get_tinymce_settings(settings){
                             // removes each meta element, and Chrome puts one before copied markup.
                             if (choice === 'keep') {
                                 tinymce.util.Delay.setEditorTimeout(editor, function () { insertAsItCame(asItCame, range); }, 0);
-                            } else if (choice === 'remove' && without && inserts()) {
+                            } else if (choice === 'remove' && without && pastesSomething()) {
                                 tinymce.util.Delay.setEditorTimeout(editor, function () { pasteChosen(without, internal, range); }, 0);
                             }
                         }
