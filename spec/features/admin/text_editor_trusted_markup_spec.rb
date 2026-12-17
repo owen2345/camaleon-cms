@@ -2173,6 +2173,29 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
   end
 
+  # For each such element, the editor reads its neighbours up to one that shows something. The speed of the machine
+  # changes each time, so the example compares two times of one editor.
+  it 'writes thousands of script elements in a time that grows with their number' do
+    open_editor_as
+    few, many = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        return [500, 4000].map(function (count) {
+          var times = [];
+          editor.setContent(new Array(count + 1).join('<script>1</script>'));
+          for (var run = 0; run < 5; run++) {
+            var start = performance.now();
+            editor.getContent();
+            times.push(performance.now() - start);
+          }
+          return Math.min.apply(null, times);
+        });
+      })()
+    JS
+
+    expect(many).to be < few * 25
+  end
+
   # TinyMCE removes a last br element only after the editor decided on the line feed there. At a read, it
   # keeps a line feed before a title element as a space. The second save then gave other markup.
   it 'stores the line feed beside an element that shows nothing in the same way at each save' do
