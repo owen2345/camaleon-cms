@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Fix:** A save of a custom field group no longer loses a new field at random. Two fields that an author added in one second could get one form index. [#1392](https://github.com/owen2345/camaleon-cms/pull/1392).
+- **Fix:** A save of a custom field group no longer loses a new field at random. Before, two fields that an author added in one second sometimes got the same input names, and the server read them as one field. [#1392](https://github.com/owen2345/camaleon-cms/pull/1392).
 
 - **Fix:** A paste of a list into a list item lost some content. A text editor now keeps a text directly in the pasted list, and a text or an image directly after it. [#1391](https://github.com/owen2345/camaleon-cms/pull/1391). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-paste-of-a-list-into-a-list-item-keeps-its-content).
 
