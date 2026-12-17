@@ -119,6 +119,19 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     end
   end
 
+  # The search for noscript elements does not know each element that a browser ends with no tag, such as
+  # a p element before a div element. So it can take a CDATA section of a foreignObject element for HTML.
+  # The content of a noscript element in that section then cannot come back after the read. TinyMCE then
+  # reads the markup alone, as before the browser reading, and the content holds no comment of the editor.
+  it 'reads the markup as TinyMCE when the content of a noscript element cannot come back' do
+    open_editor_as
+    written = '<p>one <i>two</p><svg><foreignObject><p>a<div>b</div><![CDATA[ y > <noscript>c</noscript> ]]>' \
+              '</foreignObject></svg>'
+
+    expect(through_the_editor(written))
+      .to eq("<p>one <i>two</i></p>\n<p><svg><foreignobject><p>a</p><div>b</div></foreignobject></svg></p>")
+  end
+
   # The design of the change, D3: the end tag of a p element that a browser ended before a block makes
   # an empty paragraph, which a save writes as a br element.
   it 'stores the empty paragraph that a browser makes of a left-over end tag of a p element' do
