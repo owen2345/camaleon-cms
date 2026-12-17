@@ -1581,6 +1581,9 @@ function cama_get_tinymce_settings(settings){
                     return (entry.text && element !== 'mglyph' && element !== 'malignmark') || (entry.name === 'annotation-xml' && element === 'svg');
                 };
                 return {
+                    // The namespace of the current element. A browser reads a CDATA section only in an SVG
+                    // or MathML element, also in one that holds HTML, such as foreignObject.
+                    current: function () { return open.length ? open[open.length - 1].space : 'html'; },
                     of: function (element, tag) {
                         var top = open[open.length - 1], html = !top || holdsHtml(top, element);
                         if (!html && (breaksOut.test(element) || (element === 'font' && attributeOfStartTag(tag, fontBreaksOut) !== null))) {
@@ -3947,7 +3950,7 @@ function cama_get_tinymce_settings(settings){
                             var tag = match[0], start = match.index + tag.length, shortComment = /^<!---?>/.exec(tag);
                             if (tag.charAt(1) === '/') { spaces.end(tag.slice(2, -1).toLowerCase()); continue; }
                             if (shortComment) markupToken.lastIndex = match.index + shortComment[0].length;
-                            else if (/^<\?/.test(tag) || (/^<!\[CDATA\[/.test(tag) && spaces.of('', '') === 'html')) markupToken.lastIndex = source.indexOf('>', match.index) + 1;
+                            else if (/^<\?/.test(tag) || (/^<!\[CDATA\[/.test(tag) && spaces.current() === 'html')) markupToken.lastIndex = source.indexOf('>', match.index) + 1;
                             if (!match[1]) continue;
                             var name = match[1].toLowerCase(), ns = spaces.of(name, tag);
                             if (ns !== 'html' || !textElement.test(name)) {
