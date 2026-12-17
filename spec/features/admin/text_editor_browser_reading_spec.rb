@@ -112,7 +112,9 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
         "<p><svg><![CDATA[ y > <noscript>b</noscript> ]]></svg></p>\n<p>c</p>",
       '<p>one <i>two</p><svg><foreignObject><![CDATA[ y > <noscript>b</noscript> ]]></foreignObject></svg>' =>
         "<p>one <i>two</i></p>\n<p><i><svg><foreignobject> y &gt; &lt;noscript&gt;b&lt;/noscript&gt; " \
-        '</foreignobject></svg></i></p>' }.each do |written, stored|
+        '</foreignobject></svg></i></p>',
+      '<p>a</p><?x y > <noscript><b>x</noscript> ?><p>c</p>' =>
+        "<p>a</p>\n<?x y ?>\n<noscript><b>x</noscript>\n<p>?&gt;</p>\n<p>c</p>" }.each do |written, stored|
       expect(through_the_editor(written)).to eq(stored)
     end
   end
