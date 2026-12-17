@@ -737,6 +737,22 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(many).to be < few * 25
   end
 
+  # A script can give an element an attribute whose name has a capital letter. For an HTML element, getAttribute reads
+  # the name in lower case, and finds no such attribute.
+  it 'writes an attribute whose name has a capital letter in content with a data-mce-type text' do
+    open_editor_as
+    content = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p title="data-mce-type">x</p><p>y</p>');
+        editor.getBody().lastChild.setAttributeNS(null, 'dataX', '1');
+        return editor.getContent().replace(/\\n/g, '');
+      })()
+    JS
+
+    expect(content).to eq('<p title="data-mce-type">x</p><p datax="1">y</p>')
+  end
+
   # TinyMCE ends a comment at "-->" and at "--!>", and reads a comment start with no end as text.
   it 'keeps an attribute name with other characters after a comment that ends with --!>' do
     open_editor_as

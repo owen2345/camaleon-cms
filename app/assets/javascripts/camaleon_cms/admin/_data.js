@@ -3996,7 +3996,12 @@ function cama_get_tinymce_settings(settings){
                         var masks = typed && !attributes.getNamedItem(typeText), names = attributeNamesOf(element);
                         for (var a = 0; a < names.length; a++) {
                             if (nameForSerializer(names[a], placeholder) !== null) return true;
-                            if (masks && attributeOf(element, names[a]).indexOf(typeText) >= 0) return true;
+                            if (!masks) continue;
+                            // For an HTML element, getAttribute reads the name in lower case. A script can give
+                            // such an element a name with a capital letter, so that value comes from its node.
+                            var value = /[A-Z]/.test(names[a]) ? null : attributeOf(element, names[a]);
+                            if (value === null) value = attributes[a].value;
+                            if (value.indexOf(typeText) >= 0) return true;
                         }
                         return false;
                     };
