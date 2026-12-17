@@ -166,6 +166,32 @@ RSpec.describe 'A line feed at the start of a pre element in the text editor of 
       .not_to include('<!--')
   end
 
+  # A plugin can call the add method again in its BeforeAddUndo listener, and stop that inner call.
+  it 'keeps no comment in an undo level when a later listener adds a level in the add call' do
+    open_editor_as_writer
+    page.execute_script(<<~JS)
+      var editor = tinymce.get('post_content'), inner = false;
+      editor.on('BeforeAddUndo', function (e) {
+        if (inner) { e.preventDefault(); return; }
+        inner = true;
+        try { editor.undoManager.add(); } finally { inner = false; }
+      });
+      editor.setContent('<pre>\\n\\nabc</pre>');
+      editor.undoManager.clear();
+      editor.undoManager.add();
+      editor.focus();
+      editor.selection.setCursorLocation(editor.getBody().firstChild.firstChild, 0);
+    JS
+    levels = "tinymce.get('post_content').undoManager"
+
+    page.driver.browser.action.send_keys(:delete).perform
+    expect(page.evaluate_script("[#{levels}.hasUndo(), #{levels}.data.length]")).to eq([true, 2])
+    expect(page.evaluate_script("#{levels}.data.map(function (level) { return level.content; }).join()"))
+      .not_to include('<!--')
+    page.execute_script("#{levels}.undo()")
+    expect(page.evaluate_script("tinymce.get('post_content').getContent()")).to eq("<pre>\n\nabc</pre>")
+  end
+
   # TinyMCE keeps each undo level as the markup of its document, and a browser reads that markup
   # again at an undo. So an undo of another change removed one line feed from an empty first line.
   it 'keeps an empty first line of a pre element after an undo and a redo of another change' do

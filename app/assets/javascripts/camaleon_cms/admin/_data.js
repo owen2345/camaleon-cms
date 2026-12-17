@@ -415,9 +415,16 @@ function cama_get_tinymce_settings(settings){
                 manager.add({}, e);
             });
             editor.on('PreInit', function () {
+                // A BeforeAddUndo listener can call this method again. The level of the outer call then
+                // keeps its comment until the end of that call.
                 var add = editor.undoManager.add;
                 editor.undoManager.add = function () {
-                    try { return add.apply(this, arguments); } finally { restoreLevel(); }
+                    var outer = comparedLevel;
+                    comparedLevel = null;
+                    try { return add.apply(this, arguments); } finally {
+                        restoreLevel();
+                        comparedLevel = outer;
+                    }
                 };
                 tinymce.each(['undo', 'redo', 'extra'], function (name) {
                     var write = editor.undoManager[name];
