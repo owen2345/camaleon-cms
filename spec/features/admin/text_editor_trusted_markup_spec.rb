@@ -2696,6 +2696,25 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(after_undo).to eq(content)
     end
 
+    # The documents for a plugin developer name the two places that hold the attribute.
+    it 'holds its data-mce-bookmark attribute in the raw format and in a PreProcess event' do
+      open_editor_as
+      seen = page.evaluate_script(<<~JS)
+        (function () {
+          var editor = tinymce.get('post_content'), seen = {};
+          editor.setContent('<ul><li>b</li><template><li>c</li></template></ul>');
+          editor.on('PreProcess', function (e) { seen.pre = e.node.innerHTML; });
+          seen.content = editor.getContent();
+          seen.raw = editor.getContent({ format: 'raw' });
+          return seen;
+        })()
+      JS
+
+      expect(seen['pre']).to include('<template data-mce-bookmark="cama-mark-')
+      expect(seen['raw']).to include('<template data-mce-bookmark="cama-mark-')
+      expect(seen['content']).not_to include('data-mce-bookmark')
+    end
+
     # The list plugin reads an item only to the first list in it. A template element after that list went.
     it 'keeps a template element after an item that holds a list at a list command' do
       open_editor_as
