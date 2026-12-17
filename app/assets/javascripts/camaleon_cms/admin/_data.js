@@ -3943,8 +3943,9 @@ function cama_get_tinymce_settings(settings){
                     };
                     // TinyMCE puts a marker for the caret at the end of the markup of an insert. A browser puts
                     // that marker into an element with no end tag, and opens the element again for it. So
-                    // the browser does not read the marker.
-                    var caretMarker = /<span id="mce_marker"[^>]*>[^<]*<\/span>$/;
+                    // the browser does not read the marker. Before a no-break space, TinyMCE adds a space after the
+                    // marker, and that space stays with the marker.
+                    var caretMarker = /<span id="mce_marker"[^>]*>[^<]*<\/span> ?$/;
                     asBrowserReads = function (markup, part) {
                         if (typeof markup !== 'string' || markup.indexOf('<') < 0) return markup;
                         var marker = (caretMarker.exec(markup) || [''])[0], source = marker ? markup.slice(0, -marker.length) : markup;
