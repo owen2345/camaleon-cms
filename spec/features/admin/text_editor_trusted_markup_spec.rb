@@ -349,6 +349,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
     expect(insert_at_caret('<p id="x">a<span class="k"></span></p>', '<hr />', caret: 'p'))
       .to eq('<p>a</p><hr /><p id="x"><span class="k"></span></p>')
+    # With a br element after it, the empty span element stays in the last part.
+    expect(insert_at_caret('<p id="x">a<span></span><br></p>', '<p>y</p>', caret: 'p'))
+      .to eq('<p id="x">a</p><p>y</p><p><span></span></p>')
     expect(insert_at_caret("<p id=\"x\">\u{2003}</p>", '<hr />')).to eq('<p id="x">&emsp;</p><hr />')
     # TinyMCE removes the empty strong element beside the paragraph during the insert.
     beside = "body.firstChild.appendChild(editor.dom.create('strong'));\n" \
