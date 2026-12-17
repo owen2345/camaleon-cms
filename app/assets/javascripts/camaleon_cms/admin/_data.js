@@ -2209,12 +2209,20 @@ function cama_get_tinymce_settings(settings){
                 return closesParagraph.test(element.name) || holdsBlock(element);
             };
             // TinyMCE reads the content of a video or an audio element as text. The media plugin shows such an
-            // element as a placeholder, and keeps that text in an attribute. True when the text has the start
-            // tag of a block. For the editor of a trusted role, such an element then holds a block.
-            var blockTag = new RegExp('<' + closesParagraph.source.slice(1, -1) + '[\\s/>]', 'i');
+            // element as a placeholder, and keeps that text in an attribute. For the editor of a trusted role,
+            // such an element holds a block when a browser ends a p element around it in that text.
+            // - An inert document reads the text in a p element, and a text after it. The text after it is
+            //   outside the p element when the p element ended.
+            // - A browser reads no block in a comment, in the text of a script or in an attribute value.
+            var mediaReader = null;
             var mediaHoldsBlock = function (node) {
-                if (!trusted || !/^(video|audio)$/.test(node.attr('data-mce-object') || node.name)) return false;
-                return blockTag.test(node.firstChild ? node.firstChild.value : unescape(node.attr('data-mce-html') || ''));
+                var name = node.attr('data-mce-object') || node.name;
+                if (!trusted || !/^(video|audio)$/.test(name)) return false;
+                var text = node.firstChild ? node.firstChild.value : unescape(node.attr('data-mce-html') || '');
+                if (typeof text !== 'string' || text.indexOf('<') < 0) return false;
+                mediaReader = mediaReader || document.implementation.createHTMLDocument('');
+                mediaReader.body.innerHTML = '<p><' + name + '>' + text + '</' + name + '>x';
+                return childrenOf(mediaReader.body).length > 1;
             };
             var holdsBlock = function (node) {
                 if (mediaHoldsBlock(node)) return true;
