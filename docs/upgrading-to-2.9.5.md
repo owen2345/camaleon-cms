@@ -1903,10 +1903,12 @@ What you must know:
   removes a part of the `p` element that has no content. The editor of a trusted role now keeps
   a part that holds an element with an attribute, for example `<div class="clearfix"></div>`
   after a block. A part of the `p` element that holds only a `br` element with an attribute
-  stays too, for example `<br style="clear: both">`. TinyMCE still removes a part that holds
-  only a `br` element with no attribute. A later paste listener, and a filter of
+  stays too, for example `<br style="clear: both">`. A later paste listener, and a filter of
   `editor.parser`, read a comment that starts with `cama-br-` after a `br` element with an
   attribute.
+- TinyMCE still removes a part that holds only a `br` element with no attribute, for example at
+  the end of an insert. In content, a browser ends the `p` element before the block first, so such
+  a `br` element stays ([below](#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser)).
 - The parser of TinyMCE reads only letters, digits, `_`, `:` and `-` in an attribute name. It
   made `click` of `@click`, and two attributes of `x-on:click.prevent`. The editor of a trusted
   role now keeps such a name, in content, in an insert and in a paste. The editor of another
@@ -2125,8 +2127,11 @@ attribute goes too.
   element with a `data-cama-br` attribute after such a `br` element.
 - For a role that is not trusted, a filter of `editor.parser` finds a comment that starts with
   `cama-br-` after such a `br` element. The content of the editor holds neither of the two.
-- As TinyMCE does, the editor stores a comment start with no end (`<!--`) as text. The markup after
-  it is content.
+- As TinyMCE does, the editor of a role that is not trusted stores a comment start with no end
+  (`<!--`) as text. The markup after it is content. When a tag follows that start, the editor of a
+  trusted role reads the content as a browser does
+  ([above](#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser)). The comment then goes to
+  the end of the content.
 
 ### A text editor keeps an element open after a slash in its start tag
 
@@ -2142,7 +2147,10 @@ A text editor now also reads a `/` directly after the name of an element as a br
 So `<br/ >` is a `br` element, and no text.
 
 Chrome keeps 512 open elements at most. Past that number of open elements, such a `/` ends the
-element, as before.
+element in the editor of a role that is not trusted, as before. The editor of a trusted role reads
+such content as a browser reads it, up to 10,000 open elements
+([above](#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser)). A browser puts each later
+element into the element at the limit, so there the `/` ends no element.
 
 What you must do: write `<i class="fa fa-check"></i>` for an element with no content. A `/`
 before the end of the start tag does not end such an element on a page.
