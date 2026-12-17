@@ -31,7 +31,12 @@ None.
 ### Modified Capabilities
 
 - `text-editor-trusted-markup`: a new requirement for the browser reading. The requirement for an
-  element that holds a block changes for a `p` element whose inline element holds a block.
+  element that holds a block changes for a `p` element whose inline element holds a block. Three
+  other requirements change four scenarios for an administrator (`design.md` D9):
+  - a `/` tag past 512 open elements
+  - a CDATA section with a tag
+  - a comment start with no end
+  - a `br` element after a block in a `p` element
 - `text-editor-paste-filter`: the dialog box and a kept paste show the markup after `<!--->` as a
   browser reads it, for a trusted role.
 - `text-editor-empty-paragraphs`: the editor of a trusted role ends a CDATA section at its first `>`,

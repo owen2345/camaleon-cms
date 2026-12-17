@@ -120,6 +120,16 @@ in a body, and also in a `td` element. So in those two elements, the text of two
 into one cell (probe). A `template` element keeps the cells, and TinyMCE puts them into the table, as
 before this change.
 
+### D9: A modified requirement keeps its scenarios
+
+This change modifies seven requirements of three specs, with up to 45 scenarios. `docs/ai/workflows.md`
+Phase 2E asks for one to three scenarios for each changed requirement. It permits more when each
+scenario states a different part of the security policy. These requirements state the content that
+a role can store and the paste dialog box, so that exception applies. The maintainer decided
+this on 2026-12-17.
+
+Alternative: one to three scenarios for each modified requirement, and RSpec examples for the rest.
+
 ## Risks / Trade-offs
 
 - The probes ran in Chrome 158 and 159. Another browser reads the markup with its own parser. The
