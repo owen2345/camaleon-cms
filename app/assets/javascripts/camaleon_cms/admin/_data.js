@@ -2502,9 +2502,9 @@ function cama_get_tinymce_settings(settings){
                 // directly in a ul or ol element into the li element before it. A browser keeps
                 // such a list in its place, so the editor of a trusted role keeps it too.
                 // - The settings of the page win: a page that gives fix_list_elements gets its value.
-                // - TinyMCE joins a pasted list with the list of the caret, and reads only the li
-                //   elements of the pasted list. So a paste into a list item still gets that
-                //   repair (itemsOfPastedList, above).
+                // - TinyMCE can join a pasted list with the list of the caret, and read only the li
+                //   elements of the pasted list. So such a paste into a list item still gets that
+                //   repair (itemsOfPastedList, above). With content after the list, it does not join.
                 if (!settings || !('fix_list_elements' in settings)) editor.settings.fix_list_elements = false;
                 editor.on('VisualAid', function (e) {
                     var anchorClass = editor.settings.visual_anchor_class || 'mce-item-anchor';

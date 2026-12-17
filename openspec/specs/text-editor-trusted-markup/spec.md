@@ -1178,9 +1178,9 @@ in a part that holds HTML, such as `foreignObject`, SHALL keep its placeholder.
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. The settings of Camaleon give `fix_list_elements`. TinyMCE then
 moves a list, a `ul` or an `ol` element, that is directly in a list into the `li` element
-before it. The editor of a trusted role SHALL return such a list in its place. A paste into a
-list item SHALL still get that repair. A page that gives `fix_list_elements` SHALL keep its
-value.
+before it. The editor of a trusted role SHALL return such a list in its place. When TinyMCE joins a
+pasted list with the list of the caret, the paste SHALL still get that repair. A page that gives
+`fix_list_elements` SHALL keep its value.
 
 #### Scenario: A list directly in a list
 

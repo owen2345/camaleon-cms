@@ -1868,8 +1868,8 @@ What you must know:
 - With the `fix_list_elements` setting of Camaleon, TinyMCE moves a list that is directly in a
   list into the `li` element before it. The editor of a trusted role now keeps such a list in
   its place, and Camaleon turns that setting off for it. A page that gives `fix_list_elements`
-  keeps its value. A paste into a list item still gets that repair, because TinyMCE joins the
-  pasted list with the list of the caret.
+  keeps its value. A paste into a list item still gets that repair when TinyMCE joins the pasted
+  list with the list of the caret. With content after the pasted list, TinyMCE does not join them.
 - A browser moves a block out of a `p` element and out of a `table` element. So the editor of a
   trusted role writes a `p` element that holds a block in an inline element as a `div` element.
   A block directly in a `p` element, or in a `table` element outside a cell, still moves as
