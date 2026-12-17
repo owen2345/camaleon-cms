@@ -3979,8 +3979,12 @@ function cama_get_tinymce_settings(settings){
                         var marker = (caretMarker.exec(markup) || [''])[0], source = marker ? markup.slice(0, -marker.length) : markup;
                         var tags = tagsForTinymce(source);
                         if (tags === null || opensTooMany(source)) return markup;
-                        var contents = [], read = writtenByBrowser(withoutNoscript(source, contents), part);
-                        read = read.replace(noscriptComment, function (all, number) { return contents[number]; });
+                        var contents = [], restored = 0, read = writtenByBrowser(withoutNoscript(source, contents), part);
+                        read = read.replace(noscriptComment, function (all, number) { restored++; return contents[number]; });
+                        // The search of withoutNoscript does not know each element that a browser ends without
+                        // a tag. So a comment for a noscript element can be in the text of a CDATA section of an
+                        // svg element, and its content cannot come back. TinyMCE then reads the markup alone.
+                        if (restored !== contents.length) return markup;
                         return tagsForTinymce(read) === tags ? markup : read + marker;
                     };
                     editor.parser.parse = function (markup, args) {
