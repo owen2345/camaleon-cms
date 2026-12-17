@@ -1279,6 +1279,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p>intro</p><div style="float: left;">a</div><p><br style="clear: both;" /></p><br /><p>next</p>')
     # A br element with no attribute goes in an insert, as in each other editor.
     expect(insert_at_caret('<p>written</p>', '<p>t<div>a</div><br></p>')).to eq('<p>written</p><p>t</p><div>a</div>')
+    # In content, a browser ends the p element at the block first. So the br element stays as a line, and
+    # the end tag of the p element makes an empty paragraph.
+    expect(through_the_editor('<p>t<div>a</div><br></p>').delete("\n")).to eq('<p>t</p><div>a</div><br /><br />')
   end
 
   it 'keeps a br element with an attribute after a block in a pasted p element' do
