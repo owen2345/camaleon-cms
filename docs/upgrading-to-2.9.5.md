@@ -1907,9 +1907,9 @@ What you must know:
   `editor.parser`, read a comment that starts with `cama-br-` after a `br` element with an
   attribute.
 - TinyMCE still removes a part of a `p` element that holds only a `br` element with no attribute.
-  An example is the end of an insert. In content, a browser ends the `p` element at the block
-  first ([below](#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser)). TinyMCE then
-  finds no such part, and the `br` element stays.
+  It does so at the end of an insert, for example. In content, a browser ends the `p` element at
+  the block first ([below](#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser)).
+  TinyMCE then finds no such part, and the `br` element stays.
 - The parser of TinyMCE reads only letters, digits, `_`, `:` and `-` in an attribute name. It
   made `click` of `@click`, and two attributes of `x-on:click.prevent`. The editor of a trusted
   role now keeps such a name, in content, in an insert and in a paste. The editor of another
