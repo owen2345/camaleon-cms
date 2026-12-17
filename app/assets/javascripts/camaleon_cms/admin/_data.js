@@ -2211,8 +2211,8 @@ function cama_get_tinymce_settings(settings){
             // TinyMCE reads the content of a video or an audio element as text. The media plugin shows such an
             // element as a placeholder, and keeps that text in an attribute. For the editor of a trusted role,
             // such an element holds a block when a browser ends a p element around it in that text.
-            // - An inert document reads the text in a p element, and a text after it. The text after it is
-            //   outside the p element when the p element ended.
+            // - An inert document reads the text in a p element and a media element, and then the letter x.
+            //   When the text ends the p element, the x is outside that p element.
             // - A browser reads no block in a comment, in the text of a script or in an attribute value.
             var mediaReader = null;
             var mediaHoldsBlock = function (node) {
@@ -3909,7 +3909,8 @@ function cama_get_tinymce_settings(settings){
                     // the read. When the markup ends in an open tag or comment, that comment is a part of it.
                     // The markup is then read again alone.
                     // - The parent of that comment can be a form element, which gives each of its controls
-                    //   as a property. So the comment goes with the method of the class.
+                    //   as a property. So the code removes that comment with the removeChild method of the
+                    //   Node class.
                     var endMark = 'cama-end-' + paragraph_mark, lastChildOf = domGetter('lastChild');
                     var writtenByBrowser = function (markup, part) {
                         var holder = holderFor(document.implementation.createHTMLDocument(''), part);
