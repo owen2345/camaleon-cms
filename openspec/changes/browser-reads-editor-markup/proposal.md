@@ -34,11 +34,16 @@ None.
   element that holds a block changes for a `p` element whose inline element holds a block.
 - `text-editor-paste-filter`: the dialog box and a kept paste show the markup after `<!--->` as a
   browser reads it, for a trusted role.
+- `text-editor-empty-paragraphs`: the editor of a trusted role ends a CDATA section at its first `>`,
+  as a browser does.
 
 ## Impact
 
 - `app/assets/javascripts/camaleon_cms/admin/_data.js`.
 - Specs: new examples in `spec/features/admin/text_editor_browser_reading_spec.rb`, and changed
-  examples in `spec/features/admin/text_editor_trusted_markup_spec.rb` and
-  `spec/features/admin/text_editor_paste_handlers_spec.rb`.
+  examples in `spec/features/admin/text_editor_trusted_markup_spec.rb`,
+  `spec/features/admin/text_editor_paste_handlers_spec.rb`,
+  `spec/features/admin/text_editor_character_reference_spec.rb`,
+  `spec/features/admin/post_editor_empty_paragraph_spec.rb` and
+  `spec/features/admin/post_editor_media_content_spec.rb`.
 - The 2.9.5 upgrade guide and `docs/ai/ecosystem.md`.

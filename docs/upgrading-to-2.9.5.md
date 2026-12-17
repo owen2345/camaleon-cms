@@ -2085,8 +2085,9 @@ What you can see after a save of such content:
   elements. The editor now opens such content.
 
 For plugin developers: in the editor of a trusted role, `editor.parser.parse` reads the markup as a
-browser reads it. This applies to a call with the `insert` argument and no `selection` argument. A plugin that inserts or
-writes markup with wrong end tags thus gets the elements that a browser makes of it.
+browser reads it. This applies to a call with the `insert` argument and no `selection` argument. A
+plugin that inserts or writes markup with wrong end tags thus gets the elements that a browser makes
+of it.
 
 ### A text editor keeps a line feed at the start of a `pre` element
 
