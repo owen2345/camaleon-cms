@@ -602,9 +602,11 @@ function cama_get_tinymce_settings(settings){
                 if (list && list.name === 'meta') list = list.next;
                 if (last && last.attr('id') === 'mce_marker') last = last.prev;
                 if (!list || !last || !isList(list) || (last !== list && last.prev !== list)) return;
-                // TinyMCE drops a node after the list when it has no child node, or only a br element or a
-                // non-breaking space. With another node there, the pasted list goes into the item whole.
-                var held = last.firstChild, dropped = !held || (held === last.lastChild && (held.name === 'br' || held.value === '\u00a0'));
+                // TinyMCE drops a node after the list when the node shows nothing (isEmpty), also an element
+                // with an attribute. It also drops a node with only a br element or a non-breaking space. With
+                // another node there, the pasted list goes into the item whole.
+                var held = last.firstChild, dropped = last.isEmpty(editor.schema.getNonEmptyElements()) ||
+                    (held === last.lastChild && (held.name === 'br' || held.value === '\u00a0'));
                 if (last !== list && !dropped) return;
                 // A text with only white space is no content. So is a br element or an empty block with
                 // no attribute.
