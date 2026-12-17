@@ -3050,7 +3050,6 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(paste_into_item("#{list}<p>c</p>")).to eq("<ul><li>a#{list}<p>c</p>b</li></ul>")
     end
 
-    # With the caret in an inline element, TinyMCE runs no node filter for the paste.
     # TinyMCE drops a node after the list when that node shows nothing, also an element with an attribute.
     it 'keeps an element with an attribute and only white space after the list' do
       open_editor_as
@@ -3059,6 +3058,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
         .to eq('<ul><li>a<ul><li>x</li></ul><span class="k"> </span>b</li></ul>')
     end
 
+    # With the caret in an inline element, TinyMCE runs no node filter for the paste.
     it 'keeps each child of the list at a caret in an inline element' do
       open_editor_as
       pasted = '<ul><a href="/x">item</a><li>x</li><ul><li>in</li></ul>text</ul>'
