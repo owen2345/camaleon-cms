@@ -1,0 +1,189 @@
+# frozen_string_literal: true
+
+# TinyMCE reads markup with missing or wrong end tags in another way than a browser. A page shows
+# "three" of <p>one <i>two</p><p>three</p> in italics, and the text editor showed and stored it as
+# normal text. The editor of a trusted role now lets a browser read such markup first.
+#
+# The editor runs in the browser, so a request spec cannot show this.
+RSpec.describe 'The text editor of a trusted role reads markup as a browser', :js do
+  include_context 'with the content editor of a post'
+
+  let(:unclosed) { '<p>one <i>two</p><p>three</p>' }
+  let(:as_a_page) { "<p>one <i>two</i></p>\n<p><i>three</i></p>" }
+
+  # The content after a script puts the markup in at the end of the content.
+  def insert_at_end(content, markup)
+    page.evaluate_script(<<~JS, content, markup)
+      (function (content, markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent(content);
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.insertContent(markup);
+        return editor.getContent();
+      })(arguments[0], arguments[1])
+    JS
+  end
+
+  # Pastes the markup at the end of the content with a paste event. Returns the items of the dialog box,
+  # and the content after the keep choice.
+  def paste_and_keep(markup)
+    page.execute_script(<<~JS, markup)
+      var editor = tinymce.get('post_content');
+      editor.setContent('<p>written</p>');
+      editor.focus();
+      editor.selection.select(editor.getBody(), true);
+      editor.selection.collapse(false);
+      var clipboard = new DataTransfer();
+      clipboard.setData('text/html', arguments[0]);
+      editor.getBody().dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+    JS
+    items = page.evaluate_script(<<~JS)
+      [].map.call(document.querySelectorAll('.mce-window .cama-paste-item'), function (item) { return item.textContent; })
+    JS
+    page.execute_script("document.querySelector('.mce-window .mce-cama-paste-keep button').click()")
+    wait_until { !page.evaluate_script("!!document.querySelector('.mce-window')") }
+    page.evaluate_async_script('setTimeout(arguments[0], 20)')
+    [items, page.evaluate_script("tinymce.get('post_content').getContent()")]
+  end
+
+  it 'stores an i or b element with no end tag in each later paragraph, as a page shows it' do
+    open_editor_as
+
+    expect(through_the_editor("#{unclosed}<p>four</p>")).to eq("#{as_a_page}\n<p><i>four</i></p>")
+    expect(through_the_editor('<p>a <b>b</p><p>c</p>')).to eq("<p>a <strong>b</strong></p>\n<p><strong>c</strong></p>")
+  end
+
+  it 'ends an element at a wrong end tag as a browser does' do
+    open_editor_as
+
+    expect(through_the_editor('<p>a <b>b <i>c</b> d</i> e</p>'))
+      .to eq('<p>a <strong>b <i>c</i></strong><i> d</i> e</p>')
+    expect(through_the_editor('<b>bold<p>para</b> rest</p>'))
+      .to eq("<p><strong>bold</strong></p>\n<p><strong>para</strong> rest</p>")
+  end
+
+  it 'stores the same content at a second save' do
+    open_editor_as
+
+    [unclosed, '<p>a <b>b <i>c</b> d</i> e</p>', '<b>bold<p>para</b> rest</p>'].each do |written|
+      stored = through_the_editor(written)
+
+      expect(through_the_editor(stored)).to eq(stored)
+    end
+  end
+
+  # The editor gives TinyMCE the markup of the author when TinyMCE and a browser read the same elements
+  # in it. TinyMCE keeps a CDATA section, and the text of a tag with no end at the end of the markup.
+  it 'leaves markup as written when TinyMCE reads the same elements as a browser' do
+    open_editor_as
+
+    expect(through_the_editor('<p>a <![CDATA[ b ]]> c</p>')).to eq('<p>a <![CDATA[ b ]]> c</p>')
+    expect(through_the_editor('<p>t</p><a href="/x')).to eq("<p>t</p>\n<p>&lt;a href=\"/x</p>")
+  end
+
+  # The design of the change, D5: when one end tag is wrong, the markup follows the browser in each place.
+  it 'drops the text of a tag with no end at the end of the markup, as a browser does, after a wrong end tag' do
+    open_editor_as
+
+    expect(through_the_editor("#{unclosed}<a href=\"/x")).to eq(as_a_page)
+  end
+
+  # A page with scripts reads the content of a noscript element as text.
+  it 'reads the content of a noscript element as a page with scripts reads it' do
+    open_editor_as
+
+    expect(through_the_editor('<p><noscript><b>on</noscript>t</p><p>u</p>').delete("\n"))
+      .to eq('<p><noscript><b>on</noscript>t</p><p>u</p>')
+  end
+
+  # The design of the change, D3: the end tag of a p element that a browser ended before a block makes
+  # an empty paragraph, which a save writes as a br element.
+  it 'stores the empty paragraph that a browser makes of a left-over end tag of a p element' do
+    open_editor_as
+
+    expect(through_the_editor('<p>a<div>b</div></p>')).to eq("<p>a</p>\n<div>b</div>\n<br />")
+    expect(through_the_editor('<p>a</p><p></p><p>b</p>')).to eq("<p>a</p>\n<br />\n<p>b</p>")
+  end
+
+  # The design of the change, D4: a browser splits a link in a p element at a block in the link.
+  it 'splits a link around a block in a p element as a browser does' do
+    open_editor_as
+
+    expect(through_the_editor('<p class="lead"><a href="/x">t<div>b</div></a></p>'))
+      .to eq("<p class=\"lead\"><a href=\"/x\">t</a></p>\n<div><a href=\"/x\">b</a></div>\n<br />")
+  end
+
+  it 'reads markup that a script inserts at the caret as a browser reads it' do
+    open_editor_as
+
+    expect(insert_at_end('<p>one</p>',
+                         '<p>a <i>b</p><p>c</p>').delete("\n")).to eq('<p>one</p><p>a <i>b</i></p><p><i>c</i></p>')
+  end
+
+  # A browser drops the tag of a table cell outside a table. TinyMCE puts a cell of an insert into the
+  # table of the caret, so the editor reads the cells as they are written.
+  it 'inserts table cells as table cells' do
+    open_editor_as
+
+    content = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        editor.setContent('<table><tbody><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></tbody></table>');
+        editor.focus();
+        var cells = editor.getBody().querySelectorAll('td'), range = editor.dom.createRng();
+        range.setStart(cells[0], 0);
+        range.setEnd(cells[1], 1);
+        editor.selection.setRng(range);
+        editor.insertContent('<td>n</td><td>m</td>');
+        return editor.getContent().replace(/\\n/g, '');
+      })()
+    JS
+
+    expect(content).to include('<td>n</td><td>m</td>')
+  end
+
+  # The design of the change, D6: the dialog box lists the elements that a browser makes, and a kept paste
+  # gets them with each handler.
+  it 'reads a paste as a browser reads it, also a kept paste' do
+    open_editor_as
+
+    items, content = paste_and_keep('<p>a <i onclick="x()">b</p><p>c</p>')
+
+    expect(items).to eq(['<i onclick="x()">', '<i onclick="x()">'])
+    expect(content.delete("\n")).to eq('<p>written</p><p>a <i onclick="x()">b</i></p><p><i onclick="x()">c</i></p>')
+  end
+
+  # The design of the change, D7: in a document with no window, the time of the parser of Chrome grows
+  # with the square of the number of open elements. Above 10,000 of them, TinyMCE reads the markup alone.
+  it 'reads markup with more than 10,000 open elements as TinyMCE reads it' do
+    open_editor_as
+    started = lambda do |count|
+      through_the_editor(unclosed + ('<a"q" @b>' * count)).start_with?(as_a_page)
+    end
+
+    expect(started.call(9_999)).to be(true)
+    expect(started.call(10_000)).to be(false)
+  end
+
+  # TinyMCE stopped with an error for about 10,000 nested elements. A browser nests 512 elements at most.
+  it 'opens content with 9,000 i elements with no end tag' do
+    open_editor_as
+
+    expect(through_the_editor("<p>one</p>#{'<i>x' * 9000}").scan('<i>').size).to eq(9000)
+  end
+
+  # A browser ignores a line feed directly after the start tag of a pre element.
+  it 'keeps the first empty line of a pre element' do
+    open_editor_as
+
+    expect(through_the_editor("<pre>\n\na</pre>#{unclosed}")).to eq("<pre>\n\na</pre>\n#{as_a_page}")
+  end
+
+  it 'reads markup as TinyMCE reads it for a role that is not trusted' do
+    open_editor_as_writer
+
+    expect(through_the_editor(unclosed)).to eq("<p>one <i>two</i></p>\n<p>three</p>")
+  end
+end
