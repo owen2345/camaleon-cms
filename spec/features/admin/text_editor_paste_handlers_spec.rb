@@ -915,9 +915,10 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
 
     # A comment, a raw text element and the helper element of an editor can hide markup from the
-    # editor. The dialog box shows them with their text.
+    # editor. The dialog box shows them with their text. The editor of a trusted role reads the paste
+    # as a browser reads it (below).
     it 'shows a comment, a raw text element with markup and a helper element that holds an item' do
-      open_editor_as
+      open_editor_as_writer
 
       start_paste('<p>pasted</p><!---><div onmouseover="b()">hidden</div>-->' \
                   '<video controls><svg><style><div onmouseover="c()">x</div></style></svg></video>' \
@@ -926,6 +927,18 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(dialog_items).to eq(['<!---><div onmouseover="b()">hidden</div>-->',
                                   '<style><div onmouseover="c()">x</div></style>',
                                   '<i id="x" data-mce-bogus="all"><b onclick="d()">x</b></i>'])
+    end
+
+    # A browser reads the markup after "<!--->" as markup. In an svg element, it reads a style element as
+    # an element with content, and moves a div element out of it. The editor of a trusted role shows the
+    # elements that a browser makes of the paste.
+    it 'shows the elements that a browser makes of a comment and of a style element in an svg element' do
+      open_editor_as
+
+      start_paste('<p>pasted</p><!---><div onmouseover="b()">hidden</div>-->' \
+                  '<video controls><svg><style><div onmouseover="c()">x</div></style></svg></video>')
+
+      expect(dialog_items).to eq(['<div onmouseover="b()">', '<div onmouseover="c()">'])
     end
 
     # The filter removes the on* attribute of a raw text element before its text removes the element.
@@ -1484,16 +1497,15 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(paste(markup)).not_to include('<!--')
     end
 
-    # The editor reads the markup after "<!--->" as the text of a comment, and a browser reads it as
-    # markup. The dialog box shows that markup as the text of the comment. After the keep choice, it is
-    # markup in the document of the editor (intended).
-    it 'shows the markup that a comment hides, and the keep choice pastes it as it came' do
+    # A browser reads the markup after "<!--->" as markup. The editor of a trusted role reads the paste in
+    # the same way, so the dialog box shows that markup as an element.
+    it 'shows the markup after a comment start as a browser reads it, and the keep choice pastes it' do
       open_editor_as
       markup = '<div onclick="a()">shown</div><!---><div onmouseover="b()">hidden</div>-->'
 
       start_paste(markup)
 
-      expect(dialog_items).to eq(['<div onclick="a()">', '<!---><div onmouseover="b()">hidden</div>-->'])
+      expect(dialog_items).to eq(['<div onclick="a()">', '<div onmouseover="b()">'])
       choose(:keep)
       expect(editor_content).to include('<div onclick="a()">shown</div>', '<div onmouseover="b()">hidden</div>')
       expect(paste(markup)).not_to match(/onclick|onmouseover|<!--/)

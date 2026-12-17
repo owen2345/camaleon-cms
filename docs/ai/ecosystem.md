@@ -621,6 +621,16 @@ Changes that look free from inside this repository and are not:
     a node filter keeps its rules.
   - After a call of `setValidElements`, the editor of a trusted role still keeps each element and
     each attribute.
+- **The text editor of a trusted role reads markup as a browser** breaks no surveyed example. The suite of
+  `camaleon_editor` at `6a16e31` fails against this change only in four known examples (2026-12-17). The
+  items "Asking the author before a paste" and "Wider rules for the text editor of a trusted role" name
+  them.
+  - `camaleon_editor` calls `editor.parser.parse` with the `insert` argument and no `selection` argument.
+    In the editor of a trusted role, such a call now reads the markup as a browser reads it. This applies
+    when TinyMCE and a browser read different elements in the markup. Before that call, the plugin puts each
+    part that it protects from the editor into a comment.
+  - A plugin that inserts or writes markup with wrong end tags gets the elements that a browser makes of
+    it. An example is `<p>a <i>b</p><p>c</p>`, which now gives `c` in an `i` element.
 - **The `CamaleonCms::MultipartEncodingGuard` middleware** (#1319) changes no surveyed consumer. It
   goes directly after `ActionDispatch::Executor` in the stack of each host. It answers a multipart
   request with a 400 when the param parser of Rack raises an encoding error. No surveyed consumer

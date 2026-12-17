@@ -2208,7 +2208,16 @@ function cama_get_tinymce_settings(settings){
                 if (/^(svg|math)$/.test(element.name)) return losesBlock(element, element.name);
                 return closesParagraph.test(element.name) || holdsBlock(element);
             };
+            // TinyMCE reads the content of a video or an audio element as text. The media plugin shows such an
+            // element as a placeholder, and keeps that text in an attribute. True when the text has the start
+            // tag of a block. For the editor of a trusted role, such an element then holds a block.
+            var blockTag = new RegExp('<' + closesParagraph.source.slice(1, -1) + '[\\s/>]', 'i');
+            var mediaHoldsBlock = function (node) {
+                if (!trusted || !/^(video|audio)$/.test(node.attr('data-mce-object') || node.name)) return false;
+                return blockTag.test(node.firstChild ? node.firstChild.value : unescape(node.attr('data-mce-html') || ''));
+            };
             var holdsBlock = function (node) {
+                if (mediaHoldsBlock(node)) return true;
                 for (var child = node.firstChild; child; child = child.next) {
                     if (child.type === 1 && !keepsBlock.test(child.name) && endsParagraph(child)) return true;
                 }
@@ -2443,6 +2452,9 @@ function cama_get_tinymce_settings(settings){
                 if (inPre !== null) open = inPre;
                 return parse(preOfSelection() ? open : markGaps(open, true));
             };
+            // The markup as a browser reads it. The editor of a trusted role gives this function a body
+            // (below). The editor of another role reads the markup as TinyMCE does.
+            var asBrowserReads = function (markup) { return markup; };
             // At a save, the mark of an empty class attribute becomes that attribute again, unless
             // the element has a class of the author by then. Each other attribute with the name
             // of the mark goes.
@@ -3829,10 +3841,126 @@ function cama_get_tinymce_settings(settings){
                     // a p element. So the editor then tells TinyMCE that the caret element cannot
                     // hold the insert. The filter above makes a div element of the p element.
                     var insert = null, parseAsTinymce = editor.parser.parse, serializeAsTinymce = editor.serializer.serialize;
+                    // TinyMCE reads markup with missing or wrong end tags in another way than a browser.
+                    // A browser opens an i element with no end tag again in each later paragraph, and
+                    // TinyMCE ends it with its paragraph. The editor then showed and stored other content
+                    // than the page showed. So a browser document reads the markup first, and TinyMCE
+                    // gets the markup that this document writes.
+                    // - TinyMCE gets the markup of the author as written when it reads the same elements
+                    //   in the two. Else it gets the reading of the browser for the whole markup. A
+                    //   browser drops or changes some parts, such as a CDATA section (intended).
+                    // - The document is inert: it has no window, runs no script and loads no file.
+                    // The tags of the elements that the parser of TinyMCE reads, in their sequence.
+                    // - When a p or li element has no end tag, that parser first puts the next one into it, and
+                    //   moves it out later. So the next start tag does not end these two elements here.
+                    // - The parser stops with an error for some markup, such as a tag with the name
+                    //   "constructor". The result is then null.
+                    var tagsForTinymce = function (markup) {
+                        var tags = [], endedByNext = tinymce.extend({}, editor.schema.getSelfClosingElements());
+                        delete endedByNext.p;
+                        delete endedByNext.li;
+                        try {
+                            new tinymce.html.SaxParser({
+                                validate: false, allow_conditional_comments: true, self_closing_elements: endedByNext,
+                                start: function (name) { tags.push('<' + name); },
+                                end: function (name) { tags.push('>' + name); }
+                            }, editor.schema).parse(markup);
+                        } catch (error) { return null; }
+                        return tags.join(' ');
+                    };
+                    // True when more than 10,000 elements are open at one place. In a document with no
+                    // window, the time of the parser of Chrome grows with the square of that number: 0.5
+                    // seconds for 10,000 and 2 seconds for 20,000. TinyMCE then reads the markup alone.
+                    // - The next start tag or the end of the parent ends an element such as p, li or td.
+                    //   So the count ignores these names.
+                    // - In an svg or math element, a "/" at the end of a start tag ends the element.
+                    var mostOpenElements = 10000, endsWithNoTag = /^(p|li|d[dt]|t[rdh]|thead|tbody|tfoot|colgroup|option|optgroup|r[bpt]|rtc)$/;
+                    var opensTooMany = function (markup) {
+                        var tags = /<(\/?)([a-z][^\s\/>]*)[^>]*>/gi, voidElements = editor.schema.getShortEndedElements(), source = markup + '>';
+                        var open = Object.create(null), count = 0, tag;
+                        // Without the added ">", each of many tags with no ">" reads to the end of the markup.
+                        while ((tag = tags.exec(source))) {
+                            var name = tag[2].toLowerCase();
+                            if (tag[1]) {
+                                if (open[name]) { open[name]--; count--; }
+                            } else if (!hasOwn(voidElements, name) && !endsWithNoTag.test(name) && !((open.svg || open.math) && tag[0].slice(-2) === '/>')) {
+                                open[name] = (open[name] || 0) + 1;
+                                if (++count > mostOpenElements) return true;
+                            }
+                        }
+                        return false;
+                    };
+                    // The element that holds the markup in the inert document. A page reads content in its body.
+                    // An insert and a paste are a part of content: they can be table cells for the cell of
+                    // the caret. A browser drops a td tag in a body, and in a td element. In a template element,
+                    // it reads each such part as written. TinyMCE then puts the part into its place.
+                    var holderFor = function (inert, part) { return part ? inert.createElement('template') : inert.body; };
+                    // Chrome reads simple markup with a second, fast parser. That parser reads some character
+                    // references in another way than a page: "&ltp; a" in a value becomes "<p; a". A comment
+                    // at the end of the markup makes Chrome use the parser of a page. The comment goes after
+                    // the read. When the markup ends in an open tag or comment, that comment is a part of it.
+                    // The markup is then read again alone.
+                    var endMark = 'cama-end-' + paragraph_mark, lastChildOf = domGetter('lastChild');
+                    var writtenByBrowser = function (markup, part) {
+                        var holder = holderFor(document.implementation.createHTMLDocument(''), part);
+                        var source = lineFeedForBrowser(markup);
+                        holder.innerHTML = source + '<!--' + endMark + '-->';
+                        var last = null, next = holder.content || holder;
+                        while (next) {
+                            last = next;
+                            next = lastChildOf(nodeNameOf(last) === 'TEMPLATE' ? last.content : last);
+                        }
+                        if (nodeTypeOf(last) === 8 && last.nodeValue === endMark) parentOf(last).removeChild(last);
+                        else holder.innerHTML = source;
+                        return holder.innerHTML;
+                    };
+                    // A page with scripts reads the content of a noscript element as text. The inert document reads it
+                    // as markup, and a b element with no end tag there made each later text bold. So that
+                    // document gets a comment in the place of the content, and the content comes back after
+                    // the read. A noscript tag in a comment, in a value or in the text of another element, such
+                    // as script, is no tag.
+                    var noscriptMark = 'cama-noscript-' + paragraph_mark + '-';
+                    var noscriptComment = new RegExp('<!--' + noscriptMark + '(\\d+)-->', 'g');
+                    var textElement = /^(script|style|title|textarea|iframe|xmp|noembed|noframes|noscript)$/;
+                    var withoutNoscript = function (markup, contents) {
+                        if (!/<noscript/i.test(markup)) return markup;
+                        var source = markup + '>', out = '', index = 0, match;
+                        markupToken.lastIndex = 0;
+                        while ((match = markupToken.exec(source))) {
+                            var name = (match[1] || '').toLowerCase(), start = match.index + match[0].length;
+                            if (!textElement.test(name)) continue;
+                            var endTag = new RegExp('</' + name + '(?=[\\s/>])|$', 'ig');
+                            endTag.lastIndex = start;
+                            var end = endTag.exec(markup);
+                            if (name === 'noscript') {
+                                out += markup.slice(index, start) + '<!--' + noscriptMark + contents.length + '-->';
+                                contents.push(markup.slice(start, end.index));
+                                index = end.index;
+                            }
+                            markupToken.lastIndex = Math.max(end.index, start);
+                        }
+                        return out + markup.slice(index);
+                    };
+                    // TinyMCE puts a marker for the caret at the end of the markup of an insert. A browser puts
+                    // that marker into an element with no end tag, and opens the element again for it. So
+                    // the browser does not read the marker.
+                    var caretMarker = /<span id="mce_marker"[^>]*>[^<]*<\/span>$/;
+                    asBrowserReads = function (markup, part) {
+                        if (typeof markup !== 'string' || markup.indexOf('<') < 0) return markup;
+                        var marker = (caretMarker.exec(markup) || [''])[0], source = marker ? markup.slice(0, -marker.length) : markup;
+                        var tags = tagsForTinymce(source);
+                        if (tags === null || opensTooMany(source)) return markup;
+                        var contents = [], read = writtenByBrowser(withoutNoscript(source, contents), part);
+                        read = read.replace(noscriptComment, function (all, number) { return contents[number]; });
+                        return tagsForTinymce(read) === tags ? markup : read + marker;
+                    };
                     editor.parser.parse = function (markup, args) {
                         // TinyMCE reads only a String. It stops with an error for each other value.
                         if (typeof markup !== 'string') return parseAsTinymce.apply(this, arguments);
                         var parser = this, given = [].slice.call(arguments), strictNames = null;
+                        // The browser reads content, and the markup that goes in at the caret. It does not read
+                        // the top block of the caret, which TinyMCE parses again for an insert.
+                        if (args && args.insert && !args.selection) markup = asBrowserReads(restoreAnchors(markup), !!args.context);
                         var parse = function () { return parseAsTinymce.apply(parser, given); };
                         given[0] = carryNames(restoreAnchors(markup), null, true, false, args && (args.context || args.selection) ? sidesOfCaret() : null);
                         // The schema has no child rule for an element that it does not know, such
@@ -4826,7 +4954,9 @@ function cama_get_tinymce_settings(settings){
                     // plugin get the paste from sameReferences. So each of them reads each
                     // character reference as a browser reads it. The list of the dialog box shows
                     // the value that a kept paste holds.
-                    var asItCame = e.content, asBrowser = sameReferences(asItCame);
+                    // For a trusted role, the filter and the paste plugin get the elements that a browser
+                    // makes of the paste (asBrowserReads). The list then shows these elements.
+                    var asItCame = e.content, asBrowser = asBrowserReads(sameReferences(asItCame), true);
                     if (!preOfSelection()) asBrowser = firstLinesOfPaste(asBrowser);
                     var without = filterPaste(asBrowser);
                     // The paste plugin parses the paste after this listener (carryNames).
