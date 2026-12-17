@@ -349,6 +349,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
     expect(insert_at_caret('<p id="x">a<span class="k"></span></p>', '<hr />', caret: 'p'))
       .to eq('<p>a</p><hr /><p id="x"><span class="k"></span></p>')
+    # With a br element after it, the empty span element stays in the last part.
+    expect(insert_at_caret('<p id="x">a<span></span><br></p>', '<p>y</p>', caret: 'p'))
+      .to eq('<p id="x">a</p><p>y</p><p><span></span></p>')
     expect(insert_at_caret("<p id=\"x\">\u{2003}</p>", '<hr />')).to eq('<p id="x">&emsp;</p><hr />')
     # TinyMCE removes the empty strong element beside the paragraph during the insert.
     beside = "body.firstChild.appendChild(editor.dom.create('strong'));\n" \
@@ -2108,8 +2111,8 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p><code>xc <style>p{}</style> y</code></p>')
   end
 
-  # TinyMCE moves a loose text out of a table element. The comment of the editor for the space beside that text then
-  # stood between two blocks, and the serializer wrote a line feed at each side of it.
+  # TinyMCE moves a loose text out of a table element. The editor marks the space beside that text with a comment,
+  # which then stood between two blocks. The serializer wrote a line feed at each side of it.
   it 'writes one line feed between a title element and a text that TinyMCE moves out of a table' do
     open_editor_as
 
@@ -2168,6 +2171,29 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(stored).to eq(content)
       expect(through_the_editor(stored)).to eq(content)
     end
+  end
+
+  # For each such element, the editor reads its neighbours up to one that shows something. The speed of the machine
+  # changes each time, so the example compares two times of one editor.
+  it 'writes thousands of script elements in a time that grows with their number' do
+    open_editor_as
+    few, many = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content');
+        return [500, 4000].map(function (count) {
+          var times = [];
+          editor.setContent(new Array(count + 1).join('<script>1</script>'));
+          for (var run = 0; run < 5; run++) {
+            var start = performance.now();
+            editor.getContent();
+            times.push(performance.now() - start);
+          }
+          return Math.min.apply(null, times);
+        });
+      })()
+    JS
+
+    expect(many).to be < few * 25
   end
 
   # TinyMCE removes a last br element only after the editor decided on the line feed there. At a read, it
@@ -2670,6 +2696,25 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(after_undo).to eq(content)
     end
 
+    # The documents for a plugin developer name the two places that hold the attribute.
+    it 'holds its data-mce-bookmark attribute in the raw format and in a PreProcess event' do
+      open_editor_as
+      seen = page.evaluate_script(<<~JS)
+        (function () {
+          var editor = tinymce.get('post_content'), seen = {};
+          editor.setContent('<ul><li>b</li><template><li>c</li></template></ul>');
+          editor.on('PreProcess', function (e) { seen.pre = e.node.innerHTML; });
+          seen.content = editor.getContent();
+          seen.raw = editor.getContent({ format: 'raw' });
+          return seen;
+        })()
+      JS
+
+      expect(seen['pre']).to include('<template data-mce-bookmark="cama-mark-')
+      expect(seen['raw']).to include('<template data-mce-bookmark="cama-mark-')
+      expect(seen['content']).not_to include('data-mce-bookmark')
+    end
+
     # The list plugin reads an item only to the first list in it. A template element after that list went.
     it 'keeps a template element after an item that holds a list at a list command' do
       open_editor_as
@@ -2828,8 +2873,8 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<p>one<br><a class="k"><div>d</div></a></p>').delete("\n")).to eq(content)
   end
 
-  # At the next read, TinyMCE puts the inline element and the br elements after it into one p element, and
-  # removes the last br element of that element. Each save then stored one empty line less.
+  # At the next read, TinyMCE puts the inline element and the br elements after it into one p element. It then
+  # removes the last br element of that p element, so each save stored one empty line less.
   it 'keeps the empty lines after an inline element that holds a block at each save' do
     open_editor_as
     link = '<a href="/x"><div>card</div></a>'

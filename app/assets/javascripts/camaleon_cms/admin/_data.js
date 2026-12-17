@@ -208,7 +208,8 @@ function cama_get_tinymce_settings(settings){
                 });
                 return found;
             };
-            // TinyMCE gives each element of an insert an attribute with a data-mce- name.
+            // True for an attribute that is not of TinyMCE or of the editor. TinyMCE gives each element of an
+            // insert an attribute with a data-mce- name. The editor gives the tokens of an insert (tokenName).
             var ofAuthor = function (attribute) { return attribute.name !== tokenName && attribute.name.indexOf('data-mce-') !== 0; };
             var blockOf = function (element) { return editor.dom.getParent(element, editor.dom.isBlock); };
             var elementBefore = function (node) {
@@ -380,8 +381,8 @@ function cama_get_tinymce_settings(settings){
             editor.on('BeforeSetContent', function (e) {
                 if (writesLevel > 0 && e.format === 'raw' && typeof e.content === 'string') e.content = lineFeedForBrowser(e.content);
             });
-            // TinyMCE also compares two levels as a browser reads them. A browser ignores a line feed at the
-            // start of a pre element, so the delete of an empty first line was no change for TinyMCE. The
+            // TinyMCE also compares two levels as a browser reads them, and a browser ignores a line feed at
+            // the start of a pre element. So the delete of an empty first line was no change for TinyMCE. The
             // Undo button stayed off, and an undo did not bring the line back.
             // - For the time of the comparison, the stored level thus gets a comment when the first line
             //   of such an element changed. TinyMCE then adds the new level.
@@ -444,10 +445,9 @@ function cama_get_tinymce_settings(settings){
             // - The lists are those that the selection touches, each with its outer and inner lists.
             // - A template element between two list items can hold the items of a script of the page,
             //   such as an Alpine x-for list. TinyMCE leaves it in its place at the Enter, Backspace and
-            //   Delete keys, so the editor does too. The list plugin deletes its content at the Tab key,
-            //   at most list commands, and at the Backspace key at the start of a list (atStartOfList).
-            //   So at that start, at the Tab key and at each list command, it goes into the li element
-            //   beside it.
+            //   Delete keys, so the editor does too. The list plugin deletes its content at the Tab key
+            //   and at most list commands. It also does so at the Backspace key at the start of a list
+            //   (atStartOfList). So at these places, the element goes into the li element beside it.
             var listChange = /^(indent|outdent|insertunorderedlist|insertorderedlist|insertdefinitionlist|removelist)$/i;
             // A form element gives each of its controls as a property under the name of the control,
             // also under a name such as "parentNode". So this code reads the tree of the document
@@ -637,8 +637,9 @@ function cama_get_tinymce_settings(settings){
                     return !!node && node !== root;
                 };
                 if (!rng.collapsed || !inItem(editor.selection.getStart())) return false;
-                // As in the plugin, a caret in an element is in a text at that place: the child at the
-                // caret, else the text before that child, else the text after it.
+                // A caret can be in an element, and not in a text. As the plugin does, the code then takes
+                // the child at the caret. If that child is no text, it takes the text before the child, or
+                // else the text after it.
                 if (children.length) {
                     var child = children[Math.min(offset, children.length - 1)], before = previousOf(child), after = nextOf(child);
                     offset = offset >= children.length ? 1 : 0;
@@ -731,8 +732,8 @@ function cama_get_tinymce_settings(settings){
                 if (e.keyCode === 8 && atStartOfList()) itemsOfLists(false, changed, templates);
                 if (e.keyCode === 8 || e.keyCode === 46) readTemplates();
             }, true);
-            // After a key, a mouse click and a change of the focus, TinyMCE moves a caret at the start of a text
-            // into the node before that text. With a comment, a processing instruction or a template element
+            // TinyMCE moves a caret at the start of a text into the node before that text. It does so after a
+            // key, a mouse click and a change of the focus. With a comment, a processing instruction or a template element
             // there, the next insert stopped with an error, or broke that element. The same applied to the text
             // of an element such as style (showsNoContent) or textarea. So such a caret stays in its place.
             editor.on('init', function () {
@@ -1957,7 +1958,8 @@ function cama_get_tinymce_settings(settings){
             var gapMark = '_cama-gap-' + paragraph_mark + '_', hiddenTag = /<(?:script|style|title|meta|param|noscript)/i;
             var gapRun = new RegExp('(?:' + gapMark + ')+', 'g');
             // True when a text, or an element with no content such as img, stands beside that end of the
-            // selection, on the same line. "back" is true for the side before the selection.
+            // selection, on the same line. For a role that is not trusted, a processing instruction such as
+            // <?php ?> counts too. "back" is true for the side before the selection.
             var showsBeside = function (node, offset, back) {
                 var root = editor.getBody(), beside = back ? previousOf : nextOf, text = /[^ \t\r\n\ufeff]/, parent = node, next;
                 if (nodeTypeOf(node) === 3) {
@@ -2515,7 +2517,7 @@ function cama_get_tinymce_settings(settings){
                     }
                 });
                 // Before a delete of the selected content, Chrome moves each style and link element of it to
-                // the end of the editor, so that the page keeps its styles. With two such elements and no
+                // the end of the editor. The page thus keeps its styles. With two such elements and no
                 // node after the selection, Chrome 159 found the moved elements again and did not stop. The
                 // tab then stayed busy, for example when the author selected all the content and typed.
                 // - So a text node with no character goes after the content before such a delete. It is no
@@ -3258,8 +3260,8 @@ function cama_get_tinymce_settings(settings){
                     // White space in markup can be a character reference, such as "&#32;" (markupWhiteSpace).
                     // So can the white space beside an element that shows nothing. The two tests read only
                     // the end or the start of a text.
-                    var oneSpace = '(?:[ \\t\\r\\n]|&#0*(?:9|10|13|32)(?![0-9]);?|&#[xX]0*(?:9|[aAdD]|20)(?![0-9a-fA-F]);?|&Tab;|&NewLine;)';
-                    var startsWithSpace = new RegExp('^' + oneSpace), spaceReference = new RegExp('^' + oneSpace + '$'), everySpace = new RegExp(oneSpace, 'g');
+                    var spaceOrReference = '(?:[ \\t\\r\\n]|&#0*(?:9|10|13|32)(?![0-9]);?|&#[xX]0*(?:9|[aAdD]|20)(?![0-9a-fA-F]);?|&Tab;|&NewLine;)';
+                    var startsWithSpace = new RegExp('^' + spaceOrReference), spaceReference = new RegExp('^' + spaceOrReference + '$'), everySpace = new RegExp(spaceOrReference, 'g');
                     var endsWithSpace = function (text) {
                         var reference = text.lastIndexOf('&');
                         return /[ \t\r\n]$/.test(text) || (reference >= 0 && spaceReference.test(text.slice(reference)));
@@ -3924,10 +3926,10 @@ function cama_get_tinymce_settings(settings){
                         if (args.format === 'tree' || !editor.settings.indent) return;
                         var before = tinymce.makeMap(editor.settings.indent_before || ''), after = tinymce.makeMap(editor.settings.indent_after || '');
                         // The node at that side that decides. Another element that shows nothing
-                        // does not, and a mark of such an element does not. White space alone, which an
-                        // insert can leave there, does not either: the next read removes it, and the
-                        // second save then stored another line feed. Null for a last br element with
-                        // no attribute, which TinyMCE removes after this filter.
+                        // does not, and a mark of such an element does not. An insert can leave white space
+                        // alone there. That does not decide either, because the next read removes it. Else
+                        // the second save stored another line feed. Null for a last br element with no
+                        // attribute, which TinyMCE removes after this filter.
                         // - Each node that the walk passes keeps the answer for this call of the filter. Else
                         //   a save of thousands of such elements took seconds.
                         var beside = function (node, next) {
@@ -4656,7 +4658,7 @@ function cama_get_tinymce_settings(settings){
                     // True when the editor inserts something of the filtered paste. The parser of
                     // TinyMCE stops with an error for some markup. The paste command then gets
                     // that markup, as for a paste with no dialog box.
-                    var inserts = function () {
+                    var pastesSomething = function () {
                         try { return /[^\t\n\f\r ]/.test(asTheEditorReads(withoutComments(without))); } catch (error) { return true; }
                     };
                     var dialog = editor.windowManager.open({
@@ -4673,7 +4675,7 @@ function cama_get_tinymce_settings(settings){
                             // removes each meta element, and Chrome puts one before copied markup.
                             if (choice === 'keep') {
                                 tinymce.util.Delay.setEditorTimeout(editor, function () { insertAsItCame(asItCame, range); }, 0);
-                            } else if (choice === 'remove' && without && inserts()) {
+                            } else if (choice === 'remove' && without && pastesSomething()) {
                                 tinymce.util.Delay.setEditorTimeout(editor, function () { pasteChosen(without, internal, range); }, 0);
                             }
                         }
@@ -4696,8 +4698,8 @@ function cama_get_tinymce_settings(settings){
                 var firstLinesOfPaste = function (markup) {
                     var rawText = editor.schema.getSpecialElements(), source = markup + '>', out = '', index = 0, from = 0, match;
                     // The state is 1 directly after a pre start tag, and 2 after a later tag with no text
-                    // before it. It is also 2 after each tag of a block in a pre element, because the parser
-                    // of TinyMCE ends the pre element there for a role that is not trusted. Else it is 0.
+                    // before it. It is also 2 after each tag of a block in a pre element. For a role that is
+                    // not trusted, the parser of TinyMCE ends the pre element there. Else the state is 0.
                     var state = 0, depth = 0;
                     var lineFeed = /^(?:\r\n?|\n|&#0*10(?![0-9]);?|&#[xX]0*[aA](?![0-9a-fA-F]);?|&NewLine;)/;
                     var textTo = function (to) {
