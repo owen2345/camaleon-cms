@@ -98,6 +98,22 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
       .to eq('<p><noscript><b>on</noscript>t</p><p>u</p>')
   end
 
+  # A browser ends "<!--->" at its ">", and a CDATA section in HTML at its first ">". A noscript element
+  # after that ">" is an element, and a page with scripts reads its content as text. In an svg element,
+  # a CDATA section ends at "]]>".
+  it 'reads a noscript element after a short comment or a CDATA section as a page with scripts reads it' do
+    open_editor_as
+
+    { '<p>a</p><!---><noscript><b>x</noscript>--><p>c</p>' =>
+        "<p>a</p>\n<noscript><b>x</noscript>\n<p>--&gt;</p>\n<p>c</p>",
+      '<p>a</p><![CDATA[ y > <noscript><b>x</noscript> ]]><p>c</p>' =>
+        "<p>a</p>\n<![CDATA[ y ]]><noscript><b>x</noscript>\n<p>]]&gt;</p>\n<p>c</p>",
+      '<p><svg><![CDATA[ y > <noscript>b</noscript> ]]></svg></p><p>c</p>' =>
+        "<p><svg><![CDATA[ y > <noscript>b</noscript> ]]></svg></p>\n<p>c</p>" }.each do |written, stored|
+      expect(through_the_editor(written)).to eq(stored)
+    end
+  end
+
   # The design of the change, D3: the end tag of a p element that a browser ended before a block makes
   # an empty paragraph, which a save writes as a br element.
   it 'stores the empty paragraph that a browser makes of a left-over end tag of a p element' do

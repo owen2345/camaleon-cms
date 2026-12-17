@@ -3930,16 +3930,30 @@ function cama_get_tinymce_settings(settings){
                     // document gets a comment in the place of the content, and the content comes back after
                     // the read. A noscript tag in a comment, in a value or in the text of another element, such
                     // as script, is no tag.
+                    // - markupToken reads each token as TinyMCE reads it. A browser ends the comments "<!-->"
+                    //   and "<!--->", a processing instruction, and a CDATA section in HTML at their first ">".
+                    //   So the search goes on after that ">", as the browser reads the markup.
+                    // - In an svg or math element, a noscript element and each element of textElement hold
+                    //   markup.
                     var noscriptMark = 'cama-noscript-' + paragraph_mark + '-';
                     var noscriptComment = new RegExp('<!--' + noscriptMark + '(\\d+)-->', 'g');
                     var textElement = /^(script|style|title|textarea|iframe|xmp|noembed|noframes|noscript)$/;
                     var withoutNoscript = function (markup, contents) {
                         if (!/<noscript/i.test(markup)) return markup;
-                        var source = markup + '>', out = '', index = 0, match;
+                        var source = markup + '>', out = '', index = 0, match, spaces = namespaces();
+                        var voidElements = editor.schema.getShortEndedElements();
                         markupToken.lastIndex = 0;
                         while ((match = markupToken.exec(source))) {
-                            var name = (match[1] || '').toLowerCase(), start = match.index + match[0].length;
-                            if (!textElement.test(name)) continue;
+                            var tag = match[0], start = match.index + tag.length, shortComment = /^<!---?>/.exec(tag);
+                            if (tag.charAt(1) === '/') { spaces.end(tag.slice(2, -1).toLowerCase()); continue; }
+                            if (shortComment) markupToken.lastIndex = match.index + shortComment[0].length;
+                            else if (/^<\?/.test(tag) || (/^<!\[CDATA\[/.test(tag) && spaces.of('', '') === 'html')) markupToken.lastIndex = source.indexOf('>', match.index) + 1;
+                            if (!match[1]) continue;
+                            var name = match[1].toLowerCase(), ns = spaces.of(name, tag);
+                            if (ns !== 'html' || !textElement.test(name)) {
+                                if (!hasOwn(voidElements, name) && (ns === 'html' || !/\/$/.test(match[2] || ''))) spaces.open(name, ns, tag);
+                                continue;
+                            }
                             var endTag = new RegExp('</' + name + '(?=[\\s/>])|$', 'ig');
                             endTag.lastIndex = start;
                             var end = endTag.exec(markup);
