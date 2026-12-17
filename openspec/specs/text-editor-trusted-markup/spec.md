@@ -1322,10 +1322,11 @@ Backspace at its start.
 ### Requirement: A paste of a list into a list item keeps the content of the paste
 
 This requirement applies to each TinyMCE text editor with the settings of
-`cama_get_tinymce_settings`. At a paste of one list into a list item, TinyMCE puts the `li` elements
-of the pasted list beside that item. The editor SHALL also keep a text directly in the pasted list,
-and a text or an `img` element directly after it. The editor of a trusted role SHALL put each other
-child of the pasted list into an `li` element. The paste plugin first removes each `meta` element.
+`cama_get_tinymce_settings`. At a paste of one list into a list item, TinyMCE puts the `li`
+elements of the pasted list beside that item. The editor SHALL let it do so only when no content
+follows the list. Then the editor SHALL keep a text directly in the list. The editor of a trusted
+role SHALL also put each other child into an `li` element. Else the editor SHALL keep the list as
+written, and the content after it.
 
 #### Scenario: A child that is no list item
 

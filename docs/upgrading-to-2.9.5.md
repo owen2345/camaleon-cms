@@ -2167,10 +2167,12 @@ At a paste of one list into a list item, TinyMCE puts the `li` elements of the p
 item. TinyMCE lost a text directly in the pasted list, and a text or an `img` element directly after
 the list. Now a text editor keeps this content, for each role:
 
-- A text directly in the pasted list gets an `li` element of its own.
 - A text or an element such as `img` after the pasted list stays after it. Both then go into the list
-  item that holds the caret.
-- In the editor of a trusted role, each other child of the pasted list, such as an `a` element, goes
+  item that holds the caret, and the pasted list stays as written.
+- White space, a `br` element and an empty block other than `hr` are no content. With no content after
+  the pasted list, TinyMCE puts its `li` elements beside the item, as before. A text directly in the
+  pasted list then gets an `li` element of its own.
+- In that case, the editor of a trusted role puts each other child of the pasted list, such as `a`,
   into an `li` element too. A `style` or `template` element goes into the `li` element beside it.
 
 As before, the paste plugin of TinyMCE removes each `meta` element of a paste.
