@@ -1906,9 +1906,10 @@ What you must know:
   stays too, for example `<br style="clear: both">`. A later paste listener, and a filter of
   `editor.parser`, read a comment that starts with `cama-br-` after a `br` element with an
   attribute.
-- TinyMCE still removes a part that holds only a `br` element with no attribute, for example at
-  the end of an insert. In content, a browser ends the `p` element before the block first, so such
-  a `br` element stays ([below](#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser)).
+- TinyMCE still removes a part of a `p` element that holds only a `br` element with no attribute.
+  An example is the end of an insert. In content, a browser ends the `p` element at the block
+  first ([below](#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser)). TinyMCE then
+  finds no such part, and the `br` element stays.
 - The parser of TinyMCE reads only letters, digits, `_`, `:` and `-` in an attribute name. It
   made `click` of `@click`, and two attributes of `x-on:click.prevent`. The editor of a trusted
   role now keeps such a name, in content, in an insert and in a paste. The editor of another
@@ -2150,7 +2151,7 @@ Chrome keeps 512 open elements at most. Past that number of open elements, such 
 element in the editor of a role that is not trusted, as before. The editor of a trusted role reads
 such content as a browser reads it, up to 10,000 open elements
 ([above](#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser)). A browser puts each later
-element into the element at the limit, so there the `/` ends no element.
+element into the element at that limit of 512 open elements, so there the `/` ends no element.
 
 What you must do: write `<i class="fa fa-check"></i>` for an element with no content. A `/`
 before the end of the start tag does not end such an element on a page.
