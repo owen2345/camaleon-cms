@@ -2108,8 +2108,8 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p><code>xc <style>p{}</style> y</code></p>')
   end
 
-  # TinyMCE moves a loose text out of a table element. The comment of the editor for the space beside that text then
-  # stood between two blocks, and the serializer wrote a line feed at each side of it.
+  # TinyMCE moves a loose text out of a table element. The editor marks the space beside that text with a comment,
+  # which then stood between two blocks. The serializer wrote a line feed at each side of it.
   it 'writes one line feed between a title element and a text that TinyMCE moves out of a table' do
     open_editor_as
 
@@ -2828,8 +2828,8 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor('<p>one<br><a class="k"><div>d</div></a></p>').delete("\n")).to eq(content)
   end
 
-  # At the next read, TinyMCE puts the inline element and the br elements after it into one p element, and
-  # removes the last br element of that element. Each save then stored one empty line less.
+  # At the next read, TinyMCE puts the inline element and the br elements after it into one p element. It then
+  # removes the last br element of that p element, so each save stored one empty line less.
   it 'keeps the empty lines after an inline element that holds a block at each save' do
     open_editor_as
     link = '<a href="/x"><div>card</div></a>'
