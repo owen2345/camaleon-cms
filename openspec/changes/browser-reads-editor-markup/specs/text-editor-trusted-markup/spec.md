@@ -3,10 +3,10 @@
 ### Requirement: The text editor of a trusted role reads markup as a browser
 
 This requirement applies to each TinyMCE text editor with the settings of
-`cama_get_tinymce_settings`. The editor of a trusted role SHALL read markup as the HTML parser of a
-browser reads it. This applies to content, to markup that a script inserts and to a paste. When
-TinyMCE reads the same elements in the markup, the editor SHALL give TinyMCE the markup as written.
-Markup with more than 10,000 elements that no end tag ends SHALL keep the reading of TinyMCE.
+`cama_get_tinymce_settings`. The editor of a trusted role SHALL read content, an insert and a paste as
+the HTML parser of a browser reads them. When TinyMCE reads the same elements, the editor SHALL give
+TinyMCE the markup as written. Above 10,000 open elements, and with many formatting elements that a
+browser opens again, the editor SHALL keep the reading of TinyMCE.
 
 #### Scenario: An i element with no end tag
 
@@ -21,7 +21,7 @@ Markup with more than 10,000 elements that no end tag ends SHALL keep the readin
 - **OR** the text of a tag with no end at the end of the content
 - **THEN** the editor returns the CDATA section as written, and that text as text in a `p` element
 
-#### Scenario: Markup with more than 10,000 elements that no end tag ends
+#### Scenario: Markup with more than 10,000 open elements
 
 - **WHEN** the editor of an administrator gets `<p>one <i>two</p><p>three</p>`, and then 10,000
   start tags with no end tag

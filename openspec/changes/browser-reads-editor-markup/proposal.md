@@ -19,7 +19,8 @@ So the editor of a trusted role lets a browser document read the markup first.
   `<br />` (`design.md` D3).
 - When the editor uses the browser reading, some parts change as a browser changes them
   (`design.md` D5). Examples are a CDATA section, and the text of a tag with no end at the end.
-- Markup with more than 10,000 open elements keeps the reading of TinyMCE (`design.md` D7).
+- Markup with more than 10,000 open elements keeps the reading of TinyMCE. Markup in which a browser
+  opens many formatting elements again in each block keeps it too (`design.md` D7).
 - The editor of another role does not change.
 
 ## Capabilities

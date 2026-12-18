@@ -223,6 +223,45 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(started.call(10_000)).to be(false)
   end
 
+  # A browser keeps a td, a tr and a tbody element open in each level of nested tables, and a li element in
+  # each level of nested lists. The count of open elements counts them too. A li element with no end tag
+  # ends at the next li element, so a long list counts one li element.
+  # - TinyMCE alone stops with an error for such deep markup, as before the browser reading. So the example
+  #   tells whether the editor made an inert document for the markup.
+  it 'counts the open elements of nested tables and lists as a browser does' do
+    open_editor_as
+    read_by_browser = lambda do |markup|
+      page.evaluate_script(<<~JS, unclosed + markup)
+        (function (markup) {
+          var implementation = document.implementation, made = implementation.createHTMLDocument, reads = 0;
+          implementation.createHTMLDocument = function () { reads++; return made.apply(this, arguments); };
+          try { tinymce.get('post_content').setContent(markup); } catch (error) { /* TinyMCE alone */ }
+          finally { implementation.createHTMLDocument = made; }
+          return reads > 0;
+        })(arguments[0])
+      JS
+    end
+
+    expect(read_by_browser.call('<table><tr><td>' * 2_499)).to be(true)
+    expect(read_by_browser.call('<table><tr><td>' * 2_501)).to be(false)
+    expect(read_by_browser.call('<ul><li>' * 4_999)).to be(true)
+    expect(read_by_browser.call('<ul><li>' * 5_001)).to be(false)
+    expect(read_by_browser.call("<ul>#{'<li>x' * 10_001}</ul>")).to be(true)
+  end
+
+  # A browser opens a b element with no end tag again in each later paragraph. With many such elements
+  # of different classes, the time of the parser grows with the square of their number at each paragraph.
+  # So such markup keeps the reading of TinyMCE.
+  it 'reads markup with many formatting elements that a browser opens again as TinyMCE reads it' do
+    open_editor_as
+    started = lambda do |count|
+      through_the_editor(unclosed + Array.new(count) { |i| %(<p><b class="c#{i}">x</p>) }.join).start_with?(as_a_page)
+    end
+
+    expect(started.call(150)).to be(true)
+    expect(started.call(400)).to be(false)
+  end
+
   # TinyMCE stopped with an error for about 10,000 nested elements. A browser nests 512 elements at most.
   it 'opens content with 9,000 i elements with no end tag' do
     open_editor_as
