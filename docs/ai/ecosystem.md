@@ -467,8 +467,10 @@ Changes that look free from inside this repository and are not:
   - A paste with a block element goes into a `pre` element as lines. A paste listener after the
     listener of Camaleon reads those lines, with no tag of a block.
   - On a page with a `PastePostProcess` listener, a pasted `p` element can hold an inline element
-    around a block. For a trusted role, a paste listener after the listener of Camaleon reads that
-    `p` element split at the block, as a browser splits it.
+    around a block. A paste listener after the listener of Camaleon reads that `p` element split at
+    the block. For a trusted role, the block keeps a copy of the inline element, as a browser does.
+    For a role that is not trusted, the block loses the inline element:
+    `<p><a href="/x"><div>card</div></a></p>` gives `<div>card</div>`.
   - Each editor keeps an element open after a `/` directly before the end of its start tag, as
     a browser does. For a role that is not trusted, a paste listener after the listener of
     Camaleon reads a space after that `/`.
