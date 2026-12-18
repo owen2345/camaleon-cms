@@ -101,7 +101,7 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
   # A browser ends "<!--->", a processing instruction and a CDATA section in HTML at their first ">". A
   # noscript element after that ">" is an element, and a page with scripts reads its content as text. In
   # an svg element, also directly in a foreignObject element, a CDATA section ends at "]]>".
-  it 'reads a noscript element after a short comment or a CDATA section as a page with scripts reads it' do
+  it 'reads a noscript element after a short comment, a CDATA section or a processing instruction as a page does' do
     open_editor_as
 
     { '<p>a</p><!---><noscript><b>x</noscript>--><p>c</p>' =>
