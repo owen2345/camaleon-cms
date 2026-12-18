@@ -96,16 +96,19 @@ Alternatives:
 ### D7: No browser reading above 10,000 open elements
 
 In a document with no window, the time of the parser of Chrome 159 grows with the square of the
-number of open elements. A probe measured 0.1 seconds for 5,000, 0.5 seconds for 10,000, 2 seconds
-for 20,000 and 4 to 8 seconds for 40,000. The comparison of D1 takes a small part of that time. A
-document in a frame does not have this cost, but it can run scripts and load files. So above
-10,000 open elements, TinyMCE reads the markup alone, as before this change. The maintainer decided
-this on 2026-12-17.
+number of open elements: 0.5 seconds for 10,000 and 4 to 8 seconds for 40,000 (probe). A document in
+a frame does not have this cost, but it can run scripts and load files. So above 10,000 open
+elements, TinyMCE reads the markup alone, as before this change. The maintainer decided this on
+2026-12-17.
 
 Without the browser reading, TinyMCE stopped with an error for 9,000 nested elements (probe). A
 browser nests 512 elements at most, so the editor now opens such markup.
 
-Alternatives: a limit of 5,000, or no limit.
+The editor counts the open elements as a browser does, and counts more where it cannot. It counts the
+`li`, `tbody`, `tr` and `td` elements of nested lists and tables. It also counts each formatting
+element that a browser opens again in later blocks (`opensTooMany`). The maintainer chose this
+count on 2026-12-18. Alternatives: a limit of 5,000, no limit, or a lower limit. Another count could
+count every `li` and `td` element, also one that the next sibling ends.
 
 ### D8: The editor reads only the first parse of the markup
 

@@ -2083,9 +2083,13 @@ What you can see after a save of such content:
   those elements. For example, it lists the `div` element after `<!--->`, where it listed a comment.
 - A browser ends a `p` element before a block in a `video` or `audio` element. So such an element
   gets no `p` element around it.
-- Content with more than 10,000 elements with no end tag is read as before, because the parser of
-  Chrome takes seconds for such content. Before, TinyMCE stopped with an error for 9,000 nested
-  elements. The editor now opens such content.
+- Content in which a browser keeps more than 10,000 elements open at one place is read as before.
+  The parser of Chrome takes seconds for such content. In nested tables or lists, each level keeps
+  several elements open, and each of them counts. Before, TinyMCE stopped with an error for 9,000
+  nested elements. The editor now opens content with fewer open elements, such as 9,000 `i` elements
+  with no end tag.
+- Content in which a browser opens many `b` or `i` elements again in each later paragraph is read as
+  before too. An example is 400 paragraphs that each leave a `b` element of another class open.
 
 For plugin developers: in the editor of a trusted role, `editor.parser.parse` reads the markup as a
 browser reads it. This applies to a call with the `insert` argument and no `selection` argument. A
