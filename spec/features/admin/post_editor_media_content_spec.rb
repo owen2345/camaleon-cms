@@ -113,7 +113,8 @@ RSpec.describe 'Media content in the text editor of a post', :js do
   end
 
   # A resize of the placeholder and an OK in the media dialog write the content of the media
-  # element again, with the HTML parser and writer of the media plugin.
+  # element again, with the HTML parser and writer of the media plugin. A browser ends a p element
+  # before a block in a video element, so the editor of a trusted role puts no p element around it.
   it 'writes the content of a media element again after a resize or an OK in the media dialog' do
     open_editor
     round_trip('<p>a</p><video controls><source src="a.mp4"><P></P></video>')
@@ -126,8 +127,8 @@ RSpec.describe 'Media content in the text editor of a post', :js do
         return editor.getContent();
       })()
     JS
-      .to eq("<p>a</p>\n<p><video controls=\"controls\" width=\"300\" height=\"150\">" \
-             '<source src="a.mp4" /><p></p></video></p>')
+      .to eq("<p>a</p>\n<video controls=\"controls\" width=\"300\" height=\"150\">" \
+             '<source src="a.mp4" /><p></p></video>')
 
     round_trip('<p>a</p><video controls><source src="a.mp4"><P></P></video>')
     page.execute_script(<<~JS)
@@ -138,8 +139,8 @@ RSpec.describe 'Media content in the text editor of a post', :js do
     JS
     wait_until { !page.evaluate_script("tinymce.get('post_content').getContent()").include?('<P>') }
     expect(page.evaluate_script("tinymce.get('post_content').getContent()"))
-      .to eq("<p>a</p>\n<p><video controls=\"controls\" width=\"300\" height=\"150\">" \
-             '<source src="a.mp4" type="video/mp4" /><p></p></video></p>')
+      .to eq("<p>a</p>\n<video controls=\"controls\" width=\"300\" height=\"150\">" \
+             '<source src="a.mp4" type="video/mp4" /><p></p></video>')
   end
 
   it 'keeps a media_filter_html value that a page gives' do

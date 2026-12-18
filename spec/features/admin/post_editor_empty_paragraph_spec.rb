@@ -80,10 +80,12 @@ RSpec.describe 'Empty paragraphs in the text editor of a post', :js do
       .to eq("<p>a</p>\n<noscript><p></p><P></P></noscript>")
   end
 
-  it 'keeps empty paragraph markup in a CDATA section and in a noframes element' do
+  # A browser ends a CDATA section at its first ">", and the editor of a trusted role reads the rest as
+  # markup. The end tag of the p element then makes an empty paragraph, which a save writes as a br element.
+  it 'keeps empty paragraph markup in a noframes element, and reads a CDATA section as a browser reads it' do
     open_editor_that_keeps_scripts
 
-    expect(round_trip('<![CDATA[<p></p>]]>')).to eq('<![CDATA[<p></p>]]>')
+    expect(round_trip('<![CDATA[<p></p>]]>')).to eq("<![CDATA[<p]]>\n<br />\n<p>]]&gt;</p>")
     expect(round_trip('<p>a</p><noframes><p></p><P></P></noframes>'))
       .to eq("<p>a</p>\n<p><noframes><p></p><P></P></noframes></p>")
   end
@@ -96,11 +98,24 @@ RSpec.describe 'Empty paragraphs in the text editor of a post', :js do
       .to eq("<p>a</p>\n<p><iframe><p></p><P></P></iframe></p>")
   end
 
+  # A browser ends a p element before a block in a video element. So the editor of a trusted role puts
+  # no p element around such a video element.
   it 'keeps paragraph markup in the content of a media element' do
     open_editor_that_keeps_scripts
 
     expect(round_trip('<p>a</p><video controls><p></p><P></P></video>'))
-      .to eq("<p>a</p>\n<p><video controls=\"controls\" width=\"300\" height=\"150\"><p></p><P></P></video></p>")
+      .to eq("<p>a</p>\n<video controls=\"controls\" width=\"300\" height=\"150\"><p></p><P></P></video>")
+  end
+
+  # A browser reads no block in a comment or in the text of a script in a video element. So the p element
+  # around such a video element stays.
+  it 'keeps the p element around a media element with a block tag in a comment or a script' do
+    open_editor_that_keeps_scripts
+
+    expect(round_trip('<p>x<video controls><!-- <div> --></video></p>'))
+      .to eq('<p>x<video controls="controls" width="300" height="150"><!-- <div> --></video></p>')
+    expect(round_trip('<p>x<video controls><script>a = "<div>";</script></video></p>'))
+      .to eq('<p>x<video controls="controls" width="300" height="150"><script>a = "<div>";</script></video></p>')
   end
 
   # The filter of the media plugin writes the content of a media element again, so the case of a tag
@@ -109,7 +124,7 @@ RSpec.describe 'Empty paragraphs in the text editor of a post', :js do
     open_editor_that_keeps_scripts(media_filter: true)
 
     expect(round_trip('<p>a</p><video controls><p></p><P></P></video>'))
-      .to eq("<p>a</p>\n<p><video controls=\"controls\" width=\"300\" height=\"150\"><p></p><p></p></video></p>")
+      .to eq("<p>a</p>\n<video controls=\"controls\" width=\"300\" height=\"150\"><p></p><p></p></video>")
   end
 
   it 'writes an empty paragraph with no attributes as a line break' do
