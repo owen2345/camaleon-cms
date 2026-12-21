@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Tooling:** The review loop now also reports minor findings and bugs that are older than the branch. Development-only. [#1396](https://github.com/owen2345/camaleon-cms/pull/1396).
+- **Tooling:** The review loop now also reports minor findings and bugs that are older than the branch. The loop can fix an older bug in the reviewed PR. Development-only. [#1396](https://github.com/owen2345/camaleon-cms/pull/1396).
 
 - **Security bumps:** action_text-trix 2.1.19 → 2.1.21 (GHSA-3p5x-v65h-jx8c, GHSA-9hhj-54w9-5589). The same update also changes bigdecimal, crass, drb, erb, io-console, prism, rbs, reline and uri. Only the `Gemfile.lock` of this repository changes; a host app keeps the versions of its own lockfile. [#1395](https://github.com/owen2345/camaleon-cms/pull/1395).
 
