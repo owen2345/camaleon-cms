@@ -28,7 +28,7 @@ Also ignore a finding about the prose of a vendored or generated file (intended)
 
 A finding that the loop ignores gets no verifier, no vote, no verdict and no ledger row, and no list or report names it.
 
-`@{upstream}...HEAD` lacks the pushed commits, and the PR number lacks the commits of this run. Without `all`, a stored cap bounds every pass. Without the two `--include` flags, some models omit minor findings (nits) and bugs that are older than the branch. When the review cannot cover the scope, stop and say so. Apply findings only as the verdicts allow.
+`@{upstream}...HEAD` lacks the pushed commits, and the PR number lacks the commits of this run. Without `all`, a stored limit applies to every pass. Without the two `--include` flags, some models omit minor findings (nits) and bugs that are older than the branch. When the review cannot cover the scope, stop and say so. Apply findings only as the verdicts allow.
 
 The report of `/code-review` does not have every candidate of the finders. After every review, compare the candidate files and the verifier files of that review (below) with its report. The verifier files hold the votes, which show the refuted candidates. Two candidates with the same claim and location are one finding. One reported finding can name several locations. A candidate with the same claim at one of these locations is then in the report.
 
