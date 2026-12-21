@@ -143,7 +143,7 @@ When more than one stop holds, the pass reports the first of these: the DECISION
 
 Commit but do not push during the run. A stop that pushes follows `stop.md`. After a stop, the pass switches, pulls, resets, stashes and commits nothing. The next turn sets up a new run, after the answers of a DECISION or CONFLICT stop.
 
-Every STOP adds the new REFUTED, DECISION and CONFLICT rows to the PR's memory entry, if any, after the ci read when it pushed. Report the DEFERRED, DECISION, REPEAT and CONFLICT rows of the run (`<this run> | grep -aE '\| (DEFERRED|DECISION|REPEAT|CONFLICT) \|'`) and the advisory notes of its `ci` lines. For each `limit` line of the run (`<this run> | grep -a '^limit '`), report the limit and the number of omitted findings that the pass recovered. A stop before the run header, in a `PASS 0/8` line, has no rows to add or to report. The report also names the stored `--max-findings all`, which `--max-findings default` resets, and each trace step that ran with the Ruby of the clone (`docs/ai/failures.md`).
+Every STOP adds the new REFUTED, DECISION and CONFLICT rows to the PR's memory entry, if any, after the ci read when it pushed. Report the DEFERRED, DECISION, REPEAT and CONFLICT rows of the run (`<this run> | grep -aE '\| (DEFERRED|DECISION|REPEAT|CONFLICT) \|'`) and the advisory notes of its `ci` lines. For each `limit` line of the run (`<this run> | grep -a '^limit '`), report the limit and the number of omitted findings. A stop before the run header, in a `PASS 0/8` line, has no rows to add or to report. The report also names the stored `--max-findings all`, which `--max-findings default` resets, and each trace step that ran with the Ruby of the clone (`docs/ai/failures.md`).
 
 ## PASS line
 
