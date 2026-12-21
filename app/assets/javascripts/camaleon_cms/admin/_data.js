@@ -1602,6 +1602,7 @@ function cama_get_tinymce_settings(settings){
                             html: space === 'svg' ? svgHoldsHtml.test(element) : encoding !== null && htmlEncoding.test(encoding)
                         });
                     },
+                    // "end" returns the number of entries that its search read.
                     end: function (name) {
                         // In an svg or math element, a browser reads an end tag of p or br as a
                         // start tag of breaksOut (of). Such a tag ends each element up to a part
@@ -1609,15 +1610,17 @@ function cama_get_tinymce_settings(settings){
                         if ((name === 'p' || name === 'br') && open.length && !holdsHtml(open[open.length - 1], '')) {
                             while (open.length && !holdsHtml(open[open.length - 1], '')) drop();
                         }
-                        if (!count[name]) return;
-                        for (var i = open.length - 1, inHtml = false; i >= 0; i--) {
-                            if (open[i].space !== 'html' && inHtml) return;
+                        if (!count[name]) return 0;
+                        var top = open.length;
+                        for (var i = top - 1, inHtml = false; i >= 0; i--) {
+                            if (open[i].space !== 'html' && inHtml) break;
                             if (open[i].name === name) {
                                 while (open.length > i) drop();
-                                return;
+                                break;
                             }
                             if (open[i].space === 'html') inHtml = true;
                         }
+                        return top - i;
                     }
                 };
             };
@@ -3884,11 +3887,19 @@ function cama_get_tinymce_settings(settings){
                     // seconds for 10,000 and 2 seconds for 20,000. TinyMCE then reads the markup alone.
                     // The count follows the open elements of a browser. Where it cannot, it counts more
                     // elements, not fewer, so the time stays in that limit.
+                    // - The count reads a tag as a browser reads it. A tag name ends only at the white space
+                    //   of HTML, at "/" or at ">". A quote starts a value only after an attribute name and
+                    //   "=". Only an element that is void for a browser has no content. For TinyMCE, an
+                    //   isindex element is void too.
                     // - A start tag ends an open element on top of it that the pattern of endsOnTop
                     //   names, as a browser does. So li siblings count one time, and nested lists count
-                    //   each li element.
+                    //   each li element. Outside a select or a ruby element, a browser nests optgroup, rb,
+                    //   rp, rt and rtc elements, so the count does not end them.
                     // - A table element counts two times, for the tbody element that a browser adds. A
                     //   cell directly in a table or a tbody element also counts its tr element.
+                    // - In a body, a browser ignores the tags of html, head, body and frameset, and the tag
+                    //   of a table part outside a table. The count ignores them too. In a template element,
+                    //   a browser can read such a part, so the count counts it, and its end tag ends nothing.
                     // - An end tag ends the elements on top of its element as a browser does. When a browser
                     //   ignores the end tag, for example because a table stands between, the count keeps
                     //   those elements too.
@@ -3896,23 +3907,23 @@ function cama_get_tinymce_settings(settings){
                     //   the count keeps such an element until its end tag.
                     // - The count skips a comment, a doctype, a processing instruction and the text of a
                     //   raw text element, as a browser does. In an svg or math element, a "/" at the end
-                    //   of a start tag ends the element. A quote starts a value only after "=", as in a
-                    //   browser.
+                    //   of a start tag ends the element.
+                    // - The count reads the markup that the inert document reads. That document reads the
+                    //   content of a noscript element as markup, and withoutNoscript puts a comment there.
                     // - A browser keeps three formatting elements with the same start tag at most to open
                     //   again, and opens them in each later block. With many different ones, its time grows with
                     //   the square of their number at each block: 0.2 seconds for 200 paragraphs that each
                     //   leave a b element of another class open, 3 seconds for 400 and 60 seconds for 800.
                     //   So the count adds that square at each tag, and stops when the sum passes 10,000,000,
                     //   about 0.5 seconds.
-                    // - A long search through the open elements stops the count, and TinyMCE then reads
-                    //   the markup alone.
+                    // - A long search through the open elements stops the count, also a search of the open
+                    //   elements of an svg or a math element. TinyMCE then reads the markup alone.
                     var mostOpenElements = 10000, mostReopened = 10000000, mostSteps = 2000000;
                     var tableParts = /^(table|tbody|thead|tfoot|tr|td|th|caption|colgroup)$/;
                     var endsOnTop = {
                         p: /^p$/, li: /^li$/, dd: /^d[dt]$/, dt: /^d[dt]$/, td: /^t[dh]$/, th: /^t[dh]$/, tr: /^t[dhr]$/,
                         tbody: /^(t[dhr]|tbody|thead|tfoot)$/, thead: /^(t[dhr]|tbody|thead|tfoot)$/, tfoot: /^(t[dhr]|tbody|thead|tfoot)$/,
-                        option: /^option$/, optgroup: /^(option|optgroup)$/, colgroup: /^colgroup$/,
-                        rb: /^(rb|rp|rt|rtc)$/, rtc: /^(rb|rp|rt|rtc)$/, rp: /^(rb|rp|rt)$/, rt: /^(rb|rp|rt)$/,
+                        option: /^option$/, optgroup: /^option$/, colgroup: /^colgroup$/,
                         h1: /^h[1-6]$/, h2: /^h[1-6]$/, h3: /^h[1-6]$/, h4: /^h[1-6]$/, h5: /^h[1-6]$/, h6: /^h[1-6]$/
                     };
                     var formatting = /^(a|b|big|code|em|font|i|nobr|s|small|strike|strong|tt|u)$/;
@@ -3927,15 +3938,31 @@ function cama_get_tinymce_settings(settings){
                         return scopes;
                     };
                     // Another end tag ends nothing when one of these elements stands on top of its element.
-                    var special = /^(address|applet|article|aside|blockquote|body|button|caption|center|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frameset|h[1-6]|head|header|hgroup|html|li|listing|main|marquee|menu|nav|object|ol|p|pre|search|section|select|summary|table|tbody|td|template|tfoot|th|thead|tr|ul|svg|math|foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml)$/;
-                    var rawText = /^(script|style|textarea|title|xmp|iframe|noembed|noframes|noscript|plaintext)$/;
+                    var special = /^(address|applet|article|aside|blockquote|body|button|caption|center|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frameset|h[1-6]|head|header|hgroup|html|li|listing|main|marquee|menu|nav|noscript|object|ol|p|pre|search|section|select|summary|table|tbody|td|template|tfoot|th|thead|tr|ul|svg|math|foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml)$/;
+                    var rawText = /^(script|style|textarea|title|xmp|iframe|noembed|noframes|plaintext)$/;
+                    // A browser renames an image start tag to img.
+                    var voidElements = /^(area|base|basefont|bgsound|br|col|embed|frame|hr|image|img|input|keygen|link|meta|param|source|track|wbr)$/;
+                    var ignoredInBody = /^(html|head|body|frameset)$/;
                     var opensTooMany = function (markup) {
-                        var tokens = /<(!--|[!?]|\/(?![a-z]))|<(\/?)([a-z][^\s\/>]*)(?:=\s*"[^"]*"|=\s*'[^']*'|[^>])*>/gi;
-                        var voidElements = editor.schema.getShortEndedElements(), source = markup + '>', spaces = namespaces();
-                        // open: the names of the open elements, and keys: their start tags. reopened: the start
+                        var tokens = /<(!--|[!?]|\/(?![a-z]))|<(\/?)([a-z][^\t\n\f\r \/>]*)(?:[\t\n\f\r \/]|(?:=[^\t\n\f\r \/>=]*|[^\t\n\f\r \/>=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*"|'[^']*'|[^\t\n\f\r >]*))?)*>/gi;
+                        var source = markup + '>', spaces = namespaces();
+                        // open: the names of the open elements, and keys: their start tags. kinds: for each
+                        // open element, 'context' for a table part or a template element that decides how a
+                        // browser reads the tag of a table part, 'ghost' for a table part that a browser can
+                        // ignore, else ''. contexts: the names of the 'context' elements. reopened: the start
                         // tags of the formatting elements that a browser opens again.
-                        var open = [], keys = [], reopened = [], steps = 0, rebuilt = 0, token;
-                        var drop = function () { keys.pop(); return open.pop(); };
+                        var open = [], keys = [], kinds = [], contexts = [], reopened = [], steps = 0, rebuilt = 0, token;
+                        var push = function (name, key, kind) {
+                            open.push(name);
+                            keys.push(key);
+                            kinds.push(kind);
+                            if (kind === 'context') contexts.push(name);
+                        };
+                        var drop = function () {
+                            keys.pop();
+                            if (kinds.pop() === 'context') contexts.pop();
+                            return open.pop();
+                        };
                         // A browser keeps three formatting elements with the same start tag at most.
                         var reopen = function (key) {
                             var same = 0, first = -1;
@@ -3959,7 +3986,8 @@ function cama_get_tinymce_settings(settings){
                                 }
                                 return;
                             }
-                            if (name === 'form') { open.splice(i, 1); keys.splice(i, 1); return; }
+                            if (kinds[i] === 'ghost') return;
+                            if (name === 'form') { open.splice(i, 1); keys.splice(i, 1); kinds.splice(i, 1); return; }
                             while (open.length > i + 1) {
                                 var key = keys[keys.length - 1];
                                 if (formatting.test(drop())) reopen(key);
@@ -3987,27 +4015,32 @@ function cama_get_tinymce_settings(settings){
                             rebuilt += reopened.length * reopened.length;
                             if (rebuilt > mostReopened) return true;
                             if (token[2]) {
-                                spaces.end(name);
+                                steps += spaces.end(name);
                                 end(name);
                                 continue;
                             }
-                            var ns = spaces.of(name, tag);
-                            if (hasOwn(voidElements, name) && ns === 'html') continue;
-                            if (ns !== 'html' && tag.slice(-2) === '/>') continue;
-                            if (ns === 'html' && rawText.test(name)) {
-                                var rawEnd = new RegExp('</' + name + '(?=[\\s/>])', 'ig');
+                            var ns = spaces.of(name, tag), html = ns === 'html', kind = '';
+                            if (html && (voidElements.test(name) || ignoredInBody.test(name))) continue;
+                            if (!html && tag.slice(-2) === '/>') continue;
+                            if (html && rawText.test(name)) {
+                                var rawEnd = new RegExp('</' + name + '(?=[\\t\\n\\f\\r />])', 'ig');
                                 rawEnd.lastIndex = tokens.lastIndex;
                                 tokens.lastIndex = name === 'plaintext' || !rawEnd.exec(source) ? source.length : rawEnd.lastIndex;
                                 continue;
                             }
+                            if (html && name !== 'table' && tableParts.test(name)) {
+                                if (!contexts.length) continue;
+                                kind = contexts[contexts.length - 1] === 'template' ? 'ghost' : 'context';
+                            } else if (html && (name === 'table' || name === 'template')) {
+                                kind = 'context';
+                            }
                             spaces.open(name, ns, tag);
-                            if (hasOwn(endsOnTop, name) && ns === 'html') {
+                            if (hasOwn(endsOnTop, name) && html) {
                                 while (open.length && endsOnTop[name].test(open[open.length - 1])) drop();
                             }
-                            if ((name === 'td' || name === 'th') && ns === 'html' && /^(table|tbody|thead|tfoot)$/.test(open[open.length - 1] || '')) { open.push('tr'); keys.push('tr>'); }
-                            open.push(name);
-                            keys.push(tag.slice(1));
-                            if (name === 'table' && ns === 'html') { open.push('tbody'); keys.push('tbody>'); }
+                            if ((name === 'td' || name === 'th') && kind === 'context' && /^(table|tbody|thead|tfoot)$/.test(open[open.length - 1] || '')) push('tr', 'tr>', 'context');
+                            push(name, tag.slice(1), kind);
+                            if (name === 'table' && html) push('tbody', 'tbody>', 'context');
                             if (open.length + reopened.length > mostOpenElements) return true;
                         }
                         return false;
@@ -4089,9 +4122,10 @@ function cama_get_tinymce_settings(settings){
                         if (typeof markup !== 'string' || markup.indexOf('<') < 0) return markup;
                         var marker = (caretMarker.exec(markup) || [''])[0], source = marker ? markup.slice(0, -marker.length) : markup;
                         var tags = tagsForTinymce(source);
-                        if (tags === null || opensTooMany(source)) return markup;
-                        var contents = [], restored = 0, read = writtenByBrowser(withoutNoscript(source, contents), part);
-                        read = read.replace(noscriptComment, function (all, number) { restored++; return contents[number]; });
+                        if (tags === null) return markup;
+                        var contents = [], restored = 0, read = withoutNoscript(source, contents);
+                        if (opensTooMany(read)) return markup;
+                        read = writtenByBrowser(read, part).replace(noscriptComment, function (all, number) { restored++; return contents[number]; });
                         // The search of withoutNoscript does not know each element that a browser ends without
                         // a tag. So a comment for a noscript element can be in the text of a CDATA section of an
                         // svg element, and its content cannot come back. TinyMCE then reads the markup alone.

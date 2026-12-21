@@ -48,6 +48,20 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     [items, page.evaluate_script("tinymce.get('post_content').getContent()")]
   end
 
+  # True when the editor makes an inert document for the content. TinyMCE alone stops with an error for
+  # very deep markup, as before the browser reading.
+  def read_by_browser?(markup)
+    page.evaluate_script(<<~JS, unclosed + markup)
+      (function (markup) {
+        var implementation = document.implementation, made = implementation.createHTMLDocument, reads = 0;
+        implementation.createHTMLDocument = function () { reads++; return made.apply(this, arguments); };
+        try { tinymce.get('post_content').setContent(markup); } catch (error) { /* TinyMCE alone */ }
+        finally { implementation.createHTMLDocument = made; }
+        return reads > 0;
+      })(arguments[0])
+    JS
+  end
+
   it 'stores an i or b element with no end tag in each later paragraph, as a page shows it' do
     open_editor_as
 
@@ -226,27 +240,34 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
   # A browser keeps a td, a tr and a tbody element open in each level of nested tables, and a li element in
   # each level of nested lists. The count of open elements counts them too. A li element with no end tag
   # ends at the next li element, so a long list counts one li element.
-  # - TinyMCE alone stops with an error for such deep markup, as before the browser reading. So the example
-  #   tells whether the editor made an inert document for the markup.
   it 'counts the open elements of nested tables and lists as a browser does' do
     open_editor_as
-    read_by_browser = lambda do |markup|
-      page.evaluate_script(<<~JS, unclosed + markup)
-        (function (markup) {
-          var implementation = document.implementation, made = implementation.createHTMLDocument, reads = 0;
-          implementation.createHTMLDocument = function () { reads++; return made.apply(this, arguments); };
-          try { tinymce.get('post_content').setContent(markup); } catch (error) { /* TinyMCE alone */ }
-          finally { implementation.createHTMLDocument = made; }
-          return reads > 0;
-        })(arguments[0])
-      JS
-    end
 
-    expect(read_by_browser.call('<table><tr><td>' * 2_499)).to be(true)
-    expect(read_by_browser.call('<table><tr><td>' * 2_501)).to be(false)
-    expect(read_by_browser.call('<ul><li>' * 4_999)).to be(true)
-    expect(read_by_browser.call('<ul><li>' * 5_001)).to be(false)
-    expect(read_by_browser.call("<ul>#{'<li>x' * 10_001}</ul>")).to be(true)
+    expect(read_by_browser?('<table><tr><td>' * 2_499)).to be(true)
+    expect(read_by_browser?('<table><tr><td>' * 2_501)).to be(false)
+    expect(read_by_browser?('<ul><li>' * 4_999)).to be(true)
+    expect(read_by_browser?('<ul><li>' * 5_001)).to be(false)
+    expect(read_by_browser?("<ul>#{'<li>x' * 10_001}</ul>")).to be(true)
+    expect(read_by_browser?("<table>#{'<tr><td><p>x</td>' * 6_000}</table>")).to be(true)
+  end
+
+  # Each markup below keeps more than 10,000 elements open in a browser, and TinyMCE reads it alone.
+  # - A browser ends a tag name only at the white space of HTML, and U+00A0 is no such space.
+  # - It reads a quote after an "=" that starts an attribute name as a part of that name.
+  # - In a body, it ignores a td, a caption and a head tag, and also their end tags.
+  # - It nests optgroup, rt and isindex elements, and a noscript element that the editor does not find.
+  # - The search through the open elements of an svg element counts as a step of the count.
+  it 'counts the open elements that a browser keeps for tags that TinyMCE reads in another way' do
+    open_editor_as
+    spans = '<span>' * 10_001
+
+    ["<span\u00a0></span>" * 10_001, %(<a ="> #{spans}<i title="">), %(<a x=="> #{spans}<i title="">),
+     "<td>#{'<div>' * 5_000}</td>" * 3, "<caption>#{'<div>' * 5_000}</caption>" * 3,
+     "<head>#{'<span>' * 5_000}</head>" * 3, '<optgroup>' * 10_001, '<rt>' * 10_001, '<isindex>' * 10_001,
+     %(<a b"><noscript>#{spans}</noscript><i c=" d>),
+     "<svg><g><desc>#{'<div>' * 2_500}#{'</g>' * 900}"].each do |markup|
+      expect(read_by_browser?(markup)).to be(false), markup[0, 40]
+    end
   end
 
   # A browser opens a b element with no end tag again in each later paragraph. With many such elements
