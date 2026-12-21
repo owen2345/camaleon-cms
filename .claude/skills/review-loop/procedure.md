@@ -122,7 +122,7 @@ Stop and push in these cases:
 - The latest pass is CLEAN or REWORK and the run's pass before it SETTLED, CLEAN or REWORK (converged). The reason of a REWORK pass is `converged on rework`: the run fixed only its own text.
 - Pass 8 did not converge. Report it as not converged.
 - A second CONFLICT on the same claim. Show both sides.
-- A review cannot cover its range.
+- A review cannot cover its scope.
 - A DECISION row in this pass that the `decision` parameter names. The pass applies its other verdicts and commits first. The user answers the rows before the next run, each answer a commit pushed before that run. The values:
   - `stop`: any DECISION row.
   - `important`: a decision on the design of the PR, or on a rule that the later fixes follow. A decision on a sentence, a term or a bound does not count, also when the later fixes follow it. The evidence of a row that counts starts with `important`.
