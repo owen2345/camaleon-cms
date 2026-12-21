@@ -14,7 +14,7 @@ An item is a failed example, offense, warning, advisory or error, known by its d
 
 ## Bisect
 
-When the check fails again in the same way, or needs no second run, find out what caused the failure. Bisect a failure that the uncommitted fix did not cause (above), in a scratch clone. The bisect has three inputs, and the trace of the review loop gives them other values (`.claude/skills/review-loop/trace.md`):
+When the check fails again in the same way, or needs no second run, find the cause of the failure. Bisect a failure that the uncommitted fix did not cause (above), in a scratch clone. The bisect has three inputs, and the trace of the review loop gives them other values (`.claude/skills/review-loop/trace.md`):
 
 - `<bad>`, the commit that fails: the branch.
 - The Ruby and the gems of each command: those of the checkout, or the cell of a job (below).
