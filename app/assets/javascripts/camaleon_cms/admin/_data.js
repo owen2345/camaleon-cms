@@ -2220,6 +2220,10 @@ function cama_get_tinymce_settings(settings){
             // - An inert document reads the text in a p element and a media element, and then the letter x.
             //   When the text ends the p element, the x is outside that p element.
             // - A browser reads no block in a comment, in the text of a script or in an attribute value.
+            // - A page with scripts reads the content of a noscript element as text, and the inert document
+            //   reads it as markup. So that document gets a comment in the place of that content. The
+            //   editor of a trusted role gives noscriptAsComment a body (withoutNoscript, below).
+            var noscriptAsComment = function (markup) { return markup; };
             var mediaReader = null;
             var mediaHoldsBlock = function (node) {
                 var name = node.attr('data-mce-object') || node.name;
@@ -2227,7 +2231,7 @@ function cama_get_tinymce_settings(settings){
                 var text = node.firstChild ? node.firstChild.value : unescape(node.attr('data-mce-html') || '');
                 if (typeof text !== 'string' || text.indexOf('<') < 0) return false;
                 mediaReader = mediaReader || document.implementation.createHTMLDocument('');
-                mediaReader.body.innerHTML = '<p><' + name + '>' + text + '</' + name + '>x';
+                mediaReader.body.innerHTML = '<p><' + name + '>' + noscriptAsComment(text) + '</' + name + '>x';
                 return childrenOf(mediaReader.body).length > 1;
             };
             var holdsBlock = function (node) {
@@ -4113,6 +4117,7 @@ function cama_get_tinymce_settings(settings){
                         }
                         return out + markup.slice(index);
                     };
+                    noscriptAsComment = function (markup) { return withoutNoscript(markup, []); };
                     // TinyMCE puts a marker for the caret at the end of the markup of an insert. A browser puts
                     // that marker into an element with no end tag, and opens the element again for it. So
                     // the browser does not read the marker. Before a no-break space, TinyMCE adds a space after the

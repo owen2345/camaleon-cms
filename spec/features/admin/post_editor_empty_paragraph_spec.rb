@@ -107,15 +107,17 @@ RSpec.describe 'Empty paragraphs in the text editor of a post', :js do
       .to eq("<p>a</p>\n<video controls=\"controls\" width=\"300\" height=\"150\"><p></p><P></P></video>")
   end
 
-  # A browser reads no block in a comment or in the text of a script in a video element. So the p element
-  # around such a video element stays.
-  it 'keeps the p element around a media element with a block tag in a comment or a script' do
+  # A browser reads no block in a comment or in the text of a script in a video element. A page with scripts
+  # reads the content of a noscript element as text. So the p element around such a video element stays.
+  it 'keeps the p element around a media element with a block tag in a comment, a script or a noscript element' do
     open_editor_that_keeps_scripts
 
     expect(round_trip('<p>x<video controls><!-- <div> --></video></p>'))
       .to eq('<p>x<video controls="controls" width="300" height="150"><!-- <div> --></video></p>')
     expect(round_trip('<p>x<video controls><script>a = "<div>";</script></video></p>'))
       .to eq('<p>x<video controls="controls" width="300" height="150"><script>a = "<div>";</script></video></p>')
+    expect(round_trip('<p>x<video controls><noscript><div>y</div></noscript></video></p>'))
+      .to eq('<p>x<video controls="controls" width="300" height="150"><noscript><div>y</div></noscript></video></p>')
   end
 
   # The filter of the media plugin writes the content of a media element again, so the case of a tag
