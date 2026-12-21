@@ -22,7 +22,9 @@ Run `/code-review <effort> --fix --max-findings all --include-nits --include-pre
 
 The scope of the review is `git -C <checkout> diff <scope start>...HEAD`, whatever range `/code-review` picks on its own. `<scope start>` is `<base-ref>` in passes 1 and 2, and the `<before>` of the previous PASS line from pass 3 on. A pass with an empty scope is CLEAN with no review.
 
-`@{upstream}...HEAD` lacks the pushed commits, and the PR number lacks the commits of this run. Without `all`, a stored cap bounds every pass. Without the two `--include` flags, some models leave out minor findings (nits) and bugs that are older than the branch. When the review cannot cover that range, stop and say so. Apply findings only as the verdicts allow.
+`@{upstream}...HEAD` lacks the pushed commits, and the PR number lacks the commits of this run. Without `all`, a stored cap bounds every pass. Without the two `--include` flags, some models leave out minor findings (nits) and bugs that are older than the branch. When the review cannot cover the scope, stop and say so. Apply findings only as the verdicts allow.
+
+Also with `all`, `/code-review` can limit the number of findings, and it states that limit when it starts. If a review reports as many findings as its limit, write above the PASS line that it possibly left out findings.
 
 A pass that applied a rework fix (**Pass states and stop**) runs the review once more before its PASS line, when each condition below holds:
 
