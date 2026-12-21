@@ -4,7 +4,9 @@ A cut-off pass (`procedure.md`, Pass start) finishes instead of a new pass. `pro
 
 - **A clean tree after that PASS line:** with a `review` line, fix the open `todo` lines. Run no new review, except the rework review that `procedure.md` Pass runs in a resumed pass. Before a fix, read the candidate block of this pass with the claim of the `todo` line, if any. A `todo` line is open until the rows with its claim after it name every location that it names.
 
-  Without a `review` line, read the candidate files of this pass (`procedure.md`, Pass) and run the review. An angle whose file ends with `done` does not run again. A correctness finding on a Markdown file needs two votes in the verifier files, and any other finding needs one. Start a new verifier only for a missing vote.
+  Without a `review` line, run the review.
+
+  Before a resumed pass runs a review, also the rework review, it reads the candidate files of that review (`procedure.md`, Pass). An angle whose file ends with `done` does not run again. A correctness finding on a Markdown file needs two votes in the verifier files. Any other finding needs one vote, or no vote when `/code-review` starts no verifiers. Start a new verifier only for a missing vote.
 - **A dirty tree with the `<tree>` of the last `fix` line after that PASS line:** the run's own, left during the checks of that fix. `<scripts>/checkout-tree.sh <checkout>`, the script of the checkout test (`procedure.md`, Checks), prints the `<tree>` of the checkout. Finish the checks and the commit as below.
 
 Look for the last spec-run `task` line after the first `fix` line of the last `<tree>`. With none, run the lint first (below), then start the spec run, unless no spec file applies (`spec-runs.md`). Another such line between them is a first run that failed or had no result: judge both (`docs/ai/failures.md`, `spec-runs.md`). A `task` line marked `# no fix`, or whose command runs in the clone of `docs/ai/failures.md` step 1, is neither run. A `fix` line of category `ci` resumes at the run after the fix (`trace.md`), which says whether the commit also runs its specs.
