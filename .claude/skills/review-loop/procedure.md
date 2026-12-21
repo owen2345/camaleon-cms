@@ -62,7 +62,7 @@ Before the review, save the diff without the added files: `git -C <checkout> dif
 - tells the finders not to report a finding about the prose of a vendored or generated file (above). If a finder still reports such a finding, the review starts no verifier for the finding.
 - tells the finders not to review the message of a commit: the loop never rewrites a commit.
 - tells the finders and the verifiers to leave the checkout as it is, apart from their candidate and verifier files. A probe runs in the scratchpad or on a scratch copy there, and starts no spec run.
-- asks for two independent verifiers of a correctness finding on a Markdown file: CONFIRMED needs both, and one confirming vote keeps it PLAUSIBLE. A correctness finding is one whose claim is a correctness defect (**Verdicts** step 5), whatever category the review gave it. Any other finding keeps the one vote of `/code-review`. Each verifier appends its votes to `tmp/review-loop/<repo>/<pr>.candidates/<pass>-verify-<n>.md`, which a resumed pass reads.
+- asks for two independent verifiers of a correctness finding on a Markdown file: CONFIRMED needs both, and one confirming vote keeps it PLAUSIBLE. A correctness finding is one whose claim is a correctness defect (**Verdicts** step 5), whatever category the review gave it. Any other finding keeps the one vote of `/code-review`, or has no vote when `/code-review` starts no verifiers. Each verifier appends its votes to `tmp/review-loop/<repo>/<pr>.candidates/<pass>-verify-<n>.md`, which a resumed pass reads.
 - tells the conventions angle to read the live `AGENTS.md` of camaleon-cms, not the copy, for every repo. A plugin, theme or host app checkout has no agent docs, and `AGENTS.md` "Support range" says which ground rules do not bind a host app.
 
 ## Ledger rows
@@ -90,7 +90,7 @@ Write the entry as `docs/ai/workflows.md` Phase 4 says, with a link to the revie
 
    The row's HEAD is the last field of its line in the verdicts file. When that code changed, or the repository no longer has that HEAD (`git -C <checkout> rev-parse -q --verify '<sha>^{commit}'` exits with 1), the claim is new. A sentence that a commit of the run added, reworded, split or moved, and that keeps the decided meaning, is the same code.
 
-   A correctness finding on a Markdown file can have fewer than two votes, for example when the review started no verifiers. If such a finding is not a REPEAT, start new verifiers until it has two votes, before you give the verdict. The brief of the review gives the rules for the two votes (**Pass**). A resumed pass also starts the missing verifier of such a finding with one vote.
+   A correctness finding on a Markdown file can have fewer than two votes, for example when the review started no verifiers. If such a finding is not a REPEAT, start new verifiers until it has two votes. Then give the verdict. The brief of the review gives the rules for the two votes (**Pass**). A resumed pass also starts the missing verifier of such a finding with one vote.
 
    After the votes, a finding that is PLAUSIBLE and not a REPEAT → DEFERRED, with evidence that starts with `PLAUSIBLE`. A finding is PLAUSIBLE in these two cases:
 
