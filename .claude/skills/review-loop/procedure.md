@@ -22,7 +22,7 @@ Run `/code-review <effort> --fix --max-findings all --include-nits --include-pre
 
 The scope of the review is `git -C <checkout> diff <scope start>...HEAD -- <no openspec skills>`, whatever range `/code-review` picks on its own. `<scope start>` is `<base-ref>` in passes 1 and 2, and the `<before>` of the previous PASS line from pass 3 on. A pass with an empty scope is CLEAN with no review.
 
-`<no openspec skills>` stands for two arguments of `git diff`: `':(exclude)*/skills/openspec*' ':(exclude)*/skills/.openspec-target'`. With them, the diff leaves out the OpenSpec skills under `.agents/`, `.claude/` and `.junie/`. Only `openspec update` changes the files of these skills, so the loop never reviews or edits them (intended). If a finding is about a file of an OpenSpec skill, ignore the finding. It gets no verdict and no ledger row, and no list or report names it.
+`<no openspec skills>` stands for two arguments of `git diff`: `':(exclude).*/skills/openspec*' ':(exclude).*/skills/.openspec-target'`. With them, the diff leaves out the OpenSpec skills under `.agents/`, `.claude/` and `.junie/`. Only `openspec update` changes the files of these skills, so the loop never reviews or edits them (intended). If a finding is about a file of an OpenSpec skill, ignore the finding. It gets no verdict and no ledger row, and no list or report names it.
 
 `@{upstream}...HEAD` lacks the pushed commits, and the PR number lacks the commits of this run. Without `all`, a stored cap bounds every pass. Without the two `--include` flags, some models omit minor findings (nits) and bugs that are older than the branch. When the review cannot cover the scope, stop and say so. Apply findings only as the verdicts allow.
 
