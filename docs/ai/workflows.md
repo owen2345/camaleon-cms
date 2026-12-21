@@ -83,7 +83,9 @@ Then commit the uncommitted fix, after `git add -A`, and run the lease checks (b
 
 In the fold, `<sha>` is the oldest commit that the fixup commits name. Fold before any other rebase, which can give the fixed commits new SHAs that the messages of the fixup commits no longer match. After the fold, `git log --format=%s <sha>~1..HEAD | grep -c '^fixup!'` prints 0, and exits with 1, when the fold left no fixup commit. A count above 0 means that the fold left a fixup commit: do not push, and find out why the fold missed it. A `fatal:` line from `git log` means that `<sha>~1` is wrong, not that no fixup commit is left.
 
-**A fix and its notes go in one commit.** The commit of a fix holds the code, the spec and the documents that record the fix. Those documents are the OpenSpec artifacts, the upgrade guide and other docs. Do not add those notes in a later commit, which leaves a commit where the code and the documents disagree. The Phase 4 changelog entry and the OpenSpec archive step stay commits of their own.
+**A fix and its notes go in one commit.** The commit of a fix holds the code, the spec and the documents that record the fix. Those documents are the OpenSpec artifacts, the upgrade guide and other docs. Do not add those notes in a later commit, which leaves a commit where the code and the documents disagree.
+
+The Phase 4 changelog entry and the OpenSpec archive step stay commits of their own. One exception applies in the review loop. When the loop fixes a bug that is older than the branch, the commit of the fix also holds its changelog entry.
 
 To add notes to an earlier commit, run `git commit -m 'fixup! <sha>'`, then `GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash <sha>~1`. The rebase rewrites only that commit and the later ones.
 
