@@ -67,7 +67,7 @@ A failure fix (`docs/ai/workflows.md` Phase 3) also gets a FIXED row, with the c
 
 ## Verdicts
 
-Check the steps in order. The pass applies only FIXED and leaves no finding without a verdict. A bug that is older than the branch gets a verdict by the same steps, so the pass can fix it in this PR (intended). If a failed check also fails in the same way at the start commit of the branch, the run still stops (`spec-runs.md`).
+Check the steps in order. The pass applies only FIXED and leaves no finding without a verdict. A bug that is older than the branch gets a verdict by the same steps, so the pass can fix it in this PR (intended). The start commit of the branch is the last commit that the branch shares with its base branch. `git -C <checkout> merge-base <base-ref> HEAD` prints it. If a failed check also fails in the same way at the start commit, the run still stops (`spec-runs.md`).
 
 If users notice the fix of a bug that is older than the branch, add a changelog entry. A bug is older than the branch only when the start commit of the branch has it, whatever severity the review gives. The users include the developers of plugins, themes and host apps.
 
