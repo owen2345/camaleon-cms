@@ -31,7 +31,7 @@ The report of `/code-review` does not have every candidate of the finders. After
 
 If a review reached its limit, append the line `limit <limit> omitted <count>` in the command that appends the rows (**Ledger rows**). `<limit>` is the limit that the review stated. `<count>` is the number of omitted findings, also when it is 0. The command that appends the `limit` line also appends one line `omitted <claim> | <location>` per omitted finding. A resumed pass reads those lines to list the omitted findings.
 
-At the end of every pass, write a list above the PASS line. The list holds each REFUTED finding and each omitted finding of the pass. Give the location, the verdict and the reason of each one. If the pass has none, say so.
+At the end of every pass, write a list above the PASS line. The list holds each REFUTED finding and each omitted finding of the pass. Give the claim, the location, the verdict and the reason of each one. If the pass has none, say so.
 
 A pass that applied a rework fix (**Pass states and stop**) runs the review once more before its PASS line, when each condition below holds:
 
