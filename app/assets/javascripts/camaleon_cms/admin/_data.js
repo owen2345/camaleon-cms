@@ -3922,7 +3922,13 @@ function cama_get_tinymce_settings(settings){
                     //   about 0.5 seconds.
                     // - A long search through the open elements stops the count, also a search of the open
                     //   elements of an svg or a math element. TinyMCE then reads the markup alone.
-                    var mostOpenElements = 10000, mostReopened = 10000000, mostSteps = 2000000;
+                    // - The parser of the inert document searches its open elements at each token. So its time
+                    //   grows with the open elements at each token too: 7 seconds for 50,000 empty p elements
+                    //   after 9,000 open elements, against 0.2 seconds in a page. The count adds the open
+                    //   elements at each tag, and two times when text comes before the tag. It stops when the
+                    //   sum passes 100,000,000, about one second. 9,000 i elements with no end tag and with text
+                    //   give 81,000,000.
+                    var mostOpenElements = 10000, mostReopened = 10000000, mostSteps = 2000000, mostWork = 100000000;
                     var tableParts = /^(table|tbody|thead|tfoot|tr|td|th|caption|colgroup)$/;
                     var endsOnTop = {
                         p: /^p$/, li: /^li$/, dd: /^d[dt]$/, dt: /^d[dt]$/, td: /^t[dh]$/, th: /^t[dh]$/, tr: /^t[dhr]$/,
@@ -3999,9 +4005,12 @@ function cama_get_tinymce_settings(settings){
                             drop();
                         };
                         // Without the added ">", each of many tags with no ">" reads to the end of the markup.
-                        while ((token = tokens.exec(source))) {
+                        // textFrom: the end of the last token. Text between it and the next token is a text node.
+                        for (var textFrom = 0, work = 0; (token = tokens.exec(source)); textFrom = tokens.lastIndex) {
                             if (steps > mostSteps) return true;
                             var at = token.index;
+                            work += (at > textFrom ? 2 : 1) * (open.length + reopened.length);
+                            if (work > mostWork) return true;
                             if (token[1] === '!--') {
                                 var short = /^<!---?>/.exec(source.slice(at, at + 6)), close = /--!?>/g;
                                 close.lastIndex = at + 4;

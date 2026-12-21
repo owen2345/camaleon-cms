@@ -2090,6 +2090,8 @@ What you can see after a save of such content:
   with no end tag.
 - Content in which a browser opens many `b` or `i` elements again in each later paragraph is read as
   before too. An example is 400 paragraphs that each leave a `b` element of another class open.
+- Content with many tags after thousands of open elements is read as before too. An example is 6,000
+  empty paragraphs after 9,000 `div` elements with no end tag.
 
 For plugin developers: in the editor of a trusted role, `editor.parser.parse` reads the markup as a
 browser reads it. This applies to a call with the `insert` argument and no `selection` argument. A

@@ -5,8 +5,8 @@
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. The editor of a trusted role SHALL read content, an insert and a paste as
 the HTML parser of a browser reads them. When TinyMCE reads the same elements, the editor SHALL give
-TinyMCE the markup as written. Above 10,000 open elements, and with many formatting elements that a
-browser opens again, the editor SHALL keep the reading of TinyMCE.
+TinyMCE the markup as written. Markup that the browser reads too slowly, such as markup above 10,000
+open elements, SHALL keep the reading of TinyMCE.
 
 #### Scenario: An i element with no end tag
 

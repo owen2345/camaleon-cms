@@ -93,13 +93,13 @@ Alternatives:
 - No browser reading for a kept paste. Such a paste then changes at the next open.
 - A browser reading for content only. A paste can then differ from its page.
 
-### D7: No browser reading above 10,000 open elements
+### D7: No browser reading above 10,000 open elements or a work budget
 
-In a document with no window, the time of the parser of Chrome 159 grows with the square of the
-number of open elements: 0.5 seconds for 10,000 and 4 to 8 seconds for 40,000 (probe). A document in
-a frame does not have this cost, but it can run scripts and load files. So above 10,000 open
-elements, TinyMCE reads the markup alone, as before this change. The maintainer decided this on
-2026-12-17.
+In a document with no window, the parser of Chrome 159 searches its open elements at each token. A
+probe measured 0.5 seconds for 10,000 nested elements, and 7 seconds for 50,000 `p` elements after
+9,000 open ones. A document in a frame does not have this cost, but it can run scripts and load files.
+So TinyMCE reads the markup alone above 10,000 open elements, or above 100,000,000 for the sum of the
+open elements at each tag. The maintainer decided the limit on 2026-12-17, and the budget on 2026-12-21.
 
 Without the browser reading, TinyMCE stopped with an error for 9,000 nested elements (probe). A
 browser nests 512 elements at most, so the editor now opens such markup.
@@ -107,8 +107,8 @@ browser nests 512 elements at most, so the editor now opens such markup.
 The editor counts the open elements as a browser does, and counts more where it cannot. It counts the
 `li`, `tbody`, `tr` and `td` elements of nested lists and tables. It also counts each formatting
 element that a browser opens again in later blocks (`opensTooMany`). The maintainer chose this
-count on 2026-12-18. Alternatives: a limit of 5,000, no limit, or a lower limit. Another count could
-count every `li` and `td` element, also one that the next sibling ends.
+count on 2026-12-18. Alternatives: a limit of 5,000, no limit, or a lower limit. A budget of
+50,000,000 stops 9,000 `i` elements with text, which cost 81,000,000 and 0.6 seconds.
 
 ### D8: The editor reads only the first parse of the markup
 

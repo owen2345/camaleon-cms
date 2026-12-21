@@ -283,6 +283,15 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(started.call(400)).to be(false)
   end
 
+  # The time of the parser of the inert document grows with the open elements at each token. So many tags
+  # after thousands of open elements keep the reading of TinyMCE, also below 10,000 open elements.
+  it 'reads markup with many tags after thousands of open elements as TinyMCE reads it' do
+    open_editor_as
+
+    expect(read_by_browser?("#{'<div>' * 9_000}#{'<p></p>' * 2_000}")).to be(true)
+    expect(read_by_browser?("#{'<div>' * 9_000}#{'<p></p>' * 6_000}")).to be(false)
+  end
+
   # TinyMCE stopped with an error for about 10,000 nested elements. A browser nests 512 elements at most.
   it 'opens content with 9,000 i elements with no end tag' do
     open_editor_as
