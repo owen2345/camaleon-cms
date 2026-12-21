@@ -29,9 +29,9 @@ The report of `/code-review` does not have every candidate of the finders. After
 - **Refuted candidates:** each candidate that the verifiers refuted, whatever the number of findings. If your own check also refutes that candidate, the verdict is REFUTED.
 - **Omitted findings:** each other candidate that the report does not have, when the review reached its limit. Also with `all`, `/code-review` can limit the number of findings, and it states that limit when it starts. A review reached its limit when it reports that number of findings.
 
-If a review reached its limit, append the line `limit <limit> omitted <count>` in the command that appends the rows (**Ledger rows**). `<limit>` is the limit that the review stated. `<count>` is the number of omitted findings, also when it is 0.
+If a review reached its limit, append the line `limit <limit> omitted <count>` in the command that appends the rows (**Ledger rows**). `<limit>` is the limit that the review stated. `<count>` is the number of omitted findings, also when it is 0. The command that appends the `limit` line also appends one line `omitted <claim> | <location>` per omitted finding. A resumed pass reads those lines to list the omitted findings.
 
-At the end of every pass, list each REFUTED finding of the pass and each omitted finding above the PASS line. Give the location, the verdict and the reason of each one. If the pass has none, say so.
+At the end of every pass, write a list above the PASS line. The list holds each REFUTED finding and each omitted finding of the pass. Give the location, the verdict and the reason of each one. If the pass has none, say so.
 
 A pass that applied a rework fix (**Pass states and stop**) runs the review once more before its PASS line, when each condition below holds:
 
@@ -143,7 +143,7 @@ When more than one stop holds, the pass reports the first of these: the DECISION
 
 Commit but do not push during the run. A stop that pushes follows `stop.md`. After a stop, the pass switches, pulls, resets, stashes and commits nothing. The next turn sets up a new run, after the answers of a DECISION or CONFLICT stop.
 
-Every STOP adds the new REFUTED, DECISION and CONFLICT rows to the PR's memory entry, if any, after the ci read when it pushed. Report the DEFERRED, DECISION, REPEAT and CONFLICT rows of the run (`<this run> | grep -aE '\| (DEFERRED|DECISION|REPEAT|CONFLICT) \|'`) and the advisory notes of its `ci` lines. For each `limit` line of the run, report the limit and the number of omitted findings that the pass recovered. A stop before the run header, in a `PASS 0/8` line, has no rows to add or to report. The report also names the stored `--max-findings all`, which `--max-findings default` resets, and each trace step that ran with the Ruby of the clone (`docs/ai/failures.md`).
+Every STOP adds the new REFUTED, DECISION and CONFLICT rows to the PR's memory entry, if any, after the ci read when it pushed. Report the DEFERRED, DECISION, REPEAT and CONFLICT rows of the run (`<this run> | grep -aE '\| (DEFERRED|DECISION|REPEAT|CONFLICT) \|'`) and the advisory notes of its `ci` lines. For each `limit` line of the run (`<this run> | grep -a '^limit '`), report the limit and the number of omitted findings that the pass recovered. A stop before the run header, in a `PASS 0/8` line, has no rows to add or to report. The report also names the stored `--max-findings all`, which `--max-findings default` resets, and each trace step that ran with the Ruby of the clone (`docs/ai/failures.md`).
 
 ## PASS line
 
