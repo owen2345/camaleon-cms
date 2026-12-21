@@ -26,7 +26,7 @@ The scope of the review is `git -C <checkout> diff <scope start>...HEAD`, whatev
 
 The report of `/code-review` does not have every candidate of the finders. After every review, compare the candidate files and the verifier files of that review (below) with its report. The verifier files hold the votes, which show the refuted candidates. Two candidates with the same claim and location are one finding. The two kinds of candidate below also get a verdict and a ledger row, by the same steps as a reported finding (**Verdicts**):
 
-- **Refuted candidates:** each candidate that the verifiers refuted, whatever the number of findings. If your own check also refutes that candidate, the verdict is REFUTED.
+- **Refuted candidates:** each candidate that at least one verifier refuted and that the report does not have, whatever the number of findings. If your own check also refutes that candidate, the verdict is REFUTED.
 - **Omitted findings:** each other candidate that the report does not have, when the review reached its limit. Also with `all`, `/code-review` can limit the number of findings, and it states that limit when it starts. A review reached its limit when it reports that number of findings.
 
 If a review reached its limit, append the line `limit <limit> omitted <count>` in the command that appends the rows (**Ledger rows**). `<limit>` is the limit that the review stated. `<count>` is the number of omitted findings, also when it is 0. The command that appends the `limit` line also appends one line `omitted <claim> | <location>` per omitted finding. A resumed pass reads those lines to list the omitted findings.
