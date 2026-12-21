@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Security bumps:** action_text-trix 2.1.19 → 2.1.21 (GHSA-3p5x-v65h-jx8c, GHSA-9hhj-54w9-5589), with bigdecimal, crass, drb, erb, io-console, prism, rbs, reline and uri. Development lockfile only. [#1395](https://github.com/owen2345/camaleon-cms/pull/1395).
+- **Security bumps:** action_text-trix 2.1.19 → 2.1.21 (GHSA-3p5x-v65h-jx8c, GHSA-9hhj-54w9-5589). The same update also changes bigdecimal, crass, drb, erb, io-console, prism, rbs, reline and uri. Only the `Gemfile.lock` of this repository changes; a host app keeps the versions of its own lockfile. [#1395](https://github.com/owen2345/camaleon-cms/pull/1395).
 
 - **Tooling:** The specs now test four behaviours of the text editor that no spec example covered. Some long comments in the JavaScript of the editor are now shorter. Development-only. [#1393](https://github.com/owen2345/camaleon-cms/pull/1393).
 
