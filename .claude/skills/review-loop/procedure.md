@@ -24,16 +24,18 @@ The scope of the review is `git -C <checkout> diff <scope start>...HEAD`, whatev
 
 `@{upstream}...HEAD` lacks the pushed commits, and the PR number lacks the commits of this run. Without `all`, a stored cap bounds every pass. Without the two `--include` flags, some models omit minor findings (nits) and bugs that are older than the branch. When the review cannot cover the scope, stop and say so. Apply findings only as the verdicts allow.
 
-The report of `/code-review` does not have every candidate of the finders. After every review, compare the candidate files and the verifier files of that review (below) with its report. The verifier files hold the votes, which show the refuted candidates. Two candidates with the same claim and location are one finding. The two kinds of candidate below also get a verdict and a ledger row, by the same steps as a reported finding (**Verdicts**):
+The report of `/code-review` does not have every candidate of the finders. After every review, compare the candidate files and the verifier files of that review (below) with its report. The verifier files hold the votes, which show the refuted candidates. Two candidates with the same claim and location are one finding. One reported finding can name several locations. A candidate with the same claim at one of these locations is then in the report.
 
-- **Refuted candidates:** each candidate that at least one verifier refuted and that the report does not have, whatever the number of findings. If your own check also refutes that candidate, the verdict is REFUTED.
-- **Omitted findings:** each other candidate that the report does not have, whatever the number of findings.
+The two kinds of candidate below also get a verdict and a ledger row, by the same steps as a reported finding (**Verdicts**). This rule applies also when the review reported fewer findings than its limit (below):
+
+- **Refuted candidates:** each candidate that at least one verifier refuted and that the report does not have. If your own check also refutes that candidate, the verdict is REFUTED.
+- **Omitted findings:** each other candidate that the report does not have.
 
 The command that appends the rows (**Ledger rows**) also appends one line `omitted <claim> | <location>` per omitted finding. A resumed pass reads those lines to list the omitted findings.
 
 Also with `all`, `/code-review` can limit the number of findings, and it states that limit when it starts. A review reached its limit when it reports that number of findings. If a review reached its limit, append the line `limit <limit> omitted <count>` in the command that appends the rows. `<limit>` is the limit that the review stated. `<count>` is the number of omitted findings, also when it is 0.
 
-At the end of every pass, write a list above the PASS line. The list holds each REFUTED finding and each omitted finding of the pass. Give the claim, the location, the verdict and the reason of each one. If the pass has none, say so.
+At the end of every pass, write a list above the PASS line. The list holds each REFUTED finding and each omitted finding of the pass. It also holds each candidate that a verifier refuted and that your own check did not refute. Give the claim, the location, the verdict and the reason of each one. If the pass has none, say so.
 
 A pass that applied a rework fix (**Pass states and stop**) runs the review once more before its PASS line, when each condition below holds:
 
