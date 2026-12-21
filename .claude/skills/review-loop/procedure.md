@@ -22,9 +22,11 @@ Run `/code-review <effort> --fix --max-findings all --include-nits --include-pre
 
 The scope of the review is `git -C <checkout> diff <scope start>...HEAD -- <no openspec skills>`, whatever range `/code-review` picks on its own. `<scope start>` is `<base-ref>` in passes 1 and 2, and the `<before>` of the previous PASS line from pass 3 on. A pass with an empty scope is CLEAN with no review.
 
-`<no openspec skills>` stands for two arguments of `git diff`: `':(exclude).*/skills/openspec*' ':(exclude).*/skills/.openspec-target'`. With them, the diff omits the OpenSpec skills under `.agents/`, `.claude/` and `.junie/`. Only `openspec update` changes the files of these skills, so the loop never reviews or edits them (intended). If a finding is about a file of an OpenSpec skill, ignore the finding. It gets no verifier, no vote, no verdict and no ledger row, and no list or report names it.
+`<no openspec skills>` stands for two arguments of `git diff`: `':(exclude).*/skills/openspec*' ':(exclude).*/skills/.openspec-target'`. With them, the diff omits the OpenSpec skills under `.agents/`, `.claude/` and `.junie/`. Only `openspec update` changes the files of these skills, so the loop never reviews or edits them (intended). If a finding is about a file of an OpenSpec skill, ignore the finding.
 
-Also ignore a finding about the prose of a vendored or generated file (intended). An example is a long sentence in the TinyMCE `readme.md`. **Verdicts** step 4 defines both kinds of file, and `docs/ai/prose.md` does not apply to them. The finding gets no verifier, no vote, no verdict and no ledger row, and no list or report names it. A false statement or a wrong command in such a file is a correctness defect, not a finding about prose.
+Also ignore a finding about the prose of a vendored or generated file (intended). An example is a long sentence in the TinyMCE `readme.md`. **Verdicts** step 4 defines both kinds of file, and `docs/ai/prose.md` does not apply to them. A false statement or a wrong command in such a file is a correctness defect, not a finding about prose.
+
+A finding that the loop ignores gets no verifier, no vote, no verdict and no ledger row, and no list or report names it.
 
 `@{upstream}...HEAD` lacks the pushed commits, and the PR number lacks the commits of this run. Without `all`, a stored cap bounds every pass. Without the two `--include` flags, some models omit minor findings (nits) and bugs that are older than the branch. When the review cannot cover the scope, stop and say so. Apply findings only as the verdicts allow.
 
