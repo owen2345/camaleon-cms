@@ -37,7 +37,7 @@ The two kinds of candidate below also get a verdict and a ledger row, by the sam
 - **Refuted candidates:** each candidate that at least one verifier refuted and that the report does not have. If your own check (**Verdicts** step 1) also refutes that candidate, the verdict is REFUTED.
 - **Omitted findings:** each other candidate that the report does not have.
 
-The command that appends the rows (**Ledger rows**) also appends one line `omitted <claim> | <location>` per omitted finding. A resumed pass reads those lines to list the omitted findings. It also reads the verifier files of the pass, to list the candidates that a verifier refuted.
+The command that appends the rows (**Ledger rows**) also appends one line `omitted <claim> | <location>` per omitted finding. The claim and the location are the same as in the ledger row of the finding. A resumed pass reads those lines to list the omitted findings. It also reads the verifier files of the pass, to list the candidates that a verifier refuted.
 
 Also with `all`, `/code-review` can limit the number of findings, and it states that limit when it starts. A review reached its limit when it reports that number of findings. If a review reached its limit, append the line `limit <limit> omitted <count>` in the command that appends the rows. `<limit>` is the limit that the review stated. `<count>` is the number of omitted findings, also when it is 0.
 
