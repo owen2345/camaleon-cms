@@ -24,7 +24,7 @@ The scope of the review is `git -C <checkout> diff <scope start>...HEAD`, whatev
 
 `@{upstream}...HEAD` lacks the pushed commits, and the PR number lacks the commits of this run. Without `all`, a stored cap bounds every pass. Without the two `--include` flags, some models omit minor findings (nits) and bugs that are older than the branch. When the review cannot cover the scope, stop and say so. Apply findings only as the verdicts allow.
 
-The report of `/code-review` does not have every candidate of the finders. After every review, compare the candidate files of that review (below) with its report. Two candidates with the same claim and location are one finding. The two kinds of candidate below also get a verdict and a ledger row, by the same steps as a reported finding (**Verdicts**):
+The report of `/code-review` does not have every candidate of the finders. After every review, compare the candidate files and the verifier files of that review (below) with its report. The verifier files hold the votes, which show the refuted candidates. Two candidates with the same claim and location are one finding. The two kinds of candidate below also get a verdict and a ledger row, by the same steps as a reported finding (**Verdicts**):
 
 - **Refuted candidates:** each candidate that the verifiers refuted, whatever the number of findings. If your own check also refutes that candidate, the verdict is REFUTED.
 - **Omitted findings:** each other candidate that the report does not have, when the review reached its limit. Also with `all`, `/code-review` can limit the number of findings, and it states that limit when it starts. A review reached its limit when it reports that number of findings.
