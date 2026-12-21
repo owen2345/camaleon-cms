@@ -85,7 +85,7 @@ In the fold, `<sha>` is the oldest commit that the fixup commits name. Fold befo
 
 **A fix and its notes go in one commit.** The commit of a fix holds the code, the spec and the documents that record the fix. Those documents are the OpenSpec artifacts, the upgrade guide and other docs. Do not add those notes in a later commit, which leaves a commit where the code and the documents disagree.
 
-The Phase 4 changelog entry and the OpenSpec archive step stay commits of their own. One exception applies in the review loop. When the loop fixes a bug that is older than the branch, the commit of the fix also holds its changelog entry.
+The Phase 4 changelog entry and the OpenSpec archive step stay commits of their own. One exception applies in the review loop. When the loop fixes a bug that is older than the branch, the commit of the fix also holds its changelog entry, if any.
 
 To add notes to an earlier commit, run `git commit -m 'fixup! <sha>'`, then `GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash <sha>~1`. The rebase rewrites only that commit and the later ones.
 
