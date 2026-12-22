@@ -18,9 +18,30 @@ Every pass runs the checkout test (**Checks**) first.
 
 ## Pass
 
-Run `/code-review <effort> --fix --max-findings all` on the checkout: no target for camaleon-cms, the checkout path for another repo. Give it no other argument: it reads any other text as the target, and a flag value with a period after it as no value. The turn gives the brief (below) to the review itself, not in the arguments. The scope of the review is `git -C <checkout> diff <scope start>...HEAD`, whatever range `/code-review` picks on its own. `<scope start>` is `<base-ref>` in passes 1 and 2, and the `<before>` of the previous PASS line from pass 3 on. A pass with an empty scope is CLEAN with no review.
+Run `/code-review <effort> --fix --max-findings all --include-nits --include-pre-existing` on the checkout: no target for camaleon-cms, the checkout path for another repo. Give it no other argument: it reads any other text as the target. Put no full stop directly after a flag or a value. `/code-review` does not recognise a flag or value that ends with a full stop. The turn gives the brief (below) to the review itself, not in the arguments.
 
-`@{upstream}...HEAD` lacks the pushed commits, and the PR number lacks the commits of this run. Without `all`, a stored cap bounds every pass. When the review cannot cover that range, stop and say so. Apply findings only as the verdicts allow.
+The scope of the review is `git -C <checkout> diff <scope start>...HEAD -- <no openspec skills>`, whatever range `/code-review` picks on its own. `<scope start>` is `<base-ref>` in passes 1 and 2, and the `<before>` of the previous PASS line from pass 3 on. A pass with an empty scope is CLEAN with no review.
+
+`<no openspec skills>` stands for two arguments of `git diff`: `':(exclude).*/skills/openspec*' ':(exclude).*/skills/.openspec-target'`. With them, the diff omits the OpenSpec skills under `.agents/`, `.claude/` and `.junie/`. Only `openspec update` changes the files of these skills, so the loop never reviews or edits them (intended). If a finding is about a file of an OpenSpec skill, ignore the finding.
+
+Also ignore a finding about the prose of a vendored or generated file (intended). For example, ignore a finding about an unclear sentence in the TinyMCE `readme.md`. **Verdicts** step 4 defines both kinds of file, and `docs/ai/prose.md` does not apply to them. A false statement or a wrong command in such a file is a correctness defect, not a finding about prose.
+
+A candidate is a finding that a finder of `/code-review` records in its candidate file (below), also when the review does not report it. A finding or a candidate that the loop ignores gets no verifier, no vote, no verdict and no ledger row. No list or report of the loop names such a finding or candidate.
+
+`@{upstream}...HEAD` lacks the pushed commits, and the PR number lacks the commits of this run. Without `all`, a stored limit applies to every pass. Without the two `--include` flags, some models omit minor findings (nits) and bugs that are older than the branch. When the review cannot cover the scope, stop and say so. Apply findings only as the verdicts allow.
+
+The report of `/code-review` does not have every candidate of the finders. After every review, compare the candidate files and the verifier files of that review (below) with its report. The verifier files hold the votes, which show the refuted candidates. Two candidates with the same claim and location are one finding. One reported finding can name several locations. A candidate with the same claim at one of these locations is then in the report.
+
+The two kinds of candidate below also get a verdict and a ledger row, by the same steps as a reported finding (**Verdicts**). This rule applies also when the review reported fewer findings than its limit (below). The two kinds are:
+
+- **Refuted candidates:** each candidate that at least one verifier refuted and that the report does not have. If your own check (**Verdicts** step 1) also refutes that candidate, the verdict is REFUTED.
+- **Omitted findings:** each other candidate that the report does not have.
+
+The command that appends the rows (**Ledger rows**) also appends one line `omitted <claim> | <location>` per omitted finding. The claim and the location are the same as in the ledger row of the finding. A resumed pass reads those lines to list the omitted findings. It also reads the verifier files of the pass, to list the candidates that a verifier refuted.
+
+Also with `all`, `/code-review` can limit the number of findings, and it states that limit when it starts. A review reached its limit when it reports that number of findings. If a review reached its limit, append the line `limit <limit> omitted <count>` in the command that appends the rows. `<limit>` is the limit that the review stated. `<count>` is the number of omitted findings, also when it is 0.
+
+At the end of every pass, write a list above the PASS line. The list holds each REFUTED finding and each omitted finding of the pass. It also holds each candidate that a verifier refuted and that your own check did not refute, also when the review reported that candidate (intended). Give the claim, the location, the verdict and the reason of each one. If the pass has none, say so.
 
 A pass that applied a rework fix (**Pass states and stop**) runs the review once more before its PASS line, when each condition below holds:
 
@@ -32,21 +53,23 @@ The `<scope start>` of that review is `<before>`: its scope is the commits of th
 
 A correctness fix of that review is no rework, whatever sentence it fixes, and the pass is UNSETTLED. That review runs also in a resumed pass (`resume.md`), when no `review` line follows the FIXED rows of the rework fixes.
 
-Before the review, save the diff without the added files: `git -C <checkout> diff --diff-filter=a <scope start>...HEAD > tmp/review-loop/<repo>/<pr>.diff`. The diff keeps the old text of a rewritten file: the removed-behavior angle reads it. The brief of the review:
+Before the review, save the diff without the added files: `git -C <checkout> diff --diff-filter=a <scope start>...HEAD -- <no openspec skills> > tmp/review-loop/<repo>/<pr>.diff`. The diff keeps the old text of a rewritten file: the removed-behavior angle reads it. The brief of the review:
 
-- gives the finders that path, for the Read tool, and the paths of the added files (`git -C <checkout> diff --diff-filter=A --name-only <scope start>...HEAD`). A finder reads those files, and the sections of a changed file that hold its hunks, in the checkout.
+- gives the finders that path, for the Read tool, and the paths of the added files (`git -C <checkout> diff --diff-filter=A --name-only <scope start>...HEAD -- <no openspec skills>`). A finder reads those files, and the sections of a changed file that hold its hunks, in the checkout.
 - names the verdicts file of **Pass start**, with no copy of its rows. A finder greps it before it keeps a candidate: `grep -aiF -- '<claim word>' <verdicts file> | grep -aiF -- '<claim word>' | tail -n 30`, with `'\''` for an apostrophe, and a hit with the same claim is a match. A match on a REFUTED, DECISION or CONFLICT row drops the candidate when the HEAD of the row still has that code (**Verdicts** step 2). The test is `git -C <checkout> show <HEAD>:<path> | grep -cF -- '<fragment of the quote>'`, with the repository path of the row's file as `<path>`, on the newest such row: a count above 0 drops. A match whose candidate names evidence that the claim of the row does not keeps the candidate, and the finder quotes the row. Any other match keeps it, for **Verdicts** steps 1 and 2.
 - tells each finder to append its candidates to `tmp/review-loop/<repo>/<pr>.candidates/<pass>-<angle>.md` in camaleon-cms, and to end the file with a line `done`. The brief and the prompt of a finder name no candidate file of an earlier pass, and no ledger.
+- tells the finders not to review the OpenSpec skills (above): only `openspec update` changes them. If a finder still reports a finding about such a skill, the review starts no verifier for the finding.
+- tells the finders not to report a finding about the prose of a vendored or generated file (above). If a finder still reports such a finding, the review starts no verifier for the finding.
 - tells the finders not to review the message of a commit: the loop never rewrites a commit.
 - tells the finders and the verifiers to leave the checkout as it is, apart from their candidate and verifier files. A probe runs in the scratchpad or on a scratch copy there, and starts no spec run.
-- asks for two independent verifiers of a correctness finding on a Markdown file: CONFIRMED needs both, and one vote keeps it PLAUSIBLE. A correctness finding is one whose claim is a correctness defect (**Verdicts** step 5), whatever category the review gave it. A finding on any other file keeps the one vote of `/code-review`. Each verifier appends its votes to `tmp/review-loop/<repo>/<pr>.candidates/<pass>-verify-<n>.md`, which a resumed pass reads.
+- asks for two independent verifiers of a correctness finding on a Markdown file: CONFIRMED needs both, and one confirming vote keeps it PLAUSIBLE. A correctness finding is one whose claim is a correctness defect (**Verdicts** step 5), whatever category the review gave it. Any other finding keeps the one vote of `/code-review`, or has no vote when `/code-review` starts no verifiers. Each verifier appends its votes to `tmp/review-loop/<repo>/<pr>.candidates/<pass>-verify-<n>.md`, which a resumed pass reads. Each vote starts with the claim and the location of its candidate, as the candidate file gives them. A label alone, such as `V1`, does not tell a resumed pass which candidate the vote is about.
 - tells the conventions angle to read the live `AGENTS.md` of camaleon-cms, not the copy, for every repo. A plugin, theme or host app checkout has no agent docs, and `AGENTS.md` "Support range" says which ground rules do not bind a host app.
 
 ## Ledger rows
 
 pass | claim | file + function, spec example or doc section heading (no line numbers and no `|`) | category | verdict | evidence (fix SHA, then `fixes <sha>` for a failure fix of an earlier commit or `rework` for a rework fix, or reason + `judged at <sha>`)
 
-Append the rows other than FIXED when their findings get a verdict, in one command. That command also appends the line `review` and one line `todo <claim> | <location> | <category>` per finding with the verdict FIXED. The `review` line records that the review ran, also with no finding. Append a FIXED row joined with `&&` to the commit of its fix, which gives the row its SHA. A SHA in a row has 12 characters (`git -C <checkout> rev-parse --short=12 <sha>`), and the `setup`, `ci` and `fix` lines keep the full value.
+Append the rows other than FIXED when their findings get a verdict, in one command. That command also appends the line `review` and one line `todo <claim> | <location> | <category>` per finding with the verdict FIXED. The same command appends the `omitted` lines and the `limit` line of the review, if any (**Pass**). The `review` line records that the review ran, also with no finding. Append a FIXED row joined with `&&` to the commit of its fix, which gives the row its SHA. A SHA in a row has 12 characters (`git -C <checkout> rev-parse --short=12 <sha>`), and the `setup`, `ci` and `fix` lines keep the full value.
 
 The message of a commit follows `docs/ai/prose.md`: a subject line and at most three sentences, with no pass number and no ledger label. `docs/ai/workflows.md` Phase 3 decides its skip marker, for the one push of the run at the STOP. Write it to a file outside the checkout, with an absolute path, for `git -C <checkout> commit -F <file>`. The message gate, `<scripts>/message-gate.rb <file>`, prints each sentence over 25 words and the sentence count when over three, and exits with 1. Reword the message when the gate prints a line. Join the gate with `&&` to `git -C <checkout> commit -F <file>`.
 
@@ -56,14 +79,37 @@ A failure fix (`docs/ai/workflows.md` Phase 3) also gets a FIXED row, with the c
 
 ## Verdicts
 
-Check the steps in order. The pass applies only FIXED and leaves no finding without a verdict.
+Check the steps in order. The pass applies only FIXED and leaves no finding without a verdict, except the findings that **Pass** ignores. A bug that is older than the branch gets a verdict by the same steps, so the pass can fix it in this PR (intended). The start commit of the branch is the last commit that the branch shares with its base branch. `git -C <checkout> merge-base <base-ref> HEAD` prints it. If a failed check also fails in the same way at the start commit, the run still stops (`spec-runs.md`).
 
-1. Check every finding against the code yourself, whether or not the review verified it. Refuted → REFUTED. PLAUSIBLE, only when that check can neither confirm nor refute it → DEFERRED, with evidence that starts with `PLAUSIBLE`. A correctness finding on a Markdown file with one vote (**Pass**) stays PLAUSIBLE: this check can refute it, not confirm it. A finding with the claim and the location of a DEFERRED row of this run is DEFERRED again without this check. That holds unless the row's evidence starts with `PLAUSIBLE` or its code changed (step 2).
-2. Same claim as a DECISION or REFUTED row, on code that the row's HEAD also has → REPEAT if DECISION, CONFLICT if REFUTED. A REPEAT row names the new evidence of the finding, if any. The row's HEAD is the last field of its line in the verdicts file. When that code changed, or the repository no longer has that HEAD (`git -C <checkout> rev-parse -q --verify '<sha>^{commit}'` exits with 1), the claim is new. A sentence that a commit of the run added, reworded, split or moved, and that keeps the decided meaning, is the same code.
+If users notice the fix of a bug that is older than the branch, add a changelog entry. A bug is older than the branch only when the start commit of the branch has it, whatever severity the review gives. The users include the developers of plugins, themes and host apps.
+
+Write the entry as `docs/ai/workflows.md` Phase 4 says, with a link to the reviewed PR. In a repository other than camaleon-cms, use the form of its own changelog. Add the entry before the checks of the fix, and put it in the commit of the fix. A repository with no changelog gets no entry.
+
+1. Check every finding against the code yourself, whether or not the review verified it. This is your own check: the session that runs the loop reads the code itself, without a verifier. Refuted → REFUTED, with no new verifier. A finding with the claim and the location of a DEFERRED row of this run is DEFERRED again without this check. That holds unless the row's evidence starts with `PLAUSIBLE` or its code changed (step 2).
+2. A finding matches a DECISION or REFUTED row when both have the same claim and the row's HEAD also has the code. A match with a DECISION row → REPEAT, with no new verifier. A match with a REFUTED row → CONFLICT, but only when the finding is not PLAUSIBLE after the votes (below). A REPEAT row names the new evidence of the finding, if any.
+
+   The row's HEAD is the last field of its line in the verdicts file. When that code changed, or the repository no longer has that HEAD (`git -C <checkout> rev-parse -q --verify '<sha>^{commit}'` exits with 1), the claim is new. A sentence that a commit of the run added, reworded, split or moved, and that keeps the decided meaning, is the same code.
+
+   A correctness finding on a Markdown file can have fewer than two votes, for example when the review started no verifiers. If such a finding is not a REPEAT, start new verifiers until it has two votes. Give each new verifier the brief of the review (**Pass**). The brief has the rules for the two votes, and names the file to which a verifier appends its votes. Give the verdict only after the two votes.
+
+   After the votes, a finding that is PLAUSIBLE and not a REPEAT → DEFERRED, with evidence that starts with `PLAUSIBLE`. A finding is PLAUSIBLE in these two cases:
+
+   - Your own check can neither confirm nor refute it.
+   - It is a correctness finding on a Markdown file with one confirming vote or none. Your own check can refute such a finding, but not confirm it.
+
+   If a finding has no verdict after step 2, continue with step 3.
 3. A fix that contradicts a DECISION row on the same code, as step 2 defines it, gives CONFLICT. A fix that re-adds what the PR removed on purpose gives DECISION (step 4). The saved description, `tmp/review-loop/<repo>/<pr>.description.md`, and the `design.md` of each OpenSpec change of the branch record what the PR removed on purpose. The changes are the directories `openspec/changes/<name>/` and `openspec/changes/archive/<date>-<name>/` of the paths that `git -C <checkout> diff --name-only <base-ref>...HEAD -- openspec/changes/` lists, and the pass reads each `design.md` that HEAD has. Any other fix that undoes a commit of this branch (`<base-ref>..HEAD`) gives CONFLICT. A CONFLICT row has the category that step 5 gives its finding.
 4. Needs a design trade-off or the user's call → DECISION, also a fix of `SKILL.md` Rules, which every turn follows live. The `decision` parameter says whether the row stops the run after this pass (**Pass states and stop**).
+
+   If a fix changes a vendored or generated file by hand, the verdict is DECISION for every kind of finding (intended). Two exceptions apply: a finding that **Pass** ignores gets no verdict, and a finding with a verdict from steps 1 to 3 keeps that verdict. For a DECISION verdict, the loop asks the user and does not apply the fix.
+
+   A vendored file is a copy of a file of another project, for example TinyMCE. A generated file is the output of a tool. The next update of the project or the next run of the tool can overwrite the fix. The claim of the row starts with `VENDORED FILE` or `GENERATED FILE`, and its evidence names the project or the tool.
+
+   A fix can change the source of a generated file and run the tool again. Such a fix does not change the generated file by hand, so step 5 or 6 gives the verdict of the finding.
 5. A correctness or security defect → FIXED, with the spec that reproduces it (`AGENTS.md` "Specs" and Phase 3 give the exceptions). In a Markdown file, a correctness defect is two rules that give different actions in one concrete flow, and the row names that flow. A command and the sentence that describes it are two such rules. A sentence that a probe, a run of its command or tool with throwaway input, shows false is a defect too. In another file, text that gives a wrong outcome when followed literally is a defect. The row, and its `todo` line, have the category correctness or security, whatever category the review gave the finding.
-6. A cleanup (reuse, simplification or efficiency), conventions (a `CLAUDE.md` or `AGENTS.md` rule broken), coverage-only, altitude or wording → FIXED, or DEFERRED once frozen. **Pass states and stop** gives the freeze. A fix needs a spec as `AGENTS.md` "Specs" says, a coverage-only fix is the new spec, and a conventions fix can change behavior. A cleanup is also DEFERRED when a cleanup of an earlier pass of this run reshaped that function, spec example or doc section. In a Markdown file, an ambiguity, a dangling pointer, a missing case or an imprecise term is wording.
+6. A cleanup (reuse, simplification or efficiency), conventions (a `CLAUDE.md` or `AGENTS.md` rule broken), coverage-only, altitude or wording → FIXED, or DEFERRED once frozen. **Pass states and stop** gives the freeze. A fix needs a spec as `AGENTS.md` "Specs" says, a coverage-only fix is the new spec, and a conventions fix can change behaviour. A cleanup is also DEFERRED when a cleanup of an earlier pass of this run reshaped that function, spec example or doc section. In a Markdown file, an ambiguity, a dangling pointer, a missing case or an imprecise term is wording.
+
+   Step 6 also applies to text that the branch does not change, although `docs/ai/prose.md` and `docs/ai/workflows.md` Phase 2E limit the rewrite of old text (intended).
 
 ## Checks
 
@@ -107,7 +153,7 @@ Stop and push in these cases:
 - The latest pass is CLEAN or REWORK and the run's pass before it SETTLED, CLEAN or REWORK (converged). The reason of a REWORK pass is `converged on rework`: the run fixed only its own text.
 - Pass 8 did not converge. Report it as not converged.
 - A second CONFLICT on the same claim. Show both sides.
-- A review cannot cover its range.
+- A review cannot cover its scope.
 - A DECISION row in this pass that the `decision` parameter names. The pass applies its other verdicts and commits first. The user answers the rows before the next run, each answer a commit pushed before that run. The values:
   - `stop`: any DECISION row.
   - `important`: a decision on the design of the PR, or on a rule that the later fixes follow. A decision on a sentence, a term or a bound does not count, also when the later fixes follow it. The evidence of a row that counts starts with `important`.
@@ -128,7 +174,7 @@ When more than one stop holds, the pass reports the first of these: the DECISION
 
 Commit but do not push during the run. A stop that pushes follows `stop.md`. After a stop, the pass switches, pulls, resets, stashes and commits nothing. The next turn sets up a new run, after the answers of a DECISION or CONFLICT stop.
 
-Every STOP adds the new REFUTED, DECISION and CONFLICT rows to the PR's memory entry, if any, after the ci read when it pushed. Report the DEFERRED, DECISION, REPEAT and CONFLICT rows of the run (`<this run> | grep -aE '\| (DEFERRED|DECISION|REPEAT|CONFLICT) \|'`) and the advisory notes of its `ci` lines. A stop before the run header, in a `PASS 0/8` line, has no rows to add or to report. The report also names the stored `--max-findings all`, which `--max-findings default` resets, and each trace step that ran with the Ruby of the clone (`docs/ai/failures.md`).
+Every STOP adds the new REFUTED, DECISION and CONFLICT rows to the PR's memory entry, if any, after the ci read when it pushed. Report the DEFERRED, DECISION, REPEAT and CONFLICT rows of the run (`<this run> | grep -aE '\| (DEFERRED|DECISION|REPEAT|CONFLICT) \|'`) and the advisory notes of its `ci` lines. For each `limit` line of the run (`<this run> | grep -a '^limit '`), report the limit and the number of omitted findings. If the file of a DECISION row is vendored or generated, say which, and ask whether to fix the file. A stop before the run header, in a `PASS 0/8` line, has no rows to add or to report. The report also names the stored `--max-findings all`, which `--max-findings default` resets, and each trace step that ran with the Ruby of the clone (`docs/ai/failures.md`).
 
 ## PASS line
 
