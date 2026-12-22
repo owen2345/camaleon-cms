@@ -2974,6 +2974,11 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     card = '<a href="/x"><div>b</div></a>'
     expect(through_the_editor("<div data-cama-block=\"hero\">#{card}</div>").delete("\n"))
       .to eq("<div data-cama-block=\"hero\">#{card}</div>")
+    # An insert of such an element into a paragraph with no content makes a div element of that
+    # paragraph, with the mark of the editor. The mark holds the value of the author.
+    expect(insert_at_caret('<p data-cama-block="hero"></p>', card)).to eq("<div data-cama-block=\"hero\">#{card}</div>")
+    expect(page.evaluate_script("tinymce.get('post_content').getBody().innerHTML"))
+      .to match(/data-cama-block="cama-mark-[0-9a-z]+:hero"/)
     expect(through_the_editor('<p>x<strong data-cama-block="hero"></strong></p>'))
       .to eq('<p>x<strong data-cama-block="hero"></strong></p>')
   end
