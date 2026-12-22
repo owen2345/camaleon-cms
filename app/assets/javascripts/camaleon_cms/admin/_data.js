@@ -3925,6 +3925,14 @@ function cama_get_tinymce_settings(settings){
                     //   raw text element, as a browser does (scriptEnd for a script element). In an svg or math
                     //   element, a "/" at the end of a start tag ends the element. A "/" at the end of a value
                     //   with no quotes does not.
+                    // - namespaces() and the count can keep an element that a browser ended. The count then cannot
+                    //   know whether a browser reads a later tag as HTML or as SVG, and it counts more (design D7):
+                    //   - After a raw text element such as style in the content of an svg or math element, it
+                    //     counts each later start tag as an open element, and no end tag ends one (opensTooManyAfter).
+                    //     It does the same after an end tag that it cannot follow below such an element.
+                    //   - A tag that it skips as HTML there, such as input, can be an open SVG element. A browser
+                    //     searches such elements at each later end tag, so each end tag adds their number to the sum
+                    //     for the time of the parser (mostWork).
                     // - The count reads the markup that the inert document reads. That document reads the
                     //   content of a noscript element as markup, and withoutNoscript puts a comment there.
                     // - A browser keeps three formatting elements with the same start tag at most to open
@@ -3956,6 +3964,8 @@ function cama_get_tinymce_settings(settings){
                     var scopes = /^(applet|caption|html|table|td|th|marquee|object|select|template|foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml)$/;
                     var scopeOf = function (name) {
                         if (tableParts.test(name)) return /^(html|table|template)$/;
+                        // A template end tag has no scope: it ends each element on top of its element.
+                        if (name === 'template') return /^$/;
                         if (name === 'li') return /^(applet|caption|html|table|td|th|marquee|object|select|template|foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml|ol|ul)$/;
                         if (name === 'p') return /^(applet|caption|html|table|td|th|marquee|object|select|template|foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml|button)$/;
                         return scopes;
@@ -3994,17 +4004,34 @@ function cama_get_tinymce_settings(settings){
                         // ignore, 'added' for the tbody element that the count adds, 'foreign' for an SVG or
                         // a MathML element, else ''. contexts: the names of the 'context' elements. reopened:
                         // the start tags of the formatting elements that a browser opens again.
+                        // foreign: the number of 'foreign' elements. maybe: the tags that the count skipped as HTML while
+                        // such an element was open. unsure: an end tag that the count cannot follow below such an element.
                         var open = [], keys = [], kinds = [], contexts = [], reopened = [], steps = 0, rebuilt = 0, token;
+                        var foreign = 0, maybe = 0, unsure = false;
                         var push = function (name, key, kind) {
                             open.push(name);
                             keys.push(key);
                             kinds.push(kind);
                             if (kind === 'context') contexts.push(name);
+                            if (kind === 'foreign') foreign++;
                         };
                         var drop = function () {
+                            var kind = kinds.pop();
                             keys.pop();
-                            if (kinds.pop() === 'context') contexts.pop();
+                            if (kind === 'context') contexts.pop();
+                            if (kind === 'foreign') foreign--;
                             return open.pop();
+                        };
+                        // True when the markup from that place opens too many elements, with each start tag as an open
+                        // element and each end tag as a search through all of them. The sum for the time of the parser
+                        // then grows with the square of the number of tags, so about 6,000 start tags with their end
+                        // tags pass its limit.
+                        var opensTooManyAfter = function (from, work) {
+                            var rest = source.slice(from), starts = (rest.match(/<[a-z]/gi) || []).length, ends = (rest.match(/<\//g) || []).length;
+                            var now = open.length + reopened.length;
+                            if (now + starts > mostOpenElements) return true;
+                            if (rebuilt + (starts + ends) * reopened.length * reopened.length > mostReopened) return true;
+                            return work + 2 * (starts * now + starts * (starts + 1) / 2 + ends * (now + starts + maybe)) > mostWork;
                         };
                         // A browser keeps three formatting elements with the same start tag at most.
                         var reopen = function (key) {
@@ -4032,7 +4059,11 @@ function cama_get_tinymce_settings(settings){
                                 }
                                 return;
                             }
-                            if (kinds[i] === 'ghost' || kinds[i] === 'added') return;
+                            if (kinds[i] === 'ghost' || kinds[i] === 'added') {
+                                // A browser can end this element, with an svg or a math element on top of it.
+                                if (kinds.indexOf('foreign', i + 1) >= 0) unsure = true;
+                                return;
+                            }
                             if (name === 'form') { open.splice(i, 1); keys.splice(i, 1); kinds.splice(i, 1); return; }
                             while (open.length > i + 1) {
                                 var key = keys[keys.length - 1];
@@ -4064,8 +4095,11 @@ function cama_get_tinymce_settings(settings){
                             rebuilt += reopened.length * reopened.length;
                             if (rebuilt > mostReopened) return true;
                             if (token[2]) {
+                                if (!foreign) maybe = 0;
                                 steps += spaces.end(name);
+                                work += maybe;
                                 end(name);
+                                if (unsure) return opensTooManyAfter(tokens.lastIndex, work);
                                 continue;
                             }
                             // namespaces() can keep an svg element that a browser ended, for example at the end
@@ -4073,10 +4107,12 @@ function cama_get_tinymce_settings(settings){
                             // only for the name svg or math, or on top of such an element of the count.
                             var ns = spaces.of(name, tag), html = ns === 'html' || (name !== ns && kinds[kinds.length - 1] !== 'foreign');
                             var kind = html ? '' : 'foreign';
-                            if (html && (voidElements.test(name) || ignoredInBody.test(name))) continue;
+                            if (!foreign) maybe = 0;
+                            if (html && (voidElements.test(name) || ignoredInBody.test(name))) { if (foreign) maybe++; continue; }
                             // A "/" at the end of a value with no quotes is a part of that value.
                             if (!html && tag.slice(-2) === '/>' && !(token[4] && token[4].slice(-1) === '/')) continue;
                             if (html && rawText.test(name)) {
+                                if (foreign) return opensTooManyAfter(tokens.lastIndex, work);
                                 var rawEnd = new RegExp('</' + name + '(?=[\\t\\n\\f\\r />])', 'ig');
                                 rawEnd.lastIndex = tokens.lastIndex;
                                 if (name === 'script') tokens.lastIndex = scriptEnd(source, tokens.lastIndex);
@@ -4084,7 +4120,7 @@ function cama_get_tinymce_settings(settings){
                                 continue;
                             }
                             if (html && name !== 'table' && tableParts.test(name)) {
-                                if (!contexts.length) continue;
+                                if (!contexts.length) { if (foreign) maybe++; continue; }
                                 kind = contexts[contexts.length - 1] === 'template' ? 'ghost' : 'context';
                             } else if (html && (name === 'table' || name === 'template')) {
                                 kind = 'context';

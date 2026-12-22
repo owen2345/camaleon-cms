@@ -320,6 +320,25 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(read_by_browser?('<video controls><div>x</div></video>')).to be(true)
   end
 
+  # The design of the change, D7: the editor cannot always know whether a browser reads a tag as HTML or
+  # as SVG. It then counts more open elements, not fewer.
+  # - A browser ends the p element in the foreignObject element before the div element. So the style tag
+  #   after that foreignObject element makes an SVG element, and each div tag after it makes an element.
+  # - An input tag at that place makes an SVG element too, and each later end tag searches all of them.
+  # - In a template element, a browser reads the td tag, and its end tag ends the svg element.
+  it 'counts each later start tag as an open element when it cannot know the namespace of a tag' do
+    open_editor_as
+    part = '<svg><foreignObject><p>x<div></div></foreignObject>'
+    with_style = '<svg><foreignObject><div><style>p{}</style></div></foreignObject></svg>'
+
+    ["#{part}<style>#{'<div>' * 10_001}", "#{part}#{'<input>' * 15_000}#{'</b>' * 15_000}",
+     "<template><td><svg></td>#{'<span-x/>' * 10_001}"].each do |markup|
+      expect(read_by_browser?(markup)).to be(false), markup[0, 60]
+    end
+    # A style element in a foreignObject element, with 4,000 start tags after it, gets the browser reading.
+    expect(read_by_browser?(with_style + ('<p>a <b>b</b></p>' * 2_000))).to be(true)
+  end
+
   # A browser opens a b element with no end tag again in each later paragraph. With many such elements
   # of different classes, the time of the parser grows with the square of their number at each paragraph.
   # So such markup keeps the reading of TinyMCE.

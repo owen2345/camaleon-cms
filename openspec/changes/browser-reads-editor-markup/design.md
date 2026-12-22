@@ -110,6 +110,16 @@ element that a browser opens again in later blocks (`opensTooMany`). The maintai
 count on 2026-12-18. Alternatives: a limit of 5,000, no limit, or a lower limit. A budget of
 50,000,000 stops 9,000 `i` elements with text, which cost 81,000,000 and 0.6 seconds.
 
+The count cannot always know whether a browser reads a tag as HTML or as SVG. It does not know each
+element that a browser ends without an end tag. An example is a `p` element before a `div` element
+in a `foreignObject` element. So a `style` tag in the content of an `svg` element can start an HTML
+element with text or an SVG element with elements. From such a tag, the count takes each later start
+tag as an open element, and no end tag ends one.
+
+Content with a `style` or `script` element in a `foreignObject` element and about 6,000 later start
+tags thus keeps the reading of TinyMCE. The maintainer decided this on 2026-12-22. Alternatives:
+first a change of the code that finds the namespace of each tag, or a stated limit.
+
 ### D8: The editor reads only the first parse of the markup
 
 TinyMCE parses an insert two times when the caret element cannot hold it. The second parse reads
