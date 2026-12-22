@@ -361,7 +361,7 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(read_by_browser?("#{'<div>' * 9_000}#{'<p></p>' * 6_000}")).to be(false)
   end
 
-  # TinyMCE stopped with an error for about 10,000 nested elements. A browser nests 512 elements at most.
+  # TinyMCE stopped with an error for 9,000 nested elements. A browser nests 512 elements at most.
   it 'opens content with 9,000 i elements with no end tag' do
     open_editor_as
 
