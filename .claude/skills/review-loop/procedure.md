@@ -26,13 +26,13 @@ The scope of the review is `git -C <checkout> diff <scope start>...HEAD -- <no o
 
 Also ignore a finding about the prose of a vendored or generated file (intended). An example is a long sentence in the TinyMCE `readme.md`. **Verdicts** step 4 defines both kinds of file, and `docs/ai/prose.md` does not apply to them. A false statement or a wrong command in such a file is a correctness defect, not a finding about prose.
 
-A finding that the loop ignores gets no verifier, no vote, no verdict and no ledger row, and no list or report names it.
+A candidate is a finding that a finder of `/code-review` wrote down, before the review reports it. A finding or a candidate that the loop ignores gets no verifier, no vote, no verdict and no ledger row. No list or report of the loop names such a finding or candidate.
 
 `@{upstream}...HEAD` lacks the pushed commits, and the PR number lacks the commits of this run. Without `all`, a stored limit applies to every pass. Without the two `--include` flags, some models omit minor findings (nits) and bugs that are older than the branch. When the review cannot cover the scope, stop and say so. Apply findings only as the verdicts allow.
 
 The report of `/code-review` does not have every candidate of the finders. After every review, compare the candidate files and the verifier files of that review (below) with its report. The verifier files hold the votes, which show the refuted candidates. Two candidates with the same claim and location are one finding. One reported finding can name several locations. A candidate with the same claim at one of these locations is then in the report.
 
-The two kinds of candidate below also get a verdict and a ledger row, by the same steps as a reported finding (**Verdicts**). This rule applies also when the review reported fewer findings than its limit (below). The rule does not apply to a candidate about an OpenSpec skill, or about the prose of a vendored or generated file. The loop ignores such a candidate (above). The two kinds are:
+The two kinds of candidate below also get a verdict and a ledger row, by the same steps as a reported finding (**Verdicts**). This rule applies also when the review reported fewer findings than its limit (below). The two kinds are:
 
 - **Refuted candidates:** each candidate that at least one verifier refuted and that the report does not have. If your own check (**Verdicts** step 1) also refutes that candidate, the verdict is REFUTED.
 - **Omitted findings:** each other candidate that the report does not have.
@@ -90,7 +90,7 @@ Write the entry as `docs/ai/workflows.md` Phase 4 says, with a link to the revie
 
    The row's HEAD is the last field of its line in the verdicts file. When that code changed, or the repository no longer has that HEAD (`git -C <checkout> rev-parse -q --verify '<sha>^{commit}'` exits with 1), the claim is new. A sentence that a commit of the run added, reworded, split or moved, and that keeps the decided meaning, is the same code.
 
-   A correctness finding on a Markdown file can have fewer than two votes, for example when the review started no verifiers. If such a finding is not a REPEAT, start new verifiers until it has two votes. Then give the verdict. The brief of the review gives the rules for the two votes (**Pass**). A resumed pass also starts the missing verifier of such a finding with one vote.
+   A correctness finding on a Markdown file can have fewer than two votes, for example when the review started no verifiers. If such a finding is not a REPEAT, start new verifiers until it has two votes. Then give the verdict. The brief of the review gives the rules for the two votes (**Pass**).
 
    After the votes, a finding that is PLAUSIBLE and not a REPEAT → DEFERRED, with evidence that starts with `PLAUSIBLE`. A finding is PLAUSIBLE in these two cases:
 
