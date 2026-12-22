@@ -3903,18 +3903,24 @@ function cama_get_tinymce_settings(settings){
                     //   each li element. Outside a select or a ruby element, a browser nests optgroup, rb,
                     //   rp, rt and rtc elements, so the count does not end them.
                     // - A table element counts two times, for the tbody element that a browser adds. A
-                    //   cell directly in a table or a tbody element also counts its tr element.
+                    //   cell directly in a table or a tbody element also counts its tr element. A browser adds
+                    //   that tbody element only for a row or a cell. So a "</tbody>" end tag does not end the
+                    //   element that the count added.
                     // - In a body, a browser ignores the tags of html, head, body and frameset, and the tag
                     //   of a table part outside a table. The count ignores them too. In a template element,
                     //   a browser can read such a part, so the count counts it, and its end tag ends nothing.
                     // - An end tag ends the elements on top of its element as a browser does. When a browser
-                    //   ignores the end tag, for example because a table stands between, the count keeps
-                    //   those elements too.
+                    //   ignores the end tag, for example because a table or a select element stands between, the
+                    //   count keeps those elements too.
+                    // - A browser ends an svg or a math element at an HTML start tag such as span, and the count
+                    //   keeps that element. So an end tag ends nothing at or below such an element when an HTML
+                    //   element is on top of it.
                     // - A browser opens a formatting element, such as b, again after a block ends it. So
                     //   the count keeps such an element until its end tag.
                     // - The count skips a comment, a doctype, a processing instruction and the text of a
-                    //   raw text element, as a browser does. In an svg or math element, a "/" at the end
-                    //   of a start tag ends the element.
+                    //   raw text element, as a browser does (scriptEnd for a script element). In an svg or math
+                    //   element, a "/" at the end of a start tag ends the element. A "/" at the end of a value
+                    //   with no quotes does not.
                     // - The count reads the markup that the inert document reads. That document reads the
                     //   content of a noscript element as markup, and withoutNoscript puts a comment there.
                     // - A browser keeps three formatting elements with the same start tag at most to open
@@ -3943,27 +3949,47 @@ function cama_get_tinymce_settings(settings){
                     // An end tag of these names ends each element on top of its element, unless a scope
                     // element (scopeOf) stands between.
                     var endsInScope = /^(address|applet|article|aside|blockquote|button|center|details|dialog|dir|div|dl|fieldset|figcaption|figure|footer|header|hgroup|listing|main|marquee|menu|nav|object|ol|pre|search|section|select|summary|template|ul|p|li|dd|dt|h[1-6]|table|tbody|thead|tfoot|tr|td|th|caption|colgroup)$/;
-                    var scopes = /^(applet|caption|html|table|td|th|marquee|object|template|svg|math|foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml)$/;
+                    var scopes = /^(applet|caption|html|table|td|th|marquee|object|select|template|foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml)$/;
                     var scopeOf = function (name) {
                         if (tableParts.test(name)) return /^(html|table|template)$/;
-                        if (name === 'li') return /^(applet|caption|html|table|td|th|marquee|object|template|svg|math|foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml|ol|ul)$/;
-                        if (name === 'p') return /^(applet|caption|html|table|td|th|marquee|object|template|svg|math|foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml|button)$/;
+                        if (name === 'li') return /^(applet|caption|html|table|td|th|marquee|object|select|template|foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml|ol|ul)$/;
+                        if (name === 'p') return /^(applet|caption|html|table|td|th|marquee|object|select|template|foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml|button)$/;
                         return scopes;
                     };
                     // Another end tag ends nothing when one of these elements stands on top of its element.
-                    var special = /^(address|applet|article|aside|blockquote|body|button|caption|center|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frameset|h[1-6]|head|header|hgroup|html|li|listing|main|marquee|menu|nav|noscript|object|ol|p|pre|search|section|select|summary|table|tbody|td|template|tfoot|th|thead|tr|ul|svg|math|foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml)$/;
+                    var special = /^(address|applet|article|aside|blockquote|body|button|caption|center|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frameset|h[1-6]|head|header|hgroup|html|li|listing|main|marquee|menu|nav|noscript|object|ol|p|pre|search|section|select|summary|table|tbody|td|template|tfoot|th|thead|tr|ul|foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml)$/;
+                    // A part of an svg or math element that can hold HTML.
+                    var holdsHtmlPart = /^(foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml)$/;
                     var rawText = /^(script|style|textarea|title|xmp|iframe|noembed|noframes|plaintext)$/;
+                    // The place after the text of a script element. A browser ends that text at "</script".
+                    // After "<!--" and then "<script" in the text, the next "</script" ends only that
+                    // second level, and "-->" ends both levels.
+                    var scriptParts = /<!--|-->|<(\/?)script(?=[\t\n\f\r \/>])/gi;
+                    var scriptEnd = function (source, from) {
+                        var level = 0, part;
+                        scriptParts.lastIndex = from;
+                        while ((part = scriptParts.exec(source))) {
+                            if (part[0] === '-->') level = 0;
+                            // The two "-" of "<!--" can also start the "-->" that ends the level.
+                            else if (part[0] === '<!--') { if (level === 0) { level = 1; scriptParts.lastIndex = part.index + 2; } }
+                            else if (!part[1]) { if (level === 1) level = 2; }
+                            else if (level < 2) return scriptParts.lastIndex;
+                            else level = 1;
+                        }
+                        return source.length;
+                    };
                     // A browser renames an image start tag to img.
                     var voidElements = /^(area|base|basefont|bgsound|br|col|embed|frame|hr|image|img|input|keygen|link|meta|param|source|track|wbr)$/;
                     var ignoredInBody = /^(html|head|body|frameset)$/;
                     var opensTooMany = function (markup) {
-                        var tokens = /<(!--|[!?]|\/(?![a-z]))|<(\/?)([a-z][^\t\n\f\r \/>]*)(?:[\t\n\f\r \/]|(?:=[^\t\n\f\r \/>=]*|[^\t\n\f\r \/>=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*"|'[^']*'|[^\t\n\f\r >]*))?)*>/gi;
+                        var tokens = /<(!--|[!?]|\/(?![a-z]))|<(\/?)([a-z][^\t\n\f\r \/>]*)(?:[\t\n\f\r \/]|(?:=[^\t\n\f\r \/>=]*|[^\t\n\f\r \/>=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*"|'[^']*'|([^\t\n\f\r >]*)))?)*>/gi;
                         var source = markup + '>', spaces = namespaces();
                         // open: the names of the open elements, and keys: their start tags. kinds: for each
                         // open element, 'context' for a table part or a template element that decides how a
                         // browser reads the tag of a table part, 'ghost' for a table part that a browser can
-                        // ignore, else ''. contexts: the names of the 'context' elements. reopened: the start
-                        // tags of the formatting elements that a browser opens again.
+                        // ignore, 'added' for the tbody element that the count adds, 'foreign' for an SVG or
+                        // a MathML element, else ''. contexts: the names of the 'context' elements. reopened:
+                        // the start tags of the formatting elements that a browser opens again.
                         var open = [], keys = [], kinds = [], contexts = [], reopened = [], steps = 0, rebuilt = 0, token;
                         var push = function (name, key, kind) {
                             open.push(name);
@@ -3990,6 +4016,9 @@ function cama_get_tinymce_settings(settings){
                             var i = open.length - 1, inScope = endsInScope.test(name), scope = scopeOf(name);
                             var heading = /^h[1-6]$/.test(name);
                             for (; i >= 0; i--, steps++) {
+                                // A browser ends an svg or a math element at an HTML start tag such as span, and
+                                // the count keeps it. So an end tag ends nothing at or below such an element.
+                                if (kinds[i] === 'foreign' && i + 1 < open.length && kinds[i + 1] !== 'foreign' && !holdsHtmlPart.test(open[i])) return;
                                 if (open[i] === name || (heading && /^h[1-6]$/.test(open[i]))) break;
                                 if (inScope ? scope.test(open[i]) : special.test(open[i])) return;
                             }
@@ -3999,7 +4028,7 @@ function cama_get_tinymce_settings(settings){
                                 }
                                 return;
                             }
-                            if (kinds[i] === 'ghost') return;
+                            if (kinds[i] === 'ghost' || kinds[i] === 'added') return;
                             if (name === 'form') { open.splice(i, 1); keys.splice(i, 1); kinds.splice(i, 1); return; }
                             while (open.length > i + 1) {
                                 var key = keys[keys.length - 1];
@@ -4022,7 +4051,7 @@ function cama_get_tinymce_settings(settings){
                                 continue;
                             }
                             if (token[1]) {
-                                var cdata = source.substr(at, 9) === '<![CDATA[' && spaces.current() !== 'html';
+                                var cdata = source.substr(at, 9) === '<![CDATA[' && spaces.current() !== 'html' && kinds[kinds.length - 1] === 'foreign';
                                 var stop = cdata ? source.indexOf(']]>', at) : source.indexOf('>', at);
                                 tokens.lastIndex = stop < 0 ? source.length : stop + (cdata ? 3 : 1);
                                 continue;
@@ -4035,13 +4064,19 @@ function cama_get_tinymce_settings(settings){
                                 end(name);
                                 continue;
                             }
-                            var ns = spaces.of(name, tag), html = ns === 'html', kind = '';
+                            // namespaces() can keep an svg element that a browser ended, for example at the end
+                            // tag of an HTML element around it. So a start tag makes an SVG or a MathML element
+                            // only for the name svg or math, or on top of such an element of the count.
+                            var ns = spaces.of(name, tag), html = ns === 'html' || (name !== ns && kinds[kinds.length - 1] !== 'foreign');
+                            var kind = html ? '' : 'foreign';
                             if (html && (voidElements.test(name) || ignoredInBody.test(name))) continue;
-                            if (!html && tag.slice(-2) === '/>') continue;
+                            // A "/" at the end of a value with no quotes is a part of that value.
+                            if (!html && tag.slice(-2) === '/>' && !(token[4] && token[4].slice(-1) === '/')) continue;
                             if (html && rawText.test(name)) {
                                 var rawEnd = new RegExp('</' + name + '(?=[\\t\\n\\f\\r />])', 'ig');
                                 rawEnd.lastIndex = tokens.lastIndex;
-                                tokens.lastIndex = name === 'plaintext' || !rawEnd.exec(source) ? source.length : rawEnd.lastIndex;
+                                if (name === 'script') tokens.lastIndex = scriptEnd(source, tokens.lastIndex);
+                                else tokens.lastIndex = name === 'plaintext' || !rawEnd.exec(source) ? source.length : rawEnd.lastIndex;
                                 continue;
                             }
                             if (html && name !== 'table' && tableParts.test(name)) {
@@ -4056,7 +4091,7 @@ function cama_get_tinymce_settings(settings){
                             }
                             if ((name === 'td' || name === 'th') && kind === 'context' && /^(table|tbody|thead|tfoot)$/.test(open[open.length - 1] || '')) push('tr', 'tr>', 'context');
                             push(name, tag.slice(1), kind);
-                            if (name === 'table' && html) push('tbody', 'tbody>', 'context');
+                            if (name === 'table' && html) push('tbody', 'tbody>', 'added');
                             if (open.length + reopened.length > mostOpenElements) return true;
                         }
                         return false;

@@ -289,6 +289,28 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     end
   end
 
+  # Each markup below keeps more than 10,000 elements open in a browser too.
+  # - After "<!--" and "<script" in the text of a script element, a browser reads on to the second "</script".
+  # - A select element is a scope: an end tag after its start tag ends no element around it.
+  # - A "/" at the end of a value with no quotes ends no SVG element.
+  # - A browser has no tbody element in a caption, so it ignores a "</tbody>" end tag there.
+  # - The end tag of an HTML element around an svg element ends that svg element.
+  # - A span start tag ends an svg element, and a browser then ignores the "</svg>" end tag.
+  it 'counts the open elements that a browser keeps after an end tag that it ignores' do
+    open_editor_as
+    spans = '<span>' * 1_000
+    ends = '</span>' * 1_000
+
+    ["#{spans}<script><!--<script></script>#{ends}--></script>" * 11, "#{spans}<select>#{ends}</select>" * 11,
+     "<svg>#{'<g c=d/>' * 10_001}", "<table><caption>#{spans}</tbody>" * 11,
+     "<div><svg></div>#{'<span-x/>' * 10_001}", "<svg>#{spans}</svg>" * 11].each do |markup|
+      expect(read_by_browser?(markup)).to be(false), markup[0, 40]
+    end
+    # A browser ends each of these elements, so it reads the markup.
+    expect(read_by_browser?("#{spans}<script>a < b</script>#{ends}" * 11)).to be(true)
+    expect(read_by_browser?("<svg>#{'<g c="d"/>' * 10_001}</svg>")).to be(true)
+  end
+
   # A browser opens a b element with no end tag again in each later paragraph. With many such elements
   # of different classes, the time of the parser grows with the square of their number at each paragraph.
   # So such markup keeps the reading of TinyMCE.
