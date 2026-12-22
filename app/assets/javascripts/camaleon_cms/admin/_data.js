@@ -3929,7 +3929,8 @@ function cama_get_tinymce_settings(settings){
                     //   know whether a browser reads a later tag as HTML or as SVG, and it counts more (design D7):
                     //   - After a raw text element such as style in the content of an svg or math element, it
                     //     counts each later start tag as an open element, and no end tag ends one (opensTooManyAfter).
-                    //     It does the same after an end tag that it cannot follow below such an element.
+                    //     It does the same after an end tag that it cannot follow below such an element. It also
+                    //     counts each later formatting element as one that a browser opens again.
                     //   - A tag that it skips as HTML there, such as input, can be an open SVG element. A browser
                     //     searches such elements at each later end tag, so each end tag adds their number to the sum
                     //     for the time of the parser (mostWork).
@@ -3961,15 +3962,23 @@ function cama_get_tinymce_settings(settings){
                     // An end tag of these names ends each element on top of its element, unless a scope
                     // element (scopeOf) stands between.
                     var endsInScope = /^(address|applet|article|aside|blockquote|button|center|details|dialog|dir|div|dl|fieldset|figcaption|figure|footer|header|hgroup|listing|main|marquee|menu|nav|object|ol|pre|search|section|select|summary|template|ul|p|li|dd|dt|h[1-6]|table|tbody|thead|tfoot|tr|td|th|caption|colgroup)$/;
-                    var scopes = /^(applet|caption|html|table|td|th|marquee|object|select|template|foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml)$/;
-                    var scopeOf = function (name) {
-                        if (tableParts.test(name)) return /^(html|table|template)$/;
+                    // A start tag can also end an element that is not on top, and the count keeps that element:
+                    // - A block ends a p element. A li, dd or dt tag ends its element below a div, address or p element.
+                    // - A tag of a table part ends each element of the cell, the row or the caption before it.
+                    // So an end tag ends nothing when a tag that can end its element in this way stands on top of it.
+                    var scopeNames = 'applet|caption|html|table|td|th|marquee|object|select|template|foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml|tbody|thead|tfoot|tr|colgroup';
+                    var endsP = 'address|article|aside|blockquote|center|details|dialog|dir|div|dl|fieldset|figcaption|figure|footer|header|hgroup|main|menu|nav|ol|search|section|summary|ul|h[1-6]|pre|listing|form|li|dd|dt';
+                    var scopes = new RegExp('^(' + scopeNames + ')$'), belowItem = new RegExp('^(' + scopeNames + '|li|dd|dt)$');
+                    var inTable = /^(html|table|template)$/, inSection = /^(html|table|template|tbody|thead|tfoot|caption|colgroup)$/;
+                    var inRow = /^(html|table|template|tbody|thead|tfoot|tr|td|th|caption|colgroup)$/;
+                    var scopeOfName = {
                         // A template end tag has no scope: it ends each element on top of its element.
-                        if (name === 'template') return /^$/;
-                        if (name === 'li') return /^(applet|caption|html|table|td|th|marquee|object|select|template|foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml|ol|ul)$/;
-                        if (name === 'p') return /^(applet|caption|html|table|td|th|marquee|object|select|template|foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml|button)$/;
-                        return scopes;
+                        template: /^$/, table: inTable, tr: inSection, tbody: inSection, thead: inSection, tfoot: inSection,
+                        td: inRow, th: inRow, caption: inRow, colgroup: inRow, div: belowItem, address: belowItem,
+                        li: new RegExp('^(' + scopeNames + '|ol|ul)$'), dd: new RegExp('^(' + scopeNames + '|dt)$'), dt: new RegExp('^(' + scopeNames + '|dd)$'),
+                        p: new RegExp('^(' + scopeNames + '|button|' + endsP + ')$')
                     };
+                    var scopeOf = function (name) { return hasOwn(scopeOfName, name) ? scopeOfName[name] : scopes; };
                     // Another end tag ends nothing when one of these elements stands on top of its element.
                     var special = /^(address|applet|article|aside|blockquote|body|button|caption|center|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frameset|h[1-6]|head|header|hgroup|html|li|listing|main|marquee|menu|nav|noscript|object|ol|p|pre|search|section|select|summary|table|tbody|td|template|tfoot|th|thead|tr|ul|foreignobject|desc|title|mi|mo|mn|ms|mtext|annotation-xml)$/;
                     // A part of an svg or math element that can hold HTML.
@@ -4022,23 +4031,39 @@ function cama_get_tinymce_settings(settings){
                             if (kind === 'foreign') foreign--;
                             return open.pop();
                         };
-                        // True when the markup from that place opens too many elements, with each start tag as an open
-                        // element and each end tag as a search through all of them. The sum for the time of the parser
-                        // then grows with the square of the number of tags, so about 6,000 start tags with their end
-                        // tags pass its limit.
-                        var opensTooManyAfter = function (from, work) {
-                            var rest = source.slice(from), starts = (rest.match(/<[a-z]/gi) || []).length, ends = (rest.match(/<\//g) || []).length;
-                            var now = open.length + reopened.length;
-                            if (now + starts > mostOpenElements) return true;
-                            if (rebuilt + (starts + ends) * reopened.length * reopened.length > mostReopened) return true;
-                            return work + 2 * (starts * now + starts * (starts + 1) / 2 + ends * (now + starts + maybe)) > mostWork;
-                        };
                         // A browser keeps three formatting elements with the same start tag at most.
                         var reopen = function (key) {
                             var same = 0, first = -1;
                             for (var r = 0; r < reopened.length; r++) if (reopened[r] === key && same++ === 0) first = r;
                             if (same >= 3) reopened.splice(first, 1);
                             reopened.push(key);
+                        };
+                        // True when the markup from that place opens too many elements, with each start tag as an open
+                        // element and each end tag as a search through all of them. The sum for the time of the parser
+                        // then grows with the square of the number of tags, so about 6,000 start tags with their end
+                        // tags pass its limit.
+                        // - A browser adds a tbody element for a table element and a tr element for a cell. So the
+                        //   start tag of a table or of a cell counts two times.
+                        // - A browser can open each later formatting element again in each later block. So each such
+                        //   start tag counts as an element that a browser opens again. A browser keeps one a
+                        //   element at most to open again.
+                        var laterTag = /<(\/?)([a-z][^\t\n\f\r \/>]*)/gi;
+                        var opensTooManyAfter = function (from, work) {
+                            var now = open.length + reopened.length, starts = 0, ends = 0, link = false, later;
+                            laterTag.lastIndex = from;
+                            while ((later = laterTag.exec(source))) {
+                                var laterName = later[2].toLowerCase();
+                                if (later[1]) ends++;
+                                else starts += /^(table|td|th)$/.test(laterName) ? 2 : 1;
+                                if (!later[1] && formatting.test(laterName) && !(laterName === 'a' && link)) {
+                                    tokens.lastIndex = later.index;
+                                    reopen(laterName === 'a' ? 'a' : (tokens.exec(source) || later)[0].slice(1));
+                                    link = link || laterName === 'a';
+                                }
+                                rebuilt += reopened.length * reopened.length;
+                                if (rebuilt > mostReopened || now + starts > mostOpenElements) return true;
+                            }
+                            return work + 2 * (starts * now + starts * (starts + 1) / 2 + ends * (now + starts + maybe)) > mostWork;
                         };
                         var nameOf = function (key) { return key.split(/[\s\/>]/)[0].toLowerCase(); };
                         // Ends the open elements for an end tag, as a browser does. An end tag of any heading
@@ -4047,9 +4072,14 @@ function cama_get_tinymce_settings(settings){
                             var i = open.length - 1, inScope = endsInScope.test(name), scope = scopeOf(name);
                             var heading = /^h[1-6]$/.test(name);
                             for (; i >= 0; i--, steps++) {
+                                // True when an HTML element is on top of this SVG or MathML element.
+                                var underHtml = kinds[i] === 'foreign' && i + 1 < open.length && kinds[i + 1] !== 'foreign';
                                 // A browser ends an svg or a math element at an HTML start tag such as span, and
                                 // the count keeps it. So an end tag ends nothing at or below such an element.
-                                if (kinds[i] === 'foreign' && i + 1 < open.length && kinds[i + 1] !== 'foreign' && !holdsHtmlPart.test(open[i])) return;
+                                if (underHtml && !holdsHtmlPart.test(open[i])) return;
+                                // A browser ignores the end tag of a part that holds HTML, such as desc, when an
+                                // HTML element is on top of that part.
+                                if (underHtml && open[i] === name) return;
                                 if (open[i] === name || (heading && /^h[1-6]$/.test(open[i]))) break;
                                 if (inScope ? scope.test(open[i]) : special.test(open[i])) return;
                             }
@@ -4105,7 +4135,7 @@ function cama_get_tinymce_settings(settings){
                             // namespaces() can keep an svg element that a browser ended, for example at the end
                             // tag of an HTML element around it. So a start tag makes an SVG or a MathML element
                             // only for the name svg or math, or on top of such an element of the count.
-                            var ns = spaces.of(name, tag), html = ns === 'html' || (name !== ns && kinds[kinds.length - 1] !== 'foreign');
+                            var ns = spaces.of(name, tag), html = ns === 'html' || (!/^(svg|math)$/.test(name) && kinds[kinds.length - 1] !== 'foreign');
                             var kind = html ? '' : 'foreign';
                             if (!foreign) maybe = 0;
                             if (html && (voidElements.test(name) || ignoredInBody.test(name))) { if (foreign) maybe++; continue; }

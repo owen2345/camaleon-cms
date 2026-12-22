@@ -114,7 +114,8 @@ The count cannot always know whether a browser reads a tag as HTML or as SVG. It
 element that a browser ends without an end tag. An example is a `p` element before a `div` element
 in a `foreignObject` element. So a `style` tag in the content of an `svg` element can start an HTML
 element with text or an SVG element with elements. From such a tag, the count takes each later start
-tag as an open element, and no end tag ends one.
+tag as an open element, and no end tag ends one. It also takes each later formatting element as one
+that a browser opens again.
 
 Content with a `style` or `script` element in a `foreignObject` element and about 6,000 later start
 tags thus keeps the reading of TinyMCE. The maintainer decided this on 2026-12-22. Alternatives:

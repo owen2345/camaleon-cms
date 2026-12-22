@@ -2095,7 +2095,8 @@ What you can see after a save of such content:
 - In an `svg` element, a `foreignObject` element can hold a `style`, `script`, `textarea` or `iframe`
   element. When about 6,000 or more start tags follow one of them, the content is read as before
   too. The editor cannot know there which elements a browser keeps open, so it counts each later
-  start tag as an open element.
+  start tag as an open element. About 200 later `b`, `i` or `code` elements with different attributes
+  have the same effect.
 
 For plugin developers: in the editor of a trusted role, `editor.parser.parse` reads the markup as a
 browser reads it. This applies to a call with the `insert` argument and no `selection` argument. A
