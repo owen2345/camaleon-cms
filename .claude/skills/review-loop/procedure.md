@@ -90,12 +90,14 @@ Write the entry as `docs/ai/workflows.md` Phase 4 says, with a link to the revie
 
    The row's HEAD is the last field of its line in the verdicts file. When that code changed, or the repository no longer has that HEAD (`git -C <checkout> rev-parse -q --verify '<sha>^{commit}'` exits with 1), the claim is new. A sentence that a commit of the run added, reworded, split or moved, and that keeps the decided meaning, is the same code.
 
-   A correctness finding on a Markdown file can have fewer than two votes, for example when the review started no verifiers. If such a finding is not a REPEAT, start new verifiers until it has two votes. Give each new verifier the brief of the review (**Pass**). The brief has the rules for the two votes, and names the file to which a verifier appends its votes. After the two votes, give the verdict.
+   A correctness finding on a Markdown file can have fewer than two votes, for example when the review started no verifiers. If such a finding is not a REPEAT, start new verifiers until it has two votes. Give each new verifier the brief of the review (**Pass**). The brief has the rules for the two votes, and names the file to which a verifier appends its votes. Give the verdict only after the two votes.
 
    After the votes, a finding that is PLAUSIBLE and not a REPEAT → DEFERRED, with evidence that starts with `PLAUSIBLE`. A finding is PLAUSIBLE in these two cases:
 
    - Your own check can neither confirm nor refute it.
    - It is a correctness finding on a Markdown file with one confirming vote or none. Your own check can refute such a finding, but not confirm it.
+
+   If a finding has no verdict after step 2, continue with step 3.
 3. A fix that contradicts a DECISION row on the same code, as step 2 defines it, gives CONFLICT. A fix that re-adds what the PR removed on purpose gives DECISION (step 4). The saved description, `tmp/review-loop/<repo>/<pr>.description.md`, and the `design.md` of each OpenSpec change of the branch record what the PR removed on purpose. The changes are the directories `openspec/changes/<name>/` and `openspec/changes/archive/<date>-<name>/` of the paths that `git -C <checkout> diff --name-only <base-ref>...HEAD -- openspec/changes/` lists, and the pass reads each `design.md` that HEAD has. Any other fix that undoes a commit of this branch (`<base-ref>..HEAD`) gives CONFLICT. A CONFLICT row has the category that step 5 gives its finding.
 4. Needs a design trade-off or the user's call → DECISION, also a fix of `SKILL.md` Rules, which every turn follows live. The `decision` parameter says whether the row stops the run after this pass (**Pass states and stop**).
 
