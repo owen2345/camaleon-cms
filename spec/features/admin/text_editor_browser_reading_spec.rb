@@ -146,6 +146,25 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
       .to eq("<p>one <i>two</i></p>\n<p><svg><foreignobject><p>a</p><div>b</div></foreignobject></svg></p>")
   end
 
+  # A browser reads a comment start with no end as a comment to the end of the markup. A noscript tag
+  # after that start is text of that comment.
+  it 'reads a noscript tag after a comment start with no end as text of that comment' do
+    open_editor_as
+
+    expect(through_the_editor('<p>a</p><!-- x <noscript>n</noscript><p>b</p>'))
+      .to eq("<p>a</p>\n<!-- x <noscript>n</noscript><p>b</p>-->")
+  end
+
+  # A tag with no ">" at the end of the markup is no tag for a browser. The search for noscript elements
+  # stopped with an error there.
+  it 'opens content that ends in a noscript or a script tag with no ">"' do
+    open_editor_as
+
+    expect(through_the_editor('<p>a</p><noscript')).to eq("<p>a</p>\n<p>&lt;noscript</p>")
+    expect(through_the_editor('<noscript>x</noscript><p>a</p><script'))
+      .to eq("<noscript>x</noscript>\n<p>a</p>\n<p>&lt;script</p>")
+  end
+
   # The design of the change, D3: the end tag of a p element that a browser ended before a block makes
   # an empty paragraph, which a save writes as a br element.
   it 'stores the empty paragraph that a browser makes of a left-over end tag of a p element' do

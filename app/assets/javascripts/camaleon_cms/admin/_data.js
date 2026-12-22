@@ -4095,16 +4095,24 @@ function cama_get_tinymce_settings(settings){
                     //   So the search goes on after that ">", as the browser reads the markup.
                     // - In an svg or math element, a noscript element and each element of textElement hold
                     //   markup.
+                    // - A browser reads a comment start with no end as a comment to the end of the markup, and
+                    //   markupToken reads no token there. A noscript tag after that start is text of that
+                    //   comment, and a comment of the editor there would end it. So the search ends at that start.
+                    // - A tag that needs the ">" that the search adds is no tag for a browser. The search ends
+                    //   there too.
                     var noscriptMark = 'cama-noscript-' + paragraph_mark + '-';
                     var noscriptComment = new RegExp('<!--' + noscriptMark + '(\\d+)-->', 'g');
                     var textElement = /^(script|style|title|textarea|iframe|xmp|noembed|noframes|noscript)$/;
+                    var commentWithNoEnd = /<!--(?!-?>)/;
                     var withoutNoscript = function (markup, contents) {
                         if (!/<noscript/i.test(markup)) return markup;
                         var source = markup + '>', out = '', index = 0, match, spaces = namespaces();
                         var voidElements = editor.schema.getShortEndedElements();
                         markupToken.lastIndex = 0;
-                        while ((match = markupToken.exec(source))) {
+                        // from: the end of the last token. The text between it and the next token holds no token.
+                        for (var from = 0; (match = markupToken.exec(source)); from = markupToken.lastIndex) {
                             var tag = match[0], start = match.index + tag.length, shortComment = /^<!---?>/.exec(tag);
+                            if (start > markup.length || commentWithNoEnd.test(source.slice(from, match.index))) break;
                             if (tag.charAt(1) === '/') { spaces.end(tag.slice(2, -1).toLowerCase()); continue; }
                             if (shortComment) markupToken.lastIndex = match.index + shortComment[0].length;
                             else if (/^<\?/.test(tag) || (/^<!\[CDATA\[/.test(tag) && spaces.current() === 'html')) markupToken.lastIndex = source.indexOf('>', match.index) + 1;
