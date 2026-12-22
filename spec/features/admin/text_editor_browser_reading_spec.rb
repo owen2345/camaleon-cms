@@ -334,6 +334,16 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(through_the_editor("<pre>\n\na</pre>#{unclosed}")).to eq("<pre>\n\na</pre>\n#{as_a_page}")
   end
 
+  # A browser opens the i element again in the pre element, after the line feed that it ignores. Its
+  # markup for that pre element then starts with a tag. So the editor writes the ignored line feed before
+  # that tag, and the pre element gets no line feed too many.
+  it 'adds no line to a pre element after an i element with no end tag' do
+    open_editor_as
+
+    expect(through_the_editor("#{unclosed}<pre>\n\na</pre>")).to eq("#{as_a_page}\n<pre>\n<i>\na</i></pre>")
+    expect(through_the_editor("#{unclosed}<pre>\na</pre>")).to eq("#{as_a_page}\n<pre>\n<i>a</i></pre>")
+  end
+
   it 'reads markup as TinyMCE reads it for a role that is not trusted' do
     open_editor_as_writer
 
