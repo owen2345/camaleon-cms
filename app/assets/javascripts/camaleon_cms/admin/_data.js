@@ -2224,8 +2224,8 @@ function cama_get_tinymce_settings(settings){
             //   When the text ends the p element, the x is outside that p element.
             // - A browser reads no block in a comment, in the text of a script or in an attribute value.
             // - A page with scripts reads the content of a noscript element as text, and the inert document
-            //   reads it as markup. So that document gets a comment in the place of that content. The
-            //   editor of a trusted role gives mediaForBrowser a body (withoutNoscript, below).
+            //   reads it as markup. So that document gets an empty noembed element in the place of that
+            //   element. The editor of a trusted role gives mediaForBrowser a body (withoutNoscript, below).
             // - The inert document takes seconds for content that keeps very many elements open. For such
             //   content, mediaForBrowser returns null, and the element holds no block (opensTooMany, below).
             var mediaForBrowser = function (markup) { return markup; };
@@ -3935,7 +3935,8 @@ function cama_get_tinymce_settings(settings){
                     //     searches such elements at each later end tag, so each end tag adds their number to the sum
                     //     for the time of the parser (mostWork).
                     // - The count reads the markup that the inert document reads. That document reads the
-                    //   content of a noscript element as markup, and withoutNoscript puts a comment there.
+                    //   content of a noscript element as markup, and withoutNoscript puts an empty noembed element
+                    //   in the place of that element.
                     // - A browser keeps three formatting elements with the same start tag at most to open
                     //   again, and opens them in each later block. With many different ones, its time grows with
                     //   the square of their number at each block: 0.2 seconds for 200 paragraphs that each
@@ -4004,8 +4005,28 @@ function cama_get_tinymce_settings(settings){
                     // A browser renames an image start tag to img.
                     var voidElements = /^(area|base|basefont|bgsound|br|col|embed|frame|hr|image|img|input|keygen|link|meta|param|source|track|wbr)$/;
                     var ignoredInBody = /^(html|head|body|frameset)$/;
+                    // A pattern for the tokens that a browser reads: the start of a comment, of a doctype, of a
+                    // processing instruction or of a CDATA section, or a whole tag. The caller adds a ">" to the markup.
+                    var browserTokens = function () {
+                        return /<(!--|[!?]|\/(?![a-z]))|<(\/?)([a-z][^\t\n\f\r \/>]*)(?:[\t\n\f\r \/]|(?:=[^\t\n\f\r \/>=]*|[^\t\n\f\r \/>=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*"|'[^']*'|([^\t\n\f\r >]*)))?)*>/gi;
+                    };
+                    // The place after a token that is no tag, as a browser reads it. A comment ends at "-->" or
+                    // "--!>", and "<!-->" and "<!--->" are whole comments. With cdata, a CDATA section ends at "]]>".
+                    // Each other token ends at its first ">".
+                    var afterToken = function (source, token, cdata) {
+                        var at = token.index;
+                        if (token[1] === '!--') {
+                            var short = /^<!---?>/.exec(source.slice(at, at + 6)), close = /--!?>/g;
+                            close.lastIndex = at + 4;
+                            var found = short ? null : close.exec(source);
+                            return short ? at + short[0].length : found ? found.index + found[0].length : source.length;
+                        }
+                        var section = cdata && source.substr(at, 9) === '<![CDATA[';
+                        var stop = section ? source.indexOf(']]>', at) : source.indexOf('>', at);
+                        return stop < 0 ? source.length : stop + (section ? 3 : 1);
+                    };
                     var opensTooMany = function (markup) {
-                        var tokens = /<(!--|[!?]|\/(?![a-z]))|<(\/?)([a-z][^\t\n\f\r \/>]*)(?:[\t\n\f\r \/]|(?:=[^\t\n\f\r \/>=]*|[^\t\n\f\r \/>=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*"|'[^']*'|([^\t\n\f\r >]*)))?)*>/gi;
+                        var tokens = browserTokens();
                         var source = markup + '>', spaces = namespaces();
                         // open: the names of the open elements, and keys: their start tags. kinds: for each
                         // open element, 'context' for a table part or a template element that decides how a
@@ -4108,17 +4129,8 @@ function cama_get_tinymce_settings(settings){
                             var at = token.index;
                             work += (at > textFrom ? 2 : 1) * (open.length + reopened.length);
                             if (work > mostWork) return true;
-                            if (token[1] === '!--') {
-                                var short = /^<!---?>/.exec(source.slice(at, at + 6)), close = /--!?>/g;
-                                close.lastIndex = at + 4;
-                                var found = short ? null : close.exec(source);
-                                tokens.lastIndex = short ? at + short[0].length : found ? found.index + found[0].length : source.length;
-                                continue;
-                            }
                             if (token[1]) {
-                                var cdata = source.substr(at, 9) === '<![CDATA[' && spaces.current() !== 'html' && kinds[kinds.length - 1] === 'foreign';
-                                var stop = cdata ? source.indexOf(']]>', at) : source.indexOf('>', at);
-                                tokens.lastIndex = stop < 0 ? source.length : stop + (cdata ? 3 : 1);
+                                tokens.lastIndex = afterToken(source, token, spaces.current() !== 'html' && kinds[kinds.length - 1] === 'foreign');
                                 continue;
                             }
                             var name = token[3].toLowerCase(), tag = token[0];
@@ -4142,7 +4154,10 @@ function cama_get_tinymce_settings(settings){
                             // A "/" at the end of a value with no quotes is a part of that value.
                             if (!html && tag.slice(-2) === '/>' && !(token[4] && token[4].slice(-1) === '/')) continue;
                             if (html && rawText.test(name)) {
-                                if (foreign) return opensTooManyAfter(tokens.lastIndex, work);
+                                // A raw text element with no text is the same element for HTML and for SVG, such as
+                                // the noembed element of withoutNoscript.
+                                var noText = new RegExp('^</' + name + '[\\t\\n\\f\\r />]', 'i').test(source.substr(tokens.lastIndex, name.length + 3));
+                                if (foreign && !noText) return opensTooManyAfter(tokens.lastIndex, work);
                                 var rawEnd = new RegExp('</' + name + '(?=[\\t\\n\\f\\r />])', 'ig');
                                 rawEnd.lastIndex = tokens.lastIndex;
                                 if (name === 'script') tokens.lastIndex = scriptEnd(source, tokens.lastIndex);
@@ -4216,52 +4231,52 @@ function cama_get_tinymce_settings(settings){
                         var written = holder.innerHTML.split(lineMark);
                         return inPre + written.length - 1 === marks ? written.join('') : null;
                     };
-                    // A page with scripts reads the content of a noscript element as text. The inert document reads it
-                    // as markup, and a b element with no end tag there made each later text bold. So that
-                    // document gets a comment in the place of the content, and the content comes back after
-                    // the read. A noscript tag in a comment, in a value or in the text of another element, such
-                    // as script, is no tag.
-                    // - markupToken reads each token as TinyMCE reads it. A browser ends the comments "<!-->"
-                    //   and "<!--->", a processing instruction, and a CDATA section in HTML at their first ">".
-                    //   So the search goes on after that ">", as the browser reads the markup.
+                    // A page with scripts reads a noscript element as raw text. The inert document reads its content
+                    // as markup, and a b element with no end tag there made each later text bold. So that document
+                    // gets an empty noembed element with a mark in the place of each noscript element, and the
+                    // noscript element comes back after the read.
+                    // - Each document reads a noembed element as raw text. So the inert document opens no
+                    //   formatting element again before it, as a page does before a noscript element.
+                    // - The noembed element gets the attributes of the noscript start tag, and the browser reads them.
+                    // - The search reads the tokens as a browser reads them (browserTokens). A noscript tag in a
+                    //   comment, in a value or in the text of another element, such as script, is no tag.
                     // - In an svg or math element, a noscript element and each element of textElement hold
                     //   markup.
-                    // - A browser reads a comment start with no end as a comment to the end of the markup, and
-                    //   markupToken reads no token there. A noscript tag after that start is text of that
-                    //   comment, and a comment of the editor there would end it. So the search ends at that start.
                     // - A tag that needs the ">" that the search adds is no tag for a browser. The search ends
-                    //   there too.
-                    var noscriptMark = 'cama-noscript-' + paragraph_mark + '-';
-                    var noscriptComment = new RegExp('<!--' + noscriptMark + '(\\d+)-->', 'g');
+                    //   there.
+                    var noscriptMark = 'data-cama-noscript-' + paragraph_mark + '-';
+                    var noscriptHolder = new RegExp('<noembed ' + noscriptMark + '(\\d+)=""([^>]*)></noembed>', 'g');
                     var textElement = /^(script|style|title|textarea|iframe|xmp|noembed|noframes|noscript)$/;
-                    var commentWithNoEnd = /<!--(?!-?>)/;
                     var withoutNoscript = function (markup, contents) {
                         if (!/<noscript/i.test(markup)) return markup;
-                        var source = markup + '>', out = '', index = 0, match, spaces = namespaces();
-                        var voidElements = editor.schema.getShortEndedElements();
-                        markupToken.lastIndex = 0;
-                        // from: the end of the last token. The text between it and the next token holds no token.
-                        for (var from = 0; (match = markupToken.exec(source)); from = markupToken.lastIndex) {
-                            var tag = match[0], start = match.index + tag.length, shortComment = /^<!---?>/.exec(tag);
-                            if (start > markup.length || commentWithNoEnd.test(source.slice(from, match.index))) break;
-                            if (tag.charAt(1) === '/') { spaces.end(tag.slice(2, -1).toLowerCase()); continue; }
-                            if (shortComment) markupToken.lastIndex = match.index + shortComment[0].length;
-                            else if (/^<\?/.test(tag) || (/^<!\[CDATA\[/.test(tag) && spaces.current() === 'html')) markupToken.lastIndex = source.indexOf('>', match.index) + 1;
-                            if (!match[1]) continue;
-                            var name = match[1].toLowerCase(), ns = spaces.of(name, tag);
+                        var source = markup + '>', out = '', index = 0, token, spaces = namespaces(), tags = browserTokens();
+                        while ((token = tags.exec(source))) {
+                            if (token[1]) { tags.lastIndex = afterToken(source, token, spaces.current() !== 'html'); continue; }
+                            var tag = token[0], start = tags.lastIndex, name = token[3].toLowerCase();
+                            if (start > markup.length) break;
+                            if (token[2]) { spaces.end(name); continue; }
+                            var ns = spaces.of(name, tag);
                             if (ns !== 'html' || !textElement.test(name)) {
-                                if (!hasOwn(voidElements, name) && (ns === 'html' || !/\/$/.test(match[2] || ''))) spaces.open(name, ns, tag);
+                                // A "/" at the end of a value with no quotes is a part of that value.
+                                var closed = tag.slice(-2) === '/>' && !(token[4] && token[4].slice(-1) === '/');
+                                if (ns === 'html' ? !voidElements.test(name) : !closed) spaces.open(name, ns, tag);
                                 continue;
                             }
-                            var endTag = new RegExp('</' + name + '(?=[\\s/>])|$', 'ig');
+                            var endTag = new RegExp('</' + name + '(?=[\\t\\n\\f\\r />])|$', 'ig');
                             endTag.lastIndex = start;
-                            var end = endTag.exec(markup);
-                            if (name === 'noscript') {
-                                out += markup.slice(index, start) + '<!--' + noscriptMark + contents.length + '-->';
-                                contents.push(markup.slice(start, end.index));
-                                index = end.index;
+                            var end = endTag.exec(markup).index;
+                            if (name === 'script') {
+                                var scriptStop = scriptEnd(source, start);
+                                end = scriptStop < source.length ? scriptStop - '</script'.length : markup.length;
                             }
-                            markupToken.lastIndex = Math.max(end.index, start);
+                            tags.lastIndex = end;
+                            if (name !== 'noscript') continue;
+                            // The end tag as written, when it has its ">". Without it, the element ends with the markup.
+                            var whole = end < markup.length && tags.exec(source) && tags.lastIndex <= markup.length;
+                            var after = whole ? tags.lastIndex : markup.length;
+                            out += markup.slice(index, token.index) + '<noembed ' + noscriptMark + contents.length + '=""' + tag.slice(1 + token[3].length) + '</noembed>';
+                            contents.push([token[3], markup.slice(start, end) + (whole ? markup.slice(end, after) : '</noscript>')]);
+                            index = tags.lastIndex = after;
                         }
                         return out + markup.slice(index);
                     };
@@ -4283,10 +4298,14 @@ function cama_get_tinymce_settings(settings){
                         if (opensTooMany(read)) return markup;
                         read = writtenByBrowser(read, part);
                         if (read === null) return markup;
-                        read = read.replace(noscriptComment, function (all, number) { restored++; return contents[number]; });
+                        read = read.replace(noscriptHolder, function (all, number, attributes) {
+                            restored++;
+                            return '<' + contents[number][0] + attributes + '>' + contents[number][1];
+                        });
                         // The search of withoutNoscript does not know each element that a browser ends without
-                        // a tag. So a comment for a noscript element can be in the text of a CDATA section of an
-                        // svg element, and its content cannot come back. TinyMCE then reads the markup alone.
+                        // a tag. So the noembed element for a noscript element can be in the text of a CDATA section
+                        // of an svg element, and the noscript element cannot come back. TinyMCE then reads the
+                        // markup alone.
                         if (restored !== contents.length) return markup;
                         return tagsForTinymce(read) === tags ? markup : read + marker;
                     };

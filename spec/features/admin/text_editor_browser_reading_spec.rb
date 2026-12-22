@@ -133,10 +133,32 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     end
   end
 
+  # A browser reads a "/" directly after the name of a start tag as white space. It also reads an end tag
+  # with white space before its ">". The search for noscript elements reads these tags as a browser does.
+  # - A browser reads a quote after an attribute name with no "=" as a part of that name. So a noscript
+  #   element after such a tag is an element, and its 10,001 span tags are text.
+  it 'reads the content of a noscript element as text after a tag that TinyMCE does not read' do
+    open_editor_as
+
+    expect(through_the_editor('<svg><circle r="1"/></svg ><noscript><b>on</noscript><p>t</p>'))
+      .to eq("<p><svg><circle r=\"1\"></circle></svg></p>\n<noscript><b>on</noscript>\n<p>t</p>")
+    expect(through_the_editor('<p>x</p><noscript/class="a"><b>on</noscript><p>t</p>'))
+      .to eq("<p>x</p>\n<noscript class=\"a\"><b>on</noscript>\n<p>t</p>")
+    expect(read_by_browser?(%(<a b"><noscript>#{'<span>' * 10_001}</noscript><i c=" d>))).to be(true)
+  end
+
+  # A page with scripts reads a noscript element as raw text, and opens no i element again before it.
+  it 'opens no formatting element again around a noscript element' do
+    open_editor_as
+
+    expect(through_the_editor('<p>one <i>two</p><noscript>x</noscript><p>three</p>'))
+      .to eq("<p>one <i>two</i></p>\n<noscript>x</noscript>\n<p><i>three</i></p>")
+  end
+
   # The search for noscript elements does not know each element that a browser ends with no tag, such as
   # a p element before a div element. So it can take a CDATA section of a foreignObject element for HTML.
   # The content of a noscript element in that section then cannot come back after the read. TinyMCE then
-  # reads the markup alone, as before the browser reading, and the content holds no comment of the editor.
+  # reads the markup alone, as before the browser reading, and the content holds no mark of the editor.
   it 'reads the markup as TinyMCE when the content of a noscript element cannot come back' do
     open_editor_as
     written = '<p>one <i>two</p><svg><foreignObject><p>a<div>b</div><![CDATA[ y > <noscript>c</noscript> ]]>' \
@@ -274,7 +296,7 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
   # - A browser ends a tag name only at the white space of HTML, and U+00A0 is no such space.
   # - It reads a quote after an "=" that starts an attribute name as a part of that name.
   # - In a body, it ignores a td, a caption and a head tag, and also their end tags.
-  # - It nests optgroup, rt and isindex elements, and a noscript element that the editor does not find.
+  # - It nests optgroup, rt and isindex elements.
   # - The search through the open elements of an svg element counts as a step of the count.
   it 'counts the open elements that a browser keeps for tags that TinyMCE reads in another way' do
     open_editor_as
@@ -283,7 +305,6 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     ["<span\u00a0></span>" * 10_001, %(<a ="> #{spans}<i title="">), %(<a x=="> #{spans}<i title="">),
      "<td>#{'<div>' * 5_000}</td>" * 3, "<caption>#{'<div>' * 5_000}</caption>" * 3,
      "<head>#{'<span>' * 5_000}</head>" * 3, '<optgroup>' * 10_001, '<rt>' * 10_001, '<isindex>' * 10_001,
-     %(<a b"><noscript>#{spans}</noscript><i c=" d>),
      "<svg><g><desc>#{'<div>' * 2_500}#{'</g>' * 900}"].each do |markup|
       expect(read_by_browser?(markup)).to be(false), markup[0, 40]
     end
