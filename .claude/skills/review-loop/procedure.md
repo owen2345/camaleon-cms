@@ -90,7 +90,7 @@ Write the entry as `docs/ai/workflows.md` Phase 4 says, with a link to the revie
 
    The row's HEAD is the last field of its line in the verdicts file. When that code changed, or the repository no longer has that HEAD (`git -C <checkout> rev-parse -q --verify '<sha>^{commit}'` exits with 1), the claim is new. A sentence that a commit of the run added, reworded, split or moved, and that keeps the decided meaning, is the same code.
 
-   A correctness finding on a Markdown file can have fewer than two votes, for example when the review started no verifiers. If such a finding is not a REPEAT, start new verifiers until it has two votes. Then give the verdict. The brief of the review gives the rules for the two votes (**Pass**).
+   A correctness finding on a Markdown file can have fewer than two votes, for example when the review started no verifiers. If such a finding is not a REPEAT, start new verifiers until it has two votes. Give each new verifier the brief of the review (**Pass**). The brief has the rules for the two votes, and names the file to which a verifier appends its votes. After the two votes, give the verdict.
 
    After the votes, a finding that is PLAUSIBLE and not a REPEAT → DEFERRED, with evidence that starts with `PLAUSIBLE`. A finding is PLAUSIBLE in these two cases:
 
