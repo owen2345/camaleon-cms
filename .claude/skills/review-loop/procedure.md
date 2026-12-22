@@ -26,7 +26,7 @@ The scope of the review is `git -C <checkout> diff <scope start>...HEAD -- <no o
 
 Also ignore a finding about the prose of a vendored or generated file (intended). An example is a long sentence in the TinyMCE `readme.md`. **Verdicts** step 4 defines both kinds of file, and `docs/ai/prose.md` does not apply to them. A false statement or a wrong command in such a file is a correctness defect, not a finding about prose.
 
-A candidate is a finding that a finder of `/code-review` records before the review reports it. A finding or a candidate that the loop ignores gets no verifier, no vote, no verdict and no ledger row. No list or report of the loop names such a finding or candidate.
+A candidate is a finding that a finder of `/code-review` records in its candidate file (below), also when the review does not report it. A finding or a candidate that the loop ignores gets no verifier, no vote, no verdict and no ledger row. No list or report of the loop names such a finding or candidate.
 
 `@{upstream}...HEAD` lacks the pushed commits, and the PR number lacks the commits of this run. Without `all`, a stored limit applies to every pass. Without the two `--include` flags, some models omit minor findings (nits) and bugs that are older than the branch. When the review cannot cover the scope, stop and say so. Apply findings only as the verdicts allow.
 
