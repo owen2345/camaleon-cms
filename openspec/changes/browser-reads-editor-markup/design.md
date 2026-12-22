@@ -101,19 +101,18 @@ probe measured 0.5 seconds for 10,000 nested elements, and 7 seconds for 50,000 
 So TinyMCE reads the markup alone above 10,000 open elements, or above 100,000,000 for the sum of the
 open elements at each tag. The maintainer decided the limit on 2026-12-17, and the budget on 2026-12-21.
 
-The editor counts the open elements as a browser does, and counts more where it cannot. It counts the
-`li`, `tbody`, `tr` and `td` elements of nested lists and tables. It also counts each formatting
-element that a browser opens again in later blocks (`opensTooMany`). The maintainer chose this
-count on 2026-12-18. Alternatives: a limit of 5,000, no limit, or a lower limit. A budget of
-50,000,000 stops 9,000 `i` elements with text, which cost 81,000,000 and 0.6 seconds.
+The editor counts the open elements with a model of the HTML parser of Chrome (`opensTooMany`). The
+model holds the open elements, the formatting elements that a browser opens again, and the elements
+that a start tag ends. The maintainer chose a count on 2026-12-18, and this model on 2026-12-22. A
+test with random markup against Chrome showed that the first count was too low for some markup. One
+alternative counts each start tag as an open element after the first wrong end tag. Others are a
+limit on the number of start tags, a lower limit of open elements, or no limit.
 
-The count cannot always know whether a browser reads a tag as HTML or as SVG. An example is a tag
-after a `p` element that a `div` element ends in a `foreignObject` element. After a `style` tag
-there, the count takes each later start tag as an open element. It also takes each later formatting
-element as one that a browser opens again.
-
-Such content keeps the reading of TinyMCE from about 6,000 later start tags. The maintainer decided
-this on 2026-12-22. Alternatives: first a fix of the code that finds each namespace, or a stated limit.
+The count keeps one rule of the first count, which did not know the namespace of each tag. After the
+text of a `style` element in the content of an `svg` element, it takes each later start tag as an
+open element. It also takes each later formatting element as one that a browser opens again. Such
+content keeps the reading of TinyMCE from about 6,000 later start tags. The maintainer decided this
+on 2026-12-22. Alternatives: first a fix of the code that finds each namespace, or a stated limit.
 
 ### D8: The editor reads only the first parse of the markup
 

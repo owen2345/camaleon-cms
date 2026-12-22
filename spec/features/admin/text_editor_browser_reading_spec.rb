@@ -297,15 +297,14 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
   # - It reads a quote after an "=" that starts an attribute name as a part of that name.
   # - In a body, it ignores a td, a caption and a head tag, and also their end tags.
   # - It nests optgroup, rt and isindex elements.
-  # - The search through the open elements of an svg element counts as a step of the count.
   it 'counts the open elements that a browser keeps for tags that TinyMCE reads in another way' do
     open_editor_as
     spans = '<span>' * 10_001
 
     ["<span\u00a0></span>" * 10_001, %(<a ="> #{spans}<i title="">), %(<a x=="> #{spans}<i title="">),
      "<td>#{'<div>' * 5_000}</td>" * 3, "<caption>#{'<div>' * 5_000}</caption>" * 3,
-     "<head>#{'<span>' * 5_000}</head>" * 3, '<optgroup>' * 10_001, '<rt>' * 10_001, '<isindex>' * 10_001,
-     "<svg><g><desc>#{'<div>' * 2_500}#{'</g>' * 900}"].each do |markup|
+     "<head>#{'<span>' * 5_000}</head>" * 3, '<optgroup>' * 10_001, '<rt>' * 10_001,
+     '<isindex>' * 10_001].each do |markup|
       expect(read_by_browser?(markup)).to be(false), markup[0, 40]
     end
   end
@@ -328,13 +327,34 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     ["#{spans}<script><!--<script></script>#{ends}--></script>" * 11, "#{spans}<select>#{ends}</select>" * 11,
      "<svg>#{'<g c=d/>' * 10_001}", "<table><caption>#{spans}</tbody>" * 11,
      "<div><svg></div>#{'<span-x/>' * 10_001}", "<svg>#{spans}</svg>" * 11,
-     '<svg><foreignObject><span>x</foreignObject>' * 3_400, '<p><div></p>' * 5_100,
+     '<svg><foreignObject><span>x</foreignObject>' * 3_400, '<p><div></p>' * 10_001,
      "<div><svg></div><math>#{'<tr>' * 10_001}"].each do |markup|
       expect(read_by_browser?(markup)).to be(false), markup[0, 40]
     end
     # A browser ends each of these elements, so it reads the markup.
     expect(read_by_browser?("#{spans}<script>a < b</script>#{ends}" * 11)).to be(true)
     expect(read_by_browser?("<svg>#{'<g c="d"/>' * 10_001}</svg>")).to be(true)
+  end
+
+  # Each markup below keeps more than 10,000 elements open in a browser too.
+  # - A browser opens a b element that a span end tag ended again in the next span element, and it stays open.
+  # - The same holds for a b element with no end tag in a paragraph, when white space follows the paragraph.
+  # - A second a start tag ends the first a element, so the last "</a>" end tag ends no span element.
+  # - A div start tag ends the p element, so the "</p>" end tag ends no span element after that div element.
+  # - An input tag ends a select element, so the div element after it is no part of that select element.
+  # - A MathML element with the name of an HTML block, such as address, ends at the end tag of the i element.
+  # - In an svg element, a browser ignores the "</foreignObject>" end tag of an HTML foreignobject element.
+  it 'counts the open elements that a start tag ends or keeps as a browser does' do
+    open_editor_as
+
+    ['<span><b></span>' * 10_001, "<p><b>x</p>\n" * 10_001, '<a><a></a><span></a>' * 10_001,
+     '<p><div></div><span></p>' * 10_001, '<select><input><div>' * 10_001,
+     "<i><math><address></i>#{'<g/>' * 10_001}",
+     "<foreignObject><svg></foreignObject>#{'<input>' * 10_001}"].each do |markup|
+      expect(read_by_browser?(markup)).to be(false), markup[0, 40]
+    end
+    # A browser ends each of these elements, so it reads the markup.
+    expect(read_by_browser?('<p>a<div>b</div></p><ul><li>c<li>d</ul>' * 3_000)).to be(true)
   end
 
   # The inert document also reads the content of a video element, to find a block in that content.
