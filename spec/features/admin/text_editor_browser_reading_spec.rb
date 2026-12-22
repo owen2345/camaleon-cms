@@ -311,6 +311,15 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(read_by_browser?("<svg>#{'<g c="d"/>' * 10_001}</svg>")).to be(true)
   end
 
+  # The inert document also reads the content of a video element, to find a block in that content.
+  # Above the limit of open elements, the editor makes no such document.
+  it 'reads the content of a media element with more than 10,000 open elements as TinyMCE reads it' do
+    open_editor_as
+
+    expect(read_by_browser?("<video controls>#{'<span>' * 10_001}</video>")).to be(false)
+    expect(read_by_browser?('<video controls><div>x</div></video>')).to be(true)
+  end
+
   # A browser opens a b element with no end tag again in each later paragraph. With many such elements
   # of different classes, the time of the parser grows with the square of their number at each paragraph.
   # So such markup keeps the reading of TinyMCE.
