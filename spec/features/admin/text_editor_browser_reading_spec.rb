@@ -366,36 +366,37 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(read_by_browser?('<video controls><div>x</div></video>')).to be(true)
   end
 
-  # The design of the change, D7: the editor cannot always know whether a browser reads a tag as HTML or
-  # as SVG. It then counts more open elements, not fewer.
+  # The count knows whether a browser reads a tag as HTML or as SVG.
   # - A browser ends the p element in the foreignObject element before the div element. So the style tag
   #   after that foreignObject element makes an SVG element, and each div tag after it makes an element.
-  # - An input tag at that place makes an SVG element too, and each later end tag searches all of them.
-  # - In a template element, a browser reads the td tag, and its end tag ends the svg element.
-  it 'counts each later start tag as an open element when it cannot know the namespace of a tag' do
+  # - An input tag at that place makes an SVG element too, and it stays open.
+  it 'counts the HTML and the SVG elements after a foreignObject element as a browser does' do
     open_editor_as
     part = '<svg><foreignObject><p>x<div></div></foreignObject>'
     with_style = '<svg><foreignObject><div><style>p{}</style></div></foreignObject></svg>'
 
-    ["#{part}<style>#{'<div>' * 10_001}", "#{part}#{'<input>' * 15_000}#{'</b>' * 15_000}",
-     "<template><td><svg></td>#{'<span-x/>' * 10_001}"].each do |markup|
+    ["#{part}<style>#{'<div>' * 10_001}", "#{part}#{'<input>' * 15_000}#{'</b>' * 15_000}"].each do |markup|
       expect(read_by_browser?(markup)).to be(false), markup[0, 60]
     end
-    # A style element in a foreignObject element, with 4,000 start tags after it, gets the browser reading.
-    expect(read_by_browser?(with_style + ('<p>a <b>b</b></p>' * 2_000))).to be(true)
+    # A style element in a foreignObject element is an HTML element with text. Each of the 7,000 start tags
+    # after it has its end tag, so the markup gets the browser reading.
+    expect(read_by_browser?(with_style + ('<p>a <b>b</b></p>' * 3_500))).to be(true)
   end
 
-  # After such a style element, no end tag ends an element in the count. So the count takes each later
-  # formatting element as one that a browser opens again. It counts a table and a cell two times, for the
-  # tbody and tr elements that a browser adds.
-  it 'counts the formatting elements and the table parts after a tag of an unknown namespace' do
+  # The design of the change, D7: in a template element, a browser can read a td tag, and its end tag then
+  # ends the svg element. The count cannot know that. From there, it counts each later start tag as an
+  # open element, and no end tag ends one.
+  # - It takes each later formatting element as one that a browser opens again.
+  # - It counts a table and a cell two times, for the tbody and tr elements that a browser adds.
+  it 'counts each later start tag as an open element after a tag of an unknown namespace' do
     open_editor_as
-    with_style = '<svg><foreignObject><div><style>p{}</style></div></foreignObject></svg>'
+    unknown = '<template><td><svg></td>'
     left_open = ->(count) { Array.new(count) { |i| %(<p><b class="c#{i}">x</p>) }.join }
 
-    expect(read_by_browser?(with_style + left_open.call(150))).to be(true)
-    expect(read_by_browser?(with_style + left_open.call(400))).to be(false)
-    expect(read_by_browser?(with_style + ('<table><td>' * 2_600))).to be(false)
+    expect(read_by_browser?(unknown + ('<span-x/>' * 10_001))).to be(false)
+    expect(read_by_browser?(unknown + left_open.call(150))).to be(true)
+    expect(read_by_browser?(unknown + left_open.call(400))).to be(false)
+    expect(read_by_browser?(unknown + ('<table><td>' * 2_600))).to be(false)
   end
 
   # A browser opens a b element with no end tag again in each later paragraph. With many such elements

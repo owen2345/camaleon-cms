@@ -3916,13 +3916,11 @@ function cama_get_tinymce_settings(settings){
                     //   raw text element, as a browser does (scriptEnd for a script element). In an svg or math
                     //   element, a "/" at the end of a start tag ends the element. A "/" at the end of a value
                     //   with no quotes does not.
-                    // - In two cases, the count does not know whether a browser reads a later tag as HTML or as
-                    //   SVG. It then counts each later start tag as an open element, and no end tag ends one
-                    //   (opensTooManyAfter, design D7). It also counts each later formatting element as one that
-                    //   a browser opens again.
-                    //   - After a raw text element with text, such as style, in the content of an svg or math
-                    //     element.
-                    //   - After the end tag of a table part in a template element with an svg element on top.
+                    // - In a template element, the count cannot follow the end tag of a table part with an svg
+                    //   or math element on top. It then does not know whether a browser reads a later tag as
+                    //   HTML or as SVG. So it counts each later start tag as an open element, and no end tag
+                    //   ends one (opensTooManyAfter, design D7). It also counts each later formatting element
+                    //   as one that a browser opens again.
                     // - A void tag in the content of an svg or math element, such as input, can be an open SVG
                     //   element. A browser searches such elements at each later end tag, so each end tag adds
                     //   their number to the sum for the time of the parser (mostWork).
@@ -4058,7 +4056,8 @@ function cama_get_tinymce_settings(settings){
                             named[name] = (named[name] || 0) + 1;
                             if (kind === 'context') contexts.push(name);
                             if (kind === 'foreign') foreign++;
-                            if (kind !== 'foreign' && markers.test(name)) actives.push(null);
+                            // A table part in a template element can be no element for a browser, so it is no marker.
+                            if (kind !== 'foreign' && kind !== 'ghost' && markers.test(name)) actives.push(null);
                         };
                         var drop = function () {
                             var kind = kinds.pop(), link = links.pop(), name = open.pop();
@@ -4070,7 +4069,7 @@ function cama_get_tinymce_settings(settings){
                             if (kind === 'foreign') foreign--;
                             if (link) link.open = false;
                             // A tag of a table part ends a cell or a caption with its formatting elements.
-                            if (cells && kind !== 'foreign' && /^(td|th|caption)$/.test(name)) clearToMarker();
+                            if (cells && kind === 'context' && /^(td|th|caption)$/.test(name)) clearToMarker();
                             return name;
                         };
                         var dropTo = function (place) {
@@ -4275,6 +4274,14 @@ function cama_get_tinymce_settings(settings){
                                 return;
                             }
                             if (formatting.test(name) && adopt(name)) return;
+                            // A form end tag ends the elements with an optional end tag on top, such as dd, and
+                            // then the form element only.
+                            if (name === 'form') {
+                                var form = named.form ? nearest(/^form$/, scopes) : -1;
+                                while (form >= 0 && open.length - 1 > form && kinds[kinds.length - 1] !== 'foreign' && endedOnTop.test(open[open.length - 1])) drop();
+                                if (form >= 0) removeAt(form);
+                                return;
+                            }
                             if (!(/^h[1-6]$/.test(name) ? named.h1 || named.h2 || named.h3 || named.h4 || named.h5 || named.h6 : named[name])) return;
                             var inScope = endsInScope.test(name), scope = scopeOf(name), heading = /^h[1-6]$/.test(name);
                             var partScope = tableParts.test(name) || name === 'template';
@@ -4294,11 +4301,6 @@ function cama_get_tinymce_settings(settings){
                             if (kinds[i] === 'ghost') {
                                 // A browser can end this element, with an svg or a math element on top of it.
                                 if (kinds.indexOf('foreign', i + 1) >= 0) unsure = true;
-                                return;
-                            }
-                            // A form end tag ends the form element only.
-                            if (name === 'form') {
-                                removeAt(i);
                                 return;
                             }
                             cells = partScope && name !== 'template';
@@ -4348,10 +4350,6 @@ function cama_get_tinymce_settings(settings){
                             // A "/" at the end of a value with no quotes is a part of that value.
                             if (!html && tag.slice(-2) === '/>' && !(token[4] && token[4].slice(-1) === '/')) continue;
                             if (html && rawText.test(name)) {
-                                // A raw text element with no text is the same element for HTML and for SVG, such as
-                                // the noembed element of withoutNoscript.
-                                var noText = new RegExp('^</' + name + '[\\t\\n\\f\\r />]', 'i').test(source.substr(tokens.lastIndex, name.length + 3));
-                                if (foreign && !noText) return opensTooManyAfter(tokens.lastIndex, work);
                                 var rawEnd = new RegExp('</' + name + '(?=[\\t\\n\\f\\r />])', 'ig'), rawStop = name === 'script' ? scriptEnd(source, tokens.lastIndex) : -1;
                                 rawEnd.lastIndex = tokens.lastIndex;
                                 if (name === 'script') tokens.lastIndex = rawStop < source.length ? rawStop - '</script'.length : rawStop;

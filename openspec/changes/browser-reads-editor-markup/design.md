@@ -108,11 +108,12 @@ test with random markup against Chrome showed that the first count was too low f
 alternative counts each start tag as an open element after the first wrong end tag. Others are a
 limit on the number of start tags, a lower limit of open elements, or no limit.
 
-The count keeps one rule of the first count, which did not know the namespace of each tag. After the
-text of a `style` element in the content of an `svg` element, it takes each later start tag as an
-open element. It also takes each later formatting element as one that a browser opens again. Such
-content keeps the reading of TinyMCE from about 6,000 later start tags. The maintainer decided this
-on 2026-12-22. Alternatives: first a fix of the code that finds each namespace, or a stated limit.
+In a `template` element, the count cannot follow the end tag of a table part, such as `td`, with an
+`svg` element on top. A browser reads such a tag as an element only in some `template` elements. From
+there, the count takes each later start tag as an open element, and no end tag ends one. The
+maintainer decided this rule on 2026-12-22, for each tag of an unknown namespace. On 2026-12-23, the
+maintainer removed this rule for a `style` element in a `foreignObject` element, because the model
+knows that namespace. Alternative: no rule, and a limit that the upgrade guide states.
 
 ### D8: The editor reads only the first parse of the markup
 
