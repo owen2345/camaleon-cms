@@ -2076,8 +2076,8 @@ What you can see after a save of such content:
   `<p><a href="/x"><div>Card</div></a></p>`. Before, the editor wrote the `p` element as a `div`
   element and kept one link. Write the link around the block with no `p` element to keep one link.
 - When one end tag is wrong, a browser also changes other parts of the content:
-  - It makes a comment of a CDATA section.
-  - It ends a processing instruction at its first `>`.
+  - It ends a CDATA section and a processing instruction at their first `>`. The text after that
+    `>` is content.
   - It drops the text of a tag with no end at the end of the content.
 - After **Keep them**, a paste gets the elements that a browser makes of it. The dialog box lists
   those elements. For example, it lists the `div` element after `<!--->`, where it listed a comment.
