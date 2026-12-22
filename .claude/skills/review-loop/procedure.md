@@ -41,7 +41,7 @@ The command that appends the rows (**Ledger rows**) also appends one line `omitt
 
 Also with `all`, `/code-review` can limit the number of findings, and it states that limit when it starts. A review reached its limit when it reports that number of findings. If a review reached its limit, append the line `limit <limit> omitted <count>` in the command that appends the rows. `<limit>` is the limit that the review stated. `<count>` is the number of omitted findings, also when it is 0.
 
-At the end of every pass, write a list above the PASS line. The list holds each REFUTED finding and each omitted finding of the pass. It also holds each candidate that a verifier refuted and that your own check did not refute. Give the claim, the location, the verdict and the reason of each one. If the pass has none, say so.
+At the end of every pass, write a list above the PASS line. The list holds each REFUTED finding and each omitted finding of the pass. It also holds each candidate that a verifier refuted and that your own check did not refute, also when the review reported that candidate (intended). Give the claim, the location, the verdict and the reason of each one. If the pass has none, say so.
 
 A pass that applied a rework fix (**Pass states and stop**) runs the review once more before its PASS line, when each condition below holds:
 
