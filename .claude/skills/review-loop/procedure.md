@@ -24,7 +24,7 @@ The scope of the review is `git -C <checkout> diff <scope start>...HEAD -- <no o
 
 `<no openspec skills>` stands for two arguments of `git diff`: `':(exclude).*/skills/openspec*' ':(exclude).*/skills/.openspec-target'`. With them, the diff omits the OpenSpec skills under `.agents/`, `.claude/` and `.junie/`. Only `openspec update` changes the files of these skills, so the loop never reviews or edits them (intended). If a finding is about a file of an OpenSpec skill, ignore the finding.
 
-Also ignore a finding about the prose of a vendored or generated file (intended). An example is a long sentence in the TinyMCE `readme.md`. **Verdicts** step 4 defines both kinds of file, and `docs/ai/prose.md` does not apply to them. A false statement or a wrong command in such a file is a correctness defect, not a finding about prose.
+Also ignore a finding about the prose of a vendored or generated file (intended). For example, ignore a finding about an unclear sentence in the TinyMCE `readme.md`. **Verdicts** step 4 defines both kinds of file, and `docs/ai/prose.md` does not apply to them. A false statement or a wrong command in such a file is a correctness defect, not a finding about prose.
 
 A candidate is a finding that a finder of `/code-review` records in its candidate file (below), also when the review does not report it. A finding or a candidate that the loop ignores gets no verifier, no vote, no verdict and no ledger row. No list or report of the loop names such a finding or candidate.
 
