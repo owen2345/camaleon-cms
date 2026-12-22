@@ -101,25 +101,19 @@ probe measured 0.5 seconds for 10,000 nested elements, and 7 seconds for 50,000 
 So TinyMCE reads the markup alone above 10,000 open elements, or above 100,000,000 for the sum of the
 open elements at each tag. The maintainer decided the limit on 2026-12-17, and the budget on 2026-12-21.
 
-Without the browser reading, TinyMCE stopped with an error for 9,000 nested elements (probe). A
-browser nests 512 elements at most, so the editor now opens such markup.
-
 The editor counts the open elements as a browser does, and counts more where it cannot. It counts the
 `li`, `tbody`, `tr` and `td` elements of nested lists and tables. It also counts each formatting
 element that a browser opens again in later blocks (`opensTooMany`). The maintainer chose this
 count on 2026-12-18. Alternatives: a limit of 5,000, no limit, or a lower limit. A budget of
 50,000,000 stops 9,000 `i` elements with text, which cost 81,000,000 and 0.6 seconds.
 
-The count cannot always know whether a browser reads a tag as HTML or as SVG. It does not know each
-element that a browser ends without an end tag. An example is a `p` element before a `div` element
-in a `foreignObject` element. So a `style` tag in the content of an `svg` element can start an HTML
-element with text or an SVG element with elements. From such a tag, the count takes each later start
-tag as an open element, and no end tag ends one. It also takes each later formatting element as one
-that a browser opens again.
+The count cannot always know whether a browser reads a tag as HTML or as SVG. An example is a tag
+after a `p` element that a `div` element ends in a `foreignObject` element. After a `style` tag
+there, the count takes each later start tag as an open element. It also takes each later formatting
+element as one that a browser opens again.
 
-Content with a `style` or `script` element in a `foreignObject` element and about 6,000 later start
-tags thus keeps the reading of TinyMCE. The maintainer decided this on 2026-12-22. Alternatives:
-first a change of the code that finds the namespace of each tag, or a stated limit.
+Such content keeps the reading of TinyMCE from about 6,000 later start tags. The maintainer decided
+this on 2026-12-22. Alternatives: first a fix of the code that finds each namespace, or a stated limit.
 
 ### D8: The editor reads only the first parse of the markup
 
@@ -150,12 +144,7 @@ Alternative: one to three scenarios for each modified requirement, and RSpec exa
   editor then shows what that browser shows.
 - The browser reading replaces the whole markup when one tag differs. A document with one wrong end
   tag thus also loses a CDATA section or the text of an unfinished tag elsewhere (D5).
-- An empty line can come after a save, where a page showed none (D3).
-- The editor no longer keeps a link whole around a block in a paragraph (D4).
 - TinyMCE writes an empty paragraph after text in a block as a `br` element, and the next save can
   change that markup again. Examples are `<blockquote>one<p></p>` and a last empty paragraph in a
   `div` element. Valid markup does the same today, for each role. The browser reading makes more
   such paragraphs (D3).
-- A probe of 2,000 random documents found 39 second saves that changed the markup. 38 of them
-  changed only white space. The other one dropped a `form` element in a `form` element, which a
-  page drops too.
