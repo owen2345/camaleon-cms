@@ -18,7 +18,7 @@ Every pass runs the checkout test (**Checks**) first.
 
 ## Pass
 
-Run `/code-review <effort> --fix --max-findings all --include-nits --include-pre-existing` on the checkout: no target for camaleon-cms, the checkout path for another repo. Give it no other argument: it reads any other text as the target. Put no full stop directly after a flag or a value. `/code-review` ignores a flag or value that ends with a full stop. The turn gives the brief (below) to the review itself, not in the arguments.
+Run `/code-review <effort> --fix --max-findings all --include-nits --include-pre-existing` on the checkout: no target for camaleon-cms, the checkout path for another repo. Give it no other argument: it reads any other text as the target. Put no full stop directly after a flag or a value. `/code-review` does not recognise a flag or value that ends with a full stop. The turn gives the brief (below) to the review itself, not in the arguments.
 
 The scope of the review is `git -C <checkout> diff <scope start>...HEAD -- <no openspec skills>`, whatever range `/code-review` picks on its own. `<scope start>` is `<base-ref>` in passes 1 and 2, and the `<before>` of the previous PASS line from pass 3 on. A pass with an empty scope is CLEAN with no review.
 
