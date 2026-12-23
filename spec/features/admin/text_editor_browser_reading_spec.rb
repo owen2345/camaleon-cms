@@ -463,7 +463,8 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(read_by_browser?(unknown + left_open.call(400))).to be(false)
     expect(read_by_browser?(unknown + ('<table><td>' * 2_600))).to be(false)
     expect(read_by_browser?("<template><tr>#{"<table>#{'<span>' * 100}" * 101}")).to be(false)
-    expect(read_by_browser?("<div>#{open_b}<template><td></td></template></div>#{'<p>x</p>' * 400}")).to be(false)
+    expect(read_by_browser?("<div>#{open_b}<template><td><svg></svg></td></template></div>#{'<p>x</p>' * 400}"))
+      .to be(false)
   end
 
   # That rule ends at the end tag of the template element. It applies to the end of the markup when a cell
@@ -478,6 +479,10 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(read_by_browser?(row.call('<svg></svg>') + paragraphs)).to be(false)
     expect(read_by_browser?("<template><tr><td>a</template>#{paragraphs}")).to be(false)
     expect(read_by_browser?(row.call('<span>' * 10_001))).to be(false)
+    # A browser opens no formatting element from outside the template element again in it. So the 150 b
+    # elements that are open at its start tag do not count for the tags of its 250 cells.
+    open_b = Array.new(150) { |i| %(<b class="c#{i}">) }.join
+    expect(read_by_browser?("<div>#{open_b}<template><tr>#{'<td>x</td>' * 250}</template></div>")).to be(true)
   end
 
   # A formatting element that a block ended can open again after the end tag of a template element. So to

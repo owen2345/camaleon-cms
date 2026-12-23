@@ -4319,17 +4319,19 @@ function cama_get_tinymce_settings(settings){
                         // - A browser can open each later formatting element again in each later block. So each such
                         //   start tag counts as an element that a browser opens again. A browser keeps one a
                         //   element at most to open again, and three elements with the same start tag.
-                        // - Each formatting element of the list counts in the same way. This includes one that is open
-                        //   at that place: a later end tag can end it.
+                        // - To the end of the markup, each formatting element of the list counts in the same way. This
+                        //   includes one that is open at that place: a later end tag can end it.
+                        // - To the end tag of a template element, none of them counts. A browser opens no formatting
+                        //   element from before that element again in it.
                         // - To the end of the markup, each formatting element of the list that is not open counts as an
                         //   open element. The end of a marker element lets a browser open such an element again.
                         var laterTag = /<(\/?)([a-z][^\t\n\f\r \/>]*)/gi;
                         var opensTooManyAfter = function (from, work, to) {
                             var whole = to === source.length, now = open.length + (whole ? 0 : waiting()), starts = 0, ends = 0, later, again = [], more = 0;
-                            for (var listed = 0; listed < actives.length; listed++) {
+                            for (var listed = 0; whole && listed < actives.length; listed++) {
                                 if (!actives[listed]) continue;
                                 more++;
-                                if (whole && !actives[listed].open) now++;
+                                if (!actives[listed].open) now++;
                             }
                             laterTag.lastIndex = from;
                             while ((later = laterTag.exec(source)) && later.index < to) {
