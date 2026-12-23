@@ -4086,8 +4086,8 @@ function cama_get_tinymce_settings(settings){
                             entry.open = true;
                         };
                         // The name and the attributes of a start tag, as a browser reads them. For a browser, "<b>"
-                        // and "<b/>" are the same tag, and so are two tags with the same attributes in another
-                        // sequence or with other quotes. An inert element reads the attributes.
+                        // and "<b/>" are the same tag. Two tags with the same attributes in another sequence or
+                        // with other quotes are the same tag too. An inert element reads the attributes.
                         var tagKeys = Object.create(null);
                         var keyOf = function (entry) {
                             var tag = entry.tag, pairs = [];
@@ -4288,9 +4288,12 @@ function cama_get_tinymce_settings(settings){
                         // - A browser can open each later formatting element again in each later block. So each such
                         //   start tag counts as an element that a browser opens again. A browser keeps one a
                         //   element at most to open again, and three elements with the same start tag.
+                        // - Each formatting element of the list counts in the same way, also one that is open at
+                        //   that place: a later end tag can end it.
                         var laterTag = /<(\/?)([a-z][^\t\n\f\r \/>]*)/gi;
                         var opensTooManyAfter = function (from, work) {
-                            var now = open.length + waiting(), starts = 0, ends = 0, later, again = [], more = waiting();
+                            var now = open.length + waiting(), starts = 0, ends = 0, later, again = [], more = 0;
+                            for (var listed = 0; listed < actives.length; listed++) if (actives[listed]) more++;
                             laterTag.lastIndex = from;
                             while ((later = laterTag.exec(source))) {
                                 var laterName = later[2].toLowerCase(), same = 0;
@@ -4406,7 +4409,10 @@ function cama_get_tinymce_settings(settings){
                                 bodies[inner] = true;
                             }
                             // In a colgroup element, a tag other than col ends that element.
-                            if (open[open.length - 1] === 'colgroup' && kinds[kinds.length - 1] === 'context' && name !== 'col' && name !== 'template') drop();
+                            if (open[open.length - 1] === 'colgroup' && kinds[kinds.length - 1] === 'context' && name !== 'col' && name !== 'template') {
+                                drop();
+                                inner = contexts.length - 1;
+                            }
                             // A browser opens the formatting elements again before an svg or a math element in HTML.
                             if ((name === 'svg' || name === 'math') && readsHtml(name)) openAgain();
                             var ns = namespaceOf(name, tag), html = ns === 'html', kind = html ? '' : 'foreign';

@@ -400,6 +400,15 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(read_by_browser?(left_open.call(->(i) { %(a="#{i}") }))).to be(false)
   end
 
+  # Directly in a table element, a form tag makes an element that ends at once, also after a colgroup tag.
+  # So the first markup below keeps 10,000 elements open: the table, the i element and the 9,998 span elements.
+  it 'counts no open element for a form tag directly in a table element' do
+    open_editor_as
+
+    expect(read_by_browser?("<table><colgroup><form>#{'<span>' * 9_998}")).to be(true)
+    expect(read_by_browser?("<table><colgroup><form>#{'<span>' * 9_999}")).to be(false)
+  end
+
   # The count stops after a long search through its open elements. Each x-el end tag below searches 9,000
   # span elements, and the object element stops that search.
   it 'reads markup with many long searches through the open elements as TinyMCE reads it' do
@@ -442,16 +451,19 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
   # - It takes each later formatting element as one that a browser opens again.
   # - It counts a table and a cell two times, for the tbody and tr elements that a browser adds.
   # - A browser ignores a table start tag there, so that tag ends no span element.
+  # - It takes each b element that is open at that tag as one that a browser opens again too.
   it 'counts each later start tag as an open element after a table part at the start of a template element' do
     open_editor_as
     unknown = '<template><td><svg></td>'
     left_open = ->(count) { Array.new(count) { |i| %(<p><b class="c#{i}">x</p>) }.join }
+    open_b = Array.new(300) { |i| %(<b class="c#{i}">) }.join
 
     expect(read_by_browser?(unknown + ('<span-x/>' * 10_001))).to be(false)
     expect(read_by_browser?(unknown + left_open.call(150))).to be(true)
     expect(read_by_browser?(unknown + left_open.call(400))).to be(false)
     expect(read_by_browser?(unknown + ('<table><td>' * 2_600))).to be(false)
     expect(read_by_browser?("<template><tr>#{"<table>#{'<span>' * 100}" * 101}")).to be(false)
+    expect(read_by_browser?("<div>#{open_b}<template><td></td></template></div>#{'<p>x</p>' * 400}")).to be(false)
   end
 
   # After another first start tag, a template element reads its tags as a body does. A browser ignores a
