@@ -113,8 +113,9 @@ RSpec.describe 'Media content in the text editor of a post', :js do
   end
 
   # A resize of the placeholder and an OK in the media dialog write the content of the media
-  # element again, with the HTML parser and writer of the media plugin. A browser ends a p element
-  # before a block in a video element, so the editor of a trusted role puts no p element around it.
+  # element again. The HTML parser and the writer of the media plugin write that content. A browser
+  # ends a p element before a block in a video element. So the editor of a trusted role puts no p
+  # element around that video element.
   it 'writes the content of a media element again after a resize or an OK in the media dialog' do
     open_editor
     round_trip('<p>a</p><video controls><source src="a.mp4"><P></P></video>')

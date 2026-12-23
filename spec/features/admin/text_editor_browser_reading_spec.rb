@@ -155,10 +155,11 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
       .to eq("<p>one <i>two</i></p>\n<noscript>x</noscript>\n<p><i>three</i></p>")
   end
 
-  # The search for noscript elements does not know each element that a browser ends with no tag, such as
-  # a p element before a div element. So it can take a CDATA section of a foreignObject element for HTML.
-  # The content of a noscript element in that section then cannot come back after the read. TinyMCE then
-  # reads the markup alone, as before the browser reading, and the content holds no mark of the editor.
+  # The search for noscript elements does not know each element that a browser ends with no tag. An
+  # example is a p element before a div element. So the search can take a CDATA section of a
+  # foreignObject element for HTML. The content of a noscript element in that section then cannot come
+  # back after the read. TinyMCE then reads the markup alone, as before the browser reading, and the
+  # content holds no mark of the editor.
   it 'reads the markup as TinyMCE when the content of a noscript element cannot come back' do
     open_editor_as
     written = '<p>one <i>two</p><svg><foreignObject><p>a<div>b</div><![CDATA[ y > <noscript>c</noscript> ]]>' \
@@ -201,8 +202,8 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
       .to eq("<noscript>x</noscript>\n<p>a</p>\n<p>&lt;script</p>")
   end
 
-  # The design of the change, D3: the end tag of a p element that a browser ended before a block makes
-  # an empty paragraph, which a save writes as a br element.
+  # A browser ends a p element before a block, and the end tag of that p element then makes an empty
+  # paragraph (design D3). A save writes that paragraph as a br element.
   it 'stores the empty paragraph that a browser makes of a left-over end tag of a p element' do
     open_editor_as
 
@@ -280,8 +281,8 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(content.delete("\n")).to eq('<p>written</p><p>a <i onclick="x()">b</i></p><p><i onclick="x()">c</i></p>')
   end
 
-  # The design of the change, D7: in a document with no window, the time of the parser of Chrome grows
-  # with the square of the number of open elements. Above 10,000 of them, TinyMCE reads the markup alone.
+  # In a document with no window, the time of the parser of Chrome grows with the square of the number
+  # of open elements (design D7). Above 10,000 open elements, TinyMCE reads the markup alone.
   it 'reads markup with more than 10,000 open elements as TinyMCE reads it' do
     open_editor_as
     started = lambda do |count|
@@ -292,9 +293,9 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(started.call(10_000)).to be(false)
   end
 
-  # A browser keeps a td, a tr and a tbody element open in each level of nested tables, and a li element in
-  # each level of nested lists. The count of open elements counts them too. A li element with no end tag
-  # ends at the next li element, so a long list counts one li element.
+  # A browser keeps a td, a tr and a tbody element open in each level of nested tables. A browser keeps a
+  # li element open in each level of nested lists. The count of open elements counts them too. A li
+  # element with no end tag ends at the next li element, so a long list counts one li element.
   it 'counts the open elements of nested tables and lists as a browser does' do
     open_editor_as
 

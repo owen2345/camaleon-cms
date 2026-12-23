@@ -3895,7 +3895,8 @@ function cama_get_tinymce_settings(settings){
                     };
                     // True when a browser keeps more than 10,000 elements open at one place in the markup. In a
                     // document with no window, the time of the parser of Chrome grows with the square of that
-                    // number: 0.5 seconds for 10,000 and 2 seconds for 20,000. TinyMCE then reads the markup alone.
+                    // number. 10,000 open elements take 0.5 seconds, and 20,000 take 2 seconds. TinyMCE then
+                    // reads the markup alone.
                     // The count follows the rules of the HTML parser of Chrome 159 for its open elements (design D7).
                     // The comment of each rule is at the code of that rule.
                     // The count reads the markup that the inert document reads. That document reads the content
@@ -3909,8 +3910,8 @@ function cama_get_tinymce_settings(settings){
                     //   10,000,000, about 0.5 seconds.
                     // - The count needs a long search through its open elements.
                     // - The parser of the inert document searches its open elements at each token. So its time
-                    //   grows with the open elements at each token too: 7 seconds for 50,000 empty p elements
-                    //   after 9,000 open elements, against 0.2 seconds in a page. The count adds the open
+                    //   grows with the open elements at each token too. 50,000 empty p elements after 9,000 open
+                    //   elements take 7 seconds, against 0.2 seconds in a page. The count adds the open
                     //   elements at each tag, and two times when text comes before the tag. It stops when the
                     //   sum passes 100,000,000, about one second. 9,000 i elements with no end tag and with text
                     //   give 81,000,000.
@@ -3976,8 +3977,9 @@ function cama_get_tinymce_settings(settings){
                     // In a body, a browser ignores the tags of these names.
                     var ignoredInBody = /^(html|head|body|frameset)$/;
                     var headTags = /^(base|basefont|bgsound|link|meta|noframes|script|style|template|title)$/;
-                    // A pattern for the tokens that a browser reads: the start of a comment, of a doctype, of a
-                    // processing instruction or of a CDATA section, or a whole tag. The caller adds a ">" to the markup.
+                    // A pattern for the tokens that a browser reads. A token is a whole tag, or the start of a
+                    // comment, a doctype, a processing instruction or a CDATA section. The caller adds a ">" to
+                    // the markup.
                     // - A tag name ends only at the white space of HTML, at "/" or at ">". A quote starts a value
                     //   only after an attribute name and "=".
                     var browserTokens = function () {
@@ -4000,15 +4002,15 @@ function cama_get_tinymce_settings(settings){
                     };
                     var opensTooMany = function (markup, part) {
                         var tokens = browserTokens(), source = markup + '>';
-                        // open: the names of the open elements. kinds: for each open
-                        // element, 'context' for a table part or a template element that decides how a browser
-                        // reads the tag of a table part, 'foreign' for an SVG or a MathML element, else ''.
+                        // open: the names of the open elements. kinds: the kind of each open element. 'context' is a
+                        // table part or a template element, which decides how a browser reads the tag of a table part.
+                        // 'foreign' is an SVG or a MathML element, and each other element has ''.
                         // contexts: the names of the 'context' elements. bodies: for each of them, true for a
                         // template element with a start tag in it. spacesOf: the namespace of each open element.
-                        // holds: for an SVG or a MathML element that can hold HTML, 'html' or 'text' (mi and its
-                        // like), and 'xml' for an annotation-xml element with another encoding, else ''.
+                        // holds: 'html' or 'text' (mi and its like) for an SVG or a MathML element that can hold HTML.
+                        // An annotation-xml element with another encoding has 'xml', and each other element has ''.
                         // actives: the formatting elements that a browser can open again, in the sequence of their
-                        // start tags, with null for the start of a marker element. links: for each open element,
+                        // start tags. A null entry is the start of a marker element. links: for each open element,
                         // its entry in that list. An entry with open false waits for the next text, and an entry
                         // with listed false is no longer in the list.
                         // foreign: the number of 'foreign' elements. maybe: the void tags that the count skipped as
@@ -4259,8 +4261,8 @@ function cama_get_tinymce_settings(settings){
                             var found, entry;
                             // In a table, outside a cell and a caption, a table tag ends that table.
                             if (name === 'table' && named.table && (found = nearest(/^table$/, /^(td|th|caption|template)$/, true)) >= 0) dropTo(found);
-                            // A li tag ends the li element below a div, address or p element, and a dd or dt tag
-                            // ends such a dd or dt element.
+                            // A li tag ends the li element below a div, address or p element. A dd or dt tag ends
+                            // the dd or dt element below a div, address or p element.
                             if (/^(li|dd|dt)$/.test(name) && (name === 'li' ? named.li : named.dd || named.dt) && (found = nearest(name === 'li' ? /^li$/ : /^d[dt]$/, itemStop)) >= 0) dropTo(found);
                             if (closesP.test(name) && named.p && (found = nearest(/^p$/, buttonScope)) >= 0) dropTo(found);
                             // A second a tag ends the first a element, also one that a scope element hides. A copy
@@ -4288,9 +4290,9 @@ function cama_get_tinymce_settings(settings){
                             if (!noReopen.test(name)) openAgain();
                             return true;
                         };
-                        // The elements that the start tag of a table part ends in a table, as a browser does: the
-                        // content of the cell, of the row or of the caption before it, and each element that the
-                        // table holds outside a cell.
+                        // Ends the elements that the start tag of a table part ends in a table, as a browser does. A
+                        // tag of a table part ends the content of the cell, of the row or of the caption before it.
+                        // A tag of a table part also ends each element that the table holds outside a cell.
                         var endsForTablePart = function (name) {
                             var cell = /^t[dh]$/.test(name);
                             cells = true;
@@ -4562,8 +4564,8 @@ function cama_get_tinymce_settings(settings){
                             }
                             if (kind === 'context' && name !== 'table' && name !== 'template') endsForTablePart(name);
                             if (hasOwn(endsOnTop, name) && html && open.length && kinds[kinds.length - 1] !== 'foreign' && endsOnTop[name].test(open[open.length - 1])) drop();
-                            // A browser adds a tbody element for a row or a cell directly in a table element, and
-                            // a tr element for a cell directly in a table section.
+                            // A browser adds a tbody element for a row or a cell directly in a table element. A
+                            // browser adds a tr element for a cell directly in a table section.
                             if (/^(tr|td|th)$/.test(name) && kind === 'context' && open[open.length - 1] === 'table') push('tbody', 'context', 'html', '');
                             if ((name === 'td' || name === 'th') && kind === 'context' && /^(tbody|thead|tfoot)$/.test(open[open.length - 1] || '')) push('tr', 'context', 'html', '');
                             push(name, kind, ns, tag, html && kind === '' && formatting.test(name) ? format(name, tag) : null);
@@ -4585,9 +4587,9 @@ function cama_get_tinymce_settings(settings){
                     //   as a property. So the code removes that comment with the removeChild method of the
                     //   Node class.
                     // - A browser ignores one line feed directly after a pre or textarea start tag, and writes
-                    //   the element without it. With one more line feed in the markup, a pre element got a line
-                    //   feed too many when the browser opened an i element again in it: its markup then starts
-                    //   with a tag, and the next read ignores no line feed. So such a start tag gets a mark
+                    //   the element without it. With one more line feed, a pre element got a line feed too many
+                    //   when the browser opened an i element again in it. The markup of that pre element then
+                    //   starts with a tag, and the next read ignores no line feed. So such a start tag gets a mark
                     //   (lineFeedForBrowser), and firstLines puts a line feed at the start of each element
                     //   with the mark. An element whose text starts with a line feed gets one too: a browser
                     //   also ignores a "&#10;" reference directly after such a start tag.
@@ -4624,7 +4626,7 @@ function cama_get_tinymce_settings(settings){
                     };
                     // A page with scripts reads a noscript element as raw text. The inert document reads its content
                     // as markup, and a b element with no end tag there made each later text bold. So that document
-                    // gets an empty noembed element with a mark in the place of each noscript element, and the
+                    // gets an empty noembed element with a mark in the place of each noscript element. Each
                     // noscript element comes back after the read.
                     // - Each document reads a noembed element as raw text. So the inert document opens no
                     //   formatting element again before it, as a page does before a noscript element.
@@ -4695,8 +4697,8 @@ function cama_get_tinymce_settings(settings){
                         });
                         // The search of withoutNoscript does not know each element that a browser ends without
                         // a tag. So the noembed element for a noscript element can be in the text of a CDATA section
-                        // of an svg element, and the noscript element cannot come back. TinyMCE then reads the
-                        // markup alone.
+                        // of an svg element. The noscript element cannot come back from that text. TinyMCE then
+                        // reads the markup alone.
                         if (restored !== contents.length) return markup;
                         return tagsForTinymce(read) === tags ? markup : read + marker;
                     };
