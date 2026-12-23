@@ -629,8 +629,8 @@ Changes that look free from inside this repository and are not:
   them.
   - `camaleon_editor` calls `editor.parser.parse` with the `insert` argument and no `selection` argument.
     In the editor of a trusted role, such a call now reads the markup as a browser reads it. This applies
-    when TinyMCE and a browser read different elements in the markup. Before that call, the plugin puts each
-    part that it protects from the editor into a comment.
+    when TinyMCE and a browser read different elements in the markup, or text in different places. Before
+    that call, the plugin puts each part that it protects from the editor into a comment.
   - A plugin that inserts or writes markup with wrong end tags gets the elements that a browser makes of
     it. An example is `<p>a <i>b</p><p>c</p>`, which now gives `c` in an `i` element.
 - **The `CamaleonCms::MultipartEncodingGuard` middleware** (#1319) changes no surveyed consumer. It
