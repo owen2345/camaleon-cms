@@ -527,6 +527,19 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(through_the_editor("#{unclosed}<pre>\na</pre>")).to eq("#{as_a_page}\n<pre>\n<i>a</i></pre>")
   end
 
+  # A browser also ignores a line feed directly after the start tag of a textarea element, also a "&#10;"
+  # reference. The inert document writes the text without it, so the editor puts that line feed back.
+  it 'keeps the first empty line of a textarea element' do
+    open_editor_as
+
+    ['<textarea>&#10;&#10;y</textarea>', "<textarea>\n\ny</textarea>",
+     "<textarea>&#10;\ny</textarea>"].each do |written|
+      expect(through_the_editor(unclosed + written)).to eq("#{as_a_page}\n<p><textarea>\n\ny</textarea></p>")
+    end
+    expect(through_the_editor("#{unclosed}<textarea>\ny</textarea>"))
+      .to eq("#{as_a_page}\n<p><textarea>\ny</textarea></p>")
+  end
+
   it 'reads markup as TinyMCE reads it for a role that is not trusted' do
     open_editor_as_writer
 

@@ -1779,8 +1779,8 @@ function cama_get_tinymce_settings(settings){
             // - A browser keeps that line feed in an SVG or a MathML element with one of those
             //   names. So such an element gets no line feed (namespaces). An editor can have no rule
             //   for svg or math. It then removes that element, and a browser reads an HTML element.
-            // - With preMark, the start tag of such a pre element gets that attribute, and no line feed. The
-            //   caller then puts the line feed into the document that reads the markup (writtenByBrowser).
+            // - With preMark, such a start tag gets that attribute, and no line feed. The caller then puts
+            //   the line feed into the document that reads the markup (writtenByBrowser).
             var keepsFirstLine = /^(pre|textarea)$/, lineFeedAfterTag = /^(?:\r\n?|\n)/;
             var lineFeedForBrowser = function (markup, preMark) {
                 if (!/<(?:pre|textarea)/i.test(markup)) return markup;
@@ -1797,7 +1797,7 @@ function cama_get_tinymce_settings(settings){
                     var endTag = hasOwn(rawText, name) && rawText[name];
                     var closed = attributes.charAt(attributes.length - 1) === '/';
                     if ((ns === 'html' || !editor.schema.getElementRule(ns)) && keepsFirstLine.test(name) && lineFeedAfterTag.test(markup.substr(end, 2))) {
-                        if (preMark && name === 'pre') out += markup.slice(index, end - 1) + preMark + '>';
+                        if (preMark) out += markup.slice(index, end - 1) + preMark + '>';
                         else out += markup.slice(index, end) + '\n';
                         index = end;
                     }
@@ -4490,18 +4490,19 @@ function cama_get_tinymce_settings(settings){
                     // - The parent of that comment can be a form element, which gives each of its controls
                     //   as a property. So the code removes that comment with the removeChild method of the
                     //   Node class.
-                    // - A browser ignores one line feed directly after a pre start tag, and writes the pre
-                    //   element without it. With one more line feed in the markup, a pre element got a line
+                    // - A browser ignores one line feed directly after a pre or textarea start tag, and writes
+                    //   the element without it. With one more line feed in the markup, a pre element got a line
                     //   feed too many when the browser opened an i element again in it: its markup then starts
                     //   with a tag, and the next read ignores no line feed. So such a start tag gets a mark
-                    //   (lineFeedForBrowser), and firstLines puts a line feed at the start of each pre
-                    //   element with the mark. A pre element whose text starts with a line feed gets one too.
+                    //   (lineFeedForBrowser), and firstLines puts a line feed at the start of each element
+                    //   with the mark. An element whose text starts with a line feed gets one too: a browser
+                    //   also ignores a "&#10;" reference directly after such a start tag.
                     // - A mark that the browser read as text, such as the text of a comment, goes from that
                     //   text. When a mark is lost, the result is null, and TinyMCE reads the markup alone.
                     var endMark = 'cama-end-' + paragraph_mark, lastChildOf = domGetter('lastChild');
                     var lineName = 'data-cama-line-' + paragraph_mark, lineMark = ' ' + lineName + '="1"';
                     var firstLines = function (root) {
-                        var found = root.querySelectorAll('pre, template'), marked = 0;
+                        var found = root.querySelectorAll('pre, textarea, template'), marked = 0;
                         for (var i = 0; i < found.length; i++) {
                             var element = found[i], first = element.firstChild;
                             if (element.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue;
