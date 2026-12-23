@@ -100,6 +100,20 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(through_the_editor('<p>t</p><a href="/x')).to eq("<p>t</p>\n<p>&lt;a href=\"/x</p>")
   end
 
+  # A quoted value of a tag with no end can hold a ">". TinyMCE keeps the text of such a tag too, and the text
+  # of a comment with no end. When TinyMCE reads an element in that comment, the browser reading applies.
+  it 'keeps the text of a tag or a comment with no end that holds a ">"' do
+    open_editor_as
+
+    { '<a title="a>b" href="/x' => '&lt;a title="a&gt;b" href="/x',
+      '<img alt="a -> b" src="/x.png"' => '&lt;img alt="a -&gt; b" src="/x.png"',
+      '<a title="<br>" href="/x' => '&lt;a title="&lt;br&gt;" href="/x',
+      '<!-- x > y' => '&lt;!-- x &gt; y' }.each do |written, text|
+      expect(through_the_editor("<p>t</p>#{written}")).to eq("<p>t</p>\n<p>#{text}</p>")
+    end
+    expect(through_the_editor('<p>t</p><!-- x > <br class="a">')).to eq("<p>t</p>\n<!-- x > <br class=\"a\">-->")
+  end
+
   # The two readings have the same tags here. A browser puts the text after the wrong end tag into the
   # b element, before the table element.
   it 'stores text in the element that a browser puts it in when the tags are the same' do

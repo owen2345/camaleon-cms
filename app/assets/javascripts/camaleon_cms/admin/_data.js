@@ -3913,11 +3913,19 @@ function cama_get_tinymce_settings(settings){
                         } catch (error) { return null; }
                         return tags.join(' ');
                     };
-                    // The markup without a tag that has no end at the end of the markup.
+                    // The markup without a tag or a comment that has no end at the end of the markup. A quoted
+                    // value of that tag can hold a ">". So the search reads the tokens as a browser reads them
+                    // (browserTokens). A token that needs the ">" that the search adds has no end.
                     var withoutOpenTag = function (markup) {
-                        var from = markup.lastIndexOf('>') + 1;
-                        return markup.slice(0, from) + markup.slice(from).replace(/<[a-z\/!?][\s\S]*$/i, '');
+                        var source = markup + '>', tokens = browserTokens(), token;
+                        while ((token = tokens.exec(source))) {
+                            if (token[1]) tokens.lastIndex = afterToken(source, token, false);
+                            if (tokens.lastIndex > markup.length) return markup.slice(0, token.index);
+                        }
+                        return markup;
                     };
+                    // The elements of a result of tagsForTinymce, without the places that hold text.
+                    var tagsWithNoText = function (tags) { return tags && tags.replace(/ ?#/g, ''); };
                     // True when a browser keeps more than 10,000 elements open at one place in the markup. In a
                     // document with no window, the time of the parser of Chrome grows with the square of that
                     // number. 10,000 open elements take 0.5 seconds, and 20,000 take 2 seconds. TinyMCE then
@@ -4730,9 +4738,12 @@ function cama_get_tinymce_settings(settings){
                         // reads the markup alone.
                         if (restored !== contents.length) return markup;
                         // A browser drops a tag with no end at the end of the markup, and TinyMCE keeps it as text.
-                        // That difference alone does not change the markup of the author.
+                        // That difference alone does not change the markup of the author. When TinyMCE reads an
+                        // element in that tag, such as a br tag after a comment start, the browser reading applies.
                         var readTags = tagsForTinymce(read);
-                        return readTags === tags || readTags === tagsForTinymce(withoutOpenTag(source)) ? markup : read + marker;
+                        if (readTags === tags) return markup;
+                        var closedTags = tagsForTinymce(withoutOpenTag(source));
+                        return readTags === closedTags && tagsWithNoText(tags) === tagsWithNoText(closedTags) ? markup : read + marker;
                     };
                     editor.parser.parse = function (markup, args) {
                         // TinyMCE reads only a String. It stops with an error for each other value.
