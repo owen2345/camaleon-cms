@@ -4307,23 +4307,29 @@ function cama_get_tinymce_settings(settings){
                             }
                             cells = false;
                         };
-                        // True when the markup from that place opens too many elements, with each start tag as an open
-                        // element and each end tag as a search through all of them. The sum for the time of the parser
-                        // then grows with the square of the number of tags, so about 6,000 start tags with their end
-                        // tags pass its limit.
+                        // The sum for the time of the parser after the markup from one place to another. Each start tag
+                        // counts as an open element, and each end tag as a search through all of them. The result is
+                        // Infinity when that markup opens too many elements. The sum grows with the square of the number
+                        // of tags, so about 6,000 start tags with their end tags pass its limit.
                         // - A browser adds a tbody element for a table element and a tr element for a cell. So the
                         //   start tag of a table or of a cell counts two times.
                         // - A browser can open each later formatting element again in each later block. So each such
                         //   start tag counts as an element that a browser opens again. A browser keeps one a
                         //   element at most to open again, and three elements with the same start tag.
-                        // - Each formatting element of the list counts in the same way, also one that is open at
-                        //   that place: a later end tag can end it.
+                        // - Each formatting element of the list counts in the same way. This includes one that is open
+                        //   at that place: a later end tag can end it.
+                        // - To the end of the markup, each formatting element of the list that is not open counts as an
+                        //   open element. The end of a marker element lets a browser open such an element again.
                         var laterTag = /<(\/?)([a-z][^\t\n\f\r \/>]*)/gi;
-                        var opensTooManyAfter = function (from, work) {
-                            var now = open.length + waiting(), starts = 0, ends = 0, later, again = [], more = 0;
-                            for (var listed = 0; listed < actives.length; listed++) if (actives[listed]) more++;
+                        var opensTooManyAfter = function (from, work, to) {
+                            var whole = to === source.length, now = open.length + (whole ? 0 : waiting()), starts = 0, ends = 0, later, again = [], more = 0;
+                            for (var listed = 0; listed < actives.length; listed++) {
+                                if (!actives[listed]) continue;
+                                more++;
+                                if (whole && !actives[listed].open) now++;
+                            }
                             laterTag.lastIndex = from;
-                            while ((later = laterTag.exec(source))) {
+                            while ((later = laterTag.exec(source)) && later.index < to) {
                                 var laterName = later[2].toLowerCase(), same = 0;
                                 if (later[1]) ends++;
                                 else starts += /^(table|td|th)$/.test(laterName) ? 2 : 1;
@@ -4334,9 +4340,81 @@ function cama_get_tinymce_settings(settings){
                                     if (same < (laterName === 'a' ? 1 : 3)) again.push(laterKey);
                                 }
                                 rebuilt += (more + again.length) * (more + again.length);
-                                if (rebuilt > mostReopened || now + starts > mostOpenElements) return true;
+                                if (rebuilt > mostReopened || now + starts > mostOpenElements) return Infinity;
                             }
-                            return work + 2 * (starts * now + starts * (starts + 1) / 2 + ends * (now + starts + maybe)) > mostWork;
+                            return work + 2 * (starts * now + starts * (starts + 1) / 2 + ends * (now + starts + maybe));
+                        };
+                        // Moves a reader of tokens to the place after the text of a raw text element and after its
+                        // end tag.
+                        var skipText = function (reader, name) {
+                            var rawEnd = new RegExp('</' + name + '(?=[\\t\\n\\f\\r />])', 'ig'), rawStop = name === 'script' ? scriptEnd(source, reader.lastIndex) : -1;
+                            rawEnd.lastIndex = reader.lastIndex;
+                            if (name === 'script') reader.lastIndex = rawStop < source.length ? rawStop - '</script'.length : rawStop;
+                            else reader.lastIndex = name === 'plaintext' || !rawEnd.exec(source) ? source.length : rawEnd.lastIndex - name.length - 2;
+                            // The end tag of the element goes too, so that the count reads no text in it.
+                            if (reader.lastIndex < source.length && !reader.exec(source)) reader.lastIndex = source.length;
+                        };
+                        // The place of the end tag of a template element that starts with a table part at that
+                        // place, or -1. After that end tag, the count follows its rules again (design D7). The result
+                        // is -1 when the count cannot know the formatting elements that a browser opens again after
+                        // the element:
+                        // - A cell is open at the end tag of a template element. Its marker then stays in the list of
+                        //   the browser.
+                        // - The element holds a tag of unsureInTemplate. Such a tag can add a marker, or make a table, an
+                        //   svg or a math element, whose rules this search does not follow.
+                        // levels: one entry for each open template element. base is '' before the first start tag of the
+                        // element. Then it is 'body', or 'table', 'tbody' or 'tr' for the table part that a browser reads
+                        // the tags in. section, row and cell tell the table section, the row and the cell that are open in it.
+                        var unsureInTemplate = /^(svg|math|table|caption|col|colgroup|applet|object|marquee)$/;
+                        var templateEnd = function (from) {
+                            var reader = browserTokens(), levels = [{ base: '', section: '', row: false, cell: '' }], found;
+                            reader.lastIndex = from;
+                            while ((found = reader.exec(source))) {
+                                if (found[1]) {
+                                    reader.lastIndex = afterToken(source, found, false);
+                                    continue;
+                                }
+                                var name = found[3].toLowerCase(), level = levels[levels.length - 1], tabled = level.base && level.base !== 'body';
+                                if (found[2]) {
+                                    if (name === 'template') {
+                                        if (level.cell) return -1;
+                                        levels.pop();
+                                        if (!levels.length) return found.index;
+                                    } else if (!tabled) {
+                                        continue;
+                                    } else if (name === 'td' || name === 'th') {
+                                        if (level.cell === name) level.cell = '';
+                                    // The end tag of a row or of a table section ends its element, with the cell in it. A
+                                    // table end tag ends the row and the section when no cell is open.
+                                    } else if (name === 'tr' ? level.row : name === 'table' ? !level.cell : level.section === name) {
+                                        level.cell = '';
+                                        level.row = false;
+                                        if (name !== 'tr') level.section = '';
+                                    }
+                                    continue;
+                                }
+                                if (unsureInTemplate.test(name)) return -1;
+                                if (!level.base && !headTags.test(name)) {
+                                    level.base = name === 'tr' ? 'tbody' : /^t[dh]$/.test(name) ? 'tr' : /^t(body|head|foot)$/.test(name) ? 'table' : 'body';
+                                    tabled = level.base !== 'body';
+                                }
+                                if (name === 'template') {
+                                    levels.push({ base: '', section: '', row: false, cell: '' });
+                                } else if (rawText.test(name)) {
+                                    skipText(reader, name);
+                                // A cell tag and a row tag end the open cell. A browser adds a row for a cell, and a table
+                                // section for a row. It ignores a tr tag in a template element that starts with a cell.
+                                } else if (tabled && /^(td|th|tr)$/.test(name)) {
+                                    if (level.base === 'table') level.section = level.section || 'tbody';
+                                    level.row = level.base !== 'tr';
+                                    level.cell = name === 'tr' ? '' : name;
+                                } else if (tabled && /^t(body|head|foot)$/.test(name)) {
+                                    level.cell = '';
+                                    level.row = false;
+                                    if (level.base === 'table') level.section = name;
+                                }
+                            }
+                            return -1;
                         };
                         // Ends the open elements for an end tag, as a browser does. An end tag of any heading
                         // ends the open heading.
@@ -4429,11 +4507,19 @@ function cama_get_tinymce_settings(settings){
                                 continue;
                             }
                             // The first start tag in a template element decides how a browser reads the later tags of
-                            // that element. A tag of headTags decides nothing. After a table part, a browser reads them
-                            // with the rules of a table, which the count does not follow (opensTooManyAfter, design
-                            // D7). After another tag, it reads them as a body does.
+                            // that element. A tag of headTags decides nothing. After another tag than a table part, a
+                            // browser reads them as a body does. After a table part, it reads them with the rules of a
+                            // table, which the count does not follow. The count then takes each start tag as an open
+                            // element, to the end tag of that template element (templateEnd, opensTooManyAfter, design
+                            // D7). With no such end tag, it does so to the end of the markup.
                             if (inner >= 0 && contexts[inner] === 'template' && !bodies[inner] && !headTags.test(name)) {
-                                if (name === 'col' || (name !== 'table' && tableParts.test(name))) return opensTooManyAfter(at, work);
+                                if (name === 'col' || (name !== 'table' && tableParts.test(name))) {
+                                    var stop = inner === 0 && part ? -1 : templateEnd(at);
+                                    work = opensTooManyAfter(at, work, stop < 0 ? source.length : stop);
+                                    if (stop < 0 || work > mostWork) return work > mostWork;
+                                    tokens.lastIndex = stop;
+                                    continue;
+                                }
                                 bodies[inner] = true;
                             }
                             // In a colgroup element, a tag other than col ends that element.
@@ -4463,12 +4549,7 @@ function cama_get_tinymce_settings(settings){
                             // A "/" at the end of a value with no quotes is a part of that value.
                             if (!html && tag.slice(-2) === '/>' && !(token[4] && token[4].slice(-1) === '/')) continue;
                             if (html && rawText.test(name)) {
-                                var rawEnd = new RegExp('</' + name + '(?=[\\t\\n\\f\\r />])', 'ig'), rawStop = name === 'script' ? scriptEnd(source, tokens.lastIndex) : -1;
-                                rawEnd.lastIndex = tokens.lastIndex;
-                                if (name === 'script') tokens.lastIndex = rawStop < source.length ? rawStop - '</script'.length : rawStop;
-                                else tokens.lastIndex = name === 'plaintext' || !rawEnd.exec(source) ? source.length : rawEnd.lastIndex - name.length - 2;
-                                // The end tag of the element goes too, so that the count reads no text in it.
-                                if (tokens.lastIndex < source.length && !tokens.exec(source)) tokens.lastIndex = source.length;
+                                skipText(tokens, name);
                                 continue;
                             }
                             if (html && name !== 'table' && tableParts.test(name)) {

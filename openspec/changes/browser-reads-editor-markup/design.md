@@ -108,12 +108,12 @@ test with random markup against Chrome showed that the first count was too low f
 alternative counts each start tag as an open element after the first wrong end tag. Others are a
 limit on the number of start tags, a lower limit of open elements, or no limit.
 
-A `template` element can start with a table part, such as `td`. A browser then reads its later tags
-with the rules of a table, which the model does not follow. From that tag, the count takes each later
-start tag as an open element, and no end tag ends one. The maintainer decided this rule on 2026-12-22,
-for each tag of an unknown namespace, and removed it on 2026-12-23 where the model knows the namespace.
-An insert or a paste that starts with a table part gets this rule too: the editor reads them in a
-`template` element (D8). Alternative: no rule, and a limit that the upgrade guide states.
+A `template` element can start with a table part, and the model does not follow the rules of a table that a
+browser then uses. To the end tag of that element, the count takes each start tag as an open element. With
+a cell open at that end tag, or a tag of the `unsureInTemplate` pattern in the element, the rule does not
+end there. The model then cannot know the elements that a browser opens again. An insert or a paste that
+starts with a table part gets the rule to the end of its markup (D8). The maintainer decided the rule on
+2026-12-22 and its end on 2026-12-23, instead of no end, a model of the table rules, or no rule.
 
 ### D8: The editor reads only the first parse of the markup
 
