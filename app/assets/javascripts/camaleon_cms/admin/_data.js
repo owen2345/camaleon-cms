@@ -2225,12 +2225,15 @@ function cama_get_tinymce_settings(settings){
             //   element. The editor of a trusted role gives mediaForBrowser a body (withoutNoscript, below).
             // - The inert document takes seconds for content that keeps very many elements open. For such
             //   content, mediaForBrowser returns null, and the element holds no block (opensTooMany, below).
+            // - With no media plugin, TinyMCE reads that content as nodes. The value of a comment or of a text
+            //   node there is no markup, and holdsBlock finds a block among the nodes. So only the text of a raw
+            //   text element counts.
             var mediaForBrowser = function (markup) { return markup; };
             var mediaReader = null;
             var mediaHoldsBlock = function (node) {
-                var name = node.attr('data-mce-object') || node.name;
+                var name = node.attr('data-mce-object') || node.name, first = node.firstChild;
                 if (!trusted || !/^(video|audio)$/.test(name)) return false;
-                var text = node.firstChild ? node.firstChild.value : unescape(node.attr('data-mce-html') || '');
+                var text = first ? first.type === 3 && first.raw && first.value : unescape(node.attr('data-mce-html') || '');
                 if (typeof text !== 'string' || text.indexOf('<') < 0) return false;
                 var read = mediaForBrowser(text);
                 if (read === null) return false;

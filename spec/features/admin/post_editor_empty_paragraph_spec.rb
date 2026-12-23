@@ -120,6 +120,20 @@ RSpec.describe 'Empty paragraphs in the text editor of a post', :js do
       .to eq('<p>x<video controls="controls" width="300" height="150"><noscript><div>y</div></noscript></video></p>')
   end
 
+  # With no media plugin, TinyMCE reads the content of a video element as nodes. A block tag in a comment
+  # or in a text of that content is no element, so the p element around such a video element stays.
+  it 'keeps the p element around a media element with a block tag in a comment or a text, with no media plugin' do
+    open_editor_that_keeps_scripts(media: false)
+
+    expect(round_trip('<p>x<video controls><!-- <div> --></video></p>'))
+      .to eq('<p>x<video controls="controls"><!-- <div> --></video></p>')
+    expect(round_trip('<p>x<video controls>&lt;div&gt;</video></p>'))
+      .to eq('<p>x<video controls="controls">&lt;div&gt;</video></p>')
+    # A block element in that content still ends the p element, as a browser does.
+    expect(round_trip('<p>a</p><video controls><p>b</p></video>'))
+      .to eq("<p>a</p>\n<video controls=\"controls\">\n<p>b</p>\n</video>")
+  end
+
   # The filter of the media plugin writes the content of a media element again, so the case of a tag
   # can change.
   it 'keeps an empty paragraph in the content of a media element that the filter writes again' do
