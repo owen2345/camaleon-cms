@@ -1781,6 +1781,9 @@ function cama_get_tinymce_settings(settings){
             //   for svg or math. It then removes that element, and a browser reads an HTML element.
             // - With preMark, such a start tag gets that attribute, and no line feed. The caller then puts
             //   the line feed into the document that reads the markup (writtenByBrowser).
+            // - That attribute goes directly after the name of the element. After an attribute with "=" and
+            //   no value, such as class=, a browser would read it as the value of that attribute. When a
+            //   browser does not end the name there, the attribute goes to the end of the start tag.
             var keepsFirstLine = /^(pre|textarea)$/, lineFeedAfterTag = /^(?:\r\n?|\n)/;
             var lineFeedForBrowser = function (markup, preMark) {
                 if (!/<(?:pre|textarea)/i.test(markup)) return markup;
@@ -1797,7 +1800,9 @@ function cama_get_tinymce_settings(settings){
                     var endTag = hasOwn(rawText, name) && rawText[name];
                     var closed = attributes.charAt(attributes.length - 1) === '/';
                     if ((ns === 'html' || !editor.schema.getElementRule(ns)) && keepsFirstLine.test(name) && lineFeedAfterTag.test(markup.substr(end, 2))) {
-                        if (preMark) out += markup.slice(index, end - 1) + preMark + '>';
+                        var nameEnd = match.index + 1 + name.length;
+                        var markAt = /[\t\n\f\r \/>]/.test(markup.charAt(nameEnd)) ? nameEnd : end - 1;
+                        if (preMark) out += markup.slice(index, markAt) + preMark + markup.slice(markAt, end);
                         else out += markup.slice(index, end) + '\n';
                         index = end;
                     }
