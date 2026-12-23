@@ -467,10 +467,11 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
       .to be(false)
   end
 
-  # That rule ends at the end tag of the template element. It applies to the end of the markup when a cell
-  # is open at that end tag, or when the element holds an svg tag. The editor then cannot know the
-  # elements that a browser opens again after the element.
-  it 'counts each start tag as an open element only to the end tag of such a template element' do
+  # A template element can start with a table part. The count then takes each start tag as an open
+  # element, to the end tag of that template element. The count goes to the end of the markup when a cell
+  # is open at that end tag, or the element holds an svg tag. The editor then cannot know the elements
+  # that a browser opens again after the element.
+  it 'counts each start tag as open only to the end tag of a template element that starts with a table part' do
     open_editor_as
     paragraphs = '<p>x</p>' * 6_000
     row = ->(cell) { "<template><tr><td>#{cell}</td></tr></template>" }
@@ -485,10 +486,11 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(read_by_browser?("<div>#{open_b}<template><tr>#{'<td>x</td>' * 250}</template></div>")).to be(true)
   end
 
-  # A formatting element that a block ended can open again after the end tag of a template element. So to
-  # the end of the markup, that rule takes each such element as an open element too. The markup below
-  # has 31 of them: the i element of each markup of this helper, and 30 b elements.
-  it 'counts the formatting elements that can open again after such a template element' do
+  # A template element can start with a table part, and the count then takes each start tag as an open
+  # element. When it does so to the end of the markup, it also takes each formatting element that a block
+  # ended as an open element. Such an element can open again after the end tag of the template element.
+  # The markup below has 31 of them: the i element of each markup of this helper, and 30 b elements.
+  it 'counts the formatting elements that can open again after a template element that starts with a table part' do
     open_editor_as
     ended = "<p>#{Array.new(30) { |i| %(<b class="c#{i}">) }.join}</p><div><template><col></template>"
 
