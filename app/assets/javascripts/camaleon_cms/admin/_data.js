@@ -3894,46 +3894,17 @@ function cama_get_tinymce_settings(settings){
                     // document with no window, the time of the parser of Chrome grows with the square of that
                     // number: 0.5 seconds for 10,000 and 2 seconds for 20,000. TinyMCE then reads the markup alone.
                     // The count follows the rules of the HTML parser of Chrome 159 for its open elements (design D7).
-                    // - The count reads a tag as a browser reads it. A tag name ends only at the white space
-                    //   of HTML, at "/" or at ">". A quote starts a value only after an attribute name and
-                    //   "=". Only an element that is void for a browser has no content. For TinyMCE, an
-                    //   isindex element is void too.
-                    // - A start tag ends the elements that a browser ends for it (endsForStartTag,
-                    //   endsForTablePart). For example, a block ends an open p element, a li tag ends the li
-                    //   element before it, and a cell ends the cell before it.
-                    // - A browser adds a tbody element for a row directly in a table element, and a tr element
-                    //   for a cell.
-                    // - In a body, a browser ignores the tags of html, head, body and frameset, and the tag
-                    //   of a table part outside a table. A template element reads its tags as a body does, unless
-                    //   its first start tag is a table part.
-                    // - An end tag ends the elements on top of its element as a browser does (end). A browser
-                    //   ignores the end tag when a scope element, such as a table cell, stands between.
-                    // - The count keeps the namespace of each open element. A start tag such as span ends each
-                    //   SVG or MathML element on top of it, up to a part that holds HTML.
-                    // - A browser opens a formatting element, such as b, again after a block ends it (actives,
-                    //   openAgain). The end tag of such an element keeps each block on top of it (adopt).
-                    // - The count skips a comment, a doctype, a processing instruction and the text of a
-                    //   raw text element, as a browser does (scriptEnd for a script element). In an svg or math
-                    //   element, a "/" at the end of a start tag ends the element. A "/" at the end of a value
-                    //   with no quotes does not.
-                    // - After a table part as the first start tag of a template element, a browser reads the
-                    //   later tags with the rules of a table, and the count does not follow those rules. So it
-                    //   counts each later start tag as an open element, and no end tag ends one
-                    //   (opensTooManyAfter, design D7). It also counts each later formatting element as one
-                    //   that a browser opens again.
-                    // - A void tag in the content of an svg or math element, such as input, can be an open SVG
-                    //   element. A browser searches such elements at each later end tag, so each end tag adds
-                    //   their number to the sum for the time of the parser (mostWork).
-                    // - The count reads the markup that the inert document reads. That document reads the
-                    //   content of a noscript element as markup, and withoutNoscript puts an empty noembed element
-                    //   in the place of that element.
-                    // - A browser keeps three formatting elements with the same name and attributes at most
-                    //   to open again. With many different ones, its time grows with the square of their number at each
-                    //   block: 0.2 seconds for 200 paragraphs that each leave a b element of another class open,
-                    //   3 seconds for 400 and 60 seconds for 800. So the count adds that square at each tag and at
-                    //   each block, and stops when the sum passes 10,000,000, about 0.5 seconds.
-                    // - A long search through the open elements stops the count. TinyMCE then reads the markup
-                    //   alone.
+                    // The comment of each rule is at the code of that rule.
+                    // The count reads the markup that the inert document reads. That document reads the content
+                    // of a noscript element as markup, and withoutNoscript puts an empty noembed element in the
+                    // place of that element.
+                    // The result is true in these cases too:
+                    // - With many different formatting elements to open again, the time of a browser grows with
+                    //   the square of their number at each block. 200 paragraphs that each leave a b element of
+                    //   another class open take 0.2 seconds, 400 take 3 seconds and 800 take 60 seconds. So the
+                    //   count adds that square at each tag and at each block, and stops when the sum passes
+                    //   10,000,000, about 0.5 seconds.
+                    // - The count needs a long search through its open elements.
                     // - The parser of the inert document searches its open elements at each token. So its time
                     //   grows with the open elements at each token too: 7 seconds for 50,000 empty p elements
                     //   after 9,000 open elements, against 0.2 seconds in a page. The count adds the open
@@ -3996,12 +3967,16 @@ function cama_get_tinymce_settings(settings){
                         }
                         return source.length;
                     };
-                    // A browser renames an image start tag to img.
+                    // Only an element that is void for a browser has no content. For TinyMCE, an isindex element
+                    // is void too. A browser renames an image start tag to img.
                     var voidElements = /^(area|base|basefont|bgsound|br|col|embed|frame|hr|image|img|input|keygen|link|meta|param|source|track|wbr)$/;
+                    // In a body, a browser ignores the tags of these names.
                     var ignoredInBody = /^(html|head|body|frameset)$/;
                     var headTags = /^(base|basefont|bgsound|link|meta|noframes|script|style|template|title)$/;
                     // A pattern for the tokens that a browser reads: the start of a comment, of a doctype, of a
                     // processing instruction or of a CDATA section, or a whole tag. The caller adds a ">" to the markup.
+                    // - A tag name ends only at the white space of HTML, at "/" or at ">". A quote starts a value
+                    //   only after an attribute name and "=".
                     var browserTokens = function () {
                         return /<(!--|[!?]|\/(?![a-z]))|<(\/?)([a-z][^\t\n\f\r \/>]*)(?:[\t\n\f\r \/]|(?:=[^\t\n\f\r \/>=]*|[^\t\n\f\r \/>=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*"|'[^']*'|([^\t\n\f\r >]*)))?)*>/gi;
                     };
@@ -4415,6 +4390,8 @@ function cama_get_tinymce_settings(settings){
                             var inner = contexts.length - 1;
                             if (token[2]) {
                                 if (!foreign) maybe = 0;
+                                // A void tag in the content of an svg or math element, such as input, can be an open
+                                // SVG element. A browser searches such elements at each later end tag.
                                 work += maybe;
                                 // Before the first start tag in a template element, a browser ignores each other end tag.
                                 if (inner < 0 || contexts[inner] !== 'template' || bodies[inner] || name === 'template') end(name);
@@ -4422,8 +4399,8 @@ function cama_get_tinymce_settings(settings){
                             }
                             // The first start tag in a template element decides how a browser reads the later tags of
                             // that element. A tag of headTags decides nothing. After a table part, a browser reads them
-                            // with the rules of a table, which the count does not follow (opensTooManyAfter). After
-                            // another tag, it reads them as a body does.
+                            // with the rules of a table, which the count does not follow (opensTooManyAfter, design
+                            // D7). After another tag, it reads them as a body does.
                             if (inner >= 0 && contexts[inner] === 'template' && !bodies[inner] && !headTags.test(name)) {
                                 if (name === 'col' || (name !== 'table' && tableParts.test(name))) return opensTooManyAfter(at, work);
                                 bodies[inner] = true;
@@ -4461,6 +4438,7 @@ function cama_get_tinymce_settings(settings){
                                 continue;
                             }
                             if (html && name !== 'table' && tableParts.test(name)) {
+                                // A browser ignores the tag of a table part outside a table.
                                 if (!contexts.length || contexts[inner] === 'template') { if (foreign) maybe++; continue; }
                                 kind = 'context';
                             } else if (html && (name === 'table' || name === 'template')) {
