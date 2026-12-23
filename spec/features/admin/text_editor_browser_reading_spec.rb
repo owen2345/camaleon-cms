@@ -177,6 +177,20 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
       .to eq("<p>a</p>\n<!-- x <noscript>n</noscript><p>b</p>-->")
   end
 
+  # In the text of a script element, "<!-->" ends the comment level that an earlier "<!--" started. So the
+  # first "</script>" end tag below ends the script element. The noscript element and the div tags after
+  # it are markup, and no script text.
+  it 'ends the text of a script element after "<!-->" in that text, as a browser does' do
+    open_editor_as
+
+    ['<script><!--<!--><script></script>', '<script><!-- <!---> <script> </script>',
+     '<script><!--<script><!--></script>'].each do |script|
+      expect(through_the_editor("#{script}<noscript><b></noscript><p>c</p>"))
+        .to eq("#{script}\n<noscript><b></noscript>\n<p>c</p>")
+    end
+    expect(read_by_browser?("<script><!--<!--><script></script>#{'<div>' * 10_001}")).to be(false)
+  end
+
   # A tag with no ">" at the end of the markup is no tag for a browser. The search for noscript elements
   # stopped with an error there.
   it 'opens content that ends in a noscript or a script tag with no ">"' do

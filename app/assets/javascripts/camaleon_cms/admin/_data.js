@@ -3988,8 +3988,8 @@ function cama_get_tinymce_settings(settings){
                         scriptParts.lastIndex = from;
                         while ((part = scriptParts.exec(source))) {
                             if (part[0] === '-->') level = 0;
-                            // The two "-" of "<!--" can also start the "-->" that ends the level.
-                            else if (part[0] === '<!--') { if (level === 0) { level = 1; scriptParts.lastIndex = part.index + 2; } }
+                            // The two "-" of "<!--" can also start the "-->" that ends the level, at each level.
+                            else if (part[0] === '<!--') { level = level || 1; scriptParts.lastIndex = part.index + 2; }
                             else if (!part[1]) { if (level === 1) level = 2; }
                             else if (level < 2) return scriptParts.lastIndex;
                             else level = 1;
