@@ -4020,9 +4020,26 @@ function cama_get_tinymce_settings(settings){
                         // named: the number of open elements of each name. A search for a name with none is not needed.
                         var steps = 0, rebuilt = 0, foreign = 0, maybe = 0, cells = false, token, named = Object.create(null);
                         var inTemplate = function () { return contexts.indexOf('template', part ? 1 : 0) >= 0; };
+                        // groups: the entries of the list by name, for the start of the list and for each marker in it.
+                        // Each holds the entries from that place to the next marker. For one name, count is the number
+                        // of entries, and the first entry is alone in lone. From the second entry, keyed holds the entries
+                        // by name and attributes, in the sequence of the list. So the count does not search the list for
+                        // a start tag, and it reads the attributes of a tag only from the second entry of a name.
+                        var groups = [Object.create(null)];
                         // The end of a marker element removes each formatting element after its start.
                         var clearToMarker = function () {
                             for (var entry = actives.pop(); entry; entry = actives.pop()) entry.listed = false;
+                            if (groups.length > 1) groups.pop();
+                            else groups[0] = Object.create(null);
+                        };
+                        // Takes a formatting entry out of the list and out of its group.
+                        var unlist = function (entry) {
+                            var group = entry.group;
+                            entry.listed = false;
+                            group.count--;
+                            if (group.lone === entry) group.lone = null;
+                            else group.keyed[entry.key].splice(group.keyed[entry.key].indexOf(entry), 1);
+                            actives.splice(actives.lastIndexOf(entry), 1);
                         };
                         var push = function (name, key, kind, space, tag, link) {
                             var part = '';
@@ -4041,7 +4058,10 @@ function cama_get_tinymce_settings(settings){
                                 bodies.push(false);
                             }
                             if (kind === 'foreign') foreign++;
-                            if (kind !== 'foreign' && markers.test(name)) actives.push(null);
+                            if (kind !== 'foreign' && markers.test(name)) {
+                                actives.push(null);
+                                groups.push(Object.create(null));
+                            }
                         };
                         var drop = function () {
                             var kind = kinds.pop(), link = links.pop(), name = open.pop();
@@ -4104,18 +4124,28 @@ function cama_get_tinymce_settings(settings){
                         // The entry of a new formatting element. A browser keeps three formatting elements with the
                         // same name and attributes at most.
                         var format = function (name, tag) {
-                            var same = 0, first = -1, entry = { tag: tag, name: name, open: true, listed: true }, key;
-                            for (var a = actives.length - 1; a >= 0 && actives[a]; a--) {
-                                if (actives[a].name !== name) continue;
-                                key = key || keyOf(entry);
-                                if ((actives[a].key || keyOf(actives[a])) === key) { same++; first = a; }
+                            var part = groups[groups.length - 1], group = part[name] || (part[name] = { count: 0, lone: null, keyed: null });
+                            var entry = { tag: tag, name: name, open: true, listed: true, group: group };
+                            if (!group.count && !group.keyed) {
+                                group.lone = entry;
+                            } else {
+                                if (!group.keyed) {
+                                    group.keyed = Object.create(null);
+                                    group.keyed[keyOf(group.lone)] = [group.lone];
+                                    group.lone = null;
+                                }
+                                var key = keyOf(entry), same = group.keyed[key] || (group.keyed[key] = []);
+                                if (same.length >= 3) unlist(same[0]);
+                                same.push(entry);
                             }
-                            if (same >= 3) actives.splice(first, 1)[0].listed = false;
+                            group.count++;
                             actives.push(entry);
                             return entry;
                         };
                         // The last formatting element of that name after the last marker, or null.
                         var activeOf = function (name) {
+                            var group = groups[groups.length - 1][name];
+                            if (!group || !group.count) return null;
                             for (var a = actives.length - 1; a >= 0 && actives[a]; a--) if (actives[a].name === name) return actives[a];
                             return null;
                         };
@@ -4185,20 +4215,18 @@ function cama_get_tinymce_settings(settings){
                                 return true;
                             }
                             for (round = 0; round < 8; round++) {
-                                var entry = activeOf(name), place = entry ? links.lastIndexOf(entry) : -1, block = -1, near = null, far = false, gone = 0;
+                                var entry = activeOf(name), place = entry ? links.lastIndexOf(entry) : -1, block = -1, near = null, gone = 0;
                                 if (!entry) return round > 0;
                                 steps += place < 0 ? open.length : open.length - place;
                                 // A block ended that element before: a browser does not open it again.
                                 if (place < 0) {
-                                    entry.listed = false;
-                                    actives.splice(actives.indexOf(entry), 1);
+                                    unlist(entry);
                                     return true;
                                 }
                                 for (s = open.length - 1; s > place; s--) if (kinds[s] === 'foreign' ? holds[s] : scopes.test(open[s])) return true;
                                 for (s = place + 1; s < open.length && block < 0; s++) if (kinds[s] !== 'foreign' && special.test(open[s])) block = s;
                                 if (block < 0) {
-                                    entry.listed = false;
-                                    actives.splice(actives.indexOf(entry), 1);
+                                    unlist(entry);
                                     dropTo(place);
                                     return true;
                                 }
@@ -4208,12 +4236,10 @@ function cama_get_tinymce_settings(settings){
                                         near = near || link;
                                         continue;
                                     }
-                                    if (link && link.listed) far = true;
-                                    if (link) link.listed = false;
+                                    if (link && link.listed) unlist(link);
                                     removeAt(s);
                                     gone++;
                                 }
-                                if (far) actives = actives.filter(function (active) { return !active || active.listed; });
                                 removeAt(place);
                                 putAt(block - gone, entry);
                                 copied = true;
@@ -4221,6 +4247,9 @@ function cama_get_tinymce_settings(settings){
                                 if (near) {
                                     actives.splice(actives.indexOf(entry), 1);
                                     actives.splice(actives.indexOf(near) + 1, 0, entry);
+                                    // The entries with the same name and attributes stay in the sequence of the list.
+                                    var same = entry.group.keyed && entry.group.keyed[entry.key];
+                                    if (same && same.length > 1) same.sort(function (one, other) { return actives.indexOf(one) - actives.indexOf(other); });
                                 }
                             }
                             return true;
@@ -4240,8 +4269,7 @@ function cama_get_tinymce_settings(settings){
                             if (name === 'a' && (entry = activeOf('a'))) {
                                 adopt('a');
                                 if (entry.listed && !copied) {
-                                    entry.listed = false;
-                                    actives.splice(actives.indexOf(entry), 1);
+                                    unlist(entry);
                                     if (links.lastIndexOf(entry) >= 0) removeAt(links.lastIndexOf(entry));
                                 }
                             }
