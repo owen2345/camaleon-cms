@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Security fix:** The development lockfile now uses rdoc 8.2.0, which resolves GHSA-f2h7-gh53-jh39 and GHSA-r7hm-9qmr-qfh4, and rbs 4.4.0. Host apps keep the versions in their own lockfiles. [#1398](https://github.com/owen2345/camaleon-cms/pull/1398).
+
 - **Security fix:** The development lockfile now uses rubyzip 3.9.0, which resolves GHSA-fmhr-2h97-2qjq. Host apps keep the versions in their own lockfiles. [#1397](https://github.com/owen2345/camaleon-cms/pull/1397).
 
 - **Tooling:** The review loop now also reports minor findings and bugs that are older than the branch. The loop can fix an older bug in the reviewed PR, and adds a changelog entry when users can see the change. Development-only. [#1396](https://github.com/owen2345/camaleon-cms/pull/1396).
