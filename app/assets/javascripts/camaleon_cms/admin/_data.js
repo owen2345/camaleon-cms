@@ -4595,14 +4595,18 @@ function cama_get_tinymce_settings(settings){
                     //   also ignores a "&#10;" reference directly after such a start tag.
                     // - A mark that the browser read as text, such as the text of a comment, goes from that
                     //   text. When a mark is lost, the result is null, and TinyMCE reads the markup alone.
+                    // - A browser opens an i element with no end tag again in a plaintext element. The next read
+                    //   takes the tags of that i element as text. So firstLines gives NaN for such a plaintext
+                    //   element. The result is then null too.
                     var endMark = 'cama-end-' + paragraph_mark, lastChildOf = domGetter('lastChild');
                     var lineName = 'data-cama-line-' + paragraph_mark, lineMark = ' ' + lineName + '="1"';
                     var firstLines = function (root) {
-                        var found = root.querySelectorAll('pre, textarea, template'), marked = 0;
+                        var found = root.querySelectorAll('pre, textarea, template, plaintext'), marked = 0;
                         for (var i = 0; i < found.length; i++) {
                             var element = found[i], first = element.firstChild;
                             if (element.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue;
                             if (element.content) { marked += firstLines(element.content); continue; }
+                            if (element.localName === 'plaintext') { if (element.firstElementChild) marked = NaN; continue; }
                             var mark = element.hasAttribute(lineName);
                             if (mark) { element.removeAttribute(lineName); marked++; }
                             if (mark || (first && first.nodeType === 3 && first.data.charAt(0) === '\n')) element.insertBefore(element.ownerDocument.createTextNode('\n'), first);

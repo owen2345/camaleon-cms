@@ -585,6 +585,15 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
       .to eq("#{as_a_page}\n<p><textarea>\ny</textarea></p>")
   end
 
+  # A browser opens the i element again in the plaintext element. That element holds raw text, so a page
+  # shows the tags of a stored i element as text. TinyMCE then reads the markup alone.
+  it 'stores no tag as text in a plaintext element after an i element with no end tag' do
+    open_editor_as
+
+    expect(through_the_editor("#{unclosed}<plaintext>x"))
+      .to eq("<p>one <i>two</i></p>\n<p>three</p>\n<plaintext>x</plaintext>")
+  end
+
   it 'reads markup as TinyMCE reads it for a role that is not trusted' do
     open_editor_as_writer
 
