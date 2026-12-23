@@ -129,7 +129,8 @@ RSpec.describe 'Empty paragraphs in the text editor of a post', :js do
       .to eq('<p>x<video controls="controls"><!-- <div> --></video></p>')
     expect(round_trip('<p>x<video controls>&lt;div&gt;</video></p>'))
       .to eq('<p>x<video controls="controls">&lt;div&gt;</video></p>')
-    # A block element in that content still ends the p element, as a browser does.
+    # A block element in the content of a video element still counts as a block. So the editor puts no p
+    # element around that video element.
     expect(round_trip('<p>a</p><video controls><p>b</p></video>'))
       .to eq("<p>a</p>\n<video controls=\"controls\">\n<p>b</p>\n</video>")
   end
