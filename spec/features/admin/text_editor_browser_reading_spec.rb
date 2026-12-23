@@ -357,6 +357,45 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(read_by_browser?('<p>a<div>b</div></p><ul><li>c<li>d</ul>' * 3_000)).to be(true)
   end
 
+  # Each markup below keeps more than 10,000 elements open in a browser too.
+  # - A browser ignores a form start tag after another one, so that tag ends no p element.
+  # - The end tag of a formatting element reads eight blocks on top of that element at most. Each later
+  #   element stays open, with a copy of the formatting element.
+  # - A heading start tag ends one heading on top of it, and not each of them.
+  # - With an svg element on top, a "</foreignObject>" end tag ends no MathML element.
+  # - A browser adds a colgroup element for a col tag in a table element, and a template tag does not end it.
+  # - With a template element open, Chrome ignores a form end tag.
+  it 'counts the open elements that a browser keeps at a form tag, a heading tag and a formatting end tag' do
+    open_editor_as
+    spans = '<span>' * 100
+
+    ["<p><form><p>#{"#{spans}<form><object><p>" * 101}", "<b>#{'<div>' * 9}#{spans}</b>" * 100,
+     "<h1>#{'<i><h1></i>' * 1_200}<h1>#{'<span>' * 8_900}", '<math><foreignobject><mi><svg></foreignObject>' * 2_501,
+     '<table><col><template>' * 3_400, "<template>#{'<form><dd></form>' * 5_001}"].each do |markup|
+      expect(read_by_browser?(markup)).to be(false), markup[0, 40]
+    end
+  end
+
+  # A browser keeps three formatting elements with the same name and attributes to open again. The second
+  # "a" attribute of a tag is no attribute. So each b tag of the first markup is the same tag for a browser.
+  it 'takes two formatting start tags with the same attributes as the same tag' do
+    open_editor_as
+    left_open = ->(attributes) { Array.new(400) { |i| "<p><b #{attributes.call(i)}>x</p>" }.join }
+
+    expect(read_by_browser?(left_open.call(->(i) { %(a="1" a="#{i}") }))).to be(true)
+    expect(read_by_browser?(left_open.call(->(i) { %(a="#{i}") }))).to be(false)
+  end
+
+  # The count stops after a long search through its open elements. Each x-el end tag below searches 9,000
+  # span elements, and the object element stops that search.
+  it 'reads markup with many long searches through the open elements as TinyMCE reads it' do
+    open_editor_as
+    deep = "<x-el><object>#{'<span>' * 9_000}"
+
+    expect(read_by_browser?(deep + ('</x-el>' * 100))).to be(true)
+    expect(read_by_browser?(deep + ('</x-el>' * 1_000))).to be(false)
+  end
+
   # The inert document also reads the content of a video element, to find a block in that content.
   # Above the limit of open elements, the editor makes no such document.
   it 'reads the content of a media element with more than 10,000 open elements as TinyMCE reads it' do
@@ -383,12 +422,13 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(read_by_browser?(with_style + ('<p>a <b>b</b></p>' * 3_500))).to be(true)
   end
 
-  # The design of the change, D7: in a template element, a browser can read a td tag, and its end tag then
-  # ends the svg element. The count cannot know that. From there, it counts each later start tag as an
-  # open element, and no end tag ends one.
+  # The design of the change, D7: a template element can start with a table part, such as td. A browser
+  # then reads the later tags with the rules of a table, and the count does not follow those rules. From
+  # that tag, it counts each later start tag as an open element, and no end tag ends one.
   # - It takes each later formatting element as one that a browser opens again.
   # - It counts a table and a cell two times, for the tbody and tr elements that a browser adds.
-  it 'counts each later start tag as an open element after a tag of an unknown namespace' do
+  # - A browser ignores a table start tag there, so that tag ends no span element.
+  it 'counts each later start tag as an open element after a table part at the start of a template element' do
     open_editor_as
     unknown = '<template><td><svg></td>'
     left_open = ->(count) { Array.new(count) { |i| %(<p><b class="c#{i}">x</p>) }.join }
@@ -397,6 +437,25 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     expect(read_by_browser?(unknown + left_open.call(150))).to be(true)
     expect(read_by_browser?(unknown + left_open.call(400))).to be(false)
     expect(read_by_browser?(unknown + ('<table><td>' * 2_600))).to be(false)
+    expect(read_by_browser?("<template><tr>#{"<table>#{'<span>' * 100}" * 101}")).to be(false)
+  end
+
+  # After another first start tag, a template element reads its tags as a body does. A browser ignores a
+  # td tag there, so the td tags below open no element.
+  it 'counts no element for a table part in a template element that starts with another tag' do
+    open_editor_as
+
+    expect(read_by_browser?("<template><p>x</p>#{'<td>x</td>' * 10_001}</template>")).to be(true)
+  end
+
+  # The inert document reads an insert in a template element. A td tag at the start of an insert makes an
+  # element there, and its end tag ends the svg element. So each span-x tag after it makes an open element.
+  it 'counts the open elements of an insert that starts with a table cell' do
+    open_editor_as
+    inserted = ->(count) { insert_at_end('<p>written</p>', "<td><svg></td>#{'<span-x/>' * count}#{unclosed}") }
+
+    expect(inserted.call(10)).to include('<i>three</i>')
+    expect(inserted.call(10_001)).not_to include('<i>three</i>')
   end
 
   # A browser opens a b element with no end tag again in each later paragraph. With many such elements
