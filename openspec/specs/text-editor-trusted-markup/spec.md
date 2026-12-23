@@ -264,10 +264,12 @@ an exception.
 - **WHEN** the editor of an administrator gets a paragraph with 6,000 `i` start tags with that
   `/`, each with a text after it
 - **THEN** the editor returns the content with no error
-- **AND** past 512 open elements, such a tag keeps the rule of TinyMCE
-- **AND** an element that the next start tag ends, such as a `p` element with no end tag, does
-  not count for that number
-- **AND** the editor of a role with no keep button does the same
+- **AND** past 512 open elements, the editor returns the elements that a browser makes, which
+  puts each later element into the element at that limit
+- **AND** the editor of a role with no keep button returns the content with no error too
+- **AND** in that editor, past 512 open elements, such a tag keeps the rule of TinyMCE
+- **AND** there, an element that the next start tag ends, such as a `p` element with no end tag,
+  does not count for that number
 
 #### Scenario: A "/" in an HTML element that is in an svg or math element
 
@@ -346,7 +348,9 @@ an exception.
 - **GIVEN** a comment, a CDATA section, a doctype or a processing instruction whose text holds a
   start tag with a `>` in a quoted value
 - **WHEN** the editor of an administrator gets that token
-- **THEN** the editor returns the text of the token as the editor of another role returns it
+- **THEN** the editor returns the text of a comment as the editor of another role returns it
+- **AND** a browser ends a CDATA section, a doctype and a processing instruction at their first `>`
+- **AND** the editor returns the elements that the browser makes after that `>`
 - **AND** the text of a comment or a CDATA section that lacks only its last `>` stays as written
 
 #### Scenario: A start tag with a ">" in a quoted value for another role
@@ -583,9 +587,9 @@ rules too.
 - **GIVEN** a `p` element with a `class` attribute that holds an `a` element, and that `a`
   element holds a `div` element
 - **WHEN** the editor of an administrator gets it
-- **THEN** the editor returns a `div` element with that `class` attribute in the place of the
-  `p` element
-- **AND** that `div` element holds the `a` element with its `div` element
+- **THEN** the editor returns the `p` element with an empty `a` element, as a browser splits them
+- **AND** then a `div` element with an `a` element around its text
+- **AND** a `br` element for the empty paragraph that the end tag of the `p` element makes
 
 #### Scenario: An empty paragraph before an inline element that holds a block
 
@@ -605,10 +609,9 @@ rules too.
 - **GIVEN** a `p` element that holds text and an `svg` element, and that `svg` element holds a
   `div` element
 - **WHEN** the editor of an administrator gets it
-- **THEN** the editor returns a `div` element in the place of the `p` element
-- **AND** the new element holds the text, the `svg` element and then the inner `div` element, as
-  a browser shows them
-- **AND** the editor adds no `br` element, also after a second save
+- **THEN** the editor returns the `p` element with the text and the `svg` element, and then the
+  inner `div` element, as a browser shows them
+- **AND** a second save returns the same markup
 
 #### Scenario: A search element at the top level
 
@@ -619,17 +622,19 @@ rules too.
 
 #### Scenario: A p element that holds a search element
 
-- **WHEN** the editor of an administrator gets a `p` element that holds text and a `search`
-  element
-- **THEN** the editor returns a `div` element in the place of the `p` element, with the text
-  and the `search` element in it
+- **WHEN** the editor of an administrator gets a `p` element that holds text, a `search`
+  element and more text
+- **THEN** the editor returns the `p` element with the first text, as a browser ends it before
+  the `search` element
+- **AND** then a `div` element with the `search` element and the text after it
 
 #### Scenario: A block that a p element or a table element holds
 
 - **GIVEN** a `p` element that holds text and then a `div` element
 - **AND** a `table` element with a `class` attribute that holds only a `p` element
 - **WHEN** the editor of an administrator gets them
-- **THEN** the editor returns the `div` element after the `p` element, as TinyMCE does
+- **THEN** the editor returns the `div` element after the `p` element, as a browser does
+- **AND** a `br` element for the empty paragraph that the end tag of the `p` element makes
 - **AND** the editor returns the inner `p` element before the `table` element, which keeps its
   attribute
 
@@ -678,7 +683,7 @@ rules too.
 - **GIVEN** the paste plugin puts a paste into a document of its own for a `PastePostProcess`
   listener
 - **AND** a browser moves a block out of a `p` element in that document
-- **WHEN** an administrator pastes a `p` element that holds an `a` element around a `div` element
+- **WHEN** an administrator pastes an `a` element that holds a `div` element
 - **THEN** the editor returns the `a` element with its `div` element, as with no such listener
 
 #### Scenario: A later paste listener that saves, and an insert of a paste during that save
@@ -1397,7 +1402,9 @@ has no attribute. A block that TinyMCE fills, such as `td`, SHALL keep an elemen
   and then a `br` element with a `class` attribute
 - **THEN** the editor returns that `br` element in a `p` element after the `div` element
 - **AND** a paste of that `p` element keeps the `br` element too
-- **AND** a `br` element with no attribute in that place goes, as before
+- **AND** a `br` element with no attribute in that place goes at an insert, as before
+- **AND** in content, that `br` element stays, because a browser ends the `p` element at the
+  `div` element first
 
 #### Scenario: An element with no content that has only an attribute that a save does not write
 
@@ -1531,8 +1538,11 @@ writes at a save. Each other `br` element SHALL get the rule of TinyMCE.
 - **GIVEN** a paragraph, then a comment start with no end, and then a `br` element with a `class`
   attribute
 - **WHEN** a text editor gets that content
-- **THEN** the editor returns the comment start as text, and the `br` element with its attribute
-- **AND** the content holds no comment of the editor, also for a role that is not trusted
+- **THEN** the editor of a role that is not trusted returns the comment start as text, and the
+  `br` element with its attribute
+- **AND** the editor of an administrator returns a comment from that start to the end of the
+  content, as a browser reads it
+- **AND** the content holds no comment of the editor, for each role
 
 #### Scenario: A br element in a template element
 
@@ -1995,3 +2005,30 @@ apply to content, to an insert and to a paste, and also beside a `noscript` elem
 - **WHEN** the content editor of a post gets `<p>a <!- <style>x</style> b</p>` and then
   `<p>c --></p>`
 - **THEN** the editor returns the two paragraphs, with `<!-` and `-->` as text
+
+### Requirement: The text editor of a trusted role reads markup as a browser
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. The editor of a trusted role SHALL read content, an insert and a paste as
+the HTML parser of a browser reads them. When TinyMCE reads the same elements, the editor SHALL give
+TinyMCE the markup as written. Markup that the browser reads too slowly, such as markup above 10,000
+open elements, SHALL keep the reading of TinyMCE.
+
+#### Scenario: An i element with no end tag
+
+- **WHEN** the editor of an administrator gets `<p>one <i>two</p><p>three</p>`, as content, as an
+  insert or as a paste
+- **THEN** the editor returns `three` in an `i` element, as a page shows it
+- **AND** a second save returns the same markup
+
+#### Scenario: Markup that TinyMCE reads with the same elements
+
+- **WHEN** the editor of an administrator gets a `p` element with a CDATA section
+- **OR** the text of a tag with no end at the end of the content
+- **THEN** the editor returns the CDATA section as written, and that text as text in a `p` element
+
+#### Scenario: Markup with more than 10,000 open elements
+
+- **WHEN** the editor of an administrator gets `<p>one <i>two</p><p>three</p>`, and then 10,000
+  start tags with no end tag
+- **THEN** the editor returns `three` with no `i` element, as TinyMCE reads it

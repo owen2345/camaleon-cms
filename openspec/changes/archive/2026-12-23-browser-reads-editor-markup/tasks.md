@@ -24,5 +24,5 @@
 
 ## 2. Archive
 
-- [ ] 2.1 Archive the change on the branch, with the sync of the delta specs. Verify:
+- [x] 2.1 Archive the change on the branch, with the sync of the delta specs. Verify:
   `openspec validate --archived` passes
