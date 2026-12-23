@@ -4,6 +4,8 @@
 
 - **Fix:** The text editor of a trusted role now reads markup with missing or wrong end tags as a browser reads it. A save thus stores what a page shows. A block in a paragraph can leave an empty line after a save. [#1394](https://github.com/owen2345/camaleon-cms/pull/1394). [Upgrade notes](docs/upgrading-to-2.9.5.md#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser).
 
+- **Fix:** A script can insert markup that ends in a `textarea`, `noscript`, `script` or `video` element with no end tag. A text editor then stored a `span` element with the ID `mce_marker` in that element. It now stores only the inserted markup. [#1394](https://github.com/owen2345/camaleon-cms/pull/1394).
+
 - **Tests:** The specs of two Rake tasks now load Rake, so each spec file also passes when it runs alone. Development-only. [#1399](https://github.com/owen2345/camaleon-cms/pull/1399).
 
 - **Security fix:** The development lockfile now uses rdoc 8.2.0, which resolves GHSA-f2h7-gh53-jh39 and GHSA-r7hm-9qmr-qfh4. It also uses Puma 8.2.1 and newer versions of the other outdated gems. `tinymce-rails` and `json` keep their versions. Host apps keep the versions in their own lockfiles. [#1398](https://github.com/owen2345/camaleon-cms/pull/1398).

@@ -381,6 +381,23 @@ function cama_get_tinymce_settings(settings){
             editor.on('BeforeSetContent', function (e) {
                 if (writesLevel > 0 && e.format === 'raw' && typeof e.content === 'string') e.content = lineFeedForBrowser(e.content);
             });
+            // TinyMCE adds a marker for the caret to the end of an insert. It reads the content of some
+            // elements as text, such as textarea and noscript. When the insert ends in such an element with no
+            // end tag, the marker became text of that element, and a save stored it. So the insert gets the
+            // missing end tag first. A probe tag at the end of the insert finds such an element: TinyMCE then
+            // reads the probe tag as raw text.
+            editor.on('BeforeSetContent', function (e) {
+                if (!e.selection || typeof e.content !== 'string' || !/<[a-z]/i.test(e.content) || e.content.indexOf('{$caret}') >= 0) return;
+                var probe = '<wbr data-cama-probe="' + paragraph_mark + '">', last = '', unclosed = '';
+                try {
+                    new tinymce.html.SaxParser({
+                        validate: false,
+                        start: function (name) { last = name; },
+                        text: function (value, raw) { if (raw && value.slice(-probe.length) === probe) unclosed = last; }
+                    }, editor.schema).parse(e.content + probe);
+                } catch (error) { return; }
+                if (unclosed) e.content += '</' + unclosed + '>';
+            });
             // TinyMCE also compares two levels as a browser reads them, and a browser ignores a line feed at
             // the start of a pre element. So the delete of an empty first line was no change for TinyMCE. The
             // Undo button stayed off, and an undo did not bring the line back.

@@ -154,6 +154,19 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p>start</p><p>x</p><p><noscript>plain text</noscript></p>')
   end
 
+  # TinyMCE reads the content of these elements as text. With no end tag, that text took the marker too.
+  it 'stores no marker of TinyMCE after an insert that ends in a raw text element with no end tag' do
+    { open_editor_as: %w[textarea noscript video script], open_editor_as_writer: %w[textarea noscript video] }
+      .each do |open_editor, names|
+        send(open_editor)
+        names.each do |name|
+          expect(insert_at_caret('<p>w</p>', "<#{name}>AB")).to match(%r{\A<(p|div)>w<#{name}[^>]*>AB</#{name}></\1>\z})
+        end
+      end
+    # An element with its end tag, and a tag with no end after it, stay as they are.
+    expect(insert_at_caret('<p>w</p>', '<textarea>AB</textarea>c')).to eq('<p>w<textarea>AB</textarea>c</p>')
+  end
+
   it 'stores no marker of TinyMCE after a noscript element for a role without post_content_unfiltered_html' do
     open_editor_as_writer
 
