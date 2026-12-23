@@ -4027,7 +4027,7 @@ function cama_get_tinymce_settings(settings){
                         // Each holds the entries from that place to the next marker. For one name, count is the number
                         // of entries, and the first entry is alone in lone. From the second entry, keyed holds the entries
                         // by name and attributes, in the sequence of the list. So the count does not search the list for
-                        // a start tag, and it reads the attributes of a tag only from the second entry of a name.
+                        // a start tag. It reads the attributes of a tag only from the second entry of a name.
                         var groups = [Object.create(null)];
                         // The end of a marker element removes each formatting element after its start.
                         var clearToMarker = function () {
