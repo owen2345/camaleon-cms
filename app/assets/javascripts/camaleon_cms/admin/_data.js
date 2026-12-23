@@ -4000,7 +4000,7 @@ function cama_get_tinymce_settings(settings){
                     };
                     var opensTooMany = function (markup, part) {
                         var tokens = browserTokens(), source = markup + '>';
-                        // open: the names of the open elements, and keys: their start tags. kinds: for each open
+                        // open: the names of the open elements. kinds: for each open
                         // element, 'context' for a table part or a template element that decides how a browser
                         // reads the tag of a table part, 'foreign' for an SVG or a MathML element, else ''.
                         // contexts: the names of the 'context' elements. bodies: for each of them, true for a
@@ -4018,7 +4018,7 @@ function cama_get_tinymce_settings(settings){
                         //   the first of contexts, and it is no open element.
                         // - formSet: true from a form start tag to the next form end tag. A browser ignores each other
                         //   form start tag between the two, unless a template element is open.
-                        var open = [], keys = [], kinds = [], spacesOf = [], holds = [], links = [], actives = [];
+                        var open = [], kinds = [], spacesOf = [], holds = [], links = [], actives = [];
                         var contexts = part ? ['template'] : [], bodies = part ? [false] : [], formSet = false, copied = false;
                         // named: the number of open elements of each name. A search for a name with none is not needed.
                         var steps = 0, rebuilt = 0, foreign = 0, maybe = 0, cells = false, token, named = Object.create(null);
@@ -4044,13 +4044,12 @@ function cama_get_tinymce_settings(settings){
                             else group.keyed[entry.key].splice(group.keyed[entry.key].indexOf(entry), 1);
                             actives.splice(actives.lastIndexOf(entry), 1);
                         };
-                        var push = function (name, key, kind, space, tag, link) {
+                        var push = function (name, kind, space, tag, link) {
                             var part = '';
                             if (kind === 'foreign' && space === 'svg') part = svgHoldsHtml.test(name) ? 'html' : '';
                             else if (kind === 'foreign' && mathHoldsHtml.test(name)) part = 'text';
                             else if (kind === 'foreign' && name === 'annotation-xml') part = htmlEncoding.test(attributeOfStartTag(tag, encodingName)) ? 'html' : 'xml';
                             open.push(name);
-                            keys.push(key);
                             kinds.push(kind);
                             spacesOf.push(kind === 'foreign' ? space : 'html');
                             holds.push(part);
@@ -4068,7 +4067,6 @@ function cama_get_tinymce_settings(settings){
                         };
                         var drop = function () {
                             var kind = kinds.pop(), link = links.pop(), name = open.pop();
-                            keys.pop();
                             spacesOf.pop();
                             holds.pop();
                             named[name]--;
@@ -4091,7 +4089,6 @@ function cama_get_tinymce_settings(settings){
                             if (links[place]) links[place].open = false;
                             named[open[place]]--;
                             open.splice(place, 1);
-                            keys.splice(place, 1);
                             kinds.splice(place, 1);
                             spacesOf.splice(place, 1);
                             holds.splice(place, 1);
@@ -4100,7 +4097,6 @@ function cama_get_tinymce_settings(settings){
                         // Puts the element of a formatting entry into the open elements at that place.
                         var putAt = function (place, entry) {
                             open.splice(place, 0, entry.name);
-                            keys.splice(place, 0, entry.tag);
                             kinds.splice(place, 0, '');
                             spacesOf.splice(place, 0, 'html');
                             holds.splice(place, 0, '');
@@ -4165,7 +4161,7 @@ function cama_get_tinymce_settings(settings){
                             rebuilt += number * number;
                             for (var a = actives.length - number; a < actives.length; a++) {
                                 actives[a].open = true;
-                                push(actives[a].name, actives[a].tag, '', 'html', '', actives[a]);
+                                push(actives[a].name, '', 'html', '', actives[a]);
                             }
                         };
                         // True when a browser reads a start tag of that name as HTML in the current element.
@@ -4548,7 +4544,7 @@ function cama_get_tinymce_settings(settings){
                             if (html && name === 'col' && contexts.length && contexts[inner] !== 'template') {
                                 endsForTablePart(name);
                                 // A browser adds a colgroup element for a col tag directly in a table element.
-                                if (open[open.length - 1] === 'table' && kinds[kinds.length - 1] === 'context') push('colgroup', '<colgroup>', 'context', 'html', '');
+                                if (open[open.length - 1] === 'table' && kinds[kinds.length - 1] === 'context') push('colgroup', 'context', 'html', '');
                             }
                             if (html && (voidElements.test(name) || ignoredInBody.test(name))) { if (foreign) maybe++; continue; }
                             // A "/" at the end of a value with no quotes is a part of that value.
@@ -4568,9 +4564,9 @@ function cama_get_tinymce_settings(settings){
                             if (hasOwn(endsOnTop, name) && html && open.length && kinds[kinds.length - 1] !== 'foreign' && endsOnTop[name].test(open[open.length - 1])) drop();
                             // A browser adds a tbody element for a row or a cell directly in a table element, and
                             // a tr element for a cell directly in a table section.
-                            if (/^(tr|td|th)$/.test(name) && kind === 'context' && open[open.length - 1] === 'table') push('tbody', '<tbody>', 'context', 'html', '');
-                            if ((name === 'td' || name === 'th') && kind === 'context' && /^(tbody|thead|tfoot)$/.test(open[open.length - 1] || '')) push('tr', '<tr>', 'context', 'html', '');
-                            push(name, tag, kind, ns, tag, html && kind === '' && formatting.test(name) ? format(name, tag) : null);
+                            if (/^(tr|td|th)$/.test(name) && kind === 'context' && open[open.length - 1] === 'table') push('tbody', 'context', 'html', '');
+                            if ((name === 'td' || name === 'th') && kind === 'context' && /^(tbody|thead|tfoot)$/.test(open[open.length - 1] || '')) push('tr', 'context', 'html', '');
+                            push(name, kind, ns, tag, html && kind === '' && formatting.test(name) ? format(name, tag) : null);
                             if (open.length + waiting() > mostOpenElements) return true;
                         }
                         return false;
