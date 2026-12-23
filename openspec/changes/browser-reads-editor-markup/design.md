@@ -110,8 +110,8 @@ limit on the number of start tags, a lower limit of open elements, or no limit.
 
 A `template` element can start with a table part, and the model does not follow the rules of a table that a
 browser then uses. To the end tag of that element, the count takes each start tag as an open element. With
-a cell open at that end tag, or a tag of the `unsureInTemplate` pattern in the element, the rule does not
-end there. The model then cannot know the elements that a browser opens again. An insert or a paste that
+a cell open at an end tag of a `template` element, or a tag of the `unsureInTemplate` pattern, the rule does
+not end there. The model then cannot know the elements that a browser opens again. An insert or a paste that
 starts with a table part gets the rule to the end of its markup (D8). The maintainer decided the rule on
 2026-12-22 and its end on 2026-12-23, instead of no end, a model of the table rules, or no rule.
 

@@ -2093,10 +2093,11 @@ What you can see after a save of such content:
 - Content with many tags after thousands of open elements is read as before too. An example is 6,000
   empty paragraphs after 9,000 `div` elements with no end tag.
 - A `template` element can start with a table part, such as `tr`. When about 6,000 or more start
-  tags are in that element, the content is read as before too. The same applies to an insert or a
-  paste that starts with a table part. In two cases, the start tags after that element count too.
-  The first is a cell that is open at the end tag of the element. The second is a `table`,
-  `caption`, `col`, `colgroup`, `svg`, `math`, `applet`, `object` or `marquee` tag in the element.
+  tags with their end tags are in that element, the content is read as before too. The same
+  applies to an insert or a paste that starts with a table part. In two cases, the start tags
+  after that element count too. The first is a cell that is open at the end tag of the element,
+  or of a `template` element in it. The second is a `table`, `caption`, `col`, `colgroup`, `svg`,
+  `math`, `applet`, `object` or `marquee` tag in the element.
 
 For plugin developers: in the editor of a trusted role, `editor.parser.parse` reads the markup as a
 browser reads it. This applies to a call with the `insert` argument and no `selection` argument. A
