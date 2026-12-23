@@ -759,12 +759,13 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(content).to eq('<p title="data-mce-type">x</p><p datax="1">y</p>')
   end
 
-  # TinyMCE ends a comment at "-->" and at "--!>", and reads a comment start with no end as text.
+  # TinyMCE ends a comment at "-->" and at "--!>". A browser reads "<!-->" as a whole comment with no text,
+  # and TinyMCE alone reads it as text. The editor drops that empty comment.
   it 'keeps an attribute name with other characters after a comment that ends with --!>' do
     open_editor_as
 
     expect(through_the_editor('<!-- c --!><div @x="1">t</div>').delete("\n")).to eq('<!-- c --><div @x="1">t</div>')
-    expect(through_the_editor('<!--><p @y="1">t</p>').delete("\n")).to eq('<p>&lt;!--&gt;</p><p @y="1">t</p>')
+    expect(through_the_editor('<!--><p @y="1">t</p>').delete("\n")).to eq('<p @y="1">t</p>')
   end
 
   # The start tag pattern of TinyMCE can end a quoted value at its first ">". It does so when only
@@ -813,16 +814,18 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
       expect(through_the_editor('<p>t</p><![CDATA[ <i>x</i> <b title="a>b" > ]]>').delete("\n"))
         .to eq('<p>t</p><![CDATA[ <i]]><p>x <strong title="a&gt;b"> ]]&gt;</strong></p>')
+      expect(through_the_editor('<p>t</p><![CDATA[ <b title="a>b" > ]]').delete("\n"))
+        .to eq('<p>t</p><![CDATA[ <b title="a]]><p>b" &gt; ]]</p>')
     end
 
     # TinyMCE reads the markup with a ">" after it. So a comment or a CDATA section that lacks only
-    # its last ">" is still a comment or a CDATA section. Its text stays as written.
-    it 'does not change a tag in a comment or a CDATA section that lacks only its last ">"' do
+    # its last ">" is still a comment or a CDATA section. The CDATA section here has no other ">".
+    it 'does not change the text of a comment or a CDATA section that lacks only its last ">"' do
       open_editor_as
 
       expect(through_the_editor('<p>t</p><!-- <b @K="a>b" > --').delete("\n")).to eq('<p>t</p><!-- <b @K="a>b" > -->')
-      expect(through_the_editor('<p>t</p><![CDATA[ <b title="a>b" > ]]').delete("\n"))
-        .to eq('<p>t</p><![CDATA[ <b title="a>b" > ]]>')
+      expect(through_the_editor('<p>t</p><![CDATA[ <b title="a" ]]').delete("\n"))
+        .to eq('<p>t</p><![CDATA[ <b title="a" ]]>')
     end
 
     # A browser ends a doctype and a processing instruction at their first ">". The text after it is markup.

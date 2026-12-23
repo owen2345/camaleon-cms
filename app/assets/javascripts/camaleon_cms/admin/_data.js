@@ -3877,26 +3877,46 @@ function cama_get_tinymce_settings(settings){
                     // than the page showed. So a browser document reads the markup first, and TinyMCE
                     // gets the markup that this document writes.
                     // - TinyMCE gets the markup of the author as written when it reads the same elements
-                    //   in the two. Else it gets the reading of the browser for the whole markup. A
-                    //   browser drops or changes some parts, such as a CDATA section (intended).
+                    //   in the two, with text in the same places. Else it gets the reading of the browser
+                    //   for the whole markup. A browser drops or changes some parts, such as a CDATA
+                    //   section (intended).
                     // - The document is inert: it has no window, runs no script and loads no file.
-                    // The tags of the elements that the parser of TinyMCE reads, in their sequence.
+                    // The tags of the elements that the parser of TinyMCE reads, in their sequence. A "#" stands
+                    // for each place between two tags that holds text.
+                    // - A browser moves text out of a table element, and then the tags alone can be the same.
+                    //   White space alone is no text here, because TinyMCE adds and removes it.
+                    // - In an svg or math element, a browser reads a CDATA section as text. In HTML, it makes a
+                    //   comment of the section.
                     // - When a p or li element has no end tag, that parser first puts the next one into it, and
                     //   moves it out later. So the next start tag does not end these two elements here.
                     // - The parser stops with an error for some markup, such as a tag with the name
                     //   "constructor". The result is then null.
                     var tagsForTinymce = function (markup) {
-                        var tags = [], endedByNext = tinymce.extend({}, editor.schema.getSelfClosingElements());
+                        var tags = [], spaces = namespaces();
+                        var endedByNext = tinymce.extend({}, editor.schema.getSelfClosingElements());
+                        var text = function (value) {
+                            if (/[^\t\n\f\r ]/.test(value) && tags[tags.length - 1] !== '#') tags.push('#');
+                        };
                         delete endedByNext.p;
                         delete endedByNext.li;
                         try {
                             new tinymce.html.SaxParser({
                                 validate: false, allow_conditional_comments: true, self_closing_elements: endedByNext,
-                                start: function (name) { tags.push('<' + name); },
-                                end: function (name) { tags.push('>' + name); }
+                                start: function (name, attributes, empty) {
+                                    tags.push('<' + name);
+                                    if (!empty) spaces.open(name, spaces.of(name, ''), '');
+                                },
+                                end: function (name) { tags.push('>' + name); spaces.end(name); },
+                                text: text,
+                                cdata: function (value) { if (spaces.current() !== 'html') text(value); }
                             }, editor.schema).parse(markup);
                         } catch (error) { return null; }
                         return tags.join(' ');
+                    };
+                    // The markup without a tag that has no end at the end of the markup.
+                    var withoutOpenTag = function (markup) {
+                        var from = markup.lastIndexOf('>') + 1;
+                        return markup.slice(0, from) + markup.slice(from).replace(/<[a-z\/!?][\s\S]*$/i, '');
                     };
                     // True when a browser keeps more than 10,000 elements open at one place in the markup. In a
                     // document with no window, the time of the parser of Chrome grows with the square of that
@@ -4709,7 +4729,10 @@ function cama_get_tinymce_settings(settings){
                         // of an svg element. The noscript element cannot come back from that text. TinyMCE then
                         // reads the markup alone.
                         if (restored !== contents.length) return markup;
-                        return tagsForTinymce(read) === tags ? markup : read + marker;
+                        // A browser drops a tag with no end at the end of the markup, and TinyMCE keeps it as text.
+                        // That difference alone does not change the markup of the author.
+                        var readTags = tagsForTinymce(read);
+                        return readTags === tags || readTags === tagsForTinymce(withoutOpenTag(source)) ? markup : read + marker;
                     };
                     editor.parser.parse = function (markup, args) {
                         // TinyMCE reads only a String. It stops with an error for each other value.

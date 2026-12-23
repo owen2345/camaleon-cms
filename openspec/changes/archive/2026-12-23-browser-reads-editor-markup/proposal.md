@@ -10,7 +10,8 @@ So the editor of a trusted role lets a browser document read the markup first.
 ## What Changes
 
 - The editor of a trusted role reads content, an insert at the caret and a paste as a browser reads
-  them. This applies when TinyMCE reads other elements in the markup (`design.md` D1, D6).
+  them. This applies when TinyMCE reads other elements in the markup, or text in other places
+  (`design.md` D1, D6).
 - A kept paste gets the elements that a browser makes too. The dialog box lists those elements, for
   example the `div` element after `<!--->`, where it listed a comment before.
 - A `p` element that holds a link around a block is now split as a browser splits it. Before, the

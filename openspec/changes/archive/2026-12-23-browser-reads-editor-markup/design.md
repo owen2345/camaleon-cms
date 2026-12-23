@@ -20,8 +20,21 @@ Terms:
 ### D1: TinyMCE gets the browser reading only when the two readings differ
 
 The editor compares the tags of the elements that TinyMCE reads in the markup and in the browser
-reading. When they are the same, TinyMCE gets the markup as written. Else it gets the browser
-reading for the whole markup. The maintainer decided this on 2026-12-14.
+reading, and the places between the tags that hold text. When they are the same, TinyMCE gets the
+markup as written. Else it gets the browser reading for the whole markup. The maintainer decided this
+on 2026-12-14, and added the text places on 2026-12-23.
+
+A browser can move text and keep the tags in their sequence. An example is
+`<b>s<table><tbody><tr><td>x</td></tr></tbody></b>tail`. The table has no end tag, so a page shows
+`tail` in bold before the table. The comparison has two rules:
+
+- A browser drops a tag with no end at the end of the markup. That difference alone does not count.
+- A browser reads a CDATA section as text only in an `svg` or `math` element, so it counts as text there.
+
+The comparison does not see a part of a text that moves between two places that both hold text.
+
+Alternative: a comparison of the text itself. It also sees that case. But TinyMCE and a browser can write
+the same text with other character references or white space, and correct markup then differs.
 
 Alternative: the browser reading at each parse. 21 spec examples failed with it, against 12 for
 this decision (probe, 2026-12-14). A paste that was correct got other quotes, and a DOCTYPE and

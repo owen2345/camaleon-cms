@@ -89,12 +89,36 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
   end
 
   # The editor gives TinyMCE the markup of the author when TinyMCE and a browser read the same elements
-  # in it. TinyMCE keeps a CDATA section, and the text of a tag with no end at the end of the markup.
-  it 'leaves markup as written when TinyMCE reads the same elements as a browser' do
+  # in it, with text in the same places. TinyMCE keeps a CDATA section, and the text of a tag with no end
+  # at the end of the markup. In an svg element, a browser reads a CDATA section as text.
+  it 'leaves markup as written when TinyMCE reads the same elements and text places as a browser' do
     open_editor_as
 
-    expect(through_the_editor('<p>a <![CDATA[ b ]]> c</p>')).to eq('<p>a <![CDATA[ b ]]> c</p>')
+    ['<p>a <![CDATA[ b ]]> c</p>', '<p><![CDATA[ b ]]></p>', '<p><svg><![CDATA[ b ]]></svg></p>'].each do |written|
+      expect(through_the_editor(written)).to eq(written)
+    end
     expect(through_the_editor('<p>t</p><a href="/x')).to eq("<p>t</p>\n<p>&lt;a href=\"/x</p>")
+  end
+
+  # The two readings have the same tags here. A browser puts the text after the wrong end tag into the
+  # b element, before the table element.
+  it 'stores text in the element that a browser puts it in when the tags are the same' do
+    open_editor_as
+    table = '<table><tbody><tr><td>x</td></tr></tbody>'
+    stored = "<strong>stail#{table}</table></strong>"
+
+    expect(through_the_editor("<b>s#{table}</b>tail").delete("\n")).to eq(stored)
+    expect(through_the_editor("<b>s#{table}</b>tail<a href=\"/x").delete("\n")).to eq(stored)
+    expect(through_the_editor(stored).delete("\n")).to eq(stored)
+  end
+
+  # A browser ends a processing instruction at its first ">", and a page shows the text after it.
+  it 'stores the text after the first ">" of a processing instruction as a page shows it' do
+    open_editor_as
+    stored = through_the_editor('<p><?x a > b ?></p>')
+
+    expect(stored.delete("\n")).to eq('<p><?x a ?> b ?&gt;</p>')
+    expect(through_the_editor(stored)).to eq(stored)
   end
 
   # The design of the change, D5: when one end tag is wrong, the markup follows the browser in each place.

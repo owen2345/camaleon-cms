@@ -351,7 +351,8 @@ an exception.
 - **THEN** the editor returns the text of a comment as the editor of another role returns it
 - **AND** a browser ends a CDATA section, a doctype and a processing instruction at their first `>`
 - **AND** the editor returns the elements that the browser makes after that `>`
-- **AND** the text of a comment or a CDATA section that lacks only its last `>` stays as written
+- **AND** the text of a comment that lacks only its last `>` stays as written
+- **AND** the text of a CDATA section that lacks only its last `>` stays as written when it holds no `>`
 
 #### Scenario: A start tag with a ">" in a quoted value for another role
 
@@ -2010,9 +2011,9 @@ apply to content, to an insert and to a paste, and also beside a `noscript` elem
 
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. The editor of a trusted role SHALL read content, an insert and a paste as
-the HTML parser of a browser reads them. When TinyMCE reads the same elements, the editor SHALL give
-TinyMCE the markup as written. Markup that the browser reads too slowly, such as markup above 10,000
-open elements, SHALL keep the reading of TinyMCE.
+the HTML parser of a browser reads them. When TinyMCE reads the same elements, with text in the same
+places, the editor SHALL give TinyMCE the markup as written. Markup that the browser reads too slowly,
+such as markup above 10,000 open elements, SHALL keep the reading of TinyMCE.
 
 #### Scenario: An i element with no end tag
 
@@ -2020,6 +2021,12 @@ open elements, SHALL keep the reading of TinyMCE.
   insert or as a paste
 - **THEN** the editor returns `three` in an `i` element, as a page shows it
 - **AND** a second save returns the same markup
+
+#### Scenario: Text that a browser moves out of a table
+
+- **WHEN** the editor of an administrator gets
+  `<b>s<table><tbody><tr><td>x</td></tr></tbody></b>tail`
+- **THEN** the editor returns `tail` in the `strong` element, before the table, as a page shows it
 
 #### Scenario: Markup that TinyMCE reads with the same elements
 

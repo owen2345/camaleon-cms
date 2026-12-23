@@ -2063,8 +2063,8 @@ TinyMCE reads markup with missing or wrong end tags in another way than a browse
 "three" as normal text, so the next save changed the page.
 
 The editor of a trusted role now reads content, an insert and a paste as a browser reads them. A save
-then stores what the page showed. Markup that TinyMCE and a browser read with the same elements
-stays as written. The editor of another role does not change.
+then stores what the page showed. Markup that TinyMCE and a browser read with the same elements,
+and with text in the same places, stays as written. The editor of another role does not change.
 
 What you can see after a save of such content:
 
@@ -2075,9 +2075,13 @@ What you can see after a save of such content:
 - A link around a block in a paragraph is now two links, as a browser shows it. An example is
   `<p><a href="/x"><div>Card</div></a></p>`. Before, the editor wrote the `p` element as a `div`
   element and kept one link. Write the link around the block with no `p` element to keep one link.
+- A browser moves text that is directly in a `table` element to the place before the table. For
+  `<b>s<table><tbody><tr><td>x</td></tr></tbody></b>tail`, the table has no end tag, so `tail` is in
+  it. A page shows `tail` in bold before the table, and a save now stores it there.
 - When one end tag is wrong, a browser also changes other parts of the content:
   - It ends a CDATA section and a processing instruction at their first `>`. The text after that
-    `>` is content.
+    `>` is content. With no wrong end tag, a save now does the same when no other text stands
+    beside that section or instruction. An example is `<p><?x a > b ?></p>`.
   - It drops the text of a tag with no end at the end of the content.
 - After **Keep them**, a paste gets the elements that a browser makes of it. The dialog box lists
   those elements. For example, it lists the `div` element after `<!--->`, where it listed a comment.
