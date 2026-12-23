@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'rake'
+
 RSpec.describe 'media_visibility_repair Rake task', type: :task do
   before(:all) do # rubocop:disable RSpec/BeforeAfterAll
     # Another rake spec's load_tasks may already have registered this task; clear it first so this
