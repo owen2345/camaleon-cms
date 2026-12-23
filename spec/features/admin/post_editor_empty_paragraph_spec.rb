@@ -121,7 +121,7 @@ RSpec.describe 'Empty paragraphs in the text editor of a post', :js do
   end
 
   # With no media plugin, TinyMCE reads the content of a video element as nodes. A block tag in a comment
-  # or in a text of that content is no element, so the p element around such a video element stays.
+  # or in a text of that content is no element. So the p element around such a video element stays.
   it 'keeps the p element around a media element with a block tag in a comment or a text, with no media plugin' do
     open_editor_that_keeps_scripts(media: false)
 
