@@ -173,6 +173,37 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # Each step of the editor reads the markup after such an end tag as HTML. A "/" before the end of a start
+  # tag ends only an element of svg or MathML. So the text after that tag stays in its element.
+  it 'reads a start tag with a "/" as HTML after an end tag that ends an svg element' do
+    open_editor_as_writer
+    table = "<table>\n<tbody>\n<tr>\n<td>&nbsp;</td>\n</tr>\n</tbody>\n</table>\n"
+
+    { '<div><svg></div><section/>t</section>' => "<div></div>\n<section>t</section>\n",
+      '<h1><svg></h2><section/>t</section>' => "<section>t</section>\n",
+      '<table><tbody><tr><td><svg></td></tr></tbody></table><section/>t</section>' => "#{table}<section>t</section>\n",
+      '<div><svg></div><script/>t</script>' => "<div></div>\n", '<div><svg></div><title/>t</title>' => "<div></div>\n",
+      '<div><svg></div><style/><script></scripts></style>' => "<div></div>\n",
+      '<form><svg></form><title/>t</title></svg>' => "<form></form>\n<p>t</p>\n" }.each do |markup, kept|
+      expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
+  it 'keeps the text of an HTML element after such an end tag for a trusted role' do
+    open_editor_as
+
+    { '<div><svg></div><section/>t</section>' => "<div><svg></svg></div>\n<section>t</section>\n",
+      '<div><svg></div><script/>t</script>' => "<div><svg></svg></div>\n<script>t</script>\n",
+      '<div><svg></div><title/>t</title>' => "<div><svg></svg></div>\n<title>t</title>\n",
+      '<div><svg></div><style/><script></scripts></style>' =>
+        "<div><svg></svg></div>\n<style><script></scripts></style>\n",
+      '<div><svg></div><noscript><b>x</noscript>' => "<div><svg></svg></div>\n<noscript><b>x</noscript>\n",
+      '<form><svg></form><title/>t</title></svg>' =>
+        "<form><svg><title></title>t</svg></form>\n" }.each do |markup, kept|
+      expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
   # The end tag of a form element ends no other element. An end tag ends no element behind an
   # annotation-xml element, behind a special element such as div, or behind an inner list. An end tag that
   # ends an element of the svg element ends no element around it.
