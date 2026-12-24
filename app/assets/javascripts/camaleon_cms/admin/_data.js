@@ -964,12 +964,25 @@ function cama_get_tinymce_settings(settings){
             // The place after the "</script" that ends the text of a script element, or the end of the source.
             // A browser ends that text at "</script". After "<!--" and then "<script" in the text, the next
             // "</script" ends only that second level, and "-->" ends both levels.
-            var scriptParts = /<!--|-->|<(\/?)script(?=[\t\n\f\r \/>])/gi;
-            var scriptEnd = function (source, from) {
-                var level = 0, part;
+            // In an svg element, a browser reads a CDATA section of a script element as plain text, to "]]>". With
+            // mayBeInSvg, scriptEnd looks for such an element around the script.
+            var scriptParts = /<!--|-->|<!\[CDATA\[|<(\/?)script(?=[\t\n\f\r \/>])/gi;
+            var inSvg = function (source, place) {
+                var before = source.slice(0, place).toLowerCase();
+                return before.lastIndexOf('<svg') > before.lastIndexOf('</svg');
+            };
+            var scriptEnd = function (source, from, mayBeInSvg) {
+                var level = 0, part, section, ofSvg;
                 scriptParts.lastIndex = from;
                 while ((part = scriptParts.exec(source))) {
                     if (part[0] === '-->') level = 0;
+                    else if (part[0].charAt(2) === '[') {
+                        if (ofSvg === undefined) ofSvg = !!mayBeInSvg && inSvg(source, from);
+                        if (!ofSvg || level > 0) continue;
+                        section = source.indexOf(']]>', part.index);
+                        if (section < 0) return source.length;
+                        scriptParts.lastIndex = section;
+                    }
                     // The two "-" of "<!--" can also start the "-->" that ends the level, at each level.
                     else if (part[0] === '<!--') { level = level || 1; scriptParts.lastIndex = part.index + 2; }
                     else if (!part[1]) { if (level === 1) level = 2; }
@@ -984,7 +997,7 @@ function cama_get_tinymce_settings(settings){
             var scriptEndPattern = {
                 lastIndex: 0,
                 exec: function (markup) {
-                    var after = scriptEnd(markup, this.lastIndex), endTag = /<\/script[^>]*>/gi;
+                    var after = scriptEnd(markup, this.lastIndex, true), endTag = /<\/script[^>]*>/gi;
                     if (after === markup.length) return null;
                     endTag.lastIndex = after - '</script'.length;
                     return endTag.exec(markup);
