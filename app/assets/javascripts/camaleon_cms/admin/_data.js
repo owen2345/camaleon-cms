@@ -978,35 +978,71 @@ function cama_get_tinymce_settings(settings){
             // argument tells scriptEnd if the script is in such an element. It is true, false or a function that
             // returns one of them.
             var scriptParts = /<!--|-->|<!\[CDATA\[|<(\/?)script(?=[\t\n\f\r \/>])/gi;
-            // True when a script element at the place is an element of svg or MathML. The content of a foreignObject
-            // element is HTML. The search reads each tag with its quoted values, and skips each comment and the
-            // text of each raw text element. For a later place of the same source, it continues where it stopped.
-            var tagOrComment = /<!--(?:-?>|[\s\S]*?(?:-->|$))|<(\/?)([a-z][^\t\n\f\r \/>]*)((?:"[^"]*"|'[^']*'|[^"'>]+)*)>?/gi;
-            var rawTextInHtml = /^(style|textarea|title|xmp|iframe|noscript|noembed|noframes)$/;
-            var svgSearch = { source: '', place: 0, open: [] };
-            var inSvg = function (source, place) {
-                var search = svgSearch, tag;
-                if (search.source !== source || place < search.place) search = svgSearch = { source: source, place: 0, open: [] };
-                var isOpen = function () { return search.open.length > 0 && search.open[search.open.length - 1]; };
-                tagOrComment.lastIndex = search.place;
-                while ((tag = tagOrComment.exec(source)) && tag.index < place) {
-                    var name = tag[2] && tag[2].toLowerCase(), foreign = /^(svg|math|foreignobject)$/.test(name);
-                    // A "/" at the end of a value with no quotes is a part of that value.
-                    var empty = !!name && tag[3].slice(-1) === '/' && !/=[\t\n\f\r ]*[^\t\n\f\r "']+$/.test(tag[3]);
-                    if (tag[1]) {
-                        if (foreign) search.open.pop();
-                    } else if (foreign) {
-                        if (!empty) search.open.push(name !== 'foreignobject');
-                    } else if (name === 'script') {
-                        if (!empty || !isOpen()) tagOrComment.lastIndex = scriptEnd(source, tagOrComment.lastIndex, isOpen());
-                    } else if (rawTextInHtml.test(name) && !isOpen()) {
-                        var end = new RegExp('</' + name + '(?=[\\t\\n\\f\\r />])|$', 'ig');
-                        end.lastIndex = tagOrComment.lastIndex;
-                        tagOrComment.lastIndex = end.exec(source).index;
-                    }
-                    search.place = tagOrComment.lastIndex;
+            // Only an element that is void for a browser has no content. For TinyMCE, an isindex element
+            // is void too. A browser renames an image start tag to img.
+            var voidElements = /^(area|base|basefont|bgsound|br|col|embed|frame|hr|image|img|input|keygen|link|meta|param|source|track|wbr)$/;
+            // A pattern for the tokens that a browser reads. A token is a whole tag, or the start of a
+            // comment, a doctype, a processing instruction or a CDATA section. The caller adds a ">" to
+            // the markup.
+            // - A tag name ends only at the white space of HTML, at "/" or at ">". A quote starts a value
+            //   only after an attribute name and "=".
+            var browserTokens = function () {
+                return /<(!--|[!?]|\/(?![a-z]))|<(\/?)([a-z][^\t\n\f\r \/>]*)(?:[\t\n\f\r \/]|(?:=[^\t\n\f\r \/>=]*|[^\t\n\f\r \/>=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*"|'[^']*'|([^\t\n\f\r >]*)))?)*>/gi;
+            };
+            // The place after a token that is no tag, as a browser reads it. A comment ends at "-->" or
+            // "--!>", and "<!-->" and "<!--->" are whole comments. With cdata, a CDATA section ends at "]]>".
+            // Each other token ends at its first ">".
+            var afterToken = function (source, token, cdata) {
+                var at = token.index;
+                if (token[1] === '!--') {
+                    var short = /^<!---?>/.exec(source.slice(at, at + 6)), close = /--!?>/g;
+                    close.lastIndex = at + 4;
+                    var found = short ? null : close.exec(source);
+                    return short ? at + short[0].length : found ? found.index + found[0].length : source.length;
                 }
-                return isOpen();
+                var section = cdata && source.substr(at, 9) === '<![CDATA[';
+                var stop = section ? source.indexOf(']]>', at) : source.indexOf('>', at);
+                return stop < 0 ? source.length : stop + (section ? 3 : 1);
+            };
+            // The elements of HTML that hold raw text for a browser.
+            var textElement = /^(script|style|title|textarea|iframe|xmp|noembed|noframes|noscript)$/;
+            // True when a browser reads the last script start tag before the place as an element of svg or MathML. The
+            // search reads the tokens as a browser reads them (browserTokens, namespaces), and skips the text of
+            // each raw text element of HTML. For a later place of the same source, it continues where it stopped.
+            // Limit: in "<div><svg></div>", a browser ends the svg element at the end tag of the div element. The
+            // search does not. A script after it then ends at the first "</script" after its CDATA section.
+            var svgSearch = { source: null };
+            var inSvg = function (source, place) {
+                var search = svgSearch, token;
+                if (search.source !== source || place < search.place) {
+                    search = svgSearch = { source: source, text: source + '>', place: 0, spaces: namespaces(), tokens: browserTokens(), script: 'html' };
+                }
+                var spaces = search.spaces, tokens = search.tokens, text = search.text;
+                tokens.lastIndex = search.place;
+                while ((token = tokens.exec(text)) && token.index < place) {
+                    var tag = token[0], name = token[3] && token[3].toLowerCase();
+                    if (token[1]) {
+                        tokens.lastIndex = afterToken(text, token, spaces.current() !== 'html');
+                    } else if (token[2]) {
+                        spaces.end(name);
+                    } else {
+                        var space = spaces.of(name, tag);
+                        // A "/" at the end of a value with no quotes is a part of that value.
+                        var closed = tag.slice(-2) === '/>' && !(token[4] && token[4].slice(-1) === '/');
+                        if (name === 'script') search.script = space;
+                        if (space === 'html' && name === 'script') {
+                            tokens.lastIndex = scriptEnd(text, tokens.lastIndex, false);
+                        } else if (space === 'html' && textElement.test(name)) {
+                            var end = new RegExp('</' + name + '(?=[\\t\\n\\f\\r />])|$', 'ig');
+                            end.lastIndex = tokens.lastIndex;
+                            tokens.lastIndex = end.exec(text).index;
+                        } else if (space === 'html' ? !voidElements.test(name) : !closed) {
+                            spaces.open(name, space, tag);
+                        }
+                    }
+                    search.place = tokens.lastIndex;
+                }
+                return search.script !== 'html';
             };
             var scriptEnd = function (source, from, svg) {
                 var level = 0, part, section;
@@ -4100,35 +4136,9 @@ function cama_get_tinymce_settings(settings){
                     // A li, dd or dt tag searches its element below a div, address or p element only.
                     var itemStop = { test: function (name) { return special.test(name) && !/^(address|div|p)$/.test(name); } };
                     var rawText = /^(script|style|textarea|title|xmp|iframe|noembed|noframes|plaintext)$/;
-                    // Only an element that is void for a browser has no content. For TinyMCE, an isindex element
-                    // is void too. A browser renames an image start tag to img.
-                    var voidElements = /^(area|base|basefont|bgsound|br|col|embed|frame|hr|image|img|input|keygen|link|meta|param|source|track|wbr)$/;
                     // In a body, a browser ignores the tags of these names.
                     var ignoredInBody = /^(html|head|body|frameset)$/;
                     var headTags = /^(base|basefont|bgsound|link|meta|noframes|script|style|template|title)$/;
-                    // A pattern for the tokens that a browser reads. A token is a whole tag, or the start of a
-                    // comment, a doctype, a processing instruction or a CDATA section. The caller adds a ">" to
-                    // the markup.
-                    // - A tag name ends only at the white space of HTML, at "/" or at ">". A quote starts a value
-                    //   only after an attribute name and "=".
-                    var browserTokens = function () {
-                        return /<(!--|[!?]|\/(?![a-z]))|<(\/?)([a-z][^\t\n\f\r \/>]*)(?:[\t\n\f\r \/]|(?:=[^\t\n\f\r \/>=]*|[^\t\n\f\r \/>=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*"|'[^']*'|([^\t\n\f\r >]*)))?)*>/gi;
-                    };
-                    // The place after a token that is no tag, as a browser reads it. A comment ends at "-->" or
-                    // "--!>", and "<!-->" and "<!--->" are whole comments. With cdata, a CDATA section ends at "]]>".
-                    // Each other token ends at its first ">".
-                    var afterToken = function (source, token, cdata) {
-                        var at = token.index;
-                        if (token[1] === '!--') {
-                            var short = /^<!---?>/.exec(source.slice(at, at + 6)), close = /--!?>/g;
-                            close.lastIndex = at + 4;
-                            var found = short ? null : close.exec(source);
-                            return short ? at + short[0].length : found ? found.index + found[0].length : source.length;
-                        }
-                        var section = cdata && source.substr(at, 9) === '<![CDATA[';
-                        var stop = section ? source.indexOf(']]>', at) : source.indexOf('>', at);
-                        return stop < 0 ? source.length : stop + (section ? 3 : 1);
-                    };
                     var opensTooMany = function (markup, part) {
                         var tokens = browserTokens(), source = markup + '>';
                         // open: the names of the open elements. kinds: the kind of each open element. 'context' is a
@@ -4772,7 +4782,6 @@ function cama_get_tinymce_settings(settings){
                     //   there.
                     var noscriptMark = 'data-cama-noscript-' + paragraph_mark + '-';
                     var noscriptHolder = new RegExp('<noembed ' + noscriptMark + '(\\d+)=""([^>]*)></noembed>', 'g');
-                    var textElement = /^(script|style|title|textarea|iframe|xmp|noembed|noframes|noscript)$/;
                     var withoutNoscript = function (markup, contents) {
                         if (!/<noscript/i.test(markup)) return markup;
                         var source = markup + '>', out = '', index = 0, token, spaces = namespaces(), tags = browserTokens();
