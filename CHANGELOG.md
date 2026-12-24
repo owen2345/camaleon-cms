@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- **Fix:** A script can insert markup that ends in an open comment or an open CDATA section of a `script` element in an `svg` element. In the text editor of a trusted role, the insert stopped with an error. The editor now adds the missing end. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
+- **Fix:** A script can insert markup that ends in an open comment or an open CDATA section in an `svg` or `math` element. In the text editor of a trusted role, the insert stopped with an error. The editor now adds the missing end. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
 
-- **Fix:** A text editor cut a script that holds `<!--` and then `<script` in its text at the first `</script>`. The page then hid the content after it. Each text editor now ends a script where a browser ends it. Correct a script that an earlier save cut. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).
+- **Fix:** A text editor cut a script that holds `<!--` and then `<script` in its text at the first `</script>`. The page then hid the content after it. Each text editor now ends a script where a browser ends it, also in an `svg` or `math` element. Correct a script that an earlier save cut. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).
 
 - **Fix:** The text editor of a trusted role now reads markup with missing or wrong end tags as a browser reads it. A save thus stores what a page shows. A block in a paragraph can leave an empty line after a save. [#1394](https://github.com/owen2345/camaleon-cms/pull/1394). [Upgrade notes](docs/upgrading-to-2.9.5.md#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser).
 

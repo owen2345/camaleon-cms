@@ -7,6 +7,8 @@
   `spec/features/admin/text_editor_script_end_spec.rb` passes
 - [x] 1.2 Describe the change in the 2.9.5 upgrade guide and in `docs/ai/ecosystem.md`. Verify: the
   guide tells an author and a plugin developer what changes
+- [x] 1.3 Read a script of an `svg` or `math` element as a browser reads it (`design.md` D5). Give
+  an insert the end that it lacks. Verify: `spec/features/admin/text_editor_script_end_spec.rb` passes
 
 ## 2. Archive
 

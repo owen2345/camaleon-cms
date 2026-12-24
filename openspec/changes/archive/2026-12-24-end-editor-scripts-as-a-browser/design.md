@@ -35,3 +35,21 @@ Without the object, they read a part of a script text as tags.
 
 For a role that is not trusted, the editor removes a `script` element. With the rule of TinyMCE, the
 rest of the script text stayed in the content of that role.
+
+### D5: The editor reads a script of an svg or math element with the tokens of a browser
+
+A browser reads the text of a `script` element of `svg` or MathML as markup. The rule for a script of
+HTML is wrong there. So the object reads such a script with the search that Camaleon already has for the
+tokens and the namespaces of a browser. The element ends at its end tag, or at a tag that ends an element
+around it.
+
+The search also keeps the open elements of HTML outside each `svg` element. An end tag of such an
+element ends the `svg` element too. Without that list, the editor read an HTML script after
+`<div><svg></div>` as markup.
+
+Options that lost:
+
+- **Only a rule for a CDATA section:** an end tag in a comment still ended the script. A start tag
+  such as `<p>` before the section did not end it, and the editor then removed content that a page shows.
+- **The rule of TinyMCE in an `svg` element:** a CDATA section with `</script>` in it cut the script.
+- **The parser of the browser:** it gives no place in the markup for the end of an element.
