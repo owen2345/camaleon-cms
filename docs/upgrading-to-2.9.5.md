@@ -2083,6 +2083,9 @@ What you can see after a save of such content:
     `>` is content. With no wrong end tag, a save now does the same when no other text stands
     beside that section or instruction. An example is `<p><?x a > b ?></p>`.
   - It drops the text of a tag with no end at the end of the content.
+- For a browser, an end tag can have white space, a `/` or an attribute after its name, such as
+  `</i >`. TinyMCE reads `</i >` as text. So a save of `<p>a</i >c</p>` stored the tag as text, and
+  the page then showed `</i >`. A save now stores `<p>ac</p>`, because no `i` element is open.
 - After **Keep them**, a paste gets the elements that a browser makes of it. The dialog box lists
   those elements. For example, it lists the `div` element after `<!--->`, where it listed a comment.
 - A browser ends a `p` element before a block in a `video` or `audio` element. So such an element

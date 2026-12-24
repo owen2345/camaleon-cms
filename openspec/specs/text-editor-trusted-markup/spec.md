@@ -2012,8 +2012,9 @@ apply to content, to an insert and to a paste, and also beside a `noscript` elem
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. The editor of a trusted role SHALL read content, an insert and a paste as
 the HTML parser of a browser reads them. When TinyMCE reads the same elements, with text in the same
-places, the editor SHALL give TinyMCE the markup as written. Markup that the browser reads too slowly,
-such as markup above 10,000 open elements, SHALL keep the reading of TinyMCE.
+places, and no end tag such as `</i >` as text, the editor SHALL give TinyMCE the markup as written.
+Markup that the browser reads too slowly, such as markup above 10,000 open elements, SHALL keep the
+reading of TinyMCE.
 
 #### Scenario: An i element with no end tag
 

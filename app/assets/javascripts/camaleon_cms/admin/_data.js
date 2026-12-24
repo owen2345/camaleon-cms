@@ -3897,6 +3897,8 @@ function cama_get_tinymce_settings(settings){
                     //   in the two, with text in the same places. Else it gets the reading of the browser
                     //   for the whole markup. A browser drops or changes some parts, such as a CDATA
                     //   section (intended).
+                    // - TinyMCE also gets the reading of the browser when it reads an end tag of the markup
+                    //   as text (endTagAsText).
                     // - The document is inert: it has no window, runs no script and loads no file.
                     // The tags of the elements that the parser of TinyMCE reads, in their sequence. A "#" stands
                     // for each place between two tags that holds text.
@@ -4731,6 +4733,49 @@ function cama_get_tinymce_settings(settings){
                         var read = withoutNoscript(markup, []);
                         return opensTooMany(read) ? null : read;
                     };
+                    // True when the markup holds an end tag that TinyMCE reads as text. TinyMCE reads an end tag
+                    // only with a ">" directly after its name. A browser also reads one with white space, a "/"
+                    // or an attribute after the name, such as </i >. It ends an element there, or ignores the tag.
+                    // - Beside other text, the text of that tag is no new place with text. The two readings then
+                    //   had the same tags (tagsForTinymce), and the editor stored the tag as text.
+                    // - The search reads the tokens as a browser reads them (browserTokens). Such a tag in a
+                    //   comment, in a value or in the text of an element with raw text, such as script, is no tag.
+                    // - A browser reads the rest of the markup after a plaintext start tag as text.
+                    // - A tag that needs the ">" that the search adds is no tag for a browser. The search ends
+                    //   there.
+                    var endTagWithMore = /<\/[a-z][^\t\n\f\r \/>]*[\t\n\f\r \/]/i;
+                    var endTagAsText = function (markup) {
+                        if (!endTagWithMore.test(markup)) return false;
+                        var source = markup + '>', token, spaces = namespaces(), tags = browserTokens();
+                        while ((token = tags.exec(source))) {
+                            if (token[1]) { tags.lastIndex = afterToken(source, token, spaces.current() !== 'html'); continue; }
+                            var tag = token[0], start = tags.lastIndex, name = token[3].toLowerCase();
+                            if (start > markup.length) break;
+                            if (token[2]) {
+                                if (tag.length > name.length + 3) return true;
+                                spaces.end(name);
+                                continue;
+                            }
+                            var ns = spaces.of(name, tag);
+                            if (ns === 'html' && name === 'plaintext') break;
+                            if (ns !== 'html' || !textElement.test(name)) {
+                                // A "/" at the end of a value with no quotes is a part of that value.
+                                var closed = tag.slice(-2) === '/>' && !(token[4] && token[4].slice(-1) === '/');
+                                if (ns === 'html' ? !voidElements.test(name) : !closed) spaces.open(name, ns, tag);
+                                continue;
+                            }
+                            // The raw text of the element ends at its end tag, which is the next token.
+                            var endTag = new RegExp('</' + name + '(?=[\\t\\n\\f\\r />])|$', 'ig');
+                            endTag.lastIndex = start;
+                            var end = endTag.exec(markup).index;
+                            if (name === 'script') {
+                                var scriptStop = scriptEnd(source, start);
+                                end = scriptStop < source.length ? scriptStop - '</script'.length : markup.length;
+                            }
+                            tags.lastIndex = end;
+                        }
+                        return false;
+                    };
                     // TinyMCE puts a marker for the caret at the end of the markup of an insert. A browser puts
                     // that marker into an element with no end tag, and opens the element again for it. So
                     // the browser does not read the marker. Before a no-break space, TinyMCE adds a space after the
@@ -4754,6 +4799,9 @@ function cama_get_tinymce_settings(settings){
                         // of an svg element. The noscript element cannot come back from that text. TinyMCE then
                         // reads the markup alone.
                         if (restored !== contents.length) return markup;
+                        // TinyMCE reads an end tag of the markup as text (endTagAsText). The reading of the
+                        // browser holds no such tag.
+                        if (endTagAsText(source)) return read + marker;
                         // A browser drops a tag with no end at the end of the markup, and TinyMCE keeps it as text.
                         // That difference alone does not change the markup of the author. When TinyMCE reads an
                         // element in that tag, such as a br tag after a comment start, the browser reading applies.
