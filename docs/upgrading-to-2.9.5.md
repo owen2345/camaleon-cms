@@ -2146,7 +2146,9 @@ The editor of such a page still ends a script at the first `</script>`.
 
 For plugin developers: `editor.schema.getSpecialElements().script` is now an object with a `lastIndex`
 property and an `exec` method, and no `RegExp`. To use your own rule, set an object of that form in a
-`PreInit` listener that you add at the `AddEditor` event of TinyMCE.
+`PreInit` listener that you add at the `AddEditor` event of TinyMCE. TinyMCE then uses your object to read
+content. The paste filter keeps the rule of Camaleon. So do the rule for two attributes with one name in
+a paste, and the browser reading in the editor of a trusted role.
 
 ### A text editor keeps a line feed at the start of a `pre` element
 
