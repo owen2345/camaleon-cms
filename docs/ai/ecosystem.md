@@ -590,8 +590,10 @@ Changes that look free from inside this repository and are not:
     some elements around the caret an attribute whose name starts with `data-cama-insert-`. A
     `SetContent` listener can read it in the document. No save and no undo level holds it. Camaleon wraps
     the `execCommand` method of the editor, and removes the attribute there when the command fails.
-  - `camaleon_editor` gives `editor.schema.getSpecialElements().script` an object of its own with an
-    `exec` method. Camaleon calls that method to find the end of the text of a script, as TinyMCE does.
+  - Camaleon gives `editor.schema.getSpecialElements().script` an object with an `exec` method, in a
+    `PreInit` listener of its `setup` function. TinyMCE and Camaleon call that method to find the end of
+    the text of a script. In a later `PreInit` listener, `camaleon_editor` sets an object of its own with
+    the same rule. That object takes the place of the object of Camaleon.
   - For a paste that holds the text `<script`, the paste listener of `camaleon_editor` writes the
     markup again with a parser of TinyMCE. That parser removes a last `br` element, also when it
     has an attribute.

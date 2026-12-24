@@ -956,6 +956,41 @@ function cama_get_tinymce_settings(settings){
             // It calls only the exec method of that pattern. A plugin can give an object of its own
             // with that method, as camaleon_editor does for a script element.
             var isEndPattern = function (pattern) { return !!pattern && typeof pattern.exec === 'function'; };
+            // The place after the "</script" that ends the text of a script element, or the end of the source.
+            // A browser ends that text at "</script". After "<!--" and then "<script" in the text, the next
+            // "</script" ends only that second level, and "-->" ends both levels.
+            var scriptParts = /<!--|-->|<(\/?)script(?=[\t\n\f\r \/>])/gi;
+            var scriptEnd = function (source, from) {
+                var level = 0, part;
+                scriptParts.lastIndex = from;
+                while ((part = scriptParts.exec(source))) {
+                    if (part[0] === '-->') level = 0;
+                    // The two "-" of "<!--" can also start the "-->" that ends the level, at each level.
+                    else if (part[0] === '<!--') { level = level || 1; scriptParts.lastIndex = part.index + 2; }
+                    else if (!part[1]) { if (level === 1) level = 2; }
+                    else if (level < 2) return scriptParts.lastIndex;
+                    else level = 1;
+                }
+                return source.length;
+            };
+            // TinyMCE ends the text of a script element at the first "</script". With this object in the schema,
+            // TinyMCE ends it where a browser does. TinyMCE sets lastIndex to the start of the text, and reads
+            // the end tag from the result of exec.
+            var scriptEndPattern = {
+                lastIndex: 0,
+                exec: function (markup) {
+                    var after = scriptEnd(markup, this.lastIndex), endTag = /<\/script[^>]*>/gi;
+                    if (after === markup.length) return null;
+                    endTag.lastIndex = after - '</script'.length;
+                    return endTag.exec(markup);
+                }
+            };
+            var endScriptsAsBrowser = function (schema) {
+                schema.getSpecialElements().script = scriptEndPattern;
+                return schema;
+            };
+            // An object that a plugin sets in a later PreInit listener takes the place of this one.
+            editor.on('PreInit', function () { endScriptsAsBrowser(editor.schema); });
             // TinyMCE parses markup that goes in at the caret two times, and the second time with
             // no element around it. So an insert at a caret in a pre element got one space for each
             // group of white space. Lines of pasted code became one line.
@@ -1261,7 +1296,7 @@ function cama_get_tinymce_settings(settings){
                             events.push(attrs[i].name, attrs[i].value);
                         }
                     }
-                }, new tinymce.html.Schema(editor.settings)).parse(markup);
+                }, endScriptsAsBrowser(new tinymce.html.Schema(editor.settings))).parse(markup);
                 return events.join('\u0000');
             };
             // True when the attributes of a tag hold the mark of an empty element. For the parser of
@@ -1269,7 +1304,7 @@ function cama_get_tinymce_settings(settings){
             var emptyMark = function (attributes) { return attributes.indexOf('/') === attributes.length - 1; };
             var firstInMarkup = function (markup) {
                 try {
-                    var rawText = new tinymce.html.Schema(editor.settings).getSpecialElements();
+                    var rawText = endScriptsAsBrowser(new tinymce.html.Schema(editor.settings)).getSpecialElements();
                     var source = markup + '>';
                     // The markup without the later attributes. The number of the try says what a later
                     // attribute leaves in its place.
@@ -4004,23 +4039,6 @@ function cama_get_tinymce_settings(settings){
                     // A li, dd or dt tag searches its element below a div, address or p element only.
                     var itemStop = { test: function (name) { return special.test(name) && !/^(address|div|p)$/.test(name); } };
                     var rawText = /^(script|style|textarea|title|xmp|iframe|noembed|noframes|plaintext)$/;
-                    // The place after the text of a script element. A browser ends that text at "</script".
-                    // After "<!--" and then "<script" in the text, the next "</script" ends only that
-                    // second level, and "-->" ends both levels.
-                    var scriptParts = /<!--|-->|<(\/?)script(?=[\t\n\f\r \/>])/gi;
-                    var scriptEnd = function (source, from) {
-                        var level = 0, part;
-                        scriptParts.lastIndex = from;
-                        while ((part = scriptParts.exec(source))) {
-                            if (part[0] === '-->') level = 0;
-                            // The two "-" of "<!--" can also start the "-->" that ends the level, at each level.
-                            else if (part[0] === '<!--') { level = level || 1; scriptParts.lastIndex = part.index + 2; }
-                            else if (!part[1]) { if (level === 1) level = 2; }
-                            else if (level < 2) return scriptParts.lastIndex;
-                            else level = 1;
-                        }
-                        return source.length;
-                    };
                     // Only an element that is void for a browser has no content. For TinyMCE, an isindex element
                     // is void too. A browser renames an image start tag to img.
                     var voidElements = /^(area|base|basefont|bgsound|br|col|embed|frame|hr|image|img|input|keygen|link|meta|param|source|track|wbr)$/;
@@ -5337,7 +5355,7 @@ function cama_get_tinymce_settings(settings){
                 // filter changed nothing. It also holds the text of each removed item that can run
                 // code or hide markup, for the dialog box.
                 var filterPaste = function (content, asGiven) {
-                    var schema = new tinymce.html.Schema(editor.settings);
+                    var schema = endScriptsAsBrowser(new tinymce.html.Schema(editor.settings));
                     // The elements whose content is raw text for the editor and markup for a browser.
                     var special = schema.getSpecialElements(), editorSpecial = editor.schema.getSpecialElements();
                     var rawInEditor = [];
