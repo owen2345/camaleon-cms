@@ -124,7 +124,8 @@ RSpec.describe 'The end of a script element in a text editor', :js do
   it 'stores no marker of TinyMCE after an insert that ends in a script element with no end tag' do
     open_editor_as
 
-    ['<script><!--<script>x', '<script><!--<script>x</script>', '<script><!--x'].each do |markup|
+    ['<script><!--<script>x', '<script><!--<script>x</script>', '<script><!--x',
+     '<svg><script><!--x', '<svg><script><!--<script>x'].each do |markup|
       page.execute_script(<<~JS, markup)
         var editor = tinymce.get('post_content');
         editor.setContent('<p>w</p>');

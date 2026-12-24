@@ -386,7 +386,9 @@ function cama_get_tinymce_settings(settings){
             // end tag, the marker became text of that element, and a save stored it. So the insert gets the
             // missing end tag first. A probe tag at the end of the insert finds such an element: TinyMCE then
             // reads the probe tag as raw text. After "<!--" and then "<script" in its text, a script element
-            // needs two end tags (scriptEnd), so the search runs two times.
+            // needs two end tags (scriptEnd), so the search runs two times. In a script element of an svg element,
+            // a browser reads "<!--" as the start of a comment, and an end tag in it as text. So the insert gets
+            // the missing end of that comment too.
             editor.on('BeforeSetContent', function (e) {
                 if (!e.selection || typeof e.content !== 'string' || !/<[a-z]/i.test(e.content) || e.content.indexOf('{$caret}') >= 0) return;
                 var probe = '<wbr data-cama-probe="' + paragraph_mark + '">', last, unclosed;
@@ -400,6 +402,7 @@ function cama_get_tinymce_settings(settings){
                         }, editor.schema).parse(e.content + probe);
                     } catch (error) { return; }
                     if (!unclosed) return;
+                    if (unclosed === 'script' && inSvg(e.content, e.content.length) && e.content.lastIndexOf('<!--') > e.content.lastIndexOf('-->')) e.content += '-->';
                     e.content += '</' + unclosed + '>';
                 }
             });
