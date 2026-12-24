@@ -44,8 +44,8 @@ tokens and the namespaces of a browser. The element ends at its end tag, or at a
 around it.
 
 The search also keeps the open elements of HTML outside each `svg` element. An end tag of such an
-element ends the `svg` element too. Without that list, the editor read an HTML script after
-`<div><svg></div>` as markup.
+element can end the `svg` element too, by the scope rules of a browser. Without that list, the editor
+read an HTML script after `<div><svg></div>` as markup.
 
 Options that lost:
 
@@ -53,3 +53,5 @@ Options that lost:
   such as `<p>` before the section did not end it, and the editor then removed content that a page shows.
 - **The rule of TinyMCE in an `svg` element:** a CDATA section with `</script>` in it cut the script.
 - **The parser of the browser:** it gives no place in the markup for the end of an element.
+- **One rule for each end tag of HTML:** a `</form>` then ended a script that a browser keeps open. An
+  end tag behind a `foreignObject` element ended such a script too.
