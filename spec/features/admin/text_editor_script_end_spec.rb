@@ -134,7 +134,7 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
-  it 'keeps a script element of an svg element with such a comment for a trusted role, also at a second save' do
+  it 'keeps a script of an svg element with an end tag in a comment for a trusted role, also at a second save' do
     open_editor_as
     script = '<svg><script><!-- </script><p>x</p> --></script></svg>'
 
@@ -151,8 +151,8 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(through_the_editor('<p>a</p><svg><script><![cdata[x</script></svg><p>c</p>')).to eq("<p>a</p>\n<p>c</p>")
   end
 
-  # A start tag such as "<p>" ends an svg element, and the script element in it. So does an end tag of an
-  # element around the script element.
+  # A start tag such as "<p>" ends an svg element, and the script element in it. An end tag of an element
+  # around the script element ends the script element too.
   it 'ends a script element of an svg element at a tag that ends an element around it' do
     open_editor_as_writer
 
@@ -447,7 +447,7 @@ RSpec.describe 'The end of a script element in a text editor', :js do
 
   # camaleon_editor gives the schema an object of its own for the end of a script element. The object of this
   # example ends the element only at "</script>END".
-  it 'reads content with the object that a plugin sets in a later PreInit listener, but not a paste' do
+  it 'reads content with the object of a plugin, and the list of the paste filter with the object of Camaleon' do
     open_editor_as_writer
     page.execute_script(<<~JS)
       window.ofPlugin = {
