@@ -1094,101 +1094,24 @@ function cama_get_tinymce_settings(settings){
             // - The search reads the tokens as a browser reads them (browserTokens, namespaces). It skips the
             //   text of each raw text element of HTML.
             // - An end tag of an HTML element around an svg element can end the svg element too, as in
-            //   "<div><svg></div>". So the search keeps the open elements of HTML outside each svg element. It
-            //   opens and ends them with rules of a browser (opensOutside, endedOutside, endOutside).
-            // - Past maxOpenElements open elements in one of the two lists, the search stops. A script element
-            //   with no end in the search then ends as an element of HTML (scriptEnd).
-            // - Limit: the search has only the rules of a browser that these three functions name. For example,
-            //   it does not open a formatting element again after the end tag of a block, as a browser does.
+            //   "<div><svg></div>". The list of namespaces has the rules for that, and their limits.
+            // - Past maxOpenElements open elements in one of the two lists of namespaces, the search stops. A
+            //   script element with no end in the search then ends as an element of HTML (scriptEnd).
             // - Limit: TinyMCE reads an end tag with white space or an attribute as text. So a "</script >"
             //   after a script element that another tag ended shows as text for a role that is not trusted.
             var foreignStart = /<(?:svg|math)(?=[\t\n\f\r \/>])/i;
             var scriptSearch = { source: null };
             var scriptsOf = function (source, all) {
-                var search = scriptSearch, token, at;
+                var search = scriptSearch, token;
                 // The same text can come as another String. The search keeps the last one, which makes the next test fast.
                 if (search.source === source && (search.all || !all)) { search.source = source; return search; }
                 // Only a source with an svg or math element needs the list of the elements outside.
                 var tracks = source.search(foreignStart) >= 0;
                 search = scriptSearch = { source: source, all: all || tracks, scripts: [], part: '', ends: '', inScript: false };
                 if (!search.all) return search;
-                var text = search.text = source + '>', tokens = browserTokens(), spaces = namespaces(), outside = tracks ? openElements() : null, open = [];
-                // The place of the element outside that an end tag of that name ends, or -1. As for a browser, a
-                // scope element of that name stops the search (scopeOf). A special element also stops it for an
-                // end tag that is no end tag of a block, of a formatting element or of a form element.
-                var endedOutside = function (name) {
-                    var heading = /^h[1-6]$/.test(name);
-                    var stop = endsInScope.test(name) || formatting.test(name) || name === 'form' ? scopeOf(name) : special;
-                    if (!heading && outside.find(name) < 0) return -1;
-                    for (var n = outside.names.length - 1; n >= 0; n--) {
-                        if (outside.names[n] === name || (heading && /^h[1-6]$/.test(outside.names[n]))) return n;
-                        if (stop.test(outside.names[n])) return -1;
-                    }
-                    return -1;
-                };
-                // Ends the element outside at that place, as an end tag of that name does.
-                var endOutside = function (name, at) {
-                    // A browser takes a form element off its list alone. The elements in it stay open.
-                    if (name === 'form' && outside.find('template') < 0) return outside.remove(at);
-                    // The end tag of a formatting element ends that element alone when a special element stands
-                    // in it. Each special element and each formatting element up to the last special element
-                    // then stays open.
-                    var above = formatting.test(name) ? outside.names.slice(at + 1) : [], lastSpecial = -1, k;
-                    for (k = 0; k < above.length; k++) if (special.test(above[k])) lastSpecial = k;
-                    outside.popTo(at);
-                    for (k = 0; k <= lastSpecial; k++) if (special.test(above[k]) || formatting.test(above[k])) outside.push(above[k]);
-                };
-                // The place of the table or template element that reads the start tag of that table part, or -1.
-                // In a template element, a browser reads a table part only when a table part comes first.
-                var tableFor = function (name) {
-                    if (!tableParts.test(name) || name === 'table') return -1;
-                    var names = outside.names, table = Math.max(outside.find('table'), outside.find('template'));
-                    return table >= 0 && names[table] === 'template' && names.length > table + 1 && !tableParts.test(names[table + 1]) ? -1 : table;
-                };
-                // Opens an element outside each svg and math element, with these rules of a browser:
-                // - A browser opens no element for some start tags (ignoredInBody), and for the start tag of a
-                //   table part outside a table.
-                // - In a table, the start tag of a table part ends the elements up to the place of that part.
-                //   A browser adds the tbody and tr elements that the markup lacks.
-                // - A start tag can end a p element (closesP), a list item (itemStop), the element on top
-                //   (endsOnTop, endedOnTop), or an open element of its own name: a, nobr, button and select.
-                var opensOutside = function (name) {
-                    var names = outside.names, at;
-                    if (ignoredInBody.test(name)) return;
-                    if (tableParts.test(name) && name !== 'table') {
-                        var table = tableFor(name), inTemplate = names[table] === 'template';
-                        if (table < 0) return;
-                        var group = /^(tbody|thead|tfoot)$/.test(names[table + 1]) ? table + 1 : table;
-                        var row = names[group + 1] === 'tr' ? group + 1 : -1;
-                        if (name === 'tr' || name === 'td' || name === 'th') {
-                            outside.popTo(row < 0 ? group + 1 : name === 'tr' ? row : row + 1);
-                            if (group === table && row < 0 && !inTemplate) outside.push('tbody');
-                            if (name !== 'tr' && row < 0 && !inTemplate) outside.push('tr');
-                        } else {
-                            outside.popTo(table + 1);
-                        }
-                    } else {
-                        // A select start tag in a select element ends that element, and opens no element.
-                        if (name === 'select' && (at = endedOutside('select')) >= 0) return outside.popTo(at);
-                        if (closesP.test(name) && (at = endedOutside('p')) >= 0) outside.popTo(at);
-                        if (/^(li|dd|dt)$/.test(name)) {
-                            for (at = names.length - 1; at >= 0; at--) {
-                                if (name === 'li' ? names[at] === 'li' : /^(dd|dt)$/.test(names[at])) { outside.popTo(at); break; }
-                                if (itemStop.test(names[at])) break;
-                            }
-                        }
-                        // In a select element, an option or optgroup start tag ends each element on top that has an
-                        // optional end tag. An option start tag ends no optgroup element.
-                        if (/^opt(ion|group)$/.test(name) && endedOutside('select') >= 0) {
-                            while (names.length && endedOnTop.test(names[names.length - 1]) && (name !== 'option' || names[names.length - 1] !== 'optgroup')) outside.popTo(names.length - 1);
-                        }
-                        if (hasOwn(endsOnTop, name) && names.length && endsOnTop[name].test(names[names.length - 1])) outside.popTo(names.length - 1);
-                        if (/^(a|nobr|button)$/.test(name) && (at = endedOutside(name)) >= 0) endOutside(name, at);
-                    }
-                    outside.push(name);
-                };
+                var text = search.text = source + '>', tokens = browserTokens(), spaces = namespaces(tracks), open = [];
                 while ((token = tokens.exec(text))) {
-                    var tag = token[0], name = token[3] && token[3].toLowerCase(), script = null, current = spaces.current(), foreign = current !== 'html';
+                    var tag = token[0], name = token[3] && token[3].toLowerCase(), script = null, foreign = spaces.current() !== 'html';
                     if (token[1]) {
                         tokens.lastIndex = afterToken(text, token, foreign);
                         if (foreign && tokens.lastIndex > source.length) {
@@ -1205,22 +1128,8 @@ function cama_get_tinymce_settings(settings){
                     }
                     // A browser drops a tag that the source ends in.
                     if (token.index + tag.length > source.length) break;
-                    var size = spaces.size();
                     if (token[2]) {
                         spaces.end(name);
-                        // An end tag that ends no element of the svg element can end an element outside. In an svg
-                        // element, Chrome gives an end tag its SVG name with a capital letter, such as foreignObject.
-                        // With that name, the tag ends no element of HTML.
-                        at = tracks && (!spaces.size() || spaces.size() === size) && !(current === 'svg' && svgNameWithCapital.test(name)) ? endedOutside(name) : -1;
-                        // Such an end tag does not pass an element that holds HTML, such as foreignObject, or an
-                        // annotation-xml element. The end tag of a template element passes each element. So does
-                        // the end tag of a table part, up to a table or a template element.
-                        var passes = name === 'template' || (tableParts.test(name) && !spaces.holds('table') && !spaces.holds('template'));
-                        if (at >= 0 && (passes || !spaces.stops())) {
-                            // A browser ends no svg or math element at the end tag of a form element.
-                            if (name !== 'form' || outside.find('template') >= 0) spaces.leave();
-                            endOutside(name, at);
-                        }
                     } else {
                         var space = spaces.of(name, tag);
                         // A "/" at the end of a value with no quotes is a part of that value.
@@ -1240,10 +1149,6 @@ function cama_get_tinymce_settings(settings){
                             // The search reads the end tag of that element here. That tag ends no element of the list.
                             if (tokens.lastIndex < text.length) tokens.exec(text);
                         } else if (space === 'html' ? !voidElements.test(name) : !closed) {
-                            // In a table, the start tag of a table part also ends an svg element, when the tag
-                            // comes in an element of that svg element that holds HTML.
-                            if (tracks && space === 'html' && spaces.size() && tableFor(name) >= 0 && !spaces.holds('table') && !spaces.holds('template')) spaces.leave();
-                            if (tracks && space === 'html' && !spaces.size()) opensOutside(name);
                             spaces.open(name, space, tag);
                             if (script) {
                                 script.depth = spaces.size() - 1;
@@ -1259,7 +1164,7 @@ function cama_get_tinymce_settings(settings){
                     while (open.length && spaces.at(open[open.length - 1].depth) !== open[open.length - 1].element) {
                         open.pop().end = { index: token.index, length: token[2] && name === 'script' ? tag.length : 0 };
                     }
-                    if (spaces.size() > maxOpenElements || (tracks && outside.names.length > maxOpenElements)) {
+                    if (spaces.size() > maxOpenElements || spaces.past()) {
                         search.stopped = true;
                         break;
                     }
@@ -1946,10 +1851,21 @@ function cama_get_tinymce_settings(settings){
                 }
                 return space !== 'html';
             };
-            var namespaces = function () {
+            // The namespace of each open element of a source, as a browser reads it.
+            // - An end tag of an HTML element around an svg or math element can end that element too, as in
+            //   "<div><svg></div>". So with "tracks", the object also keeps the open elements of HTML outside
+            //   each svg and math element. It opens and ends them with rules of a browser (opensOutside,
+            //   endedOutside, endOutside).
+            // - A caller gives "tracks" for a source that can hold an svg or math element (foreignName).
+            // - Limit: the object has only the rules of a browser that these three functions name. For example,
+            //   it does not open a formatting element again after the end tag of a block, as a browser does.
+            // - Limit: past maxOpenElements elements outside, the object keeps that list no longer (past). An
+            //   end tag of an element outside then ends no svg or math element.
+            var foreignName = /<(?:svg|math)/i;
+            var namespaces = function (tracks) {
                 // count: the number of open elements of each name. An end tag with no open element
                 // of its name then needs no search of the list.
-                var open = [], count = Object.create(null), stops = 0;
+                var open = [], count = Object.create(null), stops = 0, outside = tracks ? openElements() : null, past = false;
                 var drop = function () {
                     var entry = open.pop();
                     count[entry.name]--;
@@ -1961,6 +1877,82 @@ function cama_get_tinymce_settings(settings){
                     if (entry.space !== 'math') return false;
                     return (entry.text && element !== 'mglyph' && element !== 'malignmark') || (entry.name === 'annotation-xml' && element === 'svg');
                 };
+                // Ends each element, as an end tag of an HTML element around the svg or math element does.
+                var leave = function () { while (open.length) drop(); };
+                // The place of the element outside that an end tag of that name ends, or -1. As for a browser, a
+                // scope element of that name stops the search (scopeOf). A special element also stops it for an
+                // end tag that is no end tag of a block, of a formatting element or of a form element.
+                var endedOutside = function (name) {
+                    var heading = /^h[1-6]$/.test(name);
+                    var stop = endsInScope.test(name) || formatting.test(name) || name === 'form' ? scopeOf(name) : special;
+                    if (!heading && outside.find(name) < 0) return -1;
+                    for (var n = outside.names.length - 1; n >= 0; n--) {
+                        if (outside.names[n] === name || (heading && /^h[1-6]$/.test(outside.names[n]))) return n;
+                        if (stop.test(outside.names[n])) return -1;
+                    }
+                    return -1;
+                };
+                // Ends the element outside at that place, as an end tag of that name does.
+                var endOutside = function (name, at) {
+                    // A browser takes a form element off its list alone. The elements in it stay open.
+                    if (name === 'form' && outside.find('template') < 0) return outside.remove(at);
+                    // The end tag of a formatting element ends that element alone when a special element stands
+                    // in it. Each special element and each formatting element up to the last special element
+                    // then stays open.
+                    var above = formatting.test(name) ? outside.names.slice(at + 1) : [], lastSpecial = -1, k;
+                    for (k = 0; k < above.length; k++) if (special.test(above[k])) lastSpecial = k;
+                    outside.popTo(at);
+                    for (k = 0; k <= lastSpecial; k++) if (special.test(above[k]) || formatting.test(above[k])) outside.push(above[k]);
+                };
+                // The place of the table or template element that reads the start tag of that table part, or -1.
+                // In a template element, a browser reads a table part only when a table part comes first.
+                var tableFor = function (name) {
+                    if (!tableParts.test(name) || name === 'table') return -1;
+                    var names = outside.names, table = Math.max(outside.find('table'), outside.find('template'));
+                    return table >= 0 && names[table] === 'template' && names.length > table + 1 && !tableParts.test(names[table + 1]) ? -1 : table;
+                };
+                // Opens an element outside each svg and math element, with these rules of a browser:
+                // - A browser opens no element for some start tags (ignoredInBody), and for the start tag of a
+                //   table part outside a table.
+                // - In a table, the start tag of a table part ends the elements up to the place of that part.
+                //   A browser adds the tbody and tr elements that the markup lacks.
+                // - A start tag can end a p element (closesP), a list item (itemStop), the element on top
+                //   (endsOnTop, endedOnTop), or an open element of its own name: a, nobr, button and select.
+                var opensOutside = function (name) {
+                    var names = outside.names, at;
+                    if (ignoredInBody.test(name)) return;
+                    if (tableParts.test(name) && name !== 'table') {
+                        var table = tableFor(name), inTemplate = names[table] === 'template';
+                        if (table < 0) return;
+                        var group = /^(tbody|thead|tfoot)$/.test(names[table + 1]) ? table + 1 : table;
+                        var row = names[group + 1] === 'tr' ? group + 1 : -1;
+                        if (name === 'tr' || name === 'td' || name === 'th') {
+                            outside.popTo(row < 0 ? group + 1 : name === 'tr' ? row : row + 1);
+                            if (group === table && row < 0 && !inTemplate) outside.push('tbody');
+                            if (name !== 'tr' && row < 0 && !inTemplate) outside.push('tr');
+                        } else {
+                            outside.popTo(table + 1);
+                        }
+                    } else {
+                        // A select start tag in a select element ends that element, and opens no element.
+                        if (name === 'select' && (at = endedOutside('select')) >= 0) return outside.popTo(at);
+                        if (closesP.test(name) && (at = endedOutside('p')) >= 0) outside.popTo(at);
+                        if (/^(li|dd|dt)$/.test(name)) {
+                            for (at = names.length - 1; at >= 0; at--) {
+                                if (name === 'li' ? names[at] === 'li' : /^(dd|dt)$/.test(names[at])) { outside.popTo(at); break; }
+                                if (itemStop.test(names[at])) break;
+                            }
+                        }
+                        // In a select element, an option or optgroup start tag ends each element on top that has an
+                        // optional end tag. An option start tag ends no optgroup element.
+                        if (/^opt(ion|group)$/.test(name) && endedOutside('select') >= 0) {
+                            while (names.length && endedOnTop.test(names[names.length - 1]) && (name !== 'option' || names[names.length - 1] !== 'optgroup')) outside.popTo(names.length - 1);
+                        }
+                        if (hasOwn(endsOnTop, name) && names.length && endsOnTop[name].test(names[names.length - 1])) outside.popTo(names.length - 1);
+                        if (/^(a|nobr|button)$/.test(name) && (at = endedOutside(name)) >= 0) endOutside(name, at);
+                    }
+                    outside.push(name);
+                };
                 return {
                     // The namespace of the current element. A browser reads a CDATA section only in an SVG
                     // or MathML element, also in one that holds HTML, such as foreignObject.
@@ -1968,13 +1960,8 @@ function cama_get_tinymce_settings(settings){
                     // The number of the open elements, and the open element at a place of the list.
                     size: function () { return open.length; },
                     at: function (index) { return open[index]; },
-                    // True when an element is open that holds HTML, or an annotation-xml element. Most end tags
-                    // of an HTML element around the svg or math element do not pass such an element.
-                    stops: function () { return stops > 0; },
-                    // True when an element of that name is open.
-                    holds: function (name) { return count[name] > 0; },
-                    // Ends each element, as an end tag of an HTML element around the svg or math element does.
-                    leave: function () { while (open.length) drop(); },
+                    // True when the list of the elements outside passed maxOpenElements. The object then keeps no list.
+                    past: function () { return past; },
                     of: function (element, tag) {
                         var top = open[open.length - 1], html = !top || holdsHtml(top, element);
                         if (!html && (breaksOut.test(element) || (element === 'font' && attributeOfStartTag(tag, fontBreaksOut) !== null))) {
@@ -1985,6 +1972,15 @@ function cama_get_tinymce_settings(settings){
                         return element === 'svg' || element === 'math' ? element : 'html';
                     },
                     open: function (element, space, tag) {
+                        if (outside && space === 'html') {
+                            // In a table, the start tag of a table part also ends an svg element, when the tag
+                            // comes in an element of that svg element that holds HTML.
+                            if (open.length && tableFor(element) >= 0 && !count.table && !count.template) leave();
+                            if (!open.length) {
+                                opensOutside(element);
+                                if (outside.names.length > maxOpenElements) { outside = null; past = true; }
+                            }
+                        }
                         if (!open.length && space === 'html') return;
                         var encoding = space === 'math' && element === 'annotation-xml' ? attributeOfStartTag(tag, encodingName) : null;
                         count[element] = (count[element] || 0) + 1;
@@ -1997,21 +1993,34 @@ function cama_get_tinymce_settings(settings){
                         open.push(entry);
                     },
                     end: function (name) {
+                        var size = open.length, space = size ? open[size - 1].space : 'html';
                         // In an svg or math element, a browser reads an end tag of p or br as a
                         // start tag of breaksOut (of). Such a tag ends each element up to a part
                         // that holds HTML.
                         if ((name === 'p' || name === 'br') && open.length && !holdsHtml(open[open.length - 1], '')) {
                             while (open.length && !holdsHtml(open[open.length - 1], '')) drop();
                         }
-                        if (!count[name]) return;
-                        for (var i = open.length - 1, inHtml = false; i >= 0; i--) {
-                            if (open[i].space !== 'html' && inHtml) return;
+                        for (var i = count[name] ? open.length - 1 : -1, inHtml = false; i >= 0; i--) {
+                            if (open[i].space !== 'html' && inHtml) break;
                             if (open[i].name === name) {
                                 while (open.length > i) drop();
-                                return;
+                                break;
                             }
                             if (open[i].space === 'html') inHtml = true;
                         }
+                        // An end tag that ends no element of the svg element can end an element outside. In an svg
+                        // element, Chrome gives an end tag its SVG name with a capital letter, such as foreignObject.
+                        // With that name, the tag ends no element of HTML.
+                        if (!outside || (open.length && open.length !== size) || (space === 'svg' && svgNameWithCapital.test(name))) return;
+                        var at = endedOutside(name);
+                        // Such an end tag does not pass an element that holds HTML, such as foreignObject, or an
+                        // annotation-xml element. The end tag of a template element passes each element. So does
+                        // the end tag of a table part, up to a table or a template element.
+                        var passes = name === 'template' || (tableParts.test(name) && !count.table && !count.template);
+                        if (at < 0 || (!passes && stops > 0)) return;
+                        // A browser ends no svg or math element at the end tag of a form element.
+                        if (name !== 'form' || outside.find('template') >= 0) leave();
+                        endOutside(name, at);
                     }
                 };
             };
@@ -2122,7 +2131,7 @@ function cama_get_tinymce_settings(settings){
                 rawText = rawText || editor.schema.getSpecialElements();
                 markup = spaceForSlash(markup, rawText);
                 if (markup.indexOf('/>') < 0) return markup;
-                var source = markup + '>', out = '', index = 0, match, spaces = namespaces();
+                var source = markup + '>', out = '', index = 0, match, spaces = namespaces(foreignName.test(markup));
                 var voidElements = editor.schema.getShortEndedElements();
                 var opened = openElements(), openNames = opened.names;
                 markupToken.lastIndex = 0;
@@ -2184,7 +2193,7 @@ function cama_get_tinymce_settings(settings){
             var lineFeedForBrowser = function (markup, preMark) {
                 if (!/<(?:pre|textarea)/i.test(markup)) return markup;
                 var rawText = editor.schema.getSpecialElements(), voidElements = editor.schema.getShortEndedElements();
-                var source = markup + '>', out = '', index = 0, match, spaces = namespaces();
+                var source = markup + '>', out = '', index = 0, match, spaces = namespaces(foreignName.test(markup));
                 markupToken.lastIndex = 0;
                 while ((match = markupToken.exec(source))) {
                     var tag = match[0], end = match.index + tag.length;
@@ -3726,7 +3735,7 @@ function cama_get_tinymce_settings(settings){
                         // The namespace of each element (namespaces, above). In an svg or math
                         // element, a "/" before the end of a start tag ends the element, also
                         // for a browser.
-                        var tracker = namespaces(), voidElements = editor.schema.getShortEndedElements();
+                        var tracker = namespaces(foreignName.test(text)), voidElements = editor.schema.getShortEndedElements();
                         // The white-space elements of the schema, and the number of them that are
                         // open. An outer one starts a group of white-space texts, and the group
                         // counts when the element holds an inner one (shield).
@@ -4288,7 +4297,7 @@ function cama_get_tinymce_settings(settings){
                     // - The parser stops with an error for some markup, such as a tag with the name
                     //   "constructor". The result is then null.
                     var tagsForTinymce = function (markup) {
-                        var tags = [], spaces = namespaces();
+                        var tags = [], spaces = namespaces(foreignName.test(markup));
                         var endedByNext = tinymce.extend({}, editor.schema.getSelfClosingElements());
                         var text = function (value) {
                             if (/[^\t\n\f\r ]/.test(value) && tags[tags.length - 1] !== '#') tags.push('#');
@@ -4996,7 +5005,7 @@ function cama_get_tinymce_settings(settings){
                     var noscriptHolder = new RegExp('<noembed ' + noscriptMark + '(\\d+)=""([^>]*)></noembed>', 'g');
                     var withoutNoscript = function (markup, contents) {
                         if (!/<noscript/i.test(markup)) return markup;
-                        var source = markup + '>', out = '', index = 0, token, spaces = namespaces(), tags = browserTokens();
+                        var source = markup + '>', out = '', index = 0, token, spaces = namespaces(foreignName.test(markup)), tags = browserTokens();
                         while ((token = tags.exec(source))) {
                             if (token[1]) { tags.lastIndex = afterToken(source, token, spaces.current() !== 'html'); continue; }
                             var tag = token[0], start = tags.lastIndex, name = token[3].toLowerCase();
