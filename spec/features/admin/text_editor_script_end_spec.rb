@@ -88,8 +88,22 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     open_editor_as_writer
     text = '<![CDATA[a("<!--<script>")]]>'
 
-    expect(through_the_editor("<p>a</p><svg><script>#{text}</script></svg><p>c</p>")).to eq("<p>a</p>\n<p>c</p>")
-    expect(through_the_editor("<p>a</p><svg></svg><script>#{text}</script><p>c</p>")).to eq('<p>a</p>')
+    ['<svg>%s</svg>', '<svg><svg></svg>%s</svg>', '<math>%s</math>'].each do |markup|
+      element = format(markup, "<script>#{text}</script>")
+      expect(through_the_editor("<p>a</p>#{element}<p>c</p>")).to eq("<p>a</p>\n<p>c</p>")
+    end
+  end
+
+  # A foreignObject element holds HTML. There, the text "<![CDATA[" has no special function in a script element.
+  it 'reads a CDATA section of a script element of HTML as a browser reads it' do
+    open_editor_as_writer
+    text = '<![CDATA[a("<!--<script>")]]>'
+
+    ['<svg></svg>%s', '<svg/>%s', '<svg><foreignObject>%s</foreignObject></svg>',
+     '<script>b("<svg>")</script>%s'].each do |markup|
+      element = format(markup, "<script>#{text}</script>")
+      expect(through_the_editor("<p>a</p>#{element}<p>c</p>")).to eq('<p>a</p>')
+    end
   end
 
   # The editor removes the second of two attributes with one name from a tag, but not from the text of a
@@ -136,6 +150,24 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       JS
       expect(content).to include(markup)
       expect(content).not_to include('mce_marker')
+    end
+  end
+
+  # A browser reads the CDATA section as text, and the editor writes that text without the marks of the section.
+  it 'ends an open CDATA section of a script element in an svg element at an insert' do
+    open_editor_as
+
+    { '<svg><script><![CDATA[x' => '<svg><script>x</script></svg>',
+      '<svg><script><![CDATA[a<!--b]]>' => '<svg><script>a&lt;!--b</script></svg>' }.each do |markup, stored|
+      page.execute_script(<<~JS, markup)
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>w</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.insertContent(arguments[0]);
+      JS
+      expect(content).to eq("<p>w#{stored}</p>")
     end
   end
 
