@@ -7,7 +7,7 @@ script that a page runs, and no part of the script text becomes content.
 
 ### Requirement: A text editor ends a script element where a browser ends it
 
-This requirement applies to each TinyMCE text editor with the settings of
+This requirement applies to each TinyMCE text editor with the `setup` of
 `cama_get_tinymce_settings`, for each role. The editor SHALL end a `script` element at the end tag
 where a browser ends it. After `<!--` and then `<script` in the text of the element, the next
 `</script>` is a part of that text. In an `svg` or `math` element, a CDATA section of a script is plain
