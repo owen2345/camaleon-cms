@@ -223,6 +223,14 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(content).to include(script)
   end
 
+  it 'keeps a tag with two attributes of one name in the text of a script element of a paste' do
+    open_editor_as
+    markup = '<script><!--<script></script><i title="a" title="b">--></script>'
+
+    expect(paste("<p>a</p>#{markup}<p>c</p>", choice: 'keep')).to eq([markup])
+    expect(content).to include(markup)
+  end
+
   # The editor of this role stores no script element. So the author loses nothing, and no dialog box opens.
   it 'removes the whole script element of a paste for a role that is not trusted' do
     open_editor_as_writer
