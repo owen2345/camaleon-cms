@@ -1695,8 +1695,8 @@ content.
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. For a role that is not trusted, the editor SHALL apply the rules of
 TinyMCE as before. The same SHALL apply when the page does not tell the editor that the role is
-trusted. The rules of the last four requirements of this spec are exceptions. So are the rule for
-a change of a list, and the rules that other specs give each editor.
+trusted. The other requirements of this spec that name another role are exceptions to this rule. So
+are the rule for a change of a list, and the rules that other specs give each editor.
 
 #### Scenario: A role without the post content permission
 
@@ -2006,6 +2006,35 @@ apply to content, to an insert and to a paste, and also beside a `noscript` elem
 - **WHEN** the content editor of a post gets `<p>a <!- <style>x</style> b</p>` and then
   `<p>c --></p>`
 - **THEN** the editor returns the two paragraphs, with `<!-` and `-->` as text
+
+### Requirement: The text editor of another role reads an end tag with white space as an end tag
+
+This requirement applies to each TinyMCE text editor with the settings of
+`cama_get_tinymce_settings`. For a browser, a tag with white space, a `/` or an attribute after its
+name, such as `</i >`, is an end tag. The editor of a role that is not trusted SHALL read such a
+tag as TinyMCE reads `</i>`, the end tag with only its name. Where the editor cannot tell that a
+browser reads an end tag, the tag SHALL stay text.
+
+#### Scenario: An end tag with white space for that role
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the editor gets `<p>a</i >c <em>d</em></p>`, as content, as an insert or as a paste
+- **THEN** the editor returns `<p>ac <em>d</em></p>`
+- **AND** for `<p>a<b>b</b >c</p>` as content, the editor returns `<p>a<strong>b</strong>c</p>`
+
+#### Scenario: The rules of TinyMCE for that end tag
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the editor gets `<p>a</br >c</p>`
+- **THEN** the editor returns `<p>ac</p>`, as it does for `</br>`
+- **AND** the content holds no `br` element, which a browser makes of that tag
+
+#### Scenario: A tag after markup that a browser can read in another way
+
+- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
+- **WHEN** the editor gets `<p>b<x$></i >c</p>`
+- **THEN** the editor returns `</i >` as text, because TinyMCE reads `<x$>` as text and a browser
+  reads a start tag
 
 ### Requirement: The text editor of a trusted role reads markup as a browser
 

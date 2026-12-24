@@ -1708,6 +1708,102 @@ function cama_get_tinymce_settings(settings){
                 }
                 return out + markup.slice(from);
             };
+            // The place after the ">" that ends a tag for a browser, or -1 when the markup has no
+            // such ">". "from" is the place after the name of the tag.
+            // - A quote starts a value only after an attribute name and "=". A value with one quote
+            //   has no end, so the result is -1.
+            var htmlSpace = /[\t\n\f\r ]/, endsAttributeName = /[\t\n\f\r \/>=]/, endsPlainValue = /[\t\n\f\r >]/;
+            var endOfTag = function (markup, from) {
+                var at = from, length = markup.length;
+                while (at < length) {
+                    var character = markup.charAt(at);
+                    if (character === '>') return at + 1;
+                    if (character === '/' || htmlSpace.test(character)) { at++; continue; }
+                    // An attribute name. A "=" can be its first character.
+                    at++;
+                    while (at < length && !endsAttributeName.test(markup.charAt(at))) at++;
+                    var value = at;
+                    while (value < length && htmlSpace.test(markup.charAt(value))) value++;
+                    if (markup.charAt(value) !== '=') continue;
+                    value++;
+                    while (value < length && htmlSpace.test(markup.charAt(value))) value++;
+                    var quote = markup.charAt(value);
+                    if (quote === '"' || quote === "'") {
+                        var close = markup.indexOf(quote, value + 1);
+                        if (close < 0) return -1;
+                        at = close + 1;
+                    } else {
+                        at = value;
+                        while (at < length && !endsPlainValue.test(markup.charAt(at))) at++;
+                    }
+                }
+                return -1;
+            };
+            // TinyMCE reads an end tag only with a ">" directly after its name. A browser also reads
+            // an end tag with white space, a "/" or an attribute after the name, such as </i >. It
+            // ends an element there, or ignores the tag. So the editor stored such a tag as text.
+            // - For a role that is not trusted, such a tag becomes the end tag with only its name.
+            //   TinyMCE then reads it with its own rules, as it reads </i>. The editor of a trusted
+            //   role gets the reading of the browser instead (endTagAsText, below).
+            // - The change applies only where TinyMCE reads text and a browser reads an end tag.
+            //   The walk reads the tokens of TinyMCE (markupToken). Such a tag in a comment, in a
+            //   value or in raw text stays as it is.
+            // - The walk stops where a browser can read the markup in another way than TinyMCE.
+            //   The markup after that place keeps the rules of TinyMCE. The walk stops at:
+            //   - a "<" in text that can start a tag or a comment for a browser, such as <a$>;
+            //   - a start tag that a browser ends in another place, such as <a title="x>;
+            //   - a plaintext start tag, after which a browser reads only text;
+            //   - raw text that a browser can end in another place. That is raw text with such
+            //     a "<", an end tag with a longer name, such as </titles>, and a start tag with
+            //     a "/" at its end.
+            var endTagStart = /<\/([A-Za-z][A-Za-z0-9\-_:.]*)[\t\n\f\r \/]/g, startsToken = /<[A-Za-z\/!?]/;
+            var plainEndTags = function (markup, rawText) {
+                endTagStart.lastIndex = 0;
+                if (!endTagStart.test(markup)) return markup;
+                var source = markup + '>', out = '', index = 0, at = 0;
+                while (at < markup.length) {
+                    markupToken.lastIndex = at;
+                    var token = markupToken.exec(source);
+                    // As the parser: a token that needs the added ">" is text.
+                    if (token && token.index + token[0].length > markup.length) token = null;
+                    // TinyMCE reads text from "at" to textEnd.
+                    var textEnd = token ? token.index : markup.length, next = markup.indexOf('<', at), tagEnd = -1;
+                    while (next >= 0 && next < textEnd) {
+                        if (!startsToken.test(markup.substr(next, 2))) { next = markup.indexOf('<', next + 1); continue; }
+                        endTagStart.lastIndex = next;
+                        var found = endTagStart.exec(markup);
+                        tagEnd = found && found.index === next ? endOfTag(markup, next + found[0].length - 1) : -1;
+                        if (tagEnd < 0) return index ? out + markup.slice(index) : markup;
+                        out += markup.slice(index, next) + '</' + found[1] + '>';
+                        index = tagEnd;
+                        // For a browser, the tag can end after the start of that token, as </i title="<b>">.
+                        if (tagEnd > textEnd) break;
+                        next = markup.indexOf('<', tagEnd);
+                        tagEnd = -1;
+                    }
+                    if (tagEnd > textEnd) { at = tagEnd; continue; }
+                    if (!token) break;
+                    at = token.index + token[0].length;
+                    if (!token[1]) {
+                        var other = token[0], shortComment = /^<!---?>/.exec(other);
+                        if (other.charAt(1) === '/') continue;
+                        // A browser ends "<!-->" and "<!--->" there. Outside an SVG or a MathML element,
+                        // it ends a CDATA section at the first ">", as each token that is no comment.
+                        if (other.substr(0, 4) === '<!--' ? shortComment && shortComment[0] !== other : other.indexOf('>') !== other.length - 1) break;
+                        continue;
+                    }
+                    var name = token[1].toLowerCase(), endTag = hasOwn(rawText, name) && rawText[name];
+                    if (name === 'plaintext' || endOfTag(markup, token.index + 1 + name.length) !== at) break;
+                    if (!isEndPattern(endTag)) continue;
+                    if ((token[2] || '').slice(-1) === '/') break;
+                    endTag.lastIndex = at;
+                    var rawEnd = endTag.exec(markup);
+                    if (!rawEnd || startsToken.test(markup.slice(at, rawEnd.index))) break;
+                    if (!/[\t\n\f\r \/>]/.test(markup.charAt(rawEnd.index + 2 + name.length))) break;
+                    at = rawEnd.index + rawEnd[0].length;
+                }
+                return index ? out + markup.slice(index) : markup;
+            };
             var maxOpenElements = 512;
             // The names of the elements that the parser of TinyMCE keeps open while it reads markup.
             // - A start tag of some elements ends an open element of the same name. An example is
@@ -1741,7 +1837,7 @@ function cama_get_tinymce_settings(settings){
             var openTags = function (markup, rawText) {
                 if (typeof markup !== 'string') return markup;
                 rawText = rawText || editor.schema.getSpecialElements();
-                markup = spaceForSlash(markup, rawText);
+                markup = plainEndTags(spaceForSlash(markup, rawText), rawText);
                 if (markup.indexOf('/>') < 0) return markup;
                 var source = markup + '>', out = '', index = 0, match, spaces = namespaces();
                 var voidElements = editor.schema.getShortEndedElements();
