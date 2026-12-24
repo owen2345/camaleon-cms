@@ -89,6 +89,7 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     text = '<![CDATA[a("<!--<script>")]]>'
 
     ['<svg>%s</svg>', '<svg><svg></svg>%s</svg>', '<math>%s</math>', '<svg id="</svg>">%s</svg>',
+     '<svg></math>%s</svg>',
      '<svg><script><![CDATA[b("<svg><script></script></svg>")]]></script>%s</svg>'].each do |markup|
       element = format(markup, "<script>#{text}</script>")
       expect(through_the_editor("<p>a</p>#{element}<p>c</p>")).to eq("<p>a</p>\n<p>c</p>")
@@ -101,6 +102,7 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     text = '<![CDATA[a("<!--<script>")]]>'
 
     ['<svg></svg>%s', '<svg/>%s', '<svg><foreignObject>%s</foreignObject></svg>',
+     '<svg><desc>%s</desc></svg>',
      '<script>b("<svg>")</script>%s', '<script><!--<script></script><svg>--></script>%s',
      '<style>/* <svg> */</style>%s'].each do |markup|
       element = format(markup, "<script>#{text}</script>")
