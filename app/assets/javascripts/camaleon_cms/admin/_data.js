@@ -1008,14 +1008,15 @@ function cama_get_tinymce_settings(settings){
             var textElement = /^(script|style|title|textarea|iframe|xmp|noembed|noframes|noscript)$/;
             // True when a browser reads the last script start tag before the place as an element of svg or MathML. The
             // search reads the tokens as a browser reads them (browserTokens, namespaces), and skips the text of
-            // each raw text element of HTML. For a later place of the same source, it continues where it stopped.
+            // each raw text element of HTML. For a later place of the same source, it continues where it stopped. For an
+            // earlier place, it takes the start tag from the list of the tags that it passed.
             // Limit: in "<div><svg></div>", a browser ends the svg element at the end tag of the div element. The
             // search does not. A script after it then ends at the first "</script" after its CDATA section.
             var svgSearch = { source: null };
             var inSvg = function (source, place) {
                 var search = svgSearch, token;
-                if (search.source !== source || place < search.place) {
-                    search = svgSearch = { source: source, text: source + '>', place: 0, spaces: namespaces(), tokens: browserTokens(), script: 'html' };
+                if (search.source !== source) {
+                    search = svgSearch = { source: source, text: source + '>', place: 0, spaces: namespaces(), tokens: browserTokens(), scripts: [] };
                 }
                 var spaces = search.spaces, tokens = search.tokens, text = search.text;
                 tokens.lastIndex = search.place;
@@ -1029,7 +1030,7 @@ function cama_get_tinymce_settings(settings){
                         var space = spaces.of(name, tag);
                         // A "/" at the end of a value with no quotes is a part of that value.
                         var closed = tag.slice(-2) === '/>' && !(token[4] && token[4].slice(-1) === '/');
-                        if (name === 'script') search.script = space;
+                        if (name === 'script') search.scripts.push({ index: token.index, html: space === 'html' });
                         if (space === 'html' && name === 'script') {
                             tokens.lastIndex = scriptEnd(text, tokens.lastIndex, false);
                         } else if (space === 'html' && textElement.test(name)) {
@@ -1042,7 +1043,12 @@ function cama_get_tinymce_settings(settings){
                     }
                     search.place = tokens.lastIndex;
                 }
-                return search.script !== 'html';
+                var scripts = search.scripts, low = 0, high = scripts.length;
+                while (low < high) {
+                    var middle = (low + high) >> 1;
+                    if (scripts[middle].index < place) low = middle + 1; else high = middle;
+                }
+                return low > 0 && !scripts[low - 1].html;
             };
             var scriptEnd = function (source, from, svg) {
                 var level = 0, part, section;
