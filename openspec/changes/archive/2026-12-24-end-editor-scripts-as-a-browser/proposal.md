@@ -17,7 +17,8 @@ paragraph. On the page, the cut script had no end, and the content after it did 
   place of the object of Camaleon.
 - In an `svg` or `math` element, the editor reads the text of a script as markup, as a browser does.
 - An insert can end in a script with no end tag, or in an open comment or CDATA section of an `svg` or
-  `math` element. Such an insert gets the end that it lacks.
+  `math` element. Such an insert gets the end that it lacks. Content of a trusted role that ends in
+  such a comment or section gets that end too.
 
 `camaleon_editor` does not change here. It can remove its own rule after a release of Camaleon has
 this one.

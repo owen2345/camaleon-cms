@@ -173,6 +173,79 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # The end tag of a form element ends no other element. An end tag ends no element behind an
+  # annotation-xml element, behind a special element such as div, or behind an inner list. An end tag that
+  # ends an element of the svg element ends no element around it.
+  it 'keeps a script element of an svg element open at an end tag that a browser does not apply to it' do
+    open_editor_as_writer
+
+    { '<form><svg><script>x</form>S1</script></svg></form>' => "<form></form>\n",
+      '<div><math><annotation-xml><script>x</div>S1</script></annotation-xml></math></div>' => "<div></div>\n",
+      '<span><div><svg><script>x</span>S1</script></svg></div></span>' => "<div></div>\n",
+      '<ul><li><ul><svg><script>x</li>S1</script></svg></ul></li></ul>' => "<ul>\n<li>\n<ul></ul>\n</li>\n</ul>\n",
+      '<a><svg><a></a><script><![CDATA[x("</script>")]]></script></svg></a>' =>
+        "<p><a></a></p>\n" }.each do |markup, kept|
+      expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
+  # The end tag of a table also ends a cell with its content. An end tag of a heading ends a heading of
+  # another level.
+  it 'ends a script element of an svg element at the end tag of a table or of a heading around it' do
+    open_editor_as_writer
+    table = "<table>\n<tbody>\n<tr>\n<td>&nbsp;</td>\n</tr>\n</tbody>\n</table>\n"
+
+    { '<table><tbody><tr><td><svg><script>x</table><p>b</p></script>' => "#{table}<p>b</p>\n",
+      '<h1><svg><script>x</h2><p>b</p></script>' => "<p>b</p>\n" }.each do |markup, kept|
+      expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
+  # An end tag of an HTML element around an svg element does not pass a desc element. So the script element
+  # after it is still an element of svg, where a CDATA section holds no end tag.
+  it 'ends no svg element at an end tag that comes in a desc element' do
+    open_editor_as_writer
+    markup = '<div><svg><desc></div></desc><script><![CDATA[x("</script>")]]></script></svg></div>'
+
+    expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n<div></div>\n<p>c</p>")
+  end
+
+  # The end tag of a table cell also ends an svg element with an open desc element. So "<![CDATA[" after
+  # the table starts no CDATA section, and the content gets no end of a section.
+  it 'adds no end of a CDATA section after a table cell that ends an svg element' do
+    open_editor_as
+    table = "<table>\n<tbody>\n<tr>\n<td><svg><desc></desc></svg></td>\n</tr>\n</tbody>\n</table>"
+
+    expect(through_the_editor('<p>a</p><table><tr><td><svg><desc></td></tr></table><![CDATA[x>b'))
+      .to eq("<p>a</p>\n#{table}\n<![CDATA[x]]>\n<p>b</p>")
+  end
+
+  # Chrome keeps 512 open elements at most. Past that number, the search stops, and a script element ends
+  # as an element of HTML.
+  it 'ends a script element as an element of HTML past 512 open elements of an svg element' do
+    open_editor_as_writer
+    markup = "<svg>#{'<g>' * 513}<script><!-- </script> --><p>b</p></script>"
+
+    expect(through_the_editor("<p>a</p>#{markup}")).to eq("<p>a</p>\n<p>--&gt;</p>\n<p>b</p>")
+  end
+
+  # A "/" at the end of a value with no quotes is a part of that value. So the start tag ends no element.
+  it 'reads a "/" at the end of a value with no quotes as a part of that value in a script start tag' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p>a</p><svg><script a=b/>x</script></svg><p>c</p>')).to eq("<p>a</p>\n<p>c</p>")
+  end
+
+  # TinyMCE reads "<script" before a character such as U+000B as a script start tag. For a browser, that
+  # tag has another name, and "<!x <script>" is a comment.
+  it 'keeps the rule of TinyMCE for a tag that only TinyMCE reads as a script start tag' do
+    open_editor_as_writer
+
+    expect(through_the_editor("<p>a</p><script\u000b>x</scripts><p>b</p>")).to eq("<p>a</p>\n<p>b</p>")
+    expect(through_the_editor('<p>a</p><!x <script>b</scripts>c</script><p>d</p>'))
+      .to eq("<p>a</p>\n<p>&lt;!x c</p>\n<p>d</p>")
+  end
+
   it 'reads each of two script elements with a CDATA section in one content' do
     open_editor_as_writer
     markup = '<svg><script><![CDATA[a("</script>")]]></script></svg><script><![CDATA[b</script>'
@@ -196,12 +269,60 @@ RSpec.describe 'The end of a script element in a text editor', :js do
 
     { '<svg><script><![CDATA[ x </script><p>b</p>' =>
         '<svg><script> x &lt;/script&gt;&lt;p&gt;b&lt;/p&gt;</script></svg>',
-      '<svg><script><!-- x' => '<svg><script><!-- x--></script></svg>' }.each do |markup, stored|
+      '<svg><script><!-- x' => '<svg><script><!-- x--></script></svg>',
+      '<svg><!--x-' => '<svg><!--x--></svg>', '<svg><!--x--!' => '<svg><!--x--></svg>' }.each do |markup, stored|
       first = through_the_editor("<p>a</p>#{markup}")
 
       expect(first).to eq("<p>a</p>\n<p>#{stored}</p>")
       expect(through_the_editor(first)).to eq(first)
     end
+  end
+
+  # At the end of the content, a browser reads "</" as text.
+  it 'keeps the text "</" at the end of content in an svg element for a trusted role' do
+    open_editor_as
+
+    expect(through_the_editor('<p>a</p><svg><text>b</')).to eq("<p>a</p>\n<p><svg><text>b&lt;/</text></svg></p>")
+  end
+
+  # TinyMCE reads the content of a role that is not trusted with its own rules. Without an end of the
+  # section, TinyMCE removes the script element and the onerror attribute.
+  it 'adds no end to an open comment or CDATA section in the content of a role that is not trusted' do
+    open_editor_as_writer
+
+    { '<svg><!--x' => '<p>&lt;!--x</p>', '<svg><![CDATA[x' => '<p>&lt;![CDATA[x</p>',
+      '<svg><![CDATA[><script>x()</script><img src="x" onerror="y()">' =>
+        '<p>&lt;![CDATA[&gt;<img src="x" /></p>',
+      '<p>a</p><svg><style><!--x</style></svg><p>c</p>' => "<p>a</p>\n<p>c</p>" }.each do |markup, stored|
+      expect(through_the_editor(markup)).to eq(stored)
+    end
+  end
+
+  # Outside an svg element, TinyMCE and a browser read an open comment in the same way at a save.
+  it 'adds no end to an open comment after an svg element' do
+    open_editor_as
+
+    expect(through_the_editor('<svg></svg><p>a<!--x')).to eq("<p><svg></svg></p>\n<p>a&lt;!--x</p>")
+  end
+
+  # A setup function of a plugin can set content before TinyMCE makes the schema of the editor.
+  it 'raises no error when a setup function sets content with an svg element' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      tinymce_global_settings.setups.early = function (editor) {
+        if (editor.id !== 'early') return;
+        try {
+          window.earlyContent = editor.setContent('<svg><script>x</script></svg>');
+        } catch (error) {
+          window.earlyContent = String(error);
+        }
+      };
+      $('body').append('<textarea id="early"></textarea>');
+      tinymce.init(cama_get_tinymce_settings({ selector: '#early' }));
+    JS
+    wait_for_editor('early')
+
+    expect(page.evaluate_script('window.earlyContent')).to eq('<svg><script>x</script></svg>')
   end
 
   # The editor removes the second of two attributes with one name from a tag, but not from the text of a
@@ -251,6 +372,43 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       expect(content).to include(markup)
       expect(content).not_to include('mce_marker')
     end
+  end
+
+  # A browser ignores the end tag of a script element of svg while an element of HTML is open in it. So
+  # such an insert also gets the end tags of those elements.
+  it 'ends the elements that are open in a script element of an svg element at an insert' do
+    open_editor_as
+
+    insert_markup('<svg><script><title><b>x')
+    expect(content).to eq('<p>w<svg><script><title><b>x</b></title></script></svg></p>')
+  end
+
+  it 'raises no error for such an insert in the editor of a role that is not trusted' do
+    open_editor_as_writer
+
+    insert_markup('<svg><script><title><b>x')
+    expect(content).to eq('<p>w</p>')
+  end
+
+  # The text {$caret} tells TinyMCE where to put its marker. In a script element of svg with no end, the
+  # marker would become text. In an open comment outside a script element, TinyMCE reads the marker as a tag.
+  it 'stores no marker of TinyMCE for an insert with the caret text in an svg element' do
+    open_editor_as
+
+    insert_markup('<svg><script><![CDATA[x{$caret}')
+    expect(content).to eq('<p>w<svg><script>x</script></svg></p>')
+
+    insert_markup('<svg><!--x{$caret}')
+    expect(content).to eq('<p>w<svg>&lt;!--x</svg></p>')
+  end
+
+  # TinyMCE reads the content of a style element as text up to its end tag. A browser reads the CDATA
+  # section up to the end of the insert.
+  it 'ends an open CDATA section after the end tag of a style element in an svg element at an insert' do
+    open_editor_as
+
+    insert_markup('<svg><style><![CDATA[x</style></svg>')
+    expect(content).to eq('<p>w<svg><style>x&lt;/style&gt;&lt;/svg&gt;</style></svg></p>')
   end
 
   # A browser reads the CDATA section as text, and the editor writes that text without the marks of the section.
