@@ -478,6 +478,32 @@ RSpec.describe 'The end of a script element in a text editor', :js do
 
   # camaleon_editor gives the schema an object of its own for the end of a script element. The object of this
   # example ends the element only at "</script>END".
+  # Starts a second editor whose "special" setting names no script element. With no entry for script in that
+  # setting, TinyMCE read the text of a script as markup.
+  def start_editor_with_no_script_in_special
+    page.execute_script(<<~JS)
+      $('body').append('<textarea id="no_script"></textarea>');
+      tinymce.init(cama_get_tinymce_settings({ selector: '#no_script', special: 'style' }));
+    JS
+    wait_for_editor('no_script')
+  end
+
+  it 'keeps the text of a script as written when the special setting leaves script out' do
+    open_editor_as
+    start_editor_with_no_script_in_special
+
+    markup = "<p>a</p>\n<script>if (a<b && c>d) { f(\"<i>y</i>\"); }</script>\n<p>c</p>"
+    expect(through_the_editor(markup, editor: 'no_script')).to eq(markup)
+  end
+
+  it 'removes the whole script for a role that is not trusted when the special setting leaves script out' do
+    open_editor_as_writer
+    start_editor_with_no_script_in_special
+
+    markup = '<p>a</p><script>if (a<b && c>d) { f("<i>y</i>"); }</script><p>c</p>'
+    expect(through_the_editor(markup, editor: 'no_script')).to eq("<p>a</p>\n<p>c</p>")
+  end
+
   it 'reads content with the object of a plugin, and the list of the paste filter with the object of Camaleon' do
     open_editor_as_writer
     page.execute_script(<<~JS)

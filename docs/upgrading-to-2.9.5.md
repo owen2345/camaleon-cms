@@ -2151,6 +2151,10 @@ A page can give its own `setup` to `cama_get_tinymce_settings`, or start TinyMCE
 The editor of such a page still ends a script at the first `</script>`, unless a plugin gives that editor
 its own rule.
 
+An editor whose TinyMCE setting `special` leaves `script` out also ends a script where a browser ends it.
+Before, TinyMCE read the text of a script in such an editor as markup, and stored `a<b` as the start of a
+tag. Such an editor now keeps the text of a script as written.
+
 For plugin developers: `editor.schema.getSpecialElements().script` is now an object with a `lastIndex`
 property and an `exec` method, and no `RegExp`. TinyMCE sets `lastIndex` to the start of the script text,
 and calls `exec` with the markup. `exec` returns `null` when the script has no end. Else it returns a
