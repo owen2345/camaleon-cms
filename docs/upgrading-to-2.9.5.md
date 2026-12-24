@@ -2148,7 +2148,8 @@ reads such a script in the same way. For example, it keeps
 `</script>`.
 
 A page can give its own `setup` to `cama_get_tinymce_settings`, or start TinyMCE without that function.
-The editor of such a page still ends a script at the first `</script>`.
+The editor of such a page still ends a script at the first `</script>`, unless a plugin gives that editor
+its own rule.
 
 For plugin developers: `editor.schema.getSpecialElements().script` is now an object with a `lastIndex`
 property and an `exec` method, and no `RegExp`. TinyMCE sets `lastIndex` to the start of the script text,
@@ -2158,8 +2159,9 @@ another tag ends the script, as `<p>` does in `<svg><script>a<p>b</p>`.
 
 To use your own rule, set an object of that form in a
 `PreInit` listener that you add at the `AddEditor` event of TinyMCE. TinyMCE then uses your object to read
-content. The paste filter keeps the rule of Camaleon. So do the rule for two attributes with one name in
-a paste, and the browser reading in the editor of a trusted role.
+content. The paste filter keeps the rule of Camaleon. Some other steps keep the rule of Camaleon too, for
+a paste and for the content of a trusted role. Make your rule end a script where a browser ends it. Each
+step then reads the same script.
 
 ### A text editor keeps a line feed at the start of a `pre` element
 
