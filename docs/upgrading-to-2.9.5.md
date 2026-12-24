@@ -2142,10 +2142,10 @@ as a part of the script. The editor now does the same, and the paragraph does no
 To keep the paragraph out of the script, write `"<\!--<script>"` in the script.
 
 In an `svg` or `math` element, a browser reads the text of a script as markup, with comments, CDATA
-sections and tags. An end tag in a comment or in a CDATA section does not end the script. The editor now
-reads such a script in the same way. For example, it keeps
-`<svg><script><![CDATA[a("</script>")]]></script></svg>` whole. Before, it cut that script at the first
-`</script>`.
+sections and tags. An end tag in a comment or in a CDATA section does not end the script. In such an
+element, the editor now reads the text of a script as markup too. For example, the editor of a trusted
+role keeps the script of `<svg><script><!-- </script> --></script></svg>` whole. Before, each editor cut
+that script at the first `</script>`.
 
 A page can give its own `setup` to `cama_get_tinymce_settings`, or start TinyMCE without that function.
 The editor of such a page still ends a script at the first `</script>`, unless a plugin gives that editor
@@ -2159,9 +2159,16 @@ another tag ends the script, as `<p>` does in `<svg><script>a<p>b</p>`.
 
 To use your own rule, set an object of that form in a
 `PreInit` listener that you add at the `AddEditor` event of TinyMCE. TinyMCE then uses your object to read
-content. The paste filter keeps the rule of Camaleon. Some other steps keep the rule of Camaleon too, for
-a paste and for the content of a trusted role. Make your rule end a script where a browser ends it. Each
-step then reads the same script.
+content. The paste filter keeps the rule of Camaleon. These parts also end a script where Camaleon ends
+it:
+
+- The rule for two attributes with one name in a paste.
+- For the content of a trusted role, the count of the open elements and the search for a `noscript`
+  element.
+- The end that the editor adds to content that ends in a script, a comment or a CDATA section of an
+  `svg` or `math` element.
+
+Make your object end a script where a browser ends it. TinyMCE and these parts then read the same script.
 
 ### A text editor keeps a line feed at the start of a `pre` element
 
