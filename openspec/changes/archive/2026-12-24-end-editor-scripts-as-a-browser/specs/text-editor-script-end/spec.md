@@ -11,7 +11,7 @@ This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`, for each role. The editor SHALL end a `script` element at the end tag
 where a browser ends it. After `<!--` and then `<script` in the text of the element, the next
 `</script>` is a part of that text. In an `svg` or `math` element, a CDATA section of a script is plain
-text, so `<!--` and `<script` in it do not count.
+text. The editor finds no comment, start tag or end tag in it.
 
 #### Scenario: A script that writes a second script from a comment
 
