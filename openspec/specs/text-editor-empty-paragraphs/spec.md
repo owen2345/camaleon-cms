@@ -162,8 +162,10 @@ a selection.
 
 #### Scenario: Paragraph markup in a CDATA section or a noframes element
 
-- **WHEN** the content holds `<![CDATA[<p></p>]]>` or `<noframes><p></p></noframes>`
+- **WHEN** the content holds `<noframes><p></p></noframes>`, or `<![CDATA[<p></p>]]>` in the editor
+  of a role that is not trusted
 - **THEN** the editor returns each of them with its text unchanged
+- **AND** the editor of a trusted role ends that CDATA section at its first `>`, as a browser does
 
 #### Scenario: An empty paragraph in the content of a media element
 

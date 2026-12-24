@@ -545,9 +545,11 @@ as plain text, and SHALL NOT put pasted markup into the admin page.
 
 #### Scenario: A comment that hides markup
 
-- **WHEN** the author pastes a `div` element with an `onmouseover` attribute after `<!--->`,
-  which the editor reads as a comment
+- **WHEN** a role that is not trusted pastes a `div` element with an `onmouseover` attribute after
+  `<!--->`, which the editor reads as a comment
 - **THEN** the dialog box shows the comment with the markup of that `div` element as its text
+- **AND** for an administrator, the dialog box shows the `div` element with its `onmouseover`
+  attribute, as a browser reads the paste (`text-editor-trusted-markup`)
 
 #### Scenario: A raw text element with markup, and a helper element with an item
 
@@ -712,6 +714,14 @@ SHALL change it.
   and chooses the keep button
 - **THEN** the content holds that `div` element with its `onmouseover` attribute, as a browser
   reads the paste
+
+#### Scenario: A kept paste with an i element with no end tag
+
+- **GIVEN** the editor of a trusted role reads a paste as a browser reads it
+  (`text-editor-trusted-markup`)
+- **WHEN** an administrator pastes `<p>a <i onclick="x()">b</p><p>c</p>`, and chooses the keep
+  button
+- **THEN** the content holds `c` in an `i` element with the `onclick` attribute, as a page shows it
 
 #### Scenario: A role with the post content permission
 

@@ -144,7 +144,9 @@ RSpec.describe 'Character references in the text editor of a post', :js do
 
   # A browser and TinyMCE read "&#13;" as a carriage return. TinyMCE writes that character to the
   # document of the editor, which reads it as a line feed. The editor does not write such content
-  # again, so it runs no parser of its own for it. The text of a pre element keeps its line ends.
+  # again. The text of a pre element keeps its line ends.
+  # - The editor of a trusted role runs the parser of TinyMCE two times of its own. It compares the
+  #   elements of the content with the elements that a browser reads in it.
   it 'stores a line feed for "&#13;", and does not write the content again (a limit of TinyMCE)' do
     content, parsers = page.evaluate_script(<<~JS)
       (function () {
@@ -157,7 +159,7 @@ RSpec.describe 'Character references in the text editor of a post', :js do
     JS
 
     expect(content).to eq(%(<p title="a\nb">t</p>\n<pre>c\nd</pre>))
-    expect(parsers).to eq(0)
+    expect(parsers).to eq(2)
   end
 
   # The parser of TinyMCE reads an end tag or a comment that the content ends inside of as that

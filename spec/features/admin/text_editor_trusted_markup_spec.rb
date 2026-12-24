@@ -154,6 +154,19 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p>start</p><p>x</p><p><noscript>plain text</noscript></p>')
   end
 
+  # TinyMCE reads the content of these elements as text. With no end tag, that text took the marker too.
+  it 'stores no marker of TinyMCE after an insert that ends in a raw text element with no end tag' do
+    { open_editor_as: %w[textarea noscript video script], open_editor_as_writer: %w[textarea noscript video] }
+      .each do |open_editor, names|
+        send(open_editor)
+        names.each do |name|
+          expect(insert_at_caret('<p>w</p>', "<#{name}>AB")).to match(%r{\A<(p|div)>w<#{name}[^>]*>AB</#{name}></\1>\z})
+        end
+      end
+    # An element with its end tag, and a tag with no end after it, stay as they are.
+    expect(insert_at_caret('<p>w</p>', '<textarea>AB</textarea>c')).to eq('<p>w<textarea>AB</textarea>c</p>')
+  end
+
   it 'stores no marker of TinyMCE after a noscript element for a role without post_content_unfiltered_html' do
     open_editor_as_writer
 
@@ -529,12 +542,14 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # The schema of TinyMCE has no child rule for an element that it does not know. TinyMCE then
   # moved a p or li element with no end tag out of such an element, and the element lost it.
+  # - A browser ends a p element before a block. The end tag of that p element then makes an empty
+  #   paragraph, and a save writes it as a br element.
   it 'keeps a p or li element with no end tag in an element that the schema does not know' do
     open_editor_as
 
     { '<my-widget><p>a<p>b</p></my-widget>' => '<my-widget><p>a</p><p>b</p></my-widget>',
       '<my-widget><li>a<li>b</li></my-widget>' => '<my-widget><li>a</li><li>b</li></my-widget>',
-      '<my-widget><p>text<div>a</div></p></my-widget>' => '<my-widget><p>text</p><div>a</div></my-widget>',
+      '<my-widget><p>text<div>a</div></p></my-widget>' => '<my-widget><p>text</p><div>a</div><br /></my-widget>',
       '<p><svg><foreignObject><p>a<p>b</p></foreignObject></svg></p>' =>
         '<p><svg><foreignobject><p>a</p><p>b</p></foreignobject></svg></p>' }.each do |written, stored|
       expect(through_the_editor(written).delete("\n")).to eq(stored)
@@ -634,10 +649,11 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
   end
 
-  # The tree format gives the content as nodes, with no markup text between.
+  # The tree format gives the content as nodes, with no markup text between. A browser ends a CDATA
+  # section at its first ">", so the text of this section has no ">".
   it 'returns the names of the author and no mark of the editor in the tree format' do
     open_editor_as
-    written = '<div @click="a">t<br class="x" /></div><![CDATA[ <b @x="1"> <i @y="2"> ]]>'
+    written = '<div @click="a">t<br class="x" /></div><![CDATA[ <b @x="1" <i @y="2" ]]>'
 
     tree = page.evaluate_script(<<~JS, written)
       (function (markup) {
@@ -756,12 +772,13 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(content).to eq('<p title="data-mce-type">x</p><p datax="1">y</p>')
   end
 
-  # TinyMCE ends a comment at "-->" and at "--!>", and reads a comment start with no end as text.
+  # TinyMCE ends a comment at "-->" and at "--!>". A browser reads "<!-->" as a whole comment with no text,
+  # and TinyMCE alone reads it as text. The editor drops that empty comment.
   it 'keeps an attribute name with other characters after a comment that ends with --!>' do
     open_editor_as
 
     expect(through_the_editor('<!-- c --!><div @x="1">t</div>').delete("\n")).to eq('<!-- c --><div @x="1">t</div>')
-    expect(through_the_editor('<!--><p @y="1">t</p>').delete("\n")).to eq('<p>&lt;!--&gt;</p><p @y="1">t</p>')
+    expect(through_the_editor('<!--><p @y="1">t</p>').delete("\n")).to eq('<p @y="1">t</p>')
   end
 
   # The start tag pattern of TinyMCE can end a quoted value at its first ">". It does so when only
@@ -797,37 +814,40 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
         .to eq('<p>one<span @click="i =&gt; i">in</span></p>')
     end
 
-    it 'does not change a tag in the text of a comment or of a CDATA section' do
+    it 'does not change a tag in the text of a comment' do
+      open_editor_as
+      written = '<!-- <b @k="a>b" > --><p>t</p>'
+
+      expect(through_the_editor(written).delete("\n")).to eq(written)
+    end
+
+    # A browser ends a CDATA section at its first ">". The text after it is markup.
+    it 'reads a CDATA section with a tag in its text as a browser reads it' do
       open_editor_as
 
-      ['<!-- <b @k="a>b" > --><p>t</p>', '<p>t</p><![CDATA[ <i>x</i> <b title="a>b" > ]]>'].each do |written|
-        expect(through_the_editor(written).delete("\n")).to eq(written)
-      end
+      expect(through_the_editor('<p>t</p><![CDATA[ <i>x</i> <b title="a>b" > ]]>').delete("\n"))
+        .to eq('<p>t</p><![CDATA[ <i]]><p>x <strong title="a&gt;b"> ]]&gt;</strong></p>')
+      expect(through_the_editor('<p>t</p><![CDATA[ <b title="a>b" > ]]').delete("\n"))
+        .to eq('<p>t</p><![CDATA[ <b title="a]]><p>b" &gt; ]]</p>')
     end
 
     # TinyMCE reads the markup with a ">" after it. So a comment or a CDATA section that lacks only
-    # its last ">" is still a comment or a CDATA section. Its text stays as written.
-    it 'does not change a tag in a comment or a CDATA section that lacks only its last ">"' do
+    # its last ">" is still a comment or a CDATA section. The CDATA section here has no other ">".
+    it 'does not change the text of a comment or a CDATA section that lacks only its last ">"' do
       open_editor_as
 
       expect(through_the_editor('<p>t</p><!-- <b @K="a>b" > --').delete("\n")).to eq('<p>t</p><!-- <b @K="a>b" > -->')
-      expect(through_the_editor('<p>t</p><![CDATA[ <b title="a>b" > ]]').delete("\n"))
-        .to eq('<p>t</p><![CDATA[ <b title="a>b" > ]]>')
+      expect(through_the_editor('<p>t</p><![CDATA[ <b title="a" ]]').delete("\n"))
+        .to eq('<p>t</p><![CDATA[ <b title="a" ]]>')
     end
 
-    # The editor of another role reads a doctype and a processing instruction as TinyMCE reads them.
-    # The editor of a trusted role must return the same text for such a tag in those tokens.
-    it 'does not change a tag in the text of a doctype or of a processing instruction' do
+    # A browser ends a doctype and a processing instruction at their first ">". The text after it is markup.
+    it 'reads a doctype and a processing instruction with a tag in their text as a browser reads them' do
       open_editor_as_writer('post_content_unfiltered_html')
-      page.execute_script(<<~JS)
-        $('<textarea id="unmarked_editor"></textarea>').appendTo('body');
-        tinymce.init(cama_get_tinymce_settings({ selector: '#unmarked_editor' }));
-      JS
-      wait_for_editor('unmarked_editor')
 
-      ['<?x a>b <i title="p>q" > ?><p>t</p>', '<!DOCTYPE a <i title="p>q" >r<p>t</p>'].each do |written|
-        expect(through_the_editor(written)).to eq(through_the_editor(written, editor: 'unmarked_editor'))
-      end
+      expect(through_the_editor('<?x a>b <i title="p>q" > ?><p>t</p>'))
+        .to eq("<?x a?>\n<div>b <i title=\"p&gt;q\"> ?&gt;\n<p>t</p>\n</i></div>")
+      expect(through_the_editor('<!DOCTYPE a <i title="p>q" >r<p>t</p>')).to eq("<p>q\" &gt;r</p>\n<p>t</p>")
     end
 
     # U+00A0 is white space for the pattern of TinyMCE, and the start of an attribute name for a
@@ -1153,9 +1173,10 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
     expect(page.evaluate_script(count, "<p>#{'<i class="fa fa-check" /> x ' * 6000}</p>", '<i class="fa fa-check">'))
       .to eq(6000)
-    # The p element and 511 i elements are open at the limit. Each later tag ends its element.
+    # Past that limit, a browser puts each later element into the element at the limit, with its text.
+    # So the editor stores no i element with no content.
     expect(page.evaluate_script(count, "<p>#{'<i class="fa" /> x ' * 6000}</p>",
-                                '<i class="fa"></i>')).to eq(6000 - 511)
+                                '<i class="fa"></i>')).to eq(0)
     # The limit counts the open elements, and not the tags of the content.
     expect(page.evaluate_script(count, '<p><i class="fa" /> A</p>' * 700, '<i class="fa"> A</i>')).to eq(700)
   end
@@ -1249,13 +1270,15 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
   # of the element. It splits an inline element around a block, and each part gets the attributes.
   # TinyMCE moves a block out of a p element, and removes a part of that element that has no
   # content. Such a part lost an element with an attribute and no content.
+  # - In content, a browser moves the block out first. The end tag of the p element then makes an empty
+  #   paragraph, and a save writes it as a br element.
   it 'keeps an element with an attribute and no content when TinyMCE splits a p element' do
     open_editor_as
 
     expect(through_the_editor('<p>text<div>a</div><div class="clearfix"></div></p>').delete("\n"))
-      .to eq('<p>text</p><div>a</div><div class="clearfix"></div>')
+      .to eq('<p>text</p><div>a</div><div class="clearfix"></div><br />')
     expect(through_the_editor('<p>text<div>a</div><span class="s"></span></p>').delete("\n"))
-      .to eq('<p>text</p><div>a</div><p><span class="s"></span></p>')
+      .to eq('<p>text</p><div>a</div><p><span class="s"></span></p><br />')
     expect(insert_at_caret('<p>written</p>', '<p>x</p><div class="clearfix"></div>'))
       .to eq('<p>written</p><p>x</p><div class="clearfix"></div>')
   end
@@ -1267,11 +1290,14 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     floated = '<p>intro<div style="float:left">a</div><br style="clear:both"></p><p>next</p>'
 
     expect(through_the_editor('<p>text<div>a</div><br class="x"></p>').delete("\n"))
-      .to eq('<p>text</p><div>a</div><p><br class="x" /></p>')
+      .to eq('<p>text</p><div>a</div><p><br class="x" /></p><br />')
     expect(through_the_editor(floated).delete("\n"))
-      .to eq('<p>intro</p><div style="float: left;">a</div><p><br style="clear: both;" /></p><p>next</p>')
-    # A br element with no attribute goes there, as in each other editor.
-    expect(through_the_editor('<p>t<div>a</div><br></p>').delete("\n")).to eq('<p>t</p><div>a</div>')
+      .to eq('<p>intro</p><div style="float: left;">a</div><p><br style="clear: both;" /></p><br /><p>next</p>')
+    # A br element with no attribute goes in an insert, as in each other editor.
+    expect(insert_at_caret('<p>written</p>', '<p>t<div>a</div><br></p>')).to eq('<p>written</p><p>t</p><div>a</div>')
+    # In content, a browser ends the p element at the block first. So the br element stays as a line, and
+    # the end tag of the p element makes an empty paragraph.
+    expect(through_the_editor('<p>t<div>a</div><br></p>').delete("\n")).to eq('<p>t</p><div>a</div><br /><br />')
   end
 
   it 'keeps a br element with an attribute after a block in a pasted p element' do
@@ -1289,7 +1315,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       })()
     JS
 
-    expect(pasted).to eq('<p>one</p><p>t</p><div>a</div><p><br class="x" /></p>')
+    # A browser ends the p element before the block. The end tag of the p element then makes an empty
+    # paragraph, which a save writes as a br element.
+    expect(pasted).to eq('<p>one</p><p>t</p><div>a</div><p><br class="x" /></p><br />')
   end
 
   it 'keeps a br element with an attribute after a block in a p element for another role too' do
@@ -1351,9 +1379,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
       expect(stored).to eq(content)
     end
-    # The editor writes no p element around an inline element that holds only a block.
+    # A browser splits an a element in a p element at its block.
     expect(through_the_editor('<pre><p><a href="/x"><div>k</div></a></p></pre>'))
-      .to eq('<pre><a href="/x"><div>k</div></a></pre>')
+      .to eq('<pre><p><a href="/x"></a></p><div><a href="/x">k</a></div><br /></pre>')
     # A block outside such an element gets its line feeds, as before.
     expect(through_the_editor('<div><div>a</div></div><pre>x</pre>')).to eq("<div>\n<div>a</div>\n</div>\n<pre>x</pre>")
   end
@@ -1569,8 +1597,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
     expect(through_the_editor("<pre><code>a</code></code>\n  b\n    c</pre>"))
       .to eq("<pre><code>a</code>\n  b\n    c</pre>")
+    # A browser opens the code element with no end tag again in the next pre element.
     expect(through_the_editor("<pre><code>a\n  b</pre><pre><code>x</code>\n   y</pre>"))
-      .to eq("<pre><code>a\n  b</code></pre>\n<pre><code>x</code>\n   y</pre>")
+      .to eq("<pre><code>a\n  b</code></pre>\n<pre><code><code>x</code>\n   y</code></pre>")
   end
 
   it 'keeps the lines of a pre element beside a stray end tag for a role without post_content_unfiltered_html' do
@@ -2786,7 +2815,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p><svg><font style="color: red;"></font></svg></p>')
     # A browser ends the svg element before the div element, so the font element is an HTML element.
     expect(through_the_editor('<svg><div>x</div><font>f</font></svg>').delete("\n"))
-      .to eq('<div><svg></svg><div>x</div><span>f</span></div>')
+      .to eq('<p><svg></svg></p><div>x</div><p><span>f</span></p>')
   end
 
   # TinyMCE reads the content of a title element as raw text, so the media plugin gets no element.
@@ -2811,30 +2840,33 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # A browser ends a p element before a block. TinyMCE puts a p element around an inline element at
   # the top level. So the editor makes a div element of a p element that holds a block.
-  it 'writes a p element that holds a block in an inline element as a div element' do
+  # - A p element of the content that holds such an element is split as a browser splits it. The end
+  #   tag of that p element then makes an empty paragraph, and a save writes it as a br element.
+  it 'writes a top-level inline element that holds a block in a div element, and splits such a p element' do
     open_editor_as
     link = '<a href="/x"><div>block</div></a>'
+    split = '<a href="/x"></a></p><div><a href="/x">block</a></div><br />'
     stored = ->(content) { through_the_editor(content).delete("\n") }
 
-    expect(stored.call("<p class=\"lead\">#{link}</p>")).to eq("<div class=\"lead\">#{link}</div>")
+    expect(stored.call("<p class=\"lead\">#{link}</p>")).to eq("<p class=\"lead\">#{split}")
     expect(stored.call("lead #{link} tail")).to eq("<div>lead #{link} tail</div>")
-    expect(stored.call("<p>#{link}</p>")).to eq(link)
+    expect(stored.call("<p>#{link}</p>")).to eq("<p>#{split}")
     expect(stored.call("<div>#{link}</div>")).to eq("<div>#{link}</div>")
     button = '<p><button class="b"><div>x</div></button></p>'
     expect(stored.call(button)).to eq(button)
   end
 
   # A browser moves a div element out of an svg element, and then ends the p element around the two.
-  # The end tag of that p element then made an empty p element, and a save stored a br element for it.
+  # The end tag of that p element then makes an empty paragraph, and a save writes it as a br element.
   # A part of an svg or math element that holds HTML keeps its block.
-  it 'writes a p element around an svg or math element that loses a block as a div element' do
+  it 'splits a p element around an svg or math element that loses a block, as a browser does' do
     open_editor_as
     stored = ->(content) { through_the_editor(content).delete("\n") }
 
-    { '<p>x<svg><g><p>b</p></g></svg>y</p>' => '<div>x<svg><g></g></svg><p>b</p>y</div>',
+    { '<p>x<svg><g><p>b</p></g></svg>y</p>' => '<p>x<svg><g></g></svg></p><p>b</p><p>y</p><br />',
       '<p class="k"><math><mrow><div>b</div></mrow></math></p>' =>
-        '<div class="k"><math><mrow></mrow></math><div>b</div></div>',
-      '<p><svg><span>s<div>b</div></span></svg></p>' => '<div><svg></svg><span>s<div>b</div></span></div>',
+        '<p class="k"><math><mrow></mrow></math></p><div>b</div><br />',
+      '<p><svg><span>s<div>b</div></span></svg></p>' => '<p><svg></svg><span>s</span></p><div>b</div><br />',
       '<p><svg><foreignObject><div>b</div></foreignObject></svg></p>' =>
         '<p><svg><foreignobject><div>b</div></foreignobject></svg></p>',
       '<p><math><mtext><div>b</div></mtext></math></p>' => '<p><math><mtext><div>b</div></mtext></math></p>',
@@ -2848,13 +2880,15 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # An svg element can also hold a block in a part that holds HTML, and keep that block. Without the div
   # element around it, the next read put a p element there, and the second save stored it.
+  # - A browser moves the pre element out of the svg element. TinyMCE then puts a p element around the
+  #   svg element.
   it 'keeps the div element around an svg element that keeps one block and loses another' do
     open_editor_as
     stored = ->(content) { through_the_editor(content).delete("\n") }
     svg = '<svg><foreignobject><p>x</p></foreignobject></svg>'
 
     expect(stored.call('<svg><foreignObject><p>x</p></foreignObject><pre>z</pre></svg>'))
-      .to eq("<div>#{svg}<pre>z</pre></div>")
+      .to eq("<p>#{svg}</p><pre>z</pre>")
     ["<div>#{svg}<pre>z</pre></div>", "#{svg}<a class=\"k\"><div>d</div></a>"].each do |content|
       expect(stored.call(content)).to eq(content)
     end
@@ -2870,7 +2904,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(through_the_editor(stored)).to eq(stored)
     # A br element between two texts keeps the div element, as before.
     content = '<div>one<br /><a class="k"><div>d</div></a></div>'
-    expect(through_the_editor('<p>one<br><a class="k"><div>d</div></a></p>').delete("\n")).to eq(content)
+    expect(through_the_editor(content).delete("\n")).to eq(content)
   end
 
   # At the next read, TinyMCE puts the inline element and the br elements after it into one p element. It then
@@ -2880,7 +2914,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     link = '<a href="/x"><div>card</div></a>'
     stored = ->(content) { through_the_editor(content).delete("\n") }
 
-    ["#{link}<br><br>", "<p>#{link}<br><br></p>", "<div>#{link}<br /><br /></div>"].each do |content|
+    ["#{link}<br><br>", "<div>#{link}<br /><br /></div>"].each do |content|
       expect(stored.call(content)).to eq("<div>#{link}<br /><br /></div>")
     end
     # TinyMCE removes one last br element at the first read, as in each other block.
@@ -2904,7 +2938,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(stored).to eq(content)
       expect(through_the_editor(stored).delete("\n")).to eq(content)
     end
-    expect(through_the_editor('<p>a<search>b</search>c</p>')).to eq('<div>a<search>b</search>c</div>')
+    # A browser ends the p element before the search element. TinyMCE puts a div element around the search
+    # element and the text after it.
+    expect(through_the_editor('<p>a<search>b</search>c</p>')).to eq("<p>a</p>\n<div><search>b</search>c</div>\n<br />")
   end
 
   # The mark that the editor gives such a div element is in the document of the editor only.
@@ -2952,8 +2988,13 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
     expect_the_values_of_the_author
     card = '<a href="/x"><div>b</div></a>'
-    expect(through_the_editor("<p data-cama-block=\"hero\">#{card}</p>").delete("\n"))
+    expect(through_the_editor("<div data-cama-block=\"hero\">#{card}</div>").delete("\n"))
       .to eq("<div data-cama-block=\"hero\">#{card}</div>")
+    # An insert of such an element into a paragraph with no content makes a div element of that
+    # paragraph, with the mark of the editor. The mark holds the value of the author.
+    expect(insert_at_caret('<p data-cama-block="hero"></p>', card)).to eq("<div data-cama-block=\"hero\">#{card}</div>")
+    expect(page.evaluate_script("tinymce.get('post_content').getBody().innerHTML"))
+      .to match(/data-cama-block="cama-mark-[0-9a-z]+:hero"/)
     expect(through_the_editor('<p>x<strong data-cama-block="hero"></strong></p>'))
       .to eq('<p>x<strong data-cama-block="hero"></strong></p>')
   end
@@ -2992,7 +3033,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     open_editor_as
 
     expect(through_the_editor('<p class="lead"><span class="s">a</span><div>x</div></p>').delete("\n"))
-      .to eq('<p class="lead"><span class="s">a</span></p><div>x</div>')
+      .to eq('<p class="lead"><span class="s">a</span></p><div>x</div><br />')
     expect(through_the_editor('<table class="t"><p>x</p></table>').delete("\n"))
       .to eq('<p>x</p><table class="t"></table>')
   end
@@ -3198,12 +3239,15 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
   # With such a listener, the paste plugin puts the paste into a document of its own. The browser moved
   # the block out of the p element there, and the a element lost its block.
+  # - The editor of a trusted role reads a paste as a browser reads it. So a p element around such an
+  #   element is split as a browser splits it, as with no such listener.
   it 'keeps an element that holds a block in a paste when a page has a PastePostProcess listener' do
     open_editor_as
     page.execute_script("tinymce.get('post_content').on('PastePostProcess', function () {})")
     card = '<a href="/x"><div>card</div></a>'
+    split = '<a href="/x"></a></p><div><a href="/x">card</a></div>'
 
-    { "<p>#{card}</p>" => card, "<p class=\"k\">t#{card}</p>" => "<div class=\"k\">t#{card}</div>",
+    { "<p>#{card}</p>" => "<p>#{split}", "<p class=\"k\">t#{card}</p>" => "<p class=\"k\">t#{split}",
       "<p>x</p>#{card}" => "<p>x</p>#{card}" }.each do |markup, stored|
       page.execute_script(<<~JS, markup)
         var editor = tinymce.get('post_content');
@@ -3853,12 +3897,13 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     end
   end
 
-  # TinyMCE reads a comment start with no end as text. The editor puts a comment of its own after such a br
-  # element, and that comment gave the start an end. The content then held the comment of the editor.
+  # The editor puts a comment of its own after a br element with an attribute. After a comment start with no
+  # end, that comment gave the start an end. The content then held the comment of the editor.
+  # - A browser reads a comment start with no end as a comment to the end of the markup.
   it 'stores no comment of the editor after a comment start with no end' do
     open_editor_as
 
-    expect(through_the_editor('<p>a</p><!--<br class="k">')).to eq("<p>a</p>\n<p>&lt;!--<br class=\"k\" /></p>")
+    expect(through_the_editor('<p>a</p><!--<br class="k">')).to eq("<p>a</p>\n<!--<br class=\"k\">-->")
     # A comment start in the text of a script is no such start.
     expect(through_the_editor('<script><!-- a() </script><p>b<br class="k" /></p>'))
       .to eq("<script><!-- a() </script>\n<p>b<br class=\"k\" /></p>")
