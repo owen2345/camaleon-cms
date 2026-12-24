@@ -1215,6 +1215,9 @@ function cama_get_tinymce_settings(settings){
                     return endTag.index + endTag[0].length > markup.length ? null : endTag;
                 }
             };
+            // The schema gets the object also when the "special" setting of a page leaves "script" out (intended).
+            // With no entry for script, TinyMCE reads the text of a script as markup. It then writes "a<b && c>d"
+            // with a strong element, and that text stays in the content of a role that is not trusted.
             var endScriptsAsBrowser = function (schema) {
                 schema.getSpecialElements().script = scriptEndPattern;
                 return schema;

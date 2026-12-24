@@ -26,6 +26,15 @@ TinyMCE runs the `setup` function before it fires the `AddEditor` event for the 
 `PreInit` listener that a plugin adds at that event runs after the listener of Camaleon. The object of
 the plugin then takes the place of the object of Camaleon.
 
+The listener sets the object also when the TinyMCE setting `special` of a page leaves `script` out. With
+no `script` in that setting, TinyMCE reads the text of a script as markup. It then stores `if (a<b && c>d)` with
+a `strong` element in it. The editor of a role that is not trusted then keeps the script text as content.
+
+Options that lost:
+
+- **The `special` setting wins:** the editor of such a page then changes the code of a script at each
+  save.
+
 ### D3: The schemas that Camaleon makes get the object too
 
 The paste filter and the rule for two attributes with one name read markup with a schema of their own.
