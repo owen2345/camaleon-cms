@@ -4,10 +4,9 @@
 
 ### D1: Camaleon gives the schema of TinyMCE an object with an `exec` method
 
-The schema of TinyMCE has a map of the elements whose content is raw text. For each such element, the
-map holds a pattern that finds the end tag. TinyMCE writes the start of the text to `lastIndex` of the
-pattern, and then calls only its `exec` method. So an object with that property and that method can
-take the place of the pattern of the `script` element.
+TinyMCE finds the end of the text of a `script` element with a pattern of its schema. An object with
+the `lastIndex` property and the `exec` method of a pattern can take the place of that pattern. The
+comment of `scriptEndPattern` in `_data.js` tells how TinyMCE uses that property and that method.
 
 `camaleon_editor` uses the same technique, and the code of Camaleon that reads raw text already
 accepts such an object.
@@ -21,10 +20,9 @@ Options that lost:
 
 ### D2: The `setup` function sets the object in a `PreInit` listener
 
-TinyMCE makes the schema directly before the `PreInit` event, and reads the first content after it.
-TinyMCE runs the `setup` function before it fires the `AddEditor` event for the new editor. So a
-`PreInit` listener that a plugin adds at that event runs after the listener of Camaleon. The object of
-the plugin then takes the place of the object of Camaleon.
+A `PreInit` listener that a plugin adds at the `AddEditor` event runs after the listener of Camaleon. The
+object of the plugin then takes the place of the object of Camaleon. The comment at that listener in
+`_data.js` gives the sequence of the events of TinyMCE.
 
 The listener sets the object also when the TinyMCE setting `special` of a page leaves `script` out. With
 no `script` in that setting, TinyMCE reads the text of a script as markup. It then stores `if (a<b && c>d)` with

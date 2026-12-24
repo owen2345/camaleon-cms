@@ -3,15 +3,17 @@
 ## Why
 
 A browser does not always end a `script` element at the first `</script>`. After `<!--` and then
-`<script` in the text of the element, the next `</script>` is a part of that text. TinyMCE ends the
-element there. So a text editor stored such a script cut at that place, and the rest of its text as a
-paragraph. On the page, the cut script had no end, and the content after it did not show.
+`<script` in the text of the element, the next `</script>` is a part of that text. A `-->` after that
+`<!--` ends this rule. TinyMCE ends the element at the first `</script>`. So a text editor stored such a
+script cut at that place, and the rest of its text as a paragraph. On the page, the cut script had no
+end, and the content after it did not show.
 
-`camaleon_editor` has a rule of its own for this, which only its own editors get.
+`camaleon_editor` has a rule of its own for this. Only an editor of a page that loads that plugin gets
+that rule.
 
 ## What Changes
 
-- Each text editor with the settings of `cama_get_tinymce_settings` ends a `script` element where a
+- Each text editor with the `setup` of `cama_get_tinymce_settings` ends a `script` element where a
   browser ends it, for each role.
 - A plugin can still give the editor its own object for the end of a script. That object takes the
   place of the object of Camaleon.

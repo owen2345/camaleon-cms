@@ -1724,25 +1724,12 @@ are the rule for a change of a list, and the rules that other specs give each ed
 - **WHEN** the content editor of a post gets a `base` element and a `meta` element with a refresh
 - **THEN** the editor returns neither of them
 
-#### Scenario: An element with no content for that role
-
-- **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
-- **WHEN** the content editor of a post gets a `strong` element with a `class` attribute and no
-  content
-- **THEN** the editor returns no `strong` element
-
 #### Scenario: A URL of a style attribute for that role
 
 - **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
 - **WHEN** the content editor of a post gets a `div` element whose `style` attribute holds an SVG
   `data:` URL
 - **THEN** the editor returns the `div` element without that URL
-
-#### Scenario: An element that holds a block for that role
-
-- **WHEN** the editor of a role without `post_content_unfiltered_html` gets an `a` element with
-  a `class` attribute that holds a `div` element
-- **THEN** the editor returns the `div` element and no `a` element
 
 #### Scenario: A child rule of a plugin for a block in a p element, for that role (an exception)
 
@@ -1753,36 +1740,12 @@ are the rule for a change of a list, and the rules that other specs give each ed
 - **AND** a `p` element that also holds text becomes a `div` element with the text and the `article`
   element
 
-#### Scenario: A list item with no list for that role
-
-- **WHEN** the editor of a role that is not trusted gets an `a` element that holds an `li` element, with
-  no list around them
-- **THEN** the editor returns a list whose item holds the `a` element with its text
-- **AND** a `p` element with a text, an `li` element and a second text becomes a `p` element, a list
-  and a second `p` element
-- **AND** a `p` element with a `class` attribute that holds only an `li` element becomes an empty `p`
-  element with that attribute, and a list
-
-#### Scenario: A dt element in a div element for that role
-
-- **WHEN** the editor of a role without `post_content_unfiltered_html` gets a `div` element
-  that holds a `dt` element with a `class` attribute
-- **THEN** the editor returns the `div` element with the text, and no `dt` element
-
 #### Scenario: A field that the page does not mark
 
 - **GIVEN** a user who is not an administrator, on a page with no `data-cama-paste-keep` attribute
   around a field
 - **WHEN** the editor of that field gets a `script` element
 - **THEN** the editor returns no `script` element
-
-#### Scenario: An element with no content in a field that the page does not mark
-
-- **GIVEN** a page with the content editor of a trusted role
-- **AND** a field of that page with no `data-cama-paste-keep` attribute around it
-- **WHEN** the editor of that field gets a `strong` element with a `class` attribute and no
-  content
-- **THEN** the editor of that field returns no `strong` element
 
 ### Requirement: The text editor of another role has three rules of the editor of a trusted role
 
