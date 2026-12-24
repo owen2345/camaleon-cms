@@ -83,6 +83,15 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n#{markup}\n<p>c</p>")
   end
 
+  # In an svg element, a browser reads a CDATA section of a script element as plain text.
+  it 'keeps the content after a script element of an svg element with a CDATA section' do
+    open_editor_as_writer
+    text = '<![CDATA[a("<!--<script>")]]>'
+
+    expect(through_the_editor("<p>a</p><svg><script>#{text}</script></svg><p>c</p>")).to eq("<p>a</p>\n<p>c</p>")
+    expect(through_the_editor("<p>a</p><svg></svg><script>#{text}</script><p>c</p>")).to eq('<p>a</p>')
+  end
+
   # The editor removes the second of two attributes with one name from a tag, but not from the text of a
   # script element.
   it 'keeps a tag with two attributes of one name in the text of a script element' do
