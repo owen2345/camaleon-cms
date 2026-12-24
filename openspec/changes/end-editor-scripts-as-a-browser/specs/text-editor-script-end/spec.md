@@ -32,8 +32,8 @@ where a browser ends it. After `<!--` and then `<script` in the text of the elem
 
 A plugin sets the rule in `editor.schema.getSpecialElements().script`, in a `PreInit` listener that it
 adds after the `setup` function of `cama_get_tinymce_settings`. The rule is an object with a `lastIndex`
-property and an `exec` method. The editor SHALL use the object of the plugin in place of the rule of
-Camaleon.
+property and an `exec` method. TinyMCE SHALL use the object of the plugin to read content. The paste
+filter SHALL keep the rule of Camaleon.
 
 #### Scenario: A plugin that sets an object in its PreInit listener
 
