@@ -387,22 +387,29 @@ function cama_get_tinymce_settings(settings){
             // missing end tag first. A probe tag at the end of the insert finds such an element: TinyMCE then
             // reads the probe tag as raw text. After "<!--" and then "<script" in its text, a script element
             // needs two end tags (scriptEnd), so the search runs two times. In a script element of an svg element,
-            // a browser reads "<!--" as the start of a comment, and an end tag in it as text. So the insert gets
-            // the missing end of that comment too.
+            // a browser reads "<!--" as the start of a comment, and an end tag in it as text. It reads a CDATA
+            // section in the same way. So the insert gets the missing end of that comment or section too.
             editor.on('BeforeSetContent', function (e) {
                 if (!e.selection || typeof e.content !== 'string' || !/<[a-z]/i.test(e.content) || e.content.indexOf('{$caret}') >= 0) return;
-                var probe = '<wbr data-cama-probe="' + paragraph_mark + '">', last, unclosed;
+                var probe = '<wbr data-cama-probe="' + paragraph_mark + '">', last, unclosed, unclosedText;
+                var svgScriptPart = /<!--(?:-?>|[\s\S]*?(-->|$))|<!\[CDATA\[[\s\S]*?(\]\]>|$)/g;
                 for (var search = 0; search < 2; search++) {
                     last = unclosed = '';
                     try {
                         new tinymce.html.SaxParser({
                             validate: false,
                             start: function (name) { last = name; },
-                            text: function (value, raw) { if (raw && value.slice(-probe.length) === probe) unclosed = last; }
+                            text: function (value, raw) { if (raw && value.slice(-probe.length) === probe) { unclosed = last; unclosedText = value.slice(0, -probe.length); } }
                         }, editor.schema).parse(e.content + probe);
                     } catch (error) { return; }
                     if (!unclosed) return;
-                    if (unclosed === 'script' && inSvg(e.content, e.content.length) && e.content.lastIndexOf('<!--') > e.content.lastIndexOf('-->')) e.content += '-->';
+                    if (unclosed === 'script' && inSvg(e.content, e.content.length)) {
+                        // Only the last comment or section of the text can have no end.
+                        unclosedText.replace(svgScriptPart, function (part, commentEnd, sectionEnd) {
+                            if (commentEnd === '') e.content += '-->';
+                            else if (sectionEnd === '') e.content += ']]>';
+                        });
+                    }
                     e.content += '</' + unclosed + '>';
                 }
             });
@@ -970,9 +977,22 @@ function cama_get_tinymce_settings(settings){
             // In an svg element, a browser reads a CDATA section of a script element as plain text, to "]]>". With
             // mayBeInSvg, scriptEnd looks for such an element around the script.
             var scriptParts = /<!--|-->|<!\[CDATA\[|<(\/?)script(?=[\t\n\f\r \/>])/gi;
+            // True when a script element at the place is an element of svg or MathML. The content of a foreignObject
+            // element is HTML. The search skips each comment and the text of each script element. For a later place
+            // of the same source, it continues where it stopped.
+            var foreignTags = /<!--[\s\S]*?(?:-->|$)|<script(?=[\t\n\f\r \/>])[\s\S]*?(?:<\/script(?=[\t\n\f\r \/>])|$)|<(\/?)(svg|math|foreignobject)(?=[\t\n\f\r \/>])[^>]*/gi;
+            var foreignSearch = { source: '', place: 0, open: [] };
             var inSvg = function (source, place) {
-                var before = source.slice(0, place).toLowerCase();
-                return before.lastIndexOf('<svg') > before.lastIndexOf('</svg');
+                var search = foreignSearch, tag;
+                if (search.source !== source || place < search.place) search = foreignSearch = { source: source, place: 0, open: [] };
+                foreignTags.lastIndex = search.place;
+                while ((tag = foreignTags.exec(source)) && tag.index < place) {
+                    search.place = foreignTags.lastIndex;
+                    if (!tag[2]) continue;
+                    if (tag[1]) search.open.pop();
+                    else if (tag[0].slice(-1) !== '/') search.open.push(tag[2].toLowerCase() !== 'foreignobject');
+                }
+                return search.open.length > 0 && search.open[search.open.length - 1];
             };
             var scriptEnd = function (source, from, mayBeInSvg) {
                 var level = 0, part, section, ofSvg;
