@@ -1695,8 +1695,8 @@ content.
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. For a role that is not trusted, the editor SHALL apply the rules of
 TinyMCE as before. The same SHALL apply when the page does not tell the editor that the role is
-trusted. The rules of the last four requirements of this spec are exceptions. So are the rule for
-a change of a list, and the rules that other specs give each editor.
+trusted. Each later requirement of this spec for "the text editor of another role" is an exception. So
+are the rule for a change of a list, and the rules that other specs give each editor.
 
 #### Scenario: A role without the post content permission
 
