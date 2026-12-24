@@ -110,6 +110,25 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(content).to eq("<p>written</p>\n<p>a</p>\n<p>c</p>")
   end
 
+  # TinyMCE puts a marker for the caret after an insert. One end tag does not end such a script element, so
+  # the marker became text of the script.
+  it 'stores no marker of TinyMCE after an insert that ends in a script element with no end tag' do
+    open_editor_as
+
+    ['<script><!--<script>x', '<script><!--<script>x</script>', '<script><!--x'].each do |markup|
+      page.execute_script(<<~JS, markup)
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>w</p>');
+        editor.focus();
+        editor.selection.select(editor.getBody(), true);
+        editor.selection.collapse(false);
+        editor.insertContent(arguments[0]);
+      JS
+      expect(content).to include(markup)
+      expect(content).not_to include('mce_marker')
+    end
+  end
+
   # camaleon_editor gives the schema an object of its own for the end of a script element.
   it 'uses the object of a plugin that sets it in a later PreInit listener' do
     open_editor_as
