@@ -974,34 +974,53 @@ function cama_get_tinymce_settings(settings){
             // The place after the "</script" that ends the text of a script element, or the end of the source.
             // A browser ends that text at "</script". After "<!--" and then "<script" in the text, the next
             // "</script" ends only that second level, and "-->" ends both levels.
-            // In an svg element, a browser reads a CDATA section of a script element as plain text, to "]]>". With
-            // mayBeInSvg, scriptEnd looks for such an element around the script.
+            // In an svg element, a browser reads a CDATA section of a script element as plain text, to "]]>". The svg
+            // argument tells scriptEnd if the script is in such an element. It is true, false or a function that
+            // returns one of them.
             var scriptParts = /<!--|-->|<!\[CDATA\[|<(\/?)script(?=[\t\n\f\r \/>])/gi;
             // True when a script element at the place is an element of svg or MathML. The content of a foreignObject
-            // element is HTML. The search skips each comment and the text of each script element. For a later place
-            // of the same source, it continues where it stopped.
-            var foreignTags = /<!--[\s\S]*?(?:-->|$)|<script(?=[\t\n\f\r \/>])[\s\S]*?(?:<\/script(?=[\t\n\f\r \/>])|$)|<(\/?)(svg|math|foreignobject)(?=[\t\n\f\r \/>])[^>]*/gi;
-            var foreignSearch = { source: '', place: 0, open: [] };
+            // element is HTML. The search reads each tag with its quoted values, and skips each comment and the
+            // text of each raw text element. For a later place of the same source, it continues where it stopped.
+            var tagOrComment = /<!--(?:-?>|[\s\S]*?(?:-->|$))|<(\/?)([a-z][^\t\n\f\r \/>]*)((?:"[^"]*"|'[^']*'|[^"'>]+)*)>?/gi;
+            var rawTextInHtml = /^(style|textarea|title|xmp|iframe|noscript|noembed|noframes)$/;
+            var svgSearch = { source: '', place: 0, open: [] };
             var inSvg = function (source, place) {
-                var search = foreignSearch, tag;
-                if (search.source !== source || place < search.place) search = foreignSearch = { source: source, place: 0, open: [] };
-                foreignTags.lastIndex = search.place;
-                while ((tag = foreignTags.exec(source)) && tag.index < place) {
-                    search.place = foreignTags.lastIndex;
-                    if (!tag[2]) continue;
-                    if (tag[1]) search.open.pop();
-                    else if (tag[0].slice(-1) !== '/') search.open.push(tag[2].toLowerCase() !== 'foreignobject');
+                var search = svgSearch, tag;
+                if (search.source !== source || place < search.place) search = svgSearch = { source: source, place: 0, open: [] };
+                var isOpen = function () { return search.open.length > 0 && search.open[search.open.length - 1]; };
+                tagOrComment.lastIndex = search.place;
+                while ((tag = tagOrComment.exec(source)) && tag.index < place) {
+                    var name = tag[2] && tag[2].toLowerCase(), foreign = /^(svg|math|foreignobject)$/.test(name);
+                    // A "/" at the end of a value with no quotes is a part of that value.
+                    var empty = !!name && tag[3].slice(-1) === '/' && !/=[\t\n\f\r ]*[^\t\n\f\r "']+$/.test(tag[3]);
+                    if (tag[1]) {
+                        if (foreign) search.open.pop();
+                    } else if (foreign) {
+                        if (!empty) search.open.push(name !== 'foreignobject');
+                    } else if (name === 'script') {
+                        if (!empty || !isOpen()) tagOrComment.lastIndex = scriptEnd(source, tagOrComment.lastIndex, isOpen());
+                    } else if (rawTextInHtml.test(name) && !isOpen()) {
+                        var end = new RegExp('</' + name + '(?=[\\t\\n\\f\\r />])|$', 'ig');
+                        end.lastIndex = tagOrComment.lastIndex;
+                        tagOrComment.lastIndex = end.exec(source).index;
+                    }
+                    search.place = tagOrComment.lastIndex;
                 }
-                return search.open.length > 0 && search.open[search.open.length - 1];
+                return isOpen();
             };
-            var scriptEnd = function (source, from, mayBeInSvg) {
-                var level = 0, part, section, ofSvg;
+            var scriptEnd = function (source, from, svg) {
+                var level = 0, part, section;
                 scriptParts.lastIndex = from;
                 while ((part = scriptParts.exec(source))) {
                     if (part[0] === '-->') level = 0;
                     else if (part[0].charAt(2) === '[') {
-                        if (ofSvg === undefined) ofSvg = !!mayBeInSvg && inSvg(source, from);
-                        if (!ofSvg || level > 0) continue;
+                        if (typeof svg === 'function') {
+                            section = scriptParts.lastIndex;
+                            svg = svg();
+                            // The search for the svg element can call scriptEnd, which changes that place.
+                            scriptParts.lastIndex = section;
+                        }
+                        if (!svg || level > 0) continue;
                         section = source.indexOf(']]>', part.index);
                         if (section < 0) return source.length;
                         scriptParts.lastIndex = section;
@@ -1020,7 +1039,8 @@ function cama_get_tinymce_settings(settings){
             var scriptEndPattern = {
                 lastIndex: 0,
                 exec: function (markup) {
-                    var after = scriptEnd(markup, this.lastIndex, true), endTag = /<\/script[^>]*>/gi;
+                    var from = this.lastIndex, endTag = /<\/script[^>]*>/gi;
+                    var after = scriptEnd(markup, from, function () { return inSvg(markup, from); });
                     if (after === markup.length) return null;
                     endTag.lastIndex = after - '</script'.length;
                     return endTag.exec(markup);
