@@ -10,10 +10,11 @@ script that a page runs, and no part of the script text becomes content.
 ### Requirement: A text editor ends a script element where a browser ends it
 
 This requirement applies to each TinyMCE text editor with the `setup` of
-`cama_get_tinymce_settings`, for each role. The editor SHALL end a `script` element at the end tag
-where a browser ends it. After `<!--` and then `<script` in the text of the element, the next
-`</script>` is a part of that text. In an `svg` or `math` element, a CDATA section of a script is plain
-text. The editor finds no comment, start tag or end tag in it.
+`cama_get_tinymce_settings`, for each role. The editor SHALL end a `script` element where a browser
+ends it. After `<!--` and then `<script` in the text of the element, the next `</script>` is a part of
+that text. After a later `-->`, a `</script>` ends the element again. In an `svg` or `math` element, a
+browser reads the text of a script as markup. There, an end tag in a comment or in a CDATA section ends
+no element.
 
 #### Scenario: A script that writes a second script from a comment
 
@@ -41,7 +42,8 @@ text. The editor finds no comment, start tag or end tag in it.
 
 A plugin sets the rule in `editor.schema.getSpecialElements().script`, in a `PreInit` listener that it
 adds after the `setup` function of `cama_get_tinymce_settings`. The rule is an object with a `lastIndex`
-property and an `exec` method. TinyMCE SHALL use the object of the plugin to read content. The paste
+property and an `exec` method. `exec` returns `null`, or a result with the place of the end tag in
+`index` and that tag in `[0]`. TinyMCE SHALL use the object of the plugin to read content. The paste
 filter SHALL keep the rule of Camaleon.
 
 #### Scenario: A plugin that sets an object in its PreInit listener

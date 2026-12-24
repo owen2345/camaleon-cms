@@ -2141,11 +2141,22 @@ For content such as `<script>var s = "<!--<script>";</script><p>text</p>`, a bro
 as a part of the script. The editor now does the same, and the paragraph does not show in the editor.
 To keep the paragraph out of the script, write `"<\!--<script>"` in the script.
 
+In an `svg` or `math` element, a browser reads the text of a script as markup, with comments, CDATA
+sections and tags. An end tag in a comment or in a CDATA section does not end the script. The editor now
+reads such a script in the same way. For example, it keeps
+`<svg><script><![CDATA[a("</script>")]]></script></svg>` whole. Before, it cut that script at the first
+`</script>`.
+
 A page can give its own `setup` to `cama_get_tinymce_settings`, or start TinyMCE without that function.
 The editor of such a page still ends a script at the first `</script>`.
 
 For plugin developers: `editor.schema.getSpecialElements().script` is now an object with a `lastIndex`
-property and an `exec` method, and no `RegExp`. To use your own rule, set an object of that form in a
+property and an `exec` method, and no `RegExp`. TinyMCE sets `lastIndex` to the start of the script text,
+and calls `exec` with the markup. `exec` returns `null` when the script has no end. Else it returns a
+result with the place of the end tag in `index` and that tag in `[0]`. The tag is an empty `String` when
+another tag ends the script, as `<p>` does in `<svg><script>a<p>b</p>`.
+
+To use your own rule, set an object of that form in a
 `PreInit` listener that you add at the `AddEditor` event of TinyMCE. TinyMCE then uses your object to read
 content. The paste filter keeps the rule of Camaleon. So do the rule for two attributes with one name in
 a paste, and the browser reading in the editor of a trusted role.

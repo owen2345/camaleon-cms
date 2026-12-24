@@ -385,31 +385,27 @@ function cama_get_tinymce_settings(settings){
             // elements as text, such as textarea and noscript. When the insert ends in such an element with no
             // end tag, the marker became text of that element, and a save stored it. So the insert gets the
             // missing end tag first. A probe tag at the end of the insert finds such an element: TinyMCE then
-            // reads the probe tag as raw text. After "<!--" and then "<script" in its text, a script element
-            // needs two end tags (scriptEnd), so the search runs two times. In a script element of an svg element,
-            // a browser reads "<!--" as the start of a comment, and an end tag in it as text. It reads a CDATA
-            // section in the same way. So the insert gets the missing end of that comment or section too.
+            // reads the probe tag as raw text.
+            // - After "<!--" and then "<script" in its text, a script element needs two end tags (scriptEnd), so
+            //   the search runs two times.
+            // - In an svg or math element, a browser reads a comment and a CDATA section, and a tag in them is
+            //   text. TinyMCE writes end tags after the content, also when the content is no insert. So content
+            //   that ends in a comment or a section of such an element gets the missing end first (scriptsOf).
             editor.on('BeforeSetContent', function (e) {
-                if (!e.selection || typeof e.content !== 'string' || !/<[a-z]/i.test(e.content) || e.content.indexOf('{$caret}') >= 0) return;
-                var probe = '<wbr data-cama-probe="' + paragraph_mark + '">', last, unclosed, unclosedText;
-                var svgScriptPart = /<!--(?:-?>|[\s\S]*?(-->|$))|<!\[CDATA\[[\s\S]*?(\]\]>|$)/g;
+                if (typeof e.content !== 'string' || !/<[a-z]/i.test(e.content)) return;
+                e.content += scriptsOf(e.content).part;
+                if (!e.selection || e.content.indexOf('{$caret}') >= 0) return;
+                var probe = '<wbr data-cama-probe="' + paragraph_mark + '">', last, unclosed;
                 for (var search = 0; search < 2; search++) {
                     last = unclosed = '';
                     try {
                         new tinymce.html.SaxParser({
                             validate: false,
                             start: function (name) { last = name; },
-                            text: function (value, raw) { if (raw && value.slice(-probe.length) === probe) { unclosed = last; unclosedText = value.slice(0, -probe.length); } }
+                            text: function (value, raw) { if (raw && value.slice(-probe.length) === probe) unclosed = last; }
                         }, editor.schema).parse(e.content + probe);
                     } catch (error) { return; }
                     if (!unclosed) return;
-                    if (unclosed === 'script' && inSvg(e.content, e.content.length)) {
-                        // Only the last comment or section of the text can have no end.
-                        unclosedText.replace(svgScriptPart, function (part, commentEnd, sectionEnd) {
-                            if (commentEnd === '') e.content += '-->';
-                            else if (sectionEnd === '') e.content += ']]>';
-                        });
-                    }
                     e.content += '</' + unclosed + '>';
                 }
             });
@@ -971,13 +967,6 @@ function cama_get_tinymce_settings(settings){
             // It calls only the exec method of that pattern. A plugin can give an object of its own
             // with that method, as camaleon_editor does for a script element.
             var isEndPattern = function (pattern) { return !!pattern && typeof pattern.exec === 'function'; };
-            // The place after the "</script" that ends the text of a script element, or the end of the source.
-            // A browser ends that text at "</script". After "<!--" and then "<script" in the text, the next
-            // "</script" ends only that second level, and "-->" ends both levels.
-            // In an svg element, a browser reads a CDATA section of a script element as plain text, to "]]>". The svg
-            // argument tells scriptEnd if the script is in such an element. It is true, false or a function that
-            // returns one of them.
-            var scriptParts = /<!--|-->|<!\[CDATA\[|<(\/?)script(?=[\t\n\f\r \/>])/gi;
             // Only an element that is void for a browser has no content. For TinyMCE, an isindex element
             // is void too. A browser renames an image start tag to img.
             var voidElements = /^(area|base|basefont|bgsound|br|col|embed|frame|hr|image|img|input|keygen|link|meta|param|source|track|wbr)$/;
@@ -1000,73 +989,21 @@ function cama_get_tinymce_settings(settings){
                     var found = short ? null : close.exec(source);
                     return short ? at + short[0].length : found ? found.index + found[0].length : source.length;
                 }
-                var section = cdata && source.substr(at, 9) === '<![CDATA[';
+                var section = cdata && source.slice(at, at + 9) === '<![CDATA[';
                 var stop = section ? source.indexOf(']]>', at) : source.indexOf('>', at);
                 return stop < 0 ? source.length : stop + (section ? 3 : 1);
             };
             // The elements of HTML that hold raw text for a browser.
             var textElement = /^(script|style|title|textarea|iframe|xmp|noembed|noframes|noscript)$/;
-            // True when a browser reads the last script start tag before the place as an element of svg or MathML. The
-            // search reads the tokens as a browser reads them (browserTokens, namespaces), and skips the text of
-            // each raw text element of HTML. For a later place of the same source, it continues where it stopped. For an
-            // earlier place, it takes the start tag from the list of the tags that it passed.
-            // Limit: in "<div><svg></div>", a browser ends the svg element at the end tag of the div element. The
-            // search does not. A script after it then ends at the first "</script" after its CDATA section.
-            var svgSearch = { source: null };
-            var inSvg = function (source, place) {
-                var search = svgSearch, token;
-                if (search.source !== source) {
-                    search = svgSearch = { source: source, text: source + '>', place: 0, spaces: namespaces(), tokens: browserTokens(), scripts: [] };
-                }
-                var spaces = search.spaces, tokens = search.tokens, text = search.text;
-                tokens.lastIndex = search.place;
-                while ((token = tokens.exec(text)) && token.index < place) {
-                    var tag = token[0], name = token[3] && token[3].toLowerCase();
-                    if (token[1]) {
-                        tokens.lastIndex = afterToken(text, token, spaces.current() !== 'html');
-                    } else if (token[2]) {
-                        spaces.end(name);
-                    } else {
-                        var space = spaces.of(name, tag);
-                        // A "/" at the end of a value with no quotes is a part of that value.
-                        var closed = tag.slice(-2) === '/>' && !(token[4] && token[4].slice(-1) === '/');
-                        if (name === 'script') search.scripts.push({ index: token.index, html: space === 'html' });
-                        if (space === 'html' && name === 'script') {
-                            tokens.lastIndex = scriptEnd(text, tokens.lastIndex, false);
-                        } else if (space === 'html' && textElement.test(name)) {
-                            var end = new RegExp('</' + name + '(?=[\\t\\n\\f\\r />])|$', 'ig');
-                            end.lastIndex = tokens.lastIndex;
-                            tokens.lastIndex = end.exec(text).index;
-                        } else if (space === 'html' ? !voidElements.test(name) : !closed) {
-                            spaces.open(name, space, tag);
-                        }
-                    }
-                    search.place = tokens.lastIndex;
-                }
-                var scripts = search.scripts, low = 0, high = scripts.length;
-                while (low < high) {
-                    var middle = (low + high) >> 1;
-                    if (scripts[middle].index < place) low = middle + 1; else high = middle;
-                }
-                return low > 0 && !scripts[low - 1].html;
-            };
-            var scriptEnd = function (source, from, svg) {
-                var level = 0, part, section;
+            // The place after the "</script" that ends the text of a script element of HTML, or the end of the source.
+            // A browser ends that text at "</script". After "<!--" and then "<script" in the text, the next
+            // "</script" ends only that second level, and "-->" ends both levels.
+            var scriptParts = /<!--|-->|<(\/?)script(?=[\t\n\f\r \/>])/gi;
+            var scriptEnd = function (source, from) {
+                var level = 0, part;
                 scriptParts.lastIndex = from;
                 while ((part = scriptParts.exec(source))) {
                     if (part[0] === '-->') level = 0;
-                    else if (part[0].charAt(2) === '[') {
-                        if (typeof svg === 'function') {
-                            section = scriptParts.lastIndex;
-                            svg = svg();
-                            // The search for the svg element can call scriptEnd, which changes that place.
-                            scriptParts.lastIndex = section;
-                        }
-                        if (!svg || level > 0) continue;
-                        section = source.indexOf(']]>', part.index);
-                        if (section < 0) return source.length;
-                        scriptParts.lastIndex = section;
-                    }
                     // The two "-" of "<!--" can also start the "-->" that ends the level, at each level.
                     else if (part[0] === '<!--') { level = level || 1; scriptParts.lastIndex = part.index + 2; }
                     else if (!part[1]) { if (level === 1) level = 2; }
@@ -1075,17 +1012,122 @@ function cama_get_tinymce_settings(settings){
                 }
                 return source.length;
             };
+            // The script elements of a source that has an svg or math element, as a browser reads them. A browser
+            // reads the text of a script element of svg or MathML as markup. So an end tag in a comment or in a
+            // CDATA section of that text ends no element.
+            // - Such an element ends at its end tag, or at a tag that ends an element around it. It also ends at
+            //   a start tag that a browser moves out of an svg element, such as "<p>". Its end holds the place of
+            //   that tag. The length of the end is 0 when the tag is no end tag of the element.
+            // - "part" is the end that the source lacks: "-->", "]]>" or ">". The source then ends in a comment,
+            //   a CDATA section, a doctype or a processing instruction of an svg or math element.
+            // - The search reads the tokens as a browser reads them (browserTokens, namespaces). It skips the
+            //   text of each raw text element of HTML.
+            // - An end tag of an HTML element around an svg element ends the svg element too, as in
+            //   "<div><svg></div>". So the search keeps the open elements of HTML outside each svg element.
+            // - Past maxOpenElements open elements, the search stops. A script element with no end in the
+            //   search then ends as an element of HTML (scriptEnd).
+            // - Limit: the search opens each start tag of HTML, also a tag that a browser ignores or that ends
+            //   another element. An example is a td start tag outside a table.
+            var foreignStart = /<(?:svg|math)(?=[\t\n\f\r \/>])/i, scopeEnd = /^(applet|caption|html|marquee|object|table|td|template|th)$/;
+            var scriptSearch = { source: null };
+            var scriptsOf = function (source) {
+                var search = scriptSearch, token, at;
+                // The same text can come as another String. The search keeps the last one, which makes the next test fast.
+                if (search.source === source) { search.source = source; return search; }
+                search = scriptSearch = { source: source, scripts: [], part: '' };
+                if (source.search(foreignStart) < 0) return search;
+                var text = search.text = source + '>', tokens = browserTokens(), spaces = namespaces(), outside = openElements(), open = [];
+                // For a browser, an end tag ends no element outside some elements, such as a table or a table
+                // cell (scopeEnd). True when the list outside holds no such element from that place.
+                var inScope = function (from) {
+                    for (var n = from; n < outside.names.length; n++) if (scopeEnd.test(outside.names[n])) return false;
+                    return true;
+                };
+                while ((token = tokens.exec(text))) {
+                    var tag = token[0], name = token[3] && token[3].toLowerCase(), script = null, foreign = spaces.current() !== 'html';
+                    if (token[1]) {
+                        tokens.lastIndex = afterToken(text, token, foreign);
+                        if (foreign && tokens.lastIndex > source.length) search.part = token[1] === '!--' ? '-->' : text.slice(token.index, token.index + 9) === '<![CDATA[' ? ']]>' : '>';
+                        continue;
+                    }
+                    // A browser drops a tag that the source ends in.
+                    if (token.index + tag.length > source.length) break;
+                    var size = spaces.size();
+                    if (token[2]) {
+                        spaces.end(name);
+                        at = outside.find(name);
+                        if (at >= 0 && (!spaces.size() || (spaces.size() === size && inScope(at + 1) && spaces.leave()))) outside.popTo(at);
+                    } else {
+                        var space = spaces.of(name, tag);
+                        // A "/" at the end of a value with no quotes is a part of that value.
+                        var closed = tag.slice(-2) === '/>' && !(token[4] && token[4].slice(-1) === '/');
+                        if (name === 'script') search.scripts.push(script = { text: tokens.lastIndex, html: space === 'html' });
+                        if (space === 'html' && textElement.test(name)) {
+                            if (name === 'script') {
+                                var stop = scriptEnd(text, tokens.lastIndex);
+                                tokens.lastIndex = stop < text.length ? stop - '</script'.length : stop;
+                            } else {
+                                var end = new RegExp('</' + name + '(?=[\\t\\n\\f\\r />])|$', 'ig');
+                                end.lastIndex = tokens.lastIndex;
+                                tokens.lastIndex = end.exec(text).index;
+                            }
+                            // The search reads the end tag of that element here. That tag ends no element of the list.
+                            if (tokens.lastIndex < text.length) tokens.exec(text);
+                        } else if (space === 'html' ? !voidElements.test(name) : !closed) {
+                            if (space === 'html' && !spaces.size()) outside.push(name);
+                            spaces.open(name, space, tag);
+                            if (script) {
+                                script.depth = spaces.size() - 1;
+                                script.element = spaces.at(script.depth);
+                                open.push(script);
+                            }
+                        } else if (script) {
+                            // A "/" at the end of its start tag ends an element of svg or MathML.
+                            script.end = { index: tokens.lastIndex, length: 0 };
+                        }
+                    }
+                    // The token ended each script element that the list of open elements holds no more.
+                    while (open.length && spaces.at(open[open.length - 1].depth) !== open[open.length - 1].element) {
+                        open.pop().end = { index: token.index, length: token[2] && name === 'script' ? tag.length : 0 };
+                    }
+                    if (spaces.size() > maxOpenElements) {
+                        search.stopped = true;
+                        break;
+                    }
+                }
+                return search;
+            };
+            // The script element whose text starts at that place, when the search read its start tag there.
+            var scriptAt = function (scripts, from) {
+                var low = 0, high = scripts.length;
+                while (low < high) {
+                    var middle = (low + high) >> 1;
+                    if (scripts[middle].text < from) low = middle + 1; else high = middle;
+                }
+                return low < scripts.length && scripts[low].text === from ? scripts[low] : null;
+            };
             // TinyMCE ends the text of a script element at the first "</script". With this object in the schema,
-            // TinyMCE ends it where a browser does. TinyMCE sets lastIndex to the start of the text, and reads
-            // the end tag from the result of exec.
+            // TinyMCE ends it where a browser does. TinyMCE sets lastIndex to the start of the text. From the
+            // result of exec, it reads the place of the end tag (index) and the end tag ([0]). That tag is empty
+            // when another tag ends the element.
+            var endTagTokens = browserTokens();
             var scriptEndPattern = {
                 lastIndex: 0,
                 exec: function (markup) {
-                    var from = this.lastIndex, endTag = /<\/script[^>]*>/gi;
-                    var after = scriptEnd(markup, from, function () { return inSvg(markup, from); });
+                    var from = this.lastIndex, search = scriptsOf(markup), script = scriptAt(search.scripts, from);
+                    if (script && !script.html && (script.end || !search.stopped)) {
+                        if (!script.end) return null;
+                        var found = [markup.slice(script.end.index, script.end.index + script.end.length)];
+                        found.index = script.end.index;
+                        return found;
+                    }
+                    var after = scriptEnd(markup, from);
                     if (after === markup.length) return null;
-                    endTag.lastIndex = after - '</script'.length;
-                    return endTag.exec(markup);
+                    // The end tag as a browser reads it, with a ">" in a value. A tag that the markup ends in is no tag.
+                    search.text = search.text || markup + '>';
+                    endTagTokens.lastIndex = after - '</script'.length;
+                    var endTag = endTagTokens.exec(search.text);
+                    return endTag.index + endTag[0].length > markup.length ? null : endTag;
                 }
             };
             var endScriptsAsBrowser = function (schema) {
@@ -1739,6 +1781,17 @@ function cama_get_tinymce_settings(settings){
                     // The namespace of the current element. A browser reads a CDATA section only in an SVG
                     // or MathML element, also in one that holds HTML, such as foreignObject.
                     current: function () { return open.length ? open[open.length - 1].space : 'html'; },
+                    // The number of the open elements, and the open element at a place of the list.
+                    size: function () { return open.length; },
+                    at: function (index) { return open[index]; },
+                    // Ends each element, as an end tag of an HTML element around the svg or math element does.
+                    // An element that holds HTML keeps such an end tag out. The list then stays, and the
+                    // result is false.
+                    leave: function () {
+                        for (var i = 0; i < open.length; i++) if (holdsHtml(open[i], '')) return false;
+                        while (open.length) drop();
+                        return true;
+                    },
                     of: function (element, tag) {
                         var top = open[open.length - 1], html = !top || holdsHtml(top, element);
                         if (!html && (breaksOut.test(element) || (element === 'font' && attributeOfStartTag(tag, fontBreaksOut) !== null))) {

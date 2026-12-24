@@ -15,6 +15,9 @@ paragraph. On the page, the cut script had no end, and the content after it did 
   browser ends it, for each role.
 - A plugin can still give the editor its own object for the end of a script. That object takes the
   place of the object of Camaleon.
+- In an `svg` or `math` element, the editor reads the text of a script as markup, as a browser does.
+- An insert can end in a script with no end tag, or in an open comment or CDATA section of an `svg` or
+  `math` element. Such an insert gets the end that it lacks.
 
 `camaleon_editor` does not change here. It can remove its own rule after a release of Camaleon has
 this one.
@@ -35,3 +38,5 @@ None.
 - `app/assets/javascripts/camaleon_cms/admin/_data.js`.
 - Specs: `spec/features/admin/text_editor_script_end_spec.rb`.
 - The 2.9.5 upgrade guide and `docs/ai/ecosystem.md`.
+- `CHANGELOG.md`, and one requirement of the `text-editor-trusted-markup` spec that named its exceptions
+  with a wrong count.

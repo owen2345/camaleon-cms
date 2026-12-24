@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- **Fix:** A script can insert markup that ends in an open comment or an open CDATA section of a `script` element in an `svg` element. In the text editor of a trusted role, the insert stopped with an error. The editor now adds the missing end. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
+- **Fix:** A script can insert markup that ends in an open comment or an open CDATA section in an `svg` or `math` element. In the text editor of a trusted role, the insert stopped with an error. The editor now adds the missing end. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
 
-- **Fix:** A text editor cut a script that holds `<!--` and then `<script` in its text at the first `</script>`. The page then hid the content after it. Each text editor now ends a script where a browser ends it. Correct a script that an earlier save cut. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).
+- **Fix:** A text editor cut a script that holds `<!--` and then `<script` in its text at the first `</script>`. The page then hid the content after it. Each text editor now ends a script where a browser ends it, also in an `svg` or `math` element. Correct a script that an earlier save cut. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).
 
 - **Security bumps:** nokogiri 1.19.7 → 1.20.0 (GHSA-6hw9-9f4r-6qjx, GHSA-gqcm-cgjr-rj43, GHSA-m2m9-x8hc-cr69), mini_magick 5.4.1 → 5.4.2, nio4r 2.7.5 → 2.8.1, parallel 2.3.0 → 2.3.1, rbs 4.4.0 → 4.4.1, regexp_parser 2.13.4 → 2.14.0, rexml 3.5.2 → 3.5.3, rspec-rails 8.1.1 → 8.1.2, rubyzip 3.9.0 → 3.10.1, sqlite3 2.11.0 → 2.12.0, zeitwerk 2.8.3 → 2.8.4. Host apps keep the versions in their own lockfiles. Update nokogiri there too. [#1403](https://github.com/owen2345/camaleon-cms/pull/1403).
 
