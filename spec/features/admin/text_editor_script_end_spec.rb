@@ -15,9 +15,9 @@ RSpec.describe 'The end of a script element in a text editor', :js do
   # Pastes the markup after "written" with a paste event. Returns the items that the dialog box lists. The
   # choice is the button to click in that dialog box: "remove" or "keep". A script clicks it, because a click
   # of the mouse can miss the button while the dialog box opens.
-  def paste(markup, choice: nil)
-    page.execute_script(<<~JS, markup)
-      var editor = tinymce.get('post_content');
+  def paste(markup, choice: nil, editor: 'post_content')
+    page.execute_script(<<~JS, markup, editor)
+      var editor = tinymce.get(arguments[1]);
       editor.setContent('<p>written</p>');
       editor.focus();
       editor.selection.select(editor.getBody(), true);
@@ -35,8 +35,8 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     items
   end
 
-  def content
-    page.evaluate_script("tinymce.get('post_content').getContent()")
+  def content(editor = 'post_content')
+    page.evaluate_script('tinymce.get(arguments[0]).getContent()', editor)
   end
 
   it 'keeps the whole script element for a trusted role, also at a second save' do
@@ -175,9 +175,10 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
-  # camaleon_editor gives the schema an object of its own for the end of a script element.
-  it 'uses the object of a plugin that sets it in a later PreInit listener' do
-    open_editor_as
+  # camaleon_editor gives the schema an object of its own for the end of a script element. The object of this
+  # example ends the element only at "</script>END".
+  it 'reads content with the object that a plugin sets in a later PreInit listener, but not a paste' do
+    open_editor_as_writer
     page.execute_script(<<~JS)
       window.ofPlugin = {
         lastIndex: 0,
@@ -195,7 +196,11 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     JS
     wait_for_editor('of_plugin')
 
-    expect(page.evaluate_script("tinymce.get('of_plugin').schema.getSpecialElements().script === window.ofPlugin"))
-      .to be(true)
+    markup = '<p>a</p><script>x</script><p>b</p><script>y</script>END<p>c</p>'
+    expect(through_the_editor(markup, editor: 'of_plugin')).to eq("<p>a</p>\n<p>c</p>")
+
+    items = paste('<p>a</p><script>x</script><p>b</p>', choice: 'remove', editor: 'of_plugin')
+    expect(items).to eq(['<script>x</script>'])
+    expect(content('of_plugin')).to eq("<p>written</p>\n<p>a</p>\n<p>b</p>")
   end
 end
