@@ -1,0 +1,136 @@
+# frozen_string_literal: true
+
+# After "<!--" and then "<script" in the text of a script element, a browser reads the next "</script>" as
+# a part of that text. TinyMCE ended the element there. So the text editor of a trusted role stored the
+# script cut at that place, and the rest of the text became content. Each text editor now ends a script
+# element where a browser ends it.
+#
+# The editor runs in the browser, so a request spec cannot show this.
+RSpec.describe 'The end of a script element in a text editor', :js do
+  include_context 'with the content editor of a post'
+
+  # An old technique hides a script in a comment and writes a second script from it.
+  let(:script) { '<script><!--<script></script><noscript><b></noscript>--></script>' }
+
+  # Pastes the markup after "written" with a paste event. Returns the items that the dialog box lists. The
+  # choice is the button to click in that dialog box: "remove" or "keep". A script clicks it, because a click
+  # of the mouse can miss the button while the dialog box opens.
+  def paste(markup, choice: nil)
+    page.execute_script(<<~JS, markup)
+      var editor = tinymce.get('post_content');
+      editor.setContent('<p>written</p>');
+      editor.focus();
+      editor.selection.select(editor.getBody(), true);
+      editor.selection.collapse(false);
+      var clipboard = new DataTransfer();
+      clipboard.setData('text/html', arguments[0]);
+      editor.getBody().dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+    JS
+    items = page.evaluate_script(<<~JS)
+      [].map.call(document.querySelectorAll('.mce-window .cama-paste-item'), function (item) { return item.textContent; })
+    JS
+    page.execute_script("document.querySelector('.mce-window .mce-cama-paste-#{choice} button').click()") if choice
+    wait_until { !page.evaluate_script("!!document.querySelector('.mce-window')") }
+    page.evaluate_async_script('setTimeout(arguments[0], 20)')
+    items
+  end
+
+  def content
+    page.evaluate_script("tinymce.get('post_content').getContent()")
+  end
+
+  it 'keeps the whole script element for a trusted role, also at a second save' do
+    open_editor_as
+
+    first = through_the_editor("<p>a</p>#{script}<p>c</p>")
+
+    expect(first).to eq("<p>a</p>\n#{script}\n<p>c</p>")
+    expect(through_the_editor(first)).to eq(first)
+  end
+
+  it 'removes the whole script element for a role that is not trusted, also at a second save' do
+    open_editor_as_writer
+
+    first = through_the_editor("<p>a</p>#{script}<p>c</p>")
+
+    expect(first).to eq("<p>a</p>\n<p>c</p>")
+    expect(through_the_editor(first)).to eq(first)
+  end
+
+  it 'ends the script element at the first end tag when the text starts no second script in a comment' do
+    open_editor_as
+
+    ['<script>a("<p></p>")</script>', '<script><!-- a() --></script>', '<script>a("<script>")</script>',
+     '<script><!--<scripts></script>', '<script><!--<script>--></script>'].each do |markup|
+      expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n#{markup}\n<p>c</p>")
+    end
+  end
+
+  # The two "-" of "<!--" can also start the "-->" that ends the comment.
+  it 'reads "<!-->" in the text of a script element as a whole comment' do
+    open_editor_as
+
+    ['<script><!--><script></script>', '<script><!---><script></script>',
+     '<script><!--<script><!--></script>'].each do |markup|
+      expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n#{markup}\n<p>c</p>")
+    end
+  end
+
+  it 'ends no script element at a tag whose name only starts with "script"' do
+    open_editor_as
+    markup = '<script>a("</scripts>")</script>'
+
+    expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n#{markup}\n<p>c</p>")
+  end
+
+  # The editor removes the second of two attributes with one name from a tag, but not from the text of a
+  # script element.
+  it 'keeps a tag with two attributes of one name in the text of a script element' do
+    open_editor_as
+    markup = '<script><!--<script></script><i title="a" title="b">--></script>'
+
+    expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n#{markup}\n<p>c</p>")
+  end
+
+  it 'lists the whole script element of a paste as one item in the dialog box, and removes or keeps it whole' do
+    open_editor_as
+
+    expect(paste("<p>a</p>#{script}<p>c</p>", choice: 'remove')).to eq([script])
+    expect(content).to eq("<p>written</p>\n<p>a</p>\n<p>c</p>")
+
+    expect(paste("<p>a</p>#{script}<p>c</p>", choice: 'keep')).to eq([script])
+    expect(content).to include(script)
+  end
+
+  # The editor of this role stores no script element. So the author loses nothing, and no dialog box opens.
+  it 'removes the whole script element of a paste for a role that is not trusted' do
+    open_editor_as_writer
+
+    expect(paste("<p>a</p>#{script}<p>c</p>")).to eq([])
+    expect(content).to eq("<p>written</p>\n<p>a</p>\n<p>c</p>")
+  end
+
+  # camaleon_editor gives the schema an object of its own for the end of a script element.
+  it 'uses the object of a plugin that sets it in a later PreInit listener' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      window.ofPlugin = {
+        lastIndex: 0,
+        exec: function (markup) {
+          var end = /<\\/script>END/g;
+          end.lastIndex = this.lastIndex;
+          return end.exec(markup);
+        }
+      };
+      tinymce.on('AddEditor', function (e) {
+        e.editor.on('PreInit', function () { e.editor.schema.getSpecialElements().script = window.ofPlugin; });
+      });
+      $('body').append('<textarea id="of_plugin"></textarea>');
+      tinymce.init(cama_get_tinymce_settings({ selector: '#of_plugin' }));
+    JS
+    wait_for_editor('of_plugin')
+
+    expect(page.evaluate_script("tinymce.get('of_plugin').schema.getSpecialElements().script === window.ofPlugin"))
+      .to be(true)
+  end
+end
