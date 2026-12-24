@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 # After "<!--" and then "<script" in the text of a script element, a browser reads the next "</script>" as
-# a part of that text. TinyMCE ended the element there. So the text editor of a trusted role stored the
-# script cut at that place, and the rest of the text became content. Each text editor now ends a script
-# element where a browser ends it.
+# a part of that text. A "-->" after that "<!--" ends this rule. TinyMCE ended the element at the first
+# "</script>". So the text editor of a trusted role stored the script cut at that place, and the rest of
+# the text became content. Each text editor now ends a script element where a browser ends it.
 #
 # The editor runs in the browser, so a request spec cannot show this.
 RSpec.describe 'The end of a script element in a text editor', :js do
@@ -69,7 +69,7 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(through_the_editor(first)).to eq(first)
   end
 
-  it 'ends the script element at the first end tag when the text starts no second script in a comment' do
+  it 'ends the script element at the first end tag when no "<script" in a comment with no "-->" comes before it' do
     open_editor_as
 
     ['<script>a("<p></p>")</script>', '<script><!-- a() --></script>', '<script>a("<script>")</script>',

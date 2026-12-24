@@ -1222,7 +1222,10 @@ function cama_get_tinymce_settings(settings){
                 schema.getSpecialElements().script = scriptEndPattern;
                 return schema;
             };
-            // An object that a plugin sets in a later PreInit listener takes the place of this one.
+            // TinyMCE makes the schema directly before the PreInit event, and reads the first content after it.
+            // TinyMCE runs this setup function before it fires the AddEditor event for the new editor. So a PreInit
+            // listener that a plugin adds at that event runs after this one. An object that the plugin sets there
+            // takes the place of this one.
             editor.on('PreInit', function () { endScriptsAsBrowser(editor.schema); });
             // TinyMCE parses markup that goes in at the caret two times, and the second time with
             // no element around it. So an insert at a caret in a pre element got one space for each
