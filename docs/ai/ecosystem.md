@@ -592,8 +592,9 @@ Changes that look free from inside this repository and are not:
     the `execCommand` method of the editor, and removes the attribute there when the command fails.
   - Camaleon gives `editor.schema.getSpecialElements().script` an object with an `exec` method, in a
     `PreInit` listener of its `setup` function. TinyMCE and Camaleon call that method to find the end of
-    the text of a script. In a later `PreInit` listener, `camaleon_editor` sets an object of its own with
-    the same rule. That object takes the place of the object of Camaleon.
+    the text of a script. In a later `PreInit` listener, `camaleon_editor` sets an object of its own. That
+    object takes the place of the object of Camaleon. It has the same rule for `<!--` and `<script`, but no
+    rule for a CDATA section of a script in an `svg` element.
   - For a paste that holds the text `<script`, the paste listener of `camaleon_editor` writes the
     markup again with a parser of TinyMCE. That parser removes a last `br` element, also when it
     has an attribute.
