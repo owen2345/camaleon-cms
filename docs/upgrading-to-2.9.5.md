@@ -2083,6 +2083,9 @@ What you can see after a save of such content:
     `>` is content. With no wrong end tag, a save now does the same when no other text stands
     beside that section or instruction. An example is `<p><?x a > b ?></p>`.
   - It drops the text of a tag with no end at the end of the content.
+- For a browser, an end tag can have white space, a `/` or an attribute after its name, such as
+  `</i >`. TinyMCE reads `</i >` as text. So a save of `<p>a</i >c</p>` stored the tag as text, and
+  the page then showed `</i >`. A save now stores `<p>ac</p>`, because no `i` element is open.
 - After **Keep them**, a paste gets the elements that a browser makes of it. The dialog box lists
   those elements. For example, it lists the `div` element after `<!--->`, where it listed a comment.
 - A browser ends a `p` element before a block in a `video` or `audio` element. So such an element
@@ -2107,6 +2110,26 @@ For plugin developers: in the editor of a trusted role, `editor.parser.parse` re
 browser reads it. This applies to a call with the `insert` argument and no `selection` argument. A
 plugin that inserts or writes markup with wrong end tags thus gets the elements that a browser makes
 of it.
+
+### A text editor reads an end tag with white space as an end tag
+
+For a browser, an end tag can have white space, a `/` or an attribute after its name, such as
+`</i >`. TinyMCE reads `</i >` as text. So a save stored the tag as text, and the page then showed
+`</i >`.
+
+- **A trusted role:** the editor reads the tag as a browser reads it
+  ([above](#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser)).
+- **Each other role:** the editor gives TinyMCE the end tag with only its name, here `</i>`.
+  TinyMCE then reads `</i>` with its own rules. A save of `<p>a<b>b</b >c</p>` now stores
+  `<p>a<strong>b</strong>c</p>`. A save of `<p>a</i >c</p>` stores `<p>ac</p>`, because no `i`
+  element is open.
+- **Where the tag stays text for each other role:** the editor changes the tag only where it
+  knows that a browser reads an end tag. It does not know that after markup that a browser and
+  TinyMCE read in different ways. An example is `<a title="x>`, a start tag whose value has only
+  one quote. An end tag such as `</i >` after that start tag stays text, as before.
+
+You do not have to do anything. A post that stored such a tag as text before the upgrade keeps
+that text. To remove the text, edit the post.
 
 ### A text editor keeps a line feed at the start of a `pre` element
 

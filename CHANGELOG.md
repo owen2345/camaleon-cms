@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fix:** For a browser, `</i >` is an end tag: white space, a `/` or an attribute can follow the name. A text editor stored `</i >` as text, and the page then showed it. Each text editor now reads such a tag as an end tag. [#1401](https://github.com/owen2345/camaleon-cms/pull/1401). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-reads-an-end-tag-with-white-space-as-an-end-tag).
+
 - **Fix:** The text editor of a trusted role now reads markup with missing or wrong end tags as a browser reads it. A save thus stores what a page shows. A block in a paragraph can leave an empty line after a save. [#1394](https://github.com/owen2345/camaleon-cms/pull/1394). [Upgrade notes](docs/upgrading-to-2.9.5.md#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser).
 
 - **Fix:** A script can insert markup that ends in a `textarea`, `noscript`, `script` or `video` element with no end tag. A text editor then stored a `span` element with the ID `mce_marker` in that element. It now stores only the inserted markup. [#1394](https://github.com/owen2345/camaleon-cms/pull/1394).
