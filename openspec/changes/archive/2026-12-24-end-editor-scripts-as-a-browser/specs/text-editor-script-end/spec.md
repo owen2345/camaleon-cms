@@ -49,4 +49,4 @@ filter SHALL keep the rule of Camaleon.
 - **WHEN** a plugin adds a `PreInit` listener at the `AddEditor` event of TinyMCE
 - **AND** that listener sets an object with an `exec` method
 - **THEN** TinyMCE ends a script of the content where that object ends it
-- **AND** a paste ends a script where Camaleon ends it
+- **AND** the paste filter ends a script where Camaleon ends it
