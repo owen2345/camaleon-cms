@@ -466,7 +466,8 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
-  # Outside an svg element, TinyMCE and a browser read an open comment in the same way at a save.
+  # Outside an svg element, TinyMCE reads an open comment as text, and the editor stores that text. A browser
+  # reads a comment there.
   it 'adds no end to an open comment after an svg element' do
     open_editor_as
 
