@@ -436,16 +436,66 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(content).to eq('<p>w</p>')
   end
 
-  # The text {$caret} tells TinyMCE where to put its marker. In a script element of svg with no end, the
-  # marker would become text. In an open comment outside a script element, TinyMCE reads the marker as a tag.
+  # A browser drops a tag that an insert ends in, and reads an open comment up to the end of the insert. An
+  # element of HTML with raw text, such as textarea, takes each character after its start tag as text. With no
+  # end for them, the script element had no end, and the insert stopped with an error.
+  it 'raises no error for an insert that ends in an open tag, comment or element in a script element of svg' do
+    open_editor_as_writer
+
+    ['<svg><script>a<a href="', '<svg><script><foreignObject><textarea>x', '<svg><script><title><b><!--x',
+     '<svg><script><foreignObject><plaintext>x', '<svg><script>a{$caret}<a href="'].each do |markup|
+      insert_markup(markup)
+      expect(content).to eq('<p>w</p>')
+    end
+  end
+
+  # The editor of a trusted role stores what a browser reads of such an insert: no tag that the insert ends
+  # in, the text "</", and each open comment and element with its end. No tag ends a plaintext element, so
+  # that element leaves the insert with its text.
+  it 'ends an insert in a script element of svg as a browser reads it for a trusted role' do
+    open_editor_as
+
+    { '<svg><script>a<a href="' => '<svg><script>a</script></svg>',
+      '<svg><script>a<?x' => '<svg><script>a</script></svg>',
+      '<svg><script><g>a</' => '<svg><script><g>a&lt;/</g></script></svg>',
+      '<svg><script><foreignObject><textarea>x' =>
+        '<svg><script><foreignObject><textarea>x</textarea></foreignObject></script></svg>',
+      '<svg><script><foreignObject><script>x' =>
+        '<svg><script><foreignObject><script>x</script></foreignObject></script></svg>',
+      '<svg><script><foreignObject><b><!--x' =>
+        '<svg><script><foreignObject><b><!--x--></b></foreignObject></script></svg>',
+      '<svg><script><foreignObject><plaintext>x' => '<svg><script><foreignObject></foreignObject></script></svg>',
+      '<svg><title><script>x' => '<svg><title><script>x</script></title></svg>' }.each do |markup, stored|
+      insert_markup(markup)
+      expect(content).to eq("<p>w#{stored}</p>")
+    end
+  end
+
+  it 'stores the same content at a second save when the content of a trusted role ends in such a script element' do
+    open_editor_as
+
+    { '<svg><script><g>a<b' => '<svg><script><g>a</g></script></svg>',
+      '<svg><script><foreignObject><script>x' =>
+        '<svg><script><foreignObject><script>x</script></foreignObject></script></svg>' }.each do |markup, stored|
+      first = through_the_editor("<p>a</p>#{markup}")
+
+      expect(first).to eq("<p>a</p>\n<p>#{stored}</p>")
+      expect(through_the_editor(first)).to eq(first)
+    end
+  end
+
+  # The text {$caret} tells TinyMCE where to put its marker. TinyMCE can put no marker in a script element of
+  # svg with no end, or in an open comment or CDATA section of an svg element. So that text leaves the insert.
   it 'stores no marker of TinyMCE for an insert with the caret text in an svg element' do
     open_editor_as
 
-    insert_markup('<svg><script><![CDATA[x{$caret}')
-    expect(content).to eq('<p>w<svg><script>x</script></svg></p>')
-
-    insert_markup('<svg><!--x{$caret}')
-    expect(content).to eq('<p>w<svg>&lt;!--x</svg></p>')
+    { '<svg><script><![CDATA[x{$caret}' => '<svg><script>x</script></svg>',
+      '<svg><!--x{$caret}' => '<svg><!--x--></svg>',
+      '<svg><style>a<!-- c{$caret}' => '<svg><style>a<!-- c--></style></svg>',
+      '<svg><script>a{$caret}<a href="' => '<svg><script>a</script></svg>' }.each do |markup, stored|
+      insert_markup(markup)
+      expect(content).to eq("<p>w#{stored}</p>")
+    end
   end
 
   # TinyMCE reads the content of a style element as text up to its end tag. A browser reads the CDATA
@@ -489,6 +539,15 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       insert_markup(markup)
       expect(content).to eq("<p>w#{stored}</p>")
     end
+  end
+
+  # TinyMCE ends the text of a style element at its end tag, also in an svg element. A browser reads the comment
+  # there up to the end of the content. The editor adds no end to that comment (a limit).
+  it 'adds no end to an open comment that holds the end tag of a style element of an svg element' do
+    open_editor_as
+
+    expect(through_the_editor('<p>a</p><svg><style>x<!-- y</style>z'))
+      .to eq("<p>a</p>\n<p><svg><style>x<!-- y</style>z</svg></p>\n<p>--&gt;</p>")
   end
 
   # camaleon_editor gives the schema an object of its own for the end of a script element. The object of this
