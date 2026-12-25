@@ -189,6 +189,15 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # A browser ignores one line feed after the start tag of a textarea element of HTML. The editor keeps that
+  # line feed for a textarea element after such an end tag too.
+  it 'keeps the first line feed of a textarea element after such an end tag for a trusted role' do
+    open_editor_as
+
+    expect(through_the_editor("<h1><svg></h2><textarea>\nq</textarea>"))
+      .to eq("<h1><svg></svg></h1>\n<p><textarea>\nq</textarea></p>")
+  end
+
   it 'keeps the text of an HTML element after such an end tag for a trusted role' do
     open_editor_as
 
@@ -202,6 +211,55 @@ RSpec.describe 'The end of a script element in a text editor', :js do
         "<form><svg><title></title>t</svg></form>\n" }.each do |markup, kept|
       expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
     end
+  end
+
+  # The list of the open elements around an svg element follows these rules of a browser. A start tag can end
+  # a p element, a list item, a heading, a button element or a select element. A body start tag opens no
+  # element, and a table cell gets its tbody and tr elements. The end tag of a form element ends no other
+  # element, and the end tag of a formatting element keeps a block open.
+  it 'follows the rules of a browser for the elements around an svg element' do
+    open_editor_as_writer
+    section = "<section>t</section>\n"
+
+    { '<span><p>a<div>b</div><svg></span>' => "<p>a</p>\n<div>b</div>\n#{section}",
+      '<span><dd>a<dt>b</dt><svg></span>' => "<p><span>ab</span></p>\n#{section}",
+      '<span><li><b>a<li>b</li><svg></span>' =>
+        "<p><span></span></p>\n<ul>\n<li><strong>a</strong></li>\n<li>b</li>\n</ul>\n<br />\n#{section}",
+      '<span><h1>a<h2>b</h2><svg></span>' => "<h1>a</h1>\n<h2>b</h2>\n#{section}",
+      '<span><button>x<button>y</button><svg></span>' =>
+        "<p><span><button>x</button><button>y</button></span></p>\n#{section}",
+      '<span><select><select>x<svg></span>' => "<p><span><select>x</select></span></p>\n#{section}",
+      '<span><body>a<svg></span>' => "<p><span>a</span></p>\n#{section}",
+      '<table><td>a<svg></tbody>' => "<p>a</p>\n#{section}",
+      '<table><tbody><td>a<svg></tr>' => "<p>a</p>\n#{section}",
+      '<form><div><svg></form></div>' => "<form>\n<div></div>\n</form>\n#{section}",
+      '<a><div><svg></a><svg></div>' => "<div></div>\n#{section}" }.each do |markup, kept|
+      expect(through_the_editor("<p>a</p>#{markup}<section/>t</section><p>c</p>"))
+        .to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
+  # In an svg element, a browser gives the end tag "</foreignObject>" its SVG name, which ends no element of
+  # HTML. A browser ignores the start tag of a table cell in a template element that starts with a div
+  # element. So the svg element stays open, and the section element is an empty element of svg.
+  it 'keeps an svg element open at a tag that a browser does not apply to the elements around it' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p>a</p><foreignobject><svg></foreignObject><section/>t</section><p>c</p>'))
+      .to eq("<p>a</p>\n<section></section>\n<p>t</p>\n<p>c</p>")
+    expect(through_the_editor('<p>a</p><template><div><td><svg></td><section/>t</section><p>c</p>'))
+      .to eq("<p>a</p>\n<div><br />\n<section></section>\nt\n<p>c</p>\n</div>")
+  end
+
+  # In a select element, an optgroup start tag ends the optgroup element before it. So 513 of them stay
+  # below the limit of 512 open elements, and the script element after them is an element of svg.
+  it 'ends an optgroup element at the next optgroup start tag in the list of the elements around an svg element' do
+    open_editor_as_writer
+    groups = '<optgroup><option>x' * 513
+    stored = "<optgroup>\n<option>x</option>\n</optgroup>\n" * 513
+
+    expect(through_the_editor("<p>a</p><select>#{groups}</select><svg><script><!-- </script> --><p>b</p></script>"))
+      .to eq("<p>a</p>\n<select>\n#{stored}</select>\n<p>b</p>")
   end
 
   # The end tag of a form element ends no other element. An end tag ends no element behind an
@@ -266,6 +324,19 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       .to eq("<p>a</p>\n#{table}\n<![CDATA[x]]>\n<p>b</p>")
   end
 
+  # The end tag of a template element ends each element in it, also behind a foreignObject element. The start
+  # tag of a table cell in a desc element ends the svg element of the cell before it. So "<![CDATA[" after
+  # them starts no CDATA section, and the content gets no end of a section.
+  it 'adds no end of a CDATA section after a tag that ends an svg element with an element that holds HTML' do
+    open_editor_as
+    cells = "<td><svg><desc></desc></svg></td>\n<td>x</td>\n<![CDATA[y]]></tr>"
+
+    expect(through_the_editor('<p>a</p><template><svg><foreignObject></template><![CDATA[y>b'))
+      .to eq("<p>a</p>\n<p><template><svg><foreignobject></foreignobject></svg></template>&lt;![CDATA[y&gt;b</p>")
+    expect(through_the_editor('<p>a</p><table><tbody><tr><td><svg><desc><td>x</td><![CDATA[y>b'))
+      .to eq("<p>a</p>\n<p>b</p>\n<table>\n<tbody>\n<tr>\n#{cells}\n</tbody>\n</table>")
+  end
+
   # Chrome keeps 512 open elements at most. Past that number, the search stops, and a script element ends
   # as an element of HTML.
   it 'ends a script element as an element of HTML past 512 open elements of an svg element' do
@@ -285,6 +356,16 @@ RSpec.describe 'The end of a script element in a text editor', :js do
 
     expect(through_the_editor(markup.call(1900))).to eq("<p>a</p>\n#{table}<p>b</p>")
     expect(through_the_editor(markup.call(2100))).to eq("<p>a</p>\n#{table}<p>--&gt;</p>\n<p>b</p>")
+  end
+
+  # Past 512 open elements of HTML around an svg element, the search stops too.
+  it 'ends a script element as an element of HTML past 512 open elements around an svg element' do
+    open_editor_as_writer
+    script = '<svg><script><!-- </script> --><p>b</p></script>'
+    stored = ->(text) { "<p>a</p>\n#{"<div>\n" * 511}<div></div>\n#{text}<p>b</p>\n#{"</div>\n" * 510}</div>" }
+
+    expect(through_the_editor("<p>a</p>#{'<div>' * 512}#{script}")).to eq(stored.call(''))
+    expect(through_the_editor("<p>a</p>#{'<div>' * 513}#{script}")).to eq(stored.call("<div>--&gt;</div>\n"))
   end
 
   # A "/" at the end of a value with no quotes is a part of that value. So the start tag ends no element.
@@ -362,6 +443,26 @@ RSpec.describe 'The end of a script element in a text editor', :js do
         '<p>&lt;![CDATA[&gt;<img src="x" /></p>',
       '<p>a</p><svg><style><!--x</style></svg><p>c</p>' => "<p>a</p>\n<p>c</p>" }.each do |markup, stored|
       expect(through_the_editor(markup)).to eq(stored)
+    end
+  end
+
+  # A browser reads each character after a plaintext start tag as text. So the content ends in no comment of
+  # an svg element, and gets no end of a comment.
+  it 'adds no end to an open comment after a plaintext start tag' do
+    open_editor_as
+
+    expect(through_the_editor('<p>a</p><plaintext><svg><script><!--x'))
+      .to eq("<p>a</p>\n<plaintext><svg><script><!--x</script></svg></plaintext>")
+  end
+
+  # A browser reads "<!", and "</" before a digit, as the start of a comment that ends at ">".
+  it 'ends an open comment with no "--" at an insert in an svg element' do
+    open_editor_as
+
+    { '<svg><!x' => '<svg><!--x--></svg>', '<svg></3' => '<svg><!--3--></svg>',
+      '<svg><script><!x' => '<svg><script><!--x--></script></svg>' }.each do |markup, stored|
+      insert_markup(markup)
+      expect(content).to eq("<p>w#{stored}</p>")
     end
   end
 
