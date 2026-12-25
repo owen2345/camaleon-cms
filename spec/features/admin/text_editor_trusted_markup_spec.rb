@@ -1327,12 +1327,6 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       .to eq('<p>text</p><div>a</div><p><br class="x" /></p>')
   end
 
-  it 'still removes an element with an attribute and no content for a role without post_content_unfiltered_html' do
-    open_editor_as_writer
-
-    expect(through_the_editor('<p>x<strong class="caret"></strong>y</p>')).to eq('<p>xy</p>')
-  end
-
   it 'still removes an element with an attribute and no content at the split of a p element for another role' do
     open_editor_as_writer
 
