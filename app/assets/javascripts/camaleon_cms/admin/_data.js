@@ -1020,6 +1020,11 @@ function cama_get_tinymce_settings(settings){
             // the markup.
             // - A tag name ends only at the white space of HTML, at "/" or at ">". A quote starts a value
             //   only after an attribute name and "=".
+            // A name in lower case, as a browser reads it. A browser changes only the letters A to Z. The method
+            // toLowerCase also changes other characters, such as U+212A to "k".
+            var lowerCase = function (name) {
+                return name.replace(/[A-Z]+/g, function (upper) { return upper.toLowerCase(); });
+            };
             var browserTokens = function () {
                 return /<(!--|[!?]|\/(?![a-z]))|<(\/?)([a-z][^\t\n\f\r \/>]*)(?:[\t\n\f\r \/]|(?:=[^\t\n\f\r \/>=]*|[^\t\n\f\r \/>=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*"|'[^']*'|([^\t\n\f\r >]*)))?)*>/gi;
             };
@@ -1130,7 +1135,7 @@ function cama_get_tinymce_settings(settings){
                 if (!search.all) return search;
                 var text = search.text = source + '>', tokens = browserTokens(), spaces = namespaces(tracks), open = [];
                 while ((token = tokens.exec(text))) {
-                    var tag = token[0], name = token[3] && token[3].toLowerCase(), script = null, foreign = spaces.current() !== 'html';
+                    var tag = token[0], name = token[3] && lowerCase(token[3]), script = null, foreign = spaces.current() !== 'html';
                     if (token[1]) {
                         tokens.lastIndex = afterToken(text, token, foreign);
                         // In an open script element of svg or MathML, TinyMCE reads no token of an element of HTML.
@@ -3659,9 +3664,6 @@ function cama_get_tinymce_settings(settings){
                     var ownStart = nameStart + paragraph_mark + '-';
                     var ownName = new RegExp(nameStart + paragraph_mark + '((?:-[0-9a-f]+)+)', 'g');
                     var ownWholeName = new RegExp('^' + nameStart + paragraph_mark + '((?:-[0-9a-f]+)+)$');
-                    var lowerCase = function (name) {
-                        return name.replace(/[A-Z]+/g, function (upper) { return upper.toLowerCase(); });
-                    };
                     var carried = function (name) {
                         var codes = [];
                         for (var i = 0; i < name.length; i++) codes.push(name.charCodeAt(i).toString(16));
@@ -3902,7 +3904,7 @@ function cama_get_tinymce_settings(settings){
                                 continue;
                             }
                             if (match[6]) {
-                                var closed = match[6].slice(1).toLowerCase(), closedAt = text.indexOf('>', at);
+                                var closed = lowerCase(match[6].slice(1)), closedAt = text.indexOf('>', at);
                                 if (shorterName.test(match[6].slice(1))) tagEdits.push([match.index + 2, at, carriedTag(lowerCase(match[6].slice(1)))]);
                                 gapFrom = closedAt < 0 ? text.length : closedAt + 1;
                                 tracker.end(closed);
@@ -4096,7 +4098,7 @@ function cama_get_tinymce_settings(settings){
                                 if (!ofTinymce && !inName && at < text.length) edits.push([typeAt, typeAt + typeText.length, typeMask]);
                             }
                             // The comment before a block in a pre or code element (spaceMark).
-                            var element = match[5].toLowerCase();
+                            var element = lowerCase(match[5]);
                             // A browser ignores a "/" before the end of the start tag of an HTML
                             // element that can have content. TinyMCE reads the first "/" of the
                             // attributes as the end of the element when it is their last character.
@@ -4732,7 +4734,7 @@ function cama_get_tinymce_settings(settings){
                             }
                             laterTag.lastIndex = from;
                             while ((later = laterTag.exec(source)) && later.index < to) {
-                                var laterName = later[2].toLowerCase(), same = 0;
+                                var laterName = lowerCase(later[2]), same = 0;
                                 if (later[1]) ends++;
                                 else starts += /^(table|td|th)$/.test(laterName) ? 2 : 1;
                                 if (!later[1] && formatting.test(laterName)) {
@@ -4776,7 +4778,7 @@ function cama_get_tinymce_settings(settings){
                                     reader.lastIndex = afterToken(source, found, false);
                                     continue;
                                 }
-                                var name = found[3].toLowerCase(), level = levels[levels.length - 1], tabled = level.base && level.base !== 'body';
+                                var name = lowerCase(found[3]), level = levels[levels.length - 1], tabled = level.base && level.base !== 'body';
                                 if (found[2]) {
                                     if (name === 'template') {
                                         if (level.cell) return -1;
@@ -4895,7 +4897,7 @@ function cama_get_tinymce_settings(settings){
                                 tokens.lastIndex = afterToken(source, token, kinds[kinds.length - 1] === 'foreign');
                                 continue;
                             }
-                            var name = token[3].toLowerCase(), tag = token[0], waits = waiting();
+                            var name = lowerCase(token[3]), tag = token[0], waits = waiting();
                             rebuilt += waits * waits;
                             if (rebuilt > mostReopened) return true;
                             var inner = contexts.length - 1;
@@ -5047,7 +5049,7 @@ function cama_get_tinymce_settings(settings){
                         var source = markup + '>', out = '', index = 0, token, spaces = namespaces(foreignName.test(markup)), tags = browserTokens();
                         while ((token = tags.exec(source))) {
                             if (token[1]) { tags.lastIndex = afterToken(source, token, spaces.current() !== 'html'); continue; }
-                            var tag = token[0], start = tags.lastIndex, name = token[3].toLowerCase();
+                            var tag = token[0], start = tags.lastIndex, name = lowerCase(token[3]);
                             if (start > markup.length) break;
                             if (token[2]) { spaces.end(name); continue; }
                             var ns = spaces.of(name, tag);

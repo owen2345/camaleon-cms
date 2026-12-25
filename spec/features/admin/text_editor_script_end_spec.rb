@@ -292,6 +292,15 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       .to eq("<p>a</p>\n<p>&lt;!x c</p>\n<p>d</p>")
   end
 
+  # A browser changes only the letters A to Z of a tag name to lower case. So a name with the Kelvin sign
+  # (U+212A) is no strike element, and the svg element with its script element stays open.
+  it 'reads a tag name with a letter that is not ASCII as a browser reads it' do
+    open_editor_as_writer
+    markup = "<svg><stri\u212Ae><script><!-- </script> --></script></svg>"
+
+    expect(through_the_editor("<p>a</p>#{markup}<p>b</p>")).to eq("<p>a</p>\n<p>&lt;stri\u212Ae&gt;</p>\n<p>b</p>")
+  end
+
   it 'reads each of two script elements with a CDATA section in one content' do
     open_editor_as_writer
     markup = '<svg><script><![CDATA[a("</script>")]]></script></svg><script><![CDATA[b</script>'
