@@ -1988,6 +1988,9 @@ function cama_get_tinymce_settings(settings){
                             }
                         }
                         if (!open.length && space === 'html') return;
+                        // In an element that holds HTML, such as desc, a browser also opens no element for the
+                        // start tags of ignoredInBody, or for the start tag of a table part outside a table.
+                        if (outside && space === 'html' && (ignoredInBody.test(element) || (tableParts.test(element) && element !== 'table' && !count.table && !count.template))) return;
                         var encoding = space === 'math' && element === 'annotation-xml' ? attributeOfStartTag(tag, encodingName) : null;
                         count[element] = (count[element] || 0) + 1;
                         var entry = {
