@@ -672,8 +672,6 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       .to eq("<p>a</p>\n<p><svg><style>x<!-- y</style>z</svg></p>\n<p>--&gt;</p>")
   end
 
-  # camaleon_editor gives the schema an object of its own for the end of a script element. The object of this
-  # example ends the element only at "</script>END".
   # Starts a second editor whose "special" setting names no script element. With no entry for script in that
   # setting, TinyMCE read the text of a script as markup.
   def start_editor_with_no_script_in_special
@@ -700,6 +698,8 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(through_the_editor(markup, editor: 'no_script')).to eq("<p>a</p>\n<p>c</p>")
   end
 
+  # camaleon_editor gives the schema an object of its own for the end of a script element. The object of this
+  # example ends the element only at "</script>END".
   it 'reads content with the object of a plugin, and the list of the paste filter with the object of Camaleon' do
     open_editor_as_writer
     page.execute_script(<<~JS)
