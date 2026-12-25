@@ -76,6 +76,7 @@ what theme/plugin developers should know.
 | Has administrators, or roles that the save scan trusts for unfiltered markup, who write scripts or event handlers in a text editor | The text editor of such a role now keeps each element, each attribute and each script URL. Before, TinyMCE removed some of them at each save. A handler that needs no action, such as `onerror` of an image, now runs in the editor of such a role ([details](#the-text-editor-of-a-trusted-role-keeps-all-markup)) |
 | Has trusted roles that save content with missing or wrong end tags in a text editor, such as `<p>a <i>b</p><p>c</p>` | A save now stores what a page shows: `c` in italics here. A block in a paragraph can leave an empty line, and a link around a block in a paragraph becomes two links ([details](#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser)) |
 | Has a role other than an administrator that stores content with a `data-mce-` attribute, such as `data-mce-src`, or with a `data-*` or `aria-*` name that holds a dot, or with an attribute value with no quotes that holds a quote or a no-break space, or with a tag that TinyMCE reads in another way than the browser, or with a character reference such as `&#106q;` or `&ltp;`, or the character U+FEFF, in an attribute value | The save of such a value is now refused, unless the role is trusted for the owner of the value, as for other markup outside the allowlist. Run the scan task ([details](#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save)) |
+| Has content with a script that holds `<!--` and then `<script` in its text | The text editor of a trusted role now keeps the whole script at a save. Before, each text editor ended the script at the first `</script>`. If an earlier save cut a script, correct it ([details](#a-text-editor-ends-a-script-where-a-browser-ends-it)) |
 | Has content with two attributes of one name on an element, such as two `style` attributes | A save in a text editor now keeps the first one, as a browser shows it. Before, it kept the second `style`, `href` or `src` ([details](#a-text-editor-keeps-the-first-of-two-attributes-with-one-name)) |
 | Has content with a character reference that needs no `;` for a browser, such as `&amp` or `&copy` before a space | A save in a text editor now keeps the value that the page shows, and stores `&amp` as `&amp;`. Before, it stored `&amp;amp`, and the page then showed `&amp` ([details](#a-text-editor-reads-a-character-reference-as-a-browser-reads-it)) |
 | Has content with a `/` before the end of the start tag of an element that can have content, such as `<i class="fa fa-check" />` | A save in a text editor now keeps that element open, as a page shows it. Write `<i class="fa fa-check"></i>` for an element with no content ([details](#a-text-editor-keeps-an-element-open-after-a-slash-in-its-start-tag)) |
@@ -2107,6 +2108,75 @@ For plugin developers: in the editor of a trusted role, `editor.parser.parse` re
 browser reads it. This applies to a call with the `insert` argument and no `selection` argument. A
 plugin that inserts or writes markup with wrong end tags thus gets the elements that a browser makes
 of it.
+
+### A text editor ends a script where a browser ends it
+
+A browser does not always end a `script` element at the first `</script>`. After `<!--` and then
+`<script` in the text of the element, the next `</script>` is a part of that text. A `-->` after that
+`<!--` ends this rule. An example is an old script that hides itself in a comment and writes a second
+script:
+
+```html
+<script><!--
+document.write('<script src="/a.js"></script>');
+--></script>
+```
+
+TinyMCE ended the element at the first `</script>`, and read the rest, `'); -->`, as a paragraph. With
+the default settings of 2.9.4, a save removed the script and stored that paragraph. An editor that
+keeps a `script` element stored the script cut at the first `</script>`. On the page, the cut script
+had no end, so a browser read the content after it as script text and did not show it.
+
+Each text editor now ends the element where a browser ends it. The editor of a trusted role keeps the
+whole script at a save. For a role that is not trusted, the editor removes the whole script. No part of
+its text stays in the content.
+
+**Correct each script that an earlier save cut.** Only an editor that keeps a `script` element stored
+such a script. The text editor now reads such content as the page does. The content after the cut
+script is a part of the script, and does not show in the editor.
+
+1. Find a page that shows no content after such a script.
+2. Open that content as an administrator, and open **Tools > Source code**.
+3. Write the whole script again, and put the content of the page after the end tag of the script.
+
+Do this before a user with a role that is not trusted saves that content. The editor of that user
+removes the script, and with it the content that it holds.
+
+For content such as `<script>var s = "<!--<script>";</script><p>text</p>`, a browser reads the paragraph
+as a part of the script. The editor now does the same, and the paragraph does not show in the editor.
+To keep the paragraph out of the script, write `"<\!--<script>"` in the script.
+
+In an `svg` or `math` element, a browser reads the text of a script as markup, with comments, CDATA
+sections and tags. An end tag in a comment or in a CDATA section does not end the script. In such an
+element, the editor now reads the text of a script as markup too. For example, the editor of a trusted
+role keeps the script of `<svg><script><!-- </script> --></script></svg>` whole. Before, each editor cut
+that script at the first `</script>`.
+
+A page can give its own `setup` to `cama_get_tinymce_settings`, or start TinyMCE without that function.
+The editor of such a page still ends a script at the first `</script>`, unless a plugin gives that editor
+its own rule.
+
+An editor whose TinyMCE setting `special` leaves `script` out also ends a script where a browser ends it.
+Before, TinyMCE read the text of a script in such an editor as markup, and stored `a<b` as the start of a
+tag. Such an editor now keeps the text of a script as written.
+
+For plugin developers: `editor.schema.getSpecialElements().script` is now an object with a `lastIndex`
+property and an `exec` method, and no `RegExp`. TinyMCE sets `lastIndex` to the start of the script text,
+and calls `exec` with the markup. `exec` returns `null` when the script has no end. Else it returns a
+result with the place of the end tag in `index` and that tag in `[0]`. The tag is an empty `String` when
+another tag ends the script, as `<p>` does in `<svg><script>a<p>b</p>`.
+
+To use your own rule, set an object of that form in a `PreInit` listener. Add that listener at the
+`AddEditor` event of TinyMCE. TinyMCE then uses your object to read content. The paste filter keeps the
+rule of Camaleon. These parts also end a script where Camaleon ends it:
+
+- The rule for two attributes with one name in a paste.
+- For the content of a trusted role, the count of the open elements and the search for a `noscript`
+  element.
+- The end that the editor adds to content that ends in a script, a comment or a CDATA section of an
+  `svg` or `math` element.
+
+Make your object end a script where a browser ends it. TinyMCE and these parts then read the same script.
 
 ### A text editor keeps a line feed at the start of a `pre` element
 

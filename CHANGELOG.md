@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Fix:** A script can insert markup that ends in an open comment or CDATA section of a `script` element in an `svg` or `math` element. The insert stopped with an error. The text editor now adds the missing end. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
+
+- **Fix:** A text editor cut a script that holds `<!--` and then `<script` in its text at the first `</script>`. The page then hid the content after it. Each text editor now ends a script where a browser ends it, also in an `svg` or `math` element. Correct a script that an earlier save cut. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).
+
+- **Fix:** A text editor read the tags after `<div><svg></div>` as SVG, although the `</div>` ends the `svg` element. The text after a tag such as `<section/>` then moved out of that element. Each text editor now reads those tags as HTML. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
+
 - **Fix:** The text editor of a trusted role now reads markup with missing or wrong end tags as a browser reads it. A save thus stores what a page shows. A block in a paragraph can leave an empty line after a save. [#1394](https://github.com/owen2345/camaleon-cms/pull/1394). [Upgrade notes](docs/upgrading-to-2.9.5.md#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser).
 
 - **Fix:** A script can insert markup that ends in a `textarea`, `noscript`, `script` or `video` element with no end tag. A text editor then stored a `span` element with the ID `mce_marker` in that element. It now stores only the inserted markup. [#1394](https://github.com/owen2345/camaleon-cms/pull/1394).
