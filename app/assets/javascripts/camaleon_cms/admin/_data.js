@@ -1899,9 +1899,16 @@ function cama_get_tinymce_settings(settings){
             //   "<div><svg></div>". So with "tracks", the object also keeps the open elements of HTML outside
             //   each svg and math element. It opens and ends them with rules of a browser (opensOutside,
             //   endedOutside, endOutside).
-            // - A caller gives "tracks" for a source that can hold an svg or math element (foreignName).
-            // - Limit: the object has only the rules of a browser that these three functions name. For example,
-            //   it does not open a formatting element again after the end tag of a block, as a browser does.
+            // - A caller gives "tracks" for a source that can hold an svg or math element. A caller that reads
+            //   the tokens of TinyMCE tests foreignName: TinyMCE also ends a tag name at a no-break space.
+            //   The search of scriptsOf reads the tokens of a browser, and tests foreignStart.
+            // - Limit: the object has only the rules of a browser that these three functions name. It lacks
+            //   these rules, for example:
+            //   - A browser can open a formatting element again after another tag ended it. The end tag of
+            //     that element then ends an svg element in it.
+            //   - In a ruby element, an rb, rp, rt or rtc start tag ends an open dd, dt, li or p element.
+            //   - An input start tag ends a select element. A start tag that is no col start tag ends a
+            //     colgroup element.
             // - Limit: past maxOpenElements elements outside, the object keeps that list no longer (past). The
             //   same applies when its searches read more than maxOutsideWork elements. An end tag of an
             //   element outside then ends no svg or math element.
@@ -1924,8 +1931,9 @@ function cama_get_tinymce_settings(settings){
                 // Ends each element, as an end tag of an HTML element around the svg or math element does.
                 var leave = function () { while (open.length) drop(); };
                 // The place of the element outside that an end tag of that name ends, or -1. As for a browser, a
-                // scope element of that name stops the search (scopeOf). A special element also stops it for an
-                // end tag that is no end tag of a block, of a formatting element or of a form element.
+                // scope element of that name stops the search (scopeOf). That rule serves an end tag of
+                // endsInScope, of a formatting element and of a form element. For each other end tag, a special
+                // element stops the search.
                 var endedOutside = function (name) {
                     var heading = /^h[1-6]$/.test(name);
                     var stop = endsInScope.test(name) || formatting.test(name) || name === 'form' ? scopeOf(name) : special;
@@ -1961,8 +1969,9 @@ function cama_get_tinymce_settings(settings){
                 //   table part outside a table.
                 // - In a table, the start tag of a table part ends the elements up to the place of that part.
                 //   A browser adds the tbody and tr elements that the markup lacks.
-                // - A start tag can end a p element (closesP), a list item (itemStop), the element on top
-                //   (endsOnTop, endedOnTop), or an open element of its own name: a, nobr, button and select.
+                // - A start tag can end a p element (closesP), a list item (itemStop) or the element on top
+                //   (endsOnTop, endedOnTop). An a, nobr, button or select start tag can end an open element of
+                //   its own name.
                 var opensOutside = function (name) {
                     var names = outside.names, at;
                     if (ignoredInBody.test(name)) return;
@@ -2021,8 +2030,8 @@ function cama_get_tinymce_settings(settings){
                     },
                     open: function (element, space, tag) {
                         if (outside && space === 'html') {
-                            // In a table, the start tag of a table part also ends an svg element, when the tag
-                            // comes in an element of that svg element that holds HTML.
+                            // A table part can start in an element of the svg element that holds HTML. In a
+                            // table, that start tag also ends the svg element.
                             if (open.length && tableFor(element) >= 0 && !count.table && !count.template) leave();
                             if (!open.length) {
                                 opensOutside(element);
@@ -2031,7 +2040,8 @@ function cama_get_tinymce_settings(settings){
                         }
                         if (!open.length && space === 'html') return;
                         // In an element that holds HTML, such as desc, a browser also opens no element for the
-                        // start tags of ignoredInBody, or for the start tag of a table part outside a table.
+                        // start tags of ignoredInBody. The same applies to the start tag of a table part outside a
+                        // table.
                         if (outside && space === 'html' && (ignoredInBody.test(element) || (tableParts.test(element) && element !== 'table' && !count.table && !count.template))) return;
                         var encoding = space === 'math' && element === 'annotation-xml' ? attributeOfStartTag(tag, encodingName) : null;
                         count[element] = (count[element] || 0) + 1;
