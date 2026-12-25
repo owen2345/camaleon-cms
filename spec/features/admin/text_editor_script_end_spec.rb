@@ -275,6 +275,18 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(through_the_editor("<p>a</p>#{markup}")).to eq("<p>a</p>\n<p>--&gt;</p>\n<p>b</p>")
   end
 
+  # A stray end tag makes the editor search the list of the open elements around an svg element. Past
+  # 1,000,000 elements read, the search stops, as past 512 open elements.
+  it 'ends a script element as an element of HTML past the limit for the searches of the open elements' do
+    open_editor_as_writer
+    table = "<table>\n<tbody>\n<tr>\n<td>&nbsp;</td>\n</tr>\n</tbody>\n</table>\n"
+    script = '<svg><script><!-- </script> --><p>b</p></script>'
+    markup = ->(tags) { "<p>a</p><b><table><tr><td>#{'<i>' * 500}#{'</b>' * tags}#{script}" }
+
+    expect(through_the_editor(markup.call(1900))).to eq("<p>a</p>\n#{table}<p>b</p>")
+    expect(through_the_editor(markup.call(2100))).to eq("<p>a</p>\n#{table}<p>--&gt;</p>\n<p>b</p>")
+  end
+
   # A "/" at the end of a value with no quotes is a part of that value. So the start tag ends no element.
   it 'reads a "/" at the end of a value with no quotes as a part of that value in a script start tag' do
     open_editor_as_writer
