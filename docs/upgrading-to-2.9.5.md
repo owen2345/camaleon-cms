@@ -2124,8 +2124,8 @@ document.write('<script src="/a.js"></script>');
 
 TinyMCE ended the element at the first `</script>`, and read the rest, `'); -->`, as a paragraph. With
 the default settings of 2.9.4, a save removed the script and stored that paragraph. An editor that
-keeps a `script` element stored the script cut at the first `</script>`. On the page, the cut script had no end, so
-a browser read the content after it as script text and did not show it.
+keeps a `script` element stored the script cut at the first `</script>`. On the page, the cut script
+had no end, so a browser read the content after it as script text and did not show it.
 
 Each text editor now ends the element where a browser ends it. The editor of a trusted role keeps the
 whole script at a save. For a role that is not trusted, the editor removes the whole script. No part of
@@ -2167,8 +2167,8 @@ result with the place of the end tag in `index` and that tag in `[0]`. The tag i
 another tag ends the script, as `<p>` does in `<svg><script>a<p>b</p>`.
 
 To use your own rule, set an object of that form in a `PreInit` listener. Add that listener at the
-`AddEditor` event of TinyMCE. TinyMCE then uses your object to read content. The paste filter keeps the rule of Camaleon. These parts also end a script where Camaleon ends
-it:
+`AddEditor` event of TinyMCE. TinyMCE then uses your object to read content. The paste filter keeps the
+rule of Camaleon. These parts also end a script where Camaleon ends it:
 
 - The rule for two attributes with one name in a paste.
 - For the content of a trusted role, the count of the open elements and the search for a `noscript`
