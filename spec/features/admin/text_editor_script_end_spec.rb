@@ -241,6 +241,21 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n<div></div>\n<p>c</p>")
   end
 
+  # In an element that holds HTML, such as desc, a browser opens no element for a body start tag, or for the
+  # start tag of a table part with no table. So the end tag of the desc element ends it, and the script element
+  # after it is an element of svg. With a table in the desc element, the tr start tag opens a row.
+  it 'ends a script element of an svg element as a browser after a start tag that a browser ignores' do
+    open_editor_as_writer
+    script = '<script>1<!--</script>2--></script>'
+
+    { "<svg><desc><tr></desc>#{script}</svg>" => '',
+      "<svg><foreignObject><body><p>x</p></foreignObject>#{script}</svg>" => "<p>x</p>\n",
+      "<math><mtext><html></mtext>#{script}</math>" => '',
+      "<svg><desc><table><tr></desc>#{script}</svg>" => "<p>2--&gt;</p>\n" }.each do |markup, kept|
+      expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
   # The end tag of a table cell also ends an svg element with an open desc element. So "<![CDATA[" after
   # the table starts no CDATA section, and the content gets no end of a section.
   it 'adds no end of a CDATA section after a table cell that ends an svg element' do
