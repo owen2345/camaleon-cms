@@ -121,9 +121,16 @@ The checks are the four of camaleon-cms `AGENTS.md` "Verify before pushing", in 
 | brakeman | as `AGENTS.md` | n/a | as `AGENTS.md` |
 | zeitwerk:check | as `AGENTS.md` | the same | `bin/rails zeitwerk:check` |
 
-A sibling checkout with an `AGENTS.md` of its own (**Pass**) is the exception. The table and the exemptions of the camaleon-cms `AGENTS.md` do not apply to it. The `AGENTS.md` of the checkout gives the checks, their commands, their exemptions and the names of the suite workflows. The loop runs each check that this file names, also one that is not among the four, such as a dependency audit. If the file gives no command for one of the four, that check is n/a. If the file names no suite workflow, use the suite workflows that the table gives for that kind of checkout.
+A sibling checkout with an `AGENTS.md` of its own (**Pass**) is the exception. The table and the exemptions of the camaleon-cms `AGENTS.md` do not apply to it. The `AGENTS.md` of the checkout gives the checks, their commands, their exemptions and the names of the suite workflows. The loop runs each check that this file names, also one that is not among the four, such as a dependency audit. If the file gives no command for one of the four, that check is n/a.
 
-The `AGENTS.md` of such a checkout can also say which specs to run, and when to run the whole suite. If that differs from another rule of the loop on the checks before a commit, follow the `AGENTS.md` of the checkout.
+The table still applies to a sibling checkout with its own `AGENTS.md` in two cases:
+
+- If the file names no check at all, the loop runs the checks of the table, with the exemptions of the camaleon-cms `AGENTS.md`.
+- If the file names no suite workflow, the loop uses the suite workflows of the table.
+
+The `AGENTS.md` of a sibling checkout can also say which specs to run, and when to run the whole suite. Before a commit, follow the `AGENTS.md` of the checkout on the choice of specs. For that choice, it takes priority over the other rules of the loop.
+
+The `AGENTS.md` of a sibling checkout can also give the fix of a failed check, for example the update of a gem. A check that also fails at the start commit of the branch still stops the run (`spec-runs.md`). The report of the run then names the fix from the `AGENTS.md`, and the user chooses the branch for it.
 
 The loop runs the checks before each commit, the lint first, as `docs/ai/workflows.md` Phase 3 says. The PASS line reports the last run of each check in the pass, or n/a. Every spec run, every ci read and any other command that can outlast the timeout is a background task (`docs/ai/testing.md` "Long commands"). When the tool returns the id and the log, append `task <id> <log> <command>` to the ledger.
 
