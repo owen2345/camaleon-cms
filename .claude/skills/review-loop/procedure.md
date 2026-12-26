@@ -63,7 +63,11 @@ Before the review, save the diff without the added files: `git -C <checkout> dif
 - tells the finders not to review the message of a commit: the loop never rewrites a commit.
 - tells the finders and the verifiers to leave the checkout as it is, apart from their candidate and verifier files. A probe runs in the scratchpad or on a scratch copy there, and starts no spec run.
 - asks for two independent verifiers of a correctness finding on a Markdown file: CONFIRMED needs both, and one confirming vote keeps it PLAUSIBLE. A correctness finding is one whose claim is a correctness defect (**Verdicts** step 5), whatever category the review gave it. Any other finding keeps the one vote of `/code-review`, or has no vote when `/code-review` starts no verifiers. Each verifier appends its votes to `tmp/review-loop/<repo>/<pr>.candidates/<pass>-verify-<n>.md`, which a resumed pass reads. Each vote starts with the claim and the location of its candidate, as the candidate file gives them. A label alone, such as `V1`, does not tell a resumed pass which candidate the vote is about.
-- tells the conventions angle to read the live `AGENTS.md` of camaleon-cms, not the copy, for every repo. A plugin, theme or host app checkout has no agent docs, and `AGENTS.md` "Support range" says which ground rules do not bind a host app.
+- tells the conventions angle which `AGENTS.md` to read. A sibling checkout can have an `AGENTS.md` of its own: `git -C <checkout> ls-files AGENTS.md` then prints the name. For such a checkout, the angle reads the `AGENTS.md` of the checkout, and not the `AGENTS.md` of camaleon-cms. For every other repo, the angle reads the live `AGENTS.md` of camaleon-cms, not the copy. The "Support range" rule of the camaleon-cms `AGENTS.md` says which ground rules do not bind a host app. The angle also reads the `CLAUDE.md` of a sibling checkout, if `git -C <checkout> ls-files CLAUDE.md` prints the name.
+
+The `AGENTS.md` of a sibling checkout replaces the conventions of the camaleon-cms `AGENTS.md` in the review (intended). A repository with its own `AGENTS.md` states all its conventions there. A Camaleon plugin that wants the ground rules of Camaleon must repeat or name them in its own `AGENTS.md`. If the `AGENTS.md` of the plugin names rules of the camaleon-cms `AGENTS.md`, the conventions angle also reads those rules in the live camaleon-cms `AGENTS.md`.
+
+The `AGENTS.md` of a sibling checkout can also give rules for prose, commit messages or the changelog. The loop follows those rules when it writes a fix or a commit message for the checkout. For a point that the `AGENTS.md` of the checkout does not cover, the loop follows `docs/ai/prose.md` and `docs/ai/workflows.md`. The Markdown gate and the message gate test only the rules of camaleon-cms. If a gate prints a line about text that obeys the `AGENTS.md` of the checkout, keep the text. If the message gate prints only such lines, run the commit without the gate.
 
 ## Ledger rows
 
@@ -71,7 +75,7 @@ pass | claim | file + function, spec example or doc section heading (no line num
 
 Append the rows other than FIXED when their findings get a verdict, in one command. That command also appends the line `review` and one line `todo <claim> | <location> | <category>` per finding with the verdict FIXED. The same command appends the `omitted` lines and the `limit` line of the review, if any (**Pass**). The `review` line records that the review ran, also with no finding. Append a FIXED row joined with `&&` to the commit of its fix, which gives the row its SHA. A SHA in a row has 12 characters (`git -C <checkout> rev-parse --short=12 <sha>`), and the `setup`, `ci` and `fix` lines keep the full value.
 
-The message of a commit follows `docs/ai/prose.md`: a subject line and at most three sentences, with no pass number and no ledger label. `docs/ai/workflows.md` Phase 3 decides its skip marker, for the one push of the run at the STOP. Write it to a file outside the checkout, with an absolute path, for `git -C <checkout> commit -F <file>`. The message gate, `<scripts>/message-gate.rb <file>`, prints each sentence over 25 words and the sentence count when over three, and exits with 1. Reword the message when the gate prints a line. Join the gate with `&&` to `git -C <checkout> commit -F <file>`.
+The message of a commit follows `docs/ai/prose.md`: a subject line and at most three sentences, with no pass number and no ledger label. `docs/ai/workflows.md` Phase 3 decides its skip marker, for the one push of the run at the STOP. Write it to a file outside the checkout, with an absolute path, for `git -C <checkout> commit -F <file>`. The message gate, `<scripts>/message-gate.rb <file>`, prints each sentence over 25 words and the sentence count when over three, and exits with 1. Reword the message when the gate prints a line, unless **Pass** keeps the text of that line. Join the gate with `&&` to `git -C <checkout> commit -F <file>`.
 
 The Markdown gate of `docs/ai/prose.md` reads the staged diff, `git -C <checkout> add -A && git -C <checkout> diff --cached -U99999 -- '*.md' | <scripts>/markdown-gate.rb`, before each append of `fix` lines, and the diff of the fold (`stop.md`). Judge its output as that document says.
 
@@ -121,6 +125,24 @@ The checks are the four of camaleon-cms `AGENTS.md` "Verify before pushing", in 
 | brakeman | as `AGENTS.md` | n/a | as `AGENTS.md` |
 | zeitwerk:check | as `AGENTS.md` | the same | `bin/rails zeitwerk:check` |
 
+A sibling checkout with an `AGENTS.md` of its own (**Pass**) is the exception. The table and the exemptions of the camaleon-cms `AGENTS.md` do not apply to it. The `AGENTS.md` of the checkout gives the checks, their commands, their exemptions and the names of the suite workflows. The loop runs each check that this file names, also one that is not among the four, such as a dependency audit. If the file does not name one of the four, that check is n/a.
+
+The loop takes the checks from the `AGENTS.md` at the `setup HEAD`: `git -C <checkout> show <setup HEAD>:AGENTS.md` prints it. A fix of that file during the run thus does not change the checks of the run.
+
+**Verdicts** steps 5 and 6 and the code-file test of `setup.md` name an `AGENTS.md`. For a sibling checkout with its own `AGENTS.md`, they mean the file of the checkout. If that file does not have the rule that they need, use the rule of the camaleon-cms `AGENTS.md`.
+
+The table still applies to a sibling checkout with its own `AGENTS.md` in three cases:
+
+- If the file names no check at all, the loop runs the checks of the table, with the exemptions of the camaleon-cms `AGENTS.md`.
+- If the file names one of the four checks without a command, the loop uses the command for a checkout without an `AGENTS.md`.
+- If the file names no suite workflow, the loop uses the suite workflows of the table. The checkout can have workflow files, but not the workflows that the table names. The ci read of a head with no skip marker then gives `no jobs`, and the run stops. The report then asks the user to name the suite workflows in the `AGENTS.md` of the checkout.
+
+The `AGENTS.md` of a sibling checkout can also say which specs to run, and when to run the whole suite. Before a commit, follow the `AGENTS.md` of the checkout on the choice of specs. For that choice, it takes priority over the other rules of the loop. Two kinds of spec run are exceptions. `trace.md` chooses the specs of a run that traces a failed CI job. `docs/ai/failures.md` chooses the specs of a run that finds the cause of a failed check.
+
+The `AGENTS.md` of a sibling checkout can also give the fix of a failed check, for example the update of a gem. A check that also fails at the start commit of the branch still stops the run (`spec-runs.md`). The report of the run then names the fix from the `AGENTS.md`, and the user chooses the branch for it. A failed suite job of a host app also stops the run (`trace.md`), and the report then names the fix from the `AGENTS.md` too.
+
+The `AGENTS.md` of a sibling checkout can forbid a commit or a push without the approval of the user. The request of the user for the review loop is that approval. It covers the commits of the run and the push at its stop (`stop.md`), and no other commit or push.
+
 The loop runs the checks before each commit, the lint first, as `docs/ai/workflows.md` Phase 3 says. The PASS line reports the last run of each check in the pass, or n/a. Every spec run, every ci read and any other command that can outlast the timeout is a background task (`docs/ai/testing.md` "Long commands"). When the tool returns the id and the log, append `task <id> <log> <command>` to the ledger.
 
 The checkout test holds when the checkout is as the pass left it:
@@ -137,7 +159,7 @@ A `fix` line is open until a row with its claim and location follows it. That ro
 
 Judge a command by its result (`docs/ai/testing.md` "Long commands"), and with no result start it again once. A hang, or any other second start with no result, stops the run: report the command with its log. A sync or a `gh` command that fails has no result too, and the report gives its output. A `ci-rerun.sh` that exits with 1 has a result: GitHub refused the rerun (`ci.md`). A gone log has a result too (`trace.md`).
 
-The fifth check, **ci**, follows `ci.md`: setup reads it for the `setup HEAD`, and a stop that pushes for the pushed commit (`stop.md`). The spec runs, the failed checks and the fixup commit follow `spec-runs.md`.
+The **ci** check follows `ci.md`: setup reads it for the `setup HEAD`, and a stop that pushes for the pushed commit (`stop.md`). The spec runs, the failed checks and the fixup commit follow `spec-runs.md`.
 
 ## Pass states and stop
 
