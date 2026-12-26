@@ -123,16 +123,23 @@ The checks are the four of camaleon-cms `AGENTS.md` "Verify before pushing", in 
 | brakeman | as `AGENTS.md` | n/a | as `AGENTS.md` |
 | zeitwerk:check | as `AGENTS.md` | the same | `bin/rails zeitwerk:check` |
 
-A sibling checkout with an `AGENTS.md` of its own (**Pass**) is the exception. The table and the exemptions of the camaleon-cms `AGENTS.md` do not apply to it. The `AGENTS.md` of the checkout gives the checks, their commands, their exemptions and the names of the suite workflows. The loop runs each check that this file names, also one that is not among the four, such as a dependency audit. If the file gives no command for one of the four, that check is n/a.
+A sibling checkout with an `AGENTS.md` of its own (**Pass**) is the exception. The table and the exemptions of the camaleon-cms `AGENTS.md` do not apply to it. The `AGENTS.md` of the checkout gives the checks, their commands, their exemptions and the names of the suite workflows. The loop runs each check that this file names, also one that is not among the four, such as a dependency audit. If the file does not name one of the four, that check is n/a.
 
-The table still applies to a sibling checkout with its own `AGENTS.md` in two cases:
+The loop takes the checks from the `AGENTS.md` at the `setup HEAD`: `git -C <checkout> show <setup HEAD>:AGENTS.md` prints it. A fix of that file during the run thus does not change the checks of the run.
+
+**Verdicts** steps 5 and 6 and the code-file test of `setup.md` name an `AGENTS.md`. For a sibling checkout with its own `AGENTS.md`, they mean the file of the checkout. If the file of the checkout does not have the rule that they need, use the rule of the camaleon-cms `AGENTS.md`.
+
+The table still applies to a sibling checkout with its own `AGENTS.md` in three cases:
 
 - If the file names no check at all, the loop runs the checks of the table, with the exemptions of the camaleon-cms `AGENTS.md`.
+- If the file names one of the four checks without a command, the loop uses the command for a checkout without an `AGENTS.md`.
 - If the file names no suite workflow, the loop uses the suite workflows of the table.
 
-The `AGENTS.md` of a sibling checkout can also say which specs to run, and when to run the whole suite. Before a commit, follow the `AGENTS.md` of the checkout on the choice of specs. For that choice, it takes priority over the other rules of the loop.
+The `AGENTS.md` of a sibling checkout can also say which specs to run, and when to run the whole suite. Before a commit, follow the `AGENTS.md` of the checkout on the choice of specs. For that choice, it takes priority over the other rules of the loop. Two kinds of spec run are exceptions. `trace.md` chooses the specs of a run that traces a failed CI job. `docs/ai/failures.md` chooses the specs of a run that finds the cause of a failed check.
 
-The `AGENTS.md` of a sibling checkout can also give the fix of a failed check, for example the update of a gem. A check that also fails at the start commit of the branch still stops the run (`spec-runs.md`). The report of the run then names the fix from the `AGENTS.md`, and the user chooses the branch for it.
+The `AGENTS.md` of a sibling checkout can also give the fix of a failed check, for example the update of a gem. A check that also fails at the start commit of the branch still stops the run (`spec-runs.md`). The report of the run then names the fix from the `AGENTS.md`, and the user chooses the branch for it. A failed suite job of a host app also stops the run (`trace.md`), and the report then names the fix from the `AGENTS.md` too.
+
+The `AGENTS.md` of a sibling checkout can forbid a commit or a push without the approval of the user. The request of the user for the review loop is that approval. It covers the commits of the run and the push at its stop (`stop.md`), and no other commit or push.
 
 The loop runs the checks before each commit, the lint first, as `docs/ai/workflows.md` Phase 3 says. The PASS line reports the last run of each check in the pass, or n/a. Every spec run, every ci read and any other command that can outlast the timeout is a background task (`docs/ai/testing.md` "Long commands"). When the tool returns the id and the log, append `task <id> <log> <command>` to the ledger.
 
