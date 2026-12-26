@@ -135,7 +135,7 @@ The table still applies to a sibling checkout with its own `AGENTS.md` in three 
 
 - If the file names no check at all, the loop runs the checks of the table, with the exemptions of the camaleon-cms `AGENTS.md`.
 - If the file names one of the four checks without a command, the loop uses the command for a checkout without an `AGENTS.md`.
-- If the file names no suite workflow, the loop uses the suite workflows of the table. If the checkout has workflow files, but not the workflows that the table names, the ci read gives `no jobs` and the run stops. The report then asks the user to name the suite workflows in the `AGENTS.md` of the checkout.
+- If the file names no suite workflow, the loop uses the suite workflows of the table. The checkout can have workflow files, but not the workflows that the table names. The ci read of a head with no skip marker then gives `no jobs`, and the run stops. The report then asks the user to name the suite workflows in the `AGENTS.md` of the checkout.
 
 The `AGENTS.md` of a sibling checkout can also say which specs to run, and when to run the whole suite. Before a commit, follow the `AGENTS.md` of the checkout on the choice of specs. For that choice, it takes priority over the other rules of the loop. Two kinds of spec run are exceptions. `trace.md` chooses the specs of a run that traces a failed CI job. `docs/ai/failures.md` chooses the specs of a run that finds the cause of a failed check.
 
