@@ -7,7 +7,7 @@ The first pass of a run follows this file before `procedure.md`, after `SKILL.md
   - The PR is open, and its `headRepository.nameWithOwner` is `<project>`, the repository of `origin`, where the STOP push goes.
   - `origin/<head>` is at the head commit of the PR, and the checkout is on the head branch at `origin/<head>`.
   - The checkout is clean: `git -C <checkout> status --porcelain` prints nothing.
-  - The tests of the checkout are RSpec specs (`git -C <checkout> ls-files 'test/*_test.rb'` prints nothing), and it has `bin/rspec`. It also has `bin/rubocop`, unless its own `AGENTS.md` gives another lint or names checks without a lint (`procedure.md`, Checks).
+  - The tests of the checkout are RSpec specs (`git -C <checkout> ls-files 'test/*_test.rb'` prints nothing). It has `bin/rspec`, unless its own `AGENTS.md` gives another command for the specs. It also has `bin/rubocop`, unless its own `AGENTS.md` gives another lint or names checks without a lint (`procedure.md`, Checks).
 
   Every range to the base below starts at `<base-ref>`: `origin/<base>`, never the local base branch, which can lag behind.
 
