@@ -314,6 +314,55 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # The rules of a browser for the elements around an svg element also serve the elements of HTML in an
+  # element that holds HTML, such as foreignObject. There, a start tag can end a p element, a list item, a
+  # heading or a link. The end tag of the foreignObject element then ends it, and the script element after
+  # it is an element of svg.
+  it 'follows the rules of a browser for the elements of HTML in an svg element' do
+    open_editor_as_writer
+    script = '<script><![CDATA[x</script>]]></script>'
+
+    { '<svg><foreignObject><p>t<ul><li>b</li></ul></foreignObject>%s</svg>' => "<p>t</p>\n<ul>\n<li>b</li>\n</ul>\n",
+      '<svg><foreignObject><li>a<li>b</li></foreignObject>%s</svg>' => "<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n",
+      '<svg><foreignObject><h1>a<h2>b</h2></foreignObject>%s</svg>' => "<h1>a</h1>\n<h2>b</h2>\n",
+      '<svg><foreignObject><a href="x">1<a href="y">2</a></foreignObject>%s</svg>' =>
+        "<p><a href=\"x\">1</a><a href=\"y\">2</a></p>\n",
+      '<svg><foreignObject><h1>x</h2></foreignObject>%s</svg>' => "<h1>x</h1>\n",
+      '<svg><desc><p>t<ul></ul></desc>%s</svg>' => "<p>t</p>\n<ul></ul>\n",
+      '<math><mi><p>t<ul></ul></mi>%s</math>' => "<p>t</p>\n<ul></ul>\n" }.each do |markup, kept|
+      expect(through_the_editor("<p>a</p>#{format(markup, script)}<p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
+  # An end tag ends no element behind a special element such as div, also in a foreignObject element. So the
+  # span element stays open there, and the end tag of the foreignObject element ends nothing. The script
+  # element is then an element of HTML, which ends at the first end tag.
+  it 'keeps an element of HTML open in an svg element at an end tag that a browser does not apply to it' do
+    open_editor_as_writer
+    markup = '<svg><foreignObject><span><div></span></foreignObject><script><![CDATA[x</script>]]></script></svg>'
+
+    expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n<div></div>\n<p>]]&gt;</p>\n<p>c</p>")
+  end
+
+  # After the end tag of such a foreignObject element, a start tag is a tag of svg again. There, a "/"
+  # before the end of the start tag ends the element, so the text after it stays outside.
+  it 'reads the tags after such a foreignObject element as tags of svg' do
+    open_editor_as_writer
+    markup = '<svg><foreignObject><p>x<div>y</div></foreignObject><section/>t</section></svg>'
+
+    expect(through_the_editor("<p>a</p>#{markup}<p>c</p>"))
+      .to eq("<p>a</p>\n<p>x</p>\n<div>y</div>\n<section></section>\n<p>t</p>\n<p>c</p>")
+  end
+
+  # In a table, the start tag of a row ends each element up to that table, also a math element with its
+  # script element. So the script element ends at that tag, and the content after it shows.
+  it 'ends a script element of a math element at a table part of a table in a foreignObject element' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p>a</p><svg><foreignObject><table><math><script><mi><i><tr>S1</script>S2<p>c</p>'))
+      .to eq("<p>a</p>\n<p>S1S2c</p>")
+  end
+
   # The end tag of a table cell also ends an svg element with an open desc element. So "<![CDATA[" after
   # the table starts no CDATA section, and the content gets no end of a section.
   it 'adds no end of a CDATA section after a table cell that ends an svg element' do
@@ -550,6 +599,15 @@ RSpec.describe 'The end of a script element in a text editor', :js do
 
     insert_markup('<svg><script><title><b>x')
     expect(content).to eq('<p>w<svg><script><title><b>x</b></title></script></svg></p>')
+  end
+
+  # A div start tag ends an open p element. So the end tags that the insert gets hold no end tag of that p
+  # element. A browser makes an empty paragraph of such an end tag.
+  it 'adds no end tag for a p element that a start tag ended in a script element of an svg element' do
+    open_editor_as
+
+    insert_markup('<svg><script><desc><p>x<div>y')
+    expect(content).to eq('<p>w<svg><script><desc><p>x</p><div>y</div></desc></script></svg></p>')
   end
 
   it 'raises no error for such an insert in the editor of a role that is not trusted' do

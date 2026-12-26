@@ -194,17 +194,28 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
   end
 
   # The search for noscript elements does not know each element that a browser ends with no tag. An
-  # example is a p element before a div element. So the search can take a CDATA section of a
+  # example is a p element before an hr element. So the search can take a CDATA section of a
   # foreignObject element for HTML. The content of a noscript element in that section then cannot come
   # back after the read. TinyMCE then reads the markup alone, as before the browser reading, and the
   # content holds no mark of the editor.
   it 'reads the markup as TinyMCE when the content of a noscript element cannot come back' do
     open_editor_as
-    written = '<p>one <i>two</p><svg><foreignObject><p>a<div>b</div><![CDATA[ y > <noscript>c</noscript> ]]>' \
+    written = '<p>one <i>two</p><svg><foreignObject><p>a<hr><![CDATA[ y > <noscript>c</noscript> ]]>' \
               '</foreignObject></svg>'
 
     expect(through_the_editor(written))
-      .to eq("<p>one <i>two</i></p>\n<p><svg><foreignobject><p>a</p><div>b</div></foreignobject></svg></p>")
+      .to eq("<p>one <i>two</i></p>\n<p><svg><foreignobject><p>a</p><hr /></foreignobject></svg></p>")
+  end
+
+  # The search knows that a div start tag ends a p element in a foreignObject element. So it reads the
+  # CDATA section there as a browser does, and the noscript tag in that section stays text.
+  it 'reads a CDATA section of a foreignObject element after a p element that a start tag ended' do
+    open_editor_as
+    written = '<p>one <i>two</p><svg><foreignObject><p>a<div>b</div><![CDATA[ y > <noscript>c</noscript> ]]>' \
+              '</foreignObject></svg>'
+    stored = '<svg><foreignobject><p>a</p><div>b</div>y &gt; &lt;noscript&gt;c&lt;/noscript&gt; </foreignobject></svg>'
+
+    expect(through_the_editor(written)).to eq("<p>one <i>two</i></p>\n<p><i>#{stored}</i></p>")
   end
 
   # A browser reads a comment start with no end as a comment to the end of the markup. A noscript tag

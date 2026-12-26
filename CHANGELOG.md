@@ -8,6 +8,8 @@
 
 - **Fix:** A text editor read the tags after `<div><svg></div>` as SVG, although the `</div>` ends the `svg` element. The text after a tag such as `<section/>` then moved out of that element. Each text editor now reads those tags as HTML. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
 
+- **Fix:** In a `foreignObject` element of an `svg` element, a text editor did not end a `p` element at a start tag such as `<div>`. It then read the tags after that element as HTML, and a role that is not trusted kept a part of a script text. Each text editor now follows the rules of a browser in such an element. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
+
 - **Security bumps:** nokogiri 1.19.7 → 1.20.0 (GHSA-6hw9-9f4r-6qjx, GHSA-gqcm-cgjr-rj43, GHSA-m2m9-x8hc-cr69), mini_magick 5.4.1 → 5.4.2, nio4r 2.7.5 → 2.8.1, parallel 2.3.0 → 2.3.1, rbs 4.4.0 → 4.4.1, regexp_parser 2.13.4 → 2.14.0, rexml 3.5.2 → 3.5.3, rspec-rails 8.1.1 → 8.1.2, rubyzip 3.9.0 → 3.10.1, sqlite3 2.11.0 → 2.12.0, zeitwerk 2.8.3 → 2.8.4. Host apps keep the versions in their own lockfiles. Update nokogiri there too. [#1403](https://github.com/owen2345/camaleon-cms/pull/1403).
 
 - **Tooling:** The `review-loop` skill now reads the `AGENTS.md` of a sibling checkout that has one. That file gives the conventions, the commands of the checks and the suite workflows of the checkout. Development-only. [#1402](https://github.com/owen2345/camaleon-cms/pull/1402).

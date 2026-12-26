@@ -55,6 +55,10 @@ element. An end tag of such an element can end the `svg` element too, by the sco
 Without that list, the editor read an HTML script after `<div><svg></div>` as markup. Each step of the
 editor that calls `namespaces` uses the same list.
 
+The same rules serve the elements of HTML in an element of `svg` that holds HTML, such as
+`foreignObject`. Without them, a `p` element with no end tag stayed open there. The editor then read the
+script after the `foreignObject` element as a script of HTML.
+
 Options that lost:
 
 - **Only a rule for a CDATA section:** an end tag in a comment still ended the script. A start tag
