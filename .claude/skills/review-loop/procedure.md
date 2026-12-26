@@ -129,7 +129,7 @@ A sibling checkout with an `AGENTS.md` of its own (**Pass**) is the exception. T
 
 The loop takes the checks from the `AGENTS.md` at the `setup HEAD`: `git -C <checkout> show <setup HEAD>:AGENTS.md` prints it. A fix of that file during the run thus does not change the checks of the run.
 
-**Verdicts** steps 5 and 6 and the code-file test of `setup.md` name an `AGENTS.md`. For a sibling checkout with its own `AGENTS.md`, they mean the file of the checkout. If the file of the checkout does not have the rule that they need, use the rule of the camaleon-cms `AGENTS.md`.
+**Verdicts** steps 5 and 6 and the code-file test of `setup.md` name an `AGENTS.md`. For a sibling checkout with its own `AGENTS.md`, they mean the file of the checkout. If that file does not have the rule that they need, use the rule of the camaleon-cms `AGENTS.md`.
 
 The table still applies to a sibling checkout with its own `AGENTS.md` in three cases:
 
