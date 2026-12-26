@@ -123,6 +123,8 @@ The checks are the four of camaleon-cms `AGENTS.md` "Verify before pushing", in 
 
 A sibling checkout with an `AGENTS.md` of its own (**Pass**) is the exception. The table and the exemptions of the camaleon-cms `AGENTS.md` do not apply to it. The `AGENTS.md` of the checkout gives the checks, their commands, their exemptions and the names of the suite workflows. The loop runs each check that this file names, also one that is not among the four, such as a dependency audit. If the file gives no command for one of the four, that check is n/a. If the file names no suite workflow, use the suite workflows that the table gives for that kind of checkout.
 
+The `AGENTS.md` of such a checkout can also say which specs to run, and when to run the whole suite. If that differs from another rule of the loop on the checks before a commit, follow the `AGENTS.md` of the checkout.
+
 The loop runs the checks before each commit, the lint first, as `docs/ai/workflows.md` Phase 3 says. The PASS line reports the last run of each check in the pass, or n/a. Every spec run, every ci read and any other command that can outlast the timeout is a background task (`docs/ai/testing.md` "Long commands"). When the tool returns the id and the log, append `task <id> <log> <command>` to the ledger.
 
 The checkout test holds when the checkout is as the pass left it:
