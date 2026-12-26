@@ -63,7 +63,7 @@ Before the review, save the diff without the added files: `git -C <checkout> dif
 - tells the finders not to review the message of a commit: the loop never rewrites a commit.
 - tells the finders and the verifiers to leave the checkout as it is, apart from their candidate and verifier files. A probe runs in the scratchpad or on a scratch copy there, and starts no spec run.
 - asks for two independent verifiers of a correctness finding on a Markdown file: CONFIRMED needs both, and one confirming vote keeps it PLAUSIBLE. A correctness finding is one whose claim is a correctness defect (**Verdicts** step 5), whatever category the review gave it. Any other finding keeps the one vote of `/code-review`, or has no vote when `/code-review` starts no verifiers. Each verifier appends its votes to `tmp/review-loop/<repo>/<pr>.candidates/<pass>-verify-<n>.md`, which a resumed pass reads. Each vote starts with the claim and the location of its candidate, as the candidate file gives them. A label alone, such as `V1`, does not tell a resumed pass which candidate the vote is about.
-- tells the conventions angle to read the live `AGENTS.md` of camaleon-cms, not the copy, for every repo. A plugin, theme or host app checkout has no agent docs, and `AGENTS.md` "Support range" says which ground rules do not bind a host app.
+- tells the conventions angle which `AGENTS.md` to read. A sibling checkout can have an `AGENTS.md` of its own: `git -C <checkout> ls-files AGENTS.md` then prints the name. For such a checkout, the angle reads the `AGENTS.md` of the checkout, and not the `AGENTS.md` of camaleon-cms. For every other repo, the angle reads the live `AGENTS.md` of camaleon-cms, not the copy. A sibling checkout without an `AGENTS.md` has no agent docs, and `AGENTS.md` "Support range" says which ground rules do not bind a host app.
 
 ## Ledger rows
 
@@ -120,6 +120,8 @@ The checks are the four of camaleon-cms `AGENTS.md` "Verify before pushing", in 
 | suite workflows | `Audit`, `Test supported versions` | `CI` | `test-on-push` |
 | brakeman | as `AGENTS.md` | n/a | as `AGENTS.md` |
 | zeitwerk:check | as `AGENTS.md` | the same | `bin/rails zeitwerk:check` |
+
+A sibling checkout with an `AGENTS.md` of its own (**Pass**) is the exception: the table does not apply to it. Its `AGENTS.md` gives the command of each of the four checks and the names of its suite workflows. A check for which its `AGENTS.md` gives no command is n/a.
 
 The loop runs the checks before each commit, the lint first, as `docs/ai/workflows.md` Phase 3 says. The PASS line reports the last run of each check in the pass, or n/a. Every spec run, every ci read and any other command that can outlast the timeout is a background task (`docs/ai/testing.md` "Long commands"). When the tool returns the id and the log, append `task <id> <log> <command>` to the ledger.
 
