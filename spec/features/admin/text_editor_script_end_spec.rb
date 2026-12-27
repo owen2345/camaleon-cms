@@ -389,6 +389,23 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # At text, a browser opens a formatting element again. So the b element stands around the table, and its
+  # end tag ends no svg element in that table. A space in a table opens no element again. There, the svg
+  # start tag opens the b element again in the table, and the b end tag ends the svg element.
+  it 'opens a formatting element again at the text between two tags' do
+    open_editor_as_writer
+    bold = "<p><strong>x</strong></p>\n"
+    script = '<script><!-- </script> -->X</script>'
+
+    { 'y<table>' => "#{bold}<p>y</p>\n",
+      ' <table>' => bold,
+      '<table>' => "#{bold}<p>--&gt;X</p>\n",
+      '<table> ' => "#{bold}<p>--&gt;X</p>\n" }.each do |markup, kept|
+      expect(through_the_editor("<p>a</p><p><b>x</p>#{markup}<svg></b>#{script}</svg></table><p>c</p>"))
+        .to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
   # In a select element, an optgroup start tag ends the optgroup element before it. So 513 of them stay
   # below the limit of 512 open elements, and the script element after them is an element of svg.
   it 'ends an optgroup element at the next optgroup start tag in the list of the elements around an svg element' do

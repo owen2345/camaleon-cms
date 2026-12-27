@@ -1143,8 +1143,9 @@ function cama_get_tinymce_settings(settings){
                 var tracks = source.search(foreignStart) >= 0;
                 search = scriptSearch = { source: source, all: all || tracks, scripts: [], part: '', ends: '', inScript: false };
                 if (!search.all) return search;
-                var text = search.text = source + '>', tokens = browserTokens(), spaces = namespaces(tracks), open = [];
-                while ((token = tokens.exec(text))) {
+                var text = search.text = source + '>', tokens = browserTokens(), spaces = namespaces(tracks), open = [], read;
+                while ((token = (read = tokens.lastIndex, tokens.exec(text)))) {
+                    spaces.between(text, read, token.index);
                     var tag = token[0], name = token[3] && lowerCase(token[3]), script = null, foreign = spaces.current() !== 'html';
                     if (token[1]) {
                         tokens.lastIndex = afterToken(text, token, foreign);
@@ -1925,9 +1926,9 @@ function cama_get_tinymce_settings(settings){
             // - A browser can open a formatting element, such as b, again after another tag ended it. The end
             //   tag of that element then ends an svg element in it. So the object keeps the list of those
             //   elements as a browser does (active, reopens, adopts).
-            // - Limit: the object has only the rules of a browser that these functions name, and it reads no
-            //   text. A browser opens its formatting elements again at text too. The object does that at the
-            //   next start tag that needs them.
+            //   A browser opens them again at text too. So each caller gives the object the text between two
+            //   tags (between).
+            // - Limit: the object has only the rules of a browser that these functions name.
             // - Limit: past maxOpenElements elements outside, the object keeps that list no longer (past). The
             //   same applies when its searches read more than maxOutsideWork elements. An end tag of an
             //   element outside then ends no svg or math element, and the rules serve no list.
@@ -2335,6 +2336,20 @@ function cama_get_tinymce_settings(settings){
                     // The namespace of the current element. A browser reads a CDATA section only in an SVG
                     // or MathML element, also in one that holds HTML, such as foreignObject.
                     current: function () { return open.length ? open[open.length - 1].space : 'html'; },
+                    // Reads the text of a source between two tags. At text in the content of HTML, a browser opens
+                    // its formatting elements again. In a table outside a cell and a caption, only text with a
+                    // character that is no white space does that. Such text also ends a colgroup element.
+                    between: function (source, from, to) {
+                        var top = open[open.length - 1];
+                        if (!outside || to <= from || (top && !holdsHtml(top, ''))) return;
+                        var list = top ? within : outside, names = list.names, columns = names[names.length - 1] === 'colgroup';
+                        if ((!active.length && !columns) || inColumns(list)) return;
+                        var visible = /[^\t\n\f\r ]/.test(source.slice(from, to));
+                        if (visible && columns) list.popTo(names.length - 1);
+                        var tables = top && (within.has('table') || within.has('template')) ? within : outside;
+                        if (visible || tableStartIn(tables) === opensTable) reopens(list);
+                        if (work > maxOutsideWork) { outside = null; past = true; }
+                    },
                     // True when a template element that reads only col and template start tags ignores the start
                     // tag of that name. A browser then reads the text after a tag such as "<script>" as markup.
                     ignores: function (element) {
@@ -2556,11 +2571,12 @@ function cama_get_tinymce_settings(settings){
                 rawText = rawText || editor.schema.getSpecialElements();
                 markup = spaceForSlash(markup, rawText);
                 if (markup.indexOf('/>') < 0) return markup;
-                var source = markup + '>', out = '', index = 0, match, spaces = namespaces(foreignName.test(markup));
+                var source = markup + '>', out = '', index = 0, match, spaces = namespaces(foreignName.test(markup)), read;
                 var voidElements = editor.schema.getShortEndedElements();
                 var opened = openElements(), openNames = opened.names;
                 markupToken.lastIndex = 0;
-                while ((match = markupToken.exec(source))) {
+                while ((match = (read = markupToken.lastIndex, markupToken.exec(source)))) {
+                    spaces.between(source, read, match.index);
                     var tag = match[0], end = match.index + tag.length;
                     // As the parser: a token that needs the added ">" is text.
                     if (end > markup.length) break;
@@ -2618,9 +2634,10 @@ function cama_get_tinymce_settings(settings){
             var lineFeedForBrowser = function (markup, preMark) {
                 if (!/<(?:pre|textarea)/i.test(markup)) return markup;
                 var rawText = editor.schema.getSpecialElements(), voidElements = editor.schema.getShortEndedElements();
-                var source = markup + '>', out = '', index = 0, match, spaces = namespaces(foreignName.test(markup));
+                var source = markup + '>', out = '', index = 0, match, spaces = namespaces(foreignName.test(markup)), read;
                 markupToken.lastIndex = 0;
-                while ((match = markupToken.exec(source))) {
+                while ((match = (read = markupToken.lastIndex, markupToken.exec(source)))) {
+                    spaces.between(source, read, match.index);
                     var tag = match[0], end = match.index + tag.length;
                     // As the parser: a token that needs the added ">" is text.
                     if (end > markup.length) break;
@@ -4261,6 +4278,7 @@ function cama_get_tinymce_settings(settings){
                         };
                         while ((match = tagStart.exec(text))) {
                             var at = tagStart.lastIndex, kind = 1;
+                            tracker.between(text, gapFrom, match.index);
                             readGap(match.index);
                             // True for white space directly before this token. TinyMCE ignores an end
                             // tag with no open element of its name. So white space before such a tag
@@ -4736,7 +4754,11 @@ function cama_get_tinymce_settings(settings){
                                     if (!empty) spaces.open(name, space, '');
                                 },
                                 end: function (name) { tags.push('>' + name); spaces.end(name); },
-                                text: text,
+                                // TinyMCE gives the text of an element such as style with a true second value.
+                                text: function (value, raw) {
+                                    if (!raw) spaces.between(value, 0, value.length);
+                                    text(value);
+                                },
                                 cdata: function (value) { if (spaces.current() !== 'html') text(value); }
                             }, editor.schema).parse(markup);
                         } catch (error) { return null; }
@@ -5430,7 +5452,9 @@ function cama_get_tinymce_settings(settings){
                     var withoutNoscript = function (markup, contents) {
                         if (!/<noscript/i.test(markup)) return markup;
                         var source = markup + '>', out = '', index = 0, token, spaces = namespaces(foreignName.test(markup)), tags = browserTokens();
-                        while ((token = tags.exec(source))) {
+                        var read;
+                        while ((token = (read = tags.lastIndex, tags.exec(source)))) {
+                            spaces.between(source, read, token.index);
                             if (token[1]) { tags.lastIndex = afterToken(source, token, spaces.current() !== 'html'); continue; }
                             var tag = token[0], start = tags.lastIndex, name = lowerCase(token[3]);
                             if (start > markup.length) break;

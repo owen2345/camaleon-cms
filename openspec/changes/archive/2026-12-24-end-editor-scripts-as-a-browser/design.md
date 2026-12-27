@@ -75,7 +75,8 @@ function keeps that value for each open `template` element. Without it, a `tr` s
 
 A browser opens a formatting element, such as `b`, again after another tag ended it. The function keeps
 the list of those elements as a browser does. Without it, the `</b>` in `<p><b></p><svg></b>` ended no
-`svg` element.
+`svg` element. A browser opens those elements again at text too. So each step that calls `namespaces`
+gives the function the text between two tags.
 
 Options that lost:
 
