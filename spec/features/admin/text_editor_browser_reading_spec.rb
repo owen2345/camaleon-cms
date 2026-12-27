@@ -194,7 +194,7 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
   end
 
   # Past 512 open elements around an svg element, the search for noscript elements keeps no list of those
-  # elements. It then follows no rule of a browser for the elements in the svg element. So the p element
+  # elements. It then ends no p element at a div start tag in the foreignObject element. So the p element
   # stays open for the search, which takes the CDATA section of the foreignObject element for HTML. The
   # content of the noscript element in that section then cannot come back after the read. TinyMCE then reads
   # the markup alone, as before the browser reading, and the content holds no mark of the editor.
@@ -237,8 +237,8 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
   end
 
   # The search reads the end tag of a title element of HTML as the end of that element only. So the title
-  # element of svg around it stays open, and the noscript element in it holds markup. The b tag there opens
-  # no element, and the text after the svg element is not bold.
+  # element of svg around it stays open, and the noscript element in it is an element of HTML with raw text.
+  # The b tag there opens no element, and the text after the svg element is not bold.
   it 'keeps a title element of svg open at the end tag of a title element of HTML in it' do
     open_editor_as
     markup = '<svg><title><title></title><noscript><b>x</noscript></title></svg>'

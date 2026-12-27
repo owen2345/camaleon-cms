@@ -436,8 +436,8 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       .to eq("<p>a</p>\n<form>\n<br />\n</form>\n<section></section>\n<p>t</p>\n<p>c</p>")
   end
 
-  # Without those end tags, the editor of a trusted role read the circle start tag as HTML. A save then moved
-  # the rect element into the circle element.
+  # A form end tag ends a list item on top of the form element. So the end tag of the foreignObject element
+  # ends that element, and the circle and rect elements stay two elements of svg.
   it 'keeps two elements of svg apart after a foreignObject element with a form end tag' do
     open_editor_as
     markup = '<svg><foreignObject><form><li>t</form></foreignObject><circle r="5"/><rect/></svg>'
@@ -447,9 +447,9 @@ RSpec.describe 'The end of a script element in a text editor', :js do
   end
 
   # In a table, outside a cell, a browser ends a form element at its start tag. A table around a
-  # foreignObject element does the same. So the span end tag ends the svg element, and the script element
-  # is an element of HTML. In a cell, the form element stays open, and the script element is an element of
-  # svg.
+  # foreignObject element also ends a form element in that element. So the span end tag ends the svg
+  # element, and the script element is an element of HTML. In a cell, the form element stays open, and the
+  # script element is an element of svg.
   it 'ends a form element at its start tag in a table' do
     open_editor_as_writer
     script = '<script><![CDATA[x</script>]]></script>'
@@ -715,7 +715,7 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
-  it 'keeps such a script element whole for a trusted role, also at a second save' do
+  it 'keeps a script element of svg whole for a trusted role when a tag takes an element under it off the list' do
     open_editor_as
     markup = '<a><svg><script><foreignObject><a></a></foreignObject>x(2)</script></svg></a>'
     first = through_the_editor("<p>a</p><svg><foreignObject>#{markup}</foreignObject></svg><p>c</p>")
@@ -791,7 +791,7 @@ RSpec.describe 'The end of a script element in a text editor', :js do
 
   # After the end tag of such a foreignObject element, a start tag is a tag of svg again. There, a "/"
   # before the end of the start tag ends the element, so the text after it stays outside.
-  it 'reads the tags after such a foreignObject element as tags of svg' do
+  it 'reads the tags after the end tag of a foreignObject element as tags of svg' do
     open_editor_as_writer
     markup = '<svg><foreignObject><p>x<div>y</div></foreignObject><section/>t</section></svg>'
 

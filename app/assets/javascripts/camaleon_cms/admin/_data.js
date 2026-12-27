@@ -1070,8 +1070,8 @@ function cama_get_tinymce_settings(settings){
             //   only after an attribute name and "=".
             // - A value with a first quote and no second one goes to the end of the markup. A browser drops such
             //   a tag. The token then goes past the markup without the added ">", as each tag with no end.
-            // - TinyMCE ends such a value at the first ">". With "asTinymce", the pattern does the same
-            //   (withoutOpenTag).
+            // - TinyMCE ends such a value at the first ">". With "asTinymce", the pattern reads it as a value with
+            //   no quotes, which ends at white space or at ">" (withoutOpenTag, scriptsOf).
             var browserTokens = function (asTinymce) {
                 if (asTinymce) return /<(!--|[!?]|\/(?![a-z]))|<(\/?)([a-z][^\t\n\f\r \/>]*)(?:[\t\n\f\r \/]|(?:=[^\t\n\f\r \/>=]*|[^\t\n\f\r \/>=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*"|'[^']*'|([^\t\n\f\r >]*)))?)*>/gi;
                 return /<(!--|[!?]|\/(?![a-z]))|<(\/?)([a-z][^\t\n\f\r \/>]*)(?:[\t\n\f\r \/]|(?:=[^\t\n\f\r \/>=]*|[^\t\n\f\r \/>=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|([^\t\n\f\r >]*)))?)*(?:>|$)/gi;
@@ -2161,8 +2161,8 @@ function cama_get_tinymce_settings(settings){
                 // Ends the element of the list at that place, as an end tag of that name does.
                 var endIn = function (list, name, at) {
                     // A browser takes a form element off its list alone. The elements in it stay open. Before that, it
-                    // ends each element on top that has an optional end tag, such as a p element. An svg element on top
-                    // of the list outside is no such element.
+                    // ends each element on top that has an optional end tag, such as a p element. With an svg element
+                    // on top of the list outside, the element on top has no optional end tag.
                     if (name === 'form' && !inTemplate()) {
                         if (list === within || !open.length) endsOnTopOf(list, '');
                         list.remove(at);
@@ -4981,7 +4981,8 @@ function cama_get_tinymce_settings(settings){
                     // The markup without a tag or a comment that has no end at the end of the markup. A quoted
                     // value of that tag can hold a ">". So the search reads the tokens as a browser reads them
                     // (browserTokens). A token that needs the ">" that the search adds has no end. TinyMCE ends a
-                    // value with a first quote and no second one at the first ">". So the search does the same.
+                    // value with a first quote and no second one at the first ">". So the search reads such a value
+                    // as a value with no quotes (asTinymce).
                     var withoutOpenTag = function (markup) {
                         var source = markup + '>', tokens = browserTokens(true), token;
                         while ((token = tokens.exec(source))) {
@@ -5731,10 +5732,10 @@ function cama_get_tinymce_settings(settings){
                             return '<' + contents[number][0] + attributes + '>' + contents[number][1];
                         });
                         // The search of withoutNoscript has only the rules of a browser that the list of namespaces
-                        // has. Past the limits of that list, it follows no rule for the elements in an svg element. So
-                        // the noembed element for a noscript element can be in the text of a CDATA section of an svg
-                        // element. The noscript element cannot come back from that text. TinyMCE then reads the markup
-                        // alone.
+                        // has. Past the limits of that list, it has no rule that needs the list, such as the end of a
+                        // p element at a div start tag. So the noembed element for a noscript element can be in the
+                        // text of a CDATA section of an svg element. The noscript element cannot come back from that
+                        // text. TinyMCE then reads the markup alone.
                         if (restored !== contents.length) return markup;
                         // A browser drops a tag with no end at the end of the markup, and TinyMCE keeps it as text.
                         // That difference alone does not change the markup of the author. When TinyMCE reads an
