@@ -1083,6 +1083,8 @@ function cama_get_tinymce_settings(settings){
             var itemStop = { test: function (name) { return special.test(name) && !notItemStop.test(name); } };
             // In a body, a browser ignores the tags of these names.
             var ignoredInBody = /^(html|head|body|frameset)$/;
+            // Before a start tag of these names, a browser opens no formatting element again (namespaces).
+            var keepsClosed = new RegExp('^(' + endsP + '|p|table|hr|plaintext|textarea|iframe|noembed|noscript|rb|rp|rt|rtc|param|source|track|base|basefont|bgsound|link|meta|noframes|script|style|template|title|html|head|body|frame|frameset|caption|col|colgroup|tbody|td|tfoot|th|thead|tr|button|option|optgroup)$');
             // A start tag of these names does not set how a template element reads a table part (namespaces).
             var templateHead = /^(link|meta|script|style|template)$/;
             // The SVG names with a capital letter. In an svg element, Chrome gives an end tag that name.
@@ -1920,10 +1922,12 @@ function cama_get_tinymce_settings(settings){
             //   The search of scriptsOf reads the tokens of a browser, and tests foreignStart.
             // - A browser sets how a template element reads a table part at the first start tag in that
             //   element. The object keeps that value for each open template element (modesOf).
-            // - Limit: the object has only the rules of a browser that these functions name. It lacks
-            //   these rules, for example:
-            //   - A browser can open a formatting element again after another tag ended it. The end tag of
-            //     that element then ends an svg element in it.
+            // - A browser can open a formatting element, such as b, again after another tag ended it. The end
+            //   tag of that element then ends an svg element in it. So the object keeps the list of those
+            //   elements as a browser does (active, reopens, adopts).
+            // - Limit: the object has only the rules of a browser that these functions name, and it reads no
+            //   text. A browser opens its formatting elements again at text too. The object does that at the
+            //   next start tag that needs them.
             // - Limit: past maxOpenElements elements outside, the object keeps that list no longer (past). The
             //   same applies when its searches read more than maxOutsideWork elements. An end tag of an
             //   element outside then ends no svg or math element, and the rules serve no list.
@@ -1937,12 +1941,49 @@ function cama_get_tinymce_settings(settings){
                 // HTML of each name.
                 var names = [], htmlCount = Object.create(null);
                 var selfClosing = tracks ? editor.schema.getSelfClosingElements() : null;
+                // Each open element has a number: "ids" for the list outside, and "id" for an entry of "open". The
+                // list "active" holds the formatting elements that a browser can open again, by that number. A
+                // null in it is a marker: a browser opens no element again that stands before the last marker.
+                var lastId = 0, openIds = Object.create(null), ids = [], active = [], quiet = false;
+                // Takes the elements after the last marker off "active", and that marker.
+                var unmark = function () { while (active.length && active.pop() !== null); };
+                // A browser does that when a cell or a caption ends. The end tag of a template element does it
+                // one time for all the elements that it ends (quiet).
+                var gone = function (name, id) {
+                    delete openIds[id];
+                    if (!quiet && /^(td|th|caption)$/.test(name)) unmark();
+                };
+                if (outside) {
+                    var base = { push: outside.push, popTo: outside.popTo, remove: outside.remove, insert: outside.insert };
+                    outside.id = function (index) { return ids[index]; };
+                    outside.push = function (name, id) {
+                        base.push(name);
+                        ids.length = outside.names.length - 1;
+                        openIds[ids[ids.length] = id || ++lastId] = true;
+                    };
+                    outside.popTo = function (index) {
+                        for (var p = ids.length - 1; p >= index; p--) gone(outside.names[p], ids[p]);
+                        base.popTo(index);
+                        ids.length = Math.min(ids.length, index);
+                    };
+                    outside.remove = function (index) {
+                        delete openIds[ids[index]];
+                        base.remove(index);
+                        ids.splice(index, 1);
+                    };
+                    outside.insert = function (index, name, id) {
+                        base.insert(index, name);
+                        ids.splice(index, 0, id);
+                        openIds[id] = true;
+                    };
+                }
                 var drop = function () {
                     var entry = open.pop();
                     names.pop();
                     count[entry.name]--;
                     if (entry.space === 'html') htmlCount[entry.name]--;
                     if (entry.stop) stops--;
+                    gone(entry.space === 'html' ? entry.name : '', entry.id);
                 };
                 // True when a browser reads the start tag of the element in that entry as HTML.
                 var holdsHtml = function (entry, element) {
@@ -1957,6 +1998,7 @@ function cama_get_tinymce_settings(settings){
                     count[entry.name] = (count[entry.name] || 0) + 1;
                     if (html) htmlCount[entry.name] = (htmlCount[entry.name] || 0) + 1;
                     if (entry.stop) stops++;
+                    openIds[entry.id = entry.id || ++lastId] = true;
                     open.push(entry);
                     names.push(html ? entry.name : entry.stop ? holderName : foreignEntry);
                 };
@@ -1969,26 +2011,36 @@ function cama_get_tinymce_settings(settings){
                     has: function (name) { return htmlCount[name] > 0; },
                     count: function (name) { return htmlCount[name] || 0; },
                     find: function (name) { return htmlCount[name] ? names.lastIndexOf(name) : -1; },
+                    id: function (index) { return open[index].id; },
                     remove: function (index) {
                         var entry = open.splice(index, 1)[0];
                         names.splice(index, 1);
                         count[entry.name]--;
                         htmlCount[entry.name]--;
                         stops--;
+                        delete openIds[entry.id];
+                    },
+                    insert: function (index, name, id) {
+                        open.splice(index, 0, { name: name, space: 'html', text: false, html: false, stop: true, id: id });
+                        names.splice(index, 0, name);
+                        count[name] = (count[name] || 0) + 1;
+                        htmlCount[name] = (htmlCount[name] || 0) + 1;
+                        stops++;
+                        openIds[id] = true;
                     },
                     popTo: function (index) { while (open.length > index) drop(); },
-                    push: function (name) {
+                    push: function (name, id) {
                         if (hasOwn(selfClosing, name) && names[names.length - 1] === name) drop();
-                        enter({ name: name, space: 'html', text: false, html: false });
+                        enter({ name: name, space: 'html', text: false, html: false, id: id });
                     }
                 };
                 // The place of the element of the list that an end tag of that name ends, or -1. As for a browser, a
                 // scope element of that name stops the search (scopeOf). That rule serves an end tag of
                 // endsInScope, of a formatting element and of a form element. For each other end tag, a special
                 // element stops the search.
-                var endedIn = function (list, name) {
+                var endedIn = function (list, name, other) {
                     var heading = /^h[1-6]$/.test(name);
-                    var stop = endsInScope.test(name) || formatting.test(name) || name === 'form' ? scopeOf(name) : special;
+                    var stop = !other && (endsInScope.test(name) || formatting.test(name) || name === 'form') ? scopeOf(name) : special;
                     if (!heading && !list.has(name)) return -1;
                     for (var n = list.names.length - 1, found = -1; n >= 0; n--) {
                         if (list.names[n] === name || (heading && /^h[1-6]$/.test(list.names[n]))) found = n;
@@ -2001,13 +2053,93 @@ function cama_get_tinymce_settings(settings){
                 var endIn = function (list, name, at) {
                     // A browser takes a form element off its list alone. The elements in it stay open.
                     if (name === 'form' && !list.has('template')) return list.remove(at);
-                    // The end tag of a formatting element ends that element alone when a special element stands
-                    // in it. Each special element and each formatting element up to the last special element
-                    // then stays open.
-                    var above = formatting.test(name) ? list.names.slice(at + 1) : [], lastSpecial = -1, k;
-                    for (k = 0; k < above.length; k++) if (special.test(above[k])) lastSpecial = k;
                     list.popTo(at);
-                    for (k = 0; k <= lastSpecial; k++) if (special.test(above[k]) || formatting.test(above[k])) list.push(above[k]);
+                    // A browser then takes the elements after the last marker off its list of formatting elements.
+                    if (/^(applet|marquee|object|template)$/.test(name)) unmark();
+                };
+                // Opens each formatting element again that a browser opens again. Those are the elements at the
+                // end of "active" that are not open, after the last marker and the last open element.
+                var reopens = function (list) {
+                    var last = active.length - 1, from = last;
+                    if (last < 0 || active[last] === null || openIds[active[last].id]) return;
+                    while (from > 0 && active[from - 1] !== null && !openIds[active[from - 1].id]) from--;
+                    work += last - from + 1;
+                    for (; from <= last; from++) list.push(active[from].name, active[from].id = ++lastId);
+                };
+                // Adds a formatting element to "active". As a browser, the list keeps a maximum of three elements
+                // with the same start tag after the last marker.
+                var remembers = function (name, tag, id) {
+                    for (var i = active.length - 1, same = 0, first = -1; i >= 0 && active[i] !== null; i--) {
+                        if (active[i].name !== name || active[i].tag !== tag) continue;
+                        same++;
+                        first = i;
+                    }
+                    work += active.length - i;
+                    if (same >= 3) active.splice(first, 1);
+                    active.push({ name: name, tag: tag, id: id });
+                };
+                // The list and the place of the open element with that number, or null.
+                var placeOf = function (id) {
+                    for (var at = open.length - 1; at >= 0 && open[at].id !== id; at--);
+                    if (at >= 0) return { list: within, at: at };
+                    at = ids.lastIndexOf(id);
+                    return at < 0 ? null : { list: outside, at: at };
+                };
+                var activeAt = function (id) {
+                    for (var k = active.length - 1; k >= 0 && (active[k] === null || active[k].id !== id); k--);
+                    return k;
+                };
+                // Ends a formatting element as a browser ends it at the end tag of that name, or at an a or nobr
+                // start tag. The result is false when "active" holds no element of that name after the last marker.
+                // - Without a special element in the formatting element, the tag ends that element with its content.
+                // - With one, the formatting element moves into the first special element. The elements between
+                //   the two stay open when "active" holds them, three of them at most. Then the same steps apply
+                //   again, eight times at most.
+                // - The tag ends nothing when a scope element stands on top of the formatting element.
+                var adopts = function (name) {
+                    for (var round = 0; round < 8; round++) {
+                        for (var index = active.length - 1; index >= 0 && active[index] !== null && active[index].name !== name; index--);
+                        work += active.length - index;
+                        if (index < 0 || active[index] === null) return round > 0;
+                        var entry = active[index], place = placeOf(entry.id), n, block = -1;
+                        if (!place) {
+                            active.splice(index, 1);
+                            return true;
+                        }
+                        var list = place.list, at = place.at, names = list.names;
+                        work += names.length - at;
+                        if (list === outside && stops > 0) return true;
+                        for (n = names.length - 1; n > at; n--) if (scopes.test(names[n])) return true;
+                        for (n = at + 1; n < names.length && block < 0; n++) if (special.test(names[n])) block = n;
+                        if (block < 0) {
+                            if (list === outside) leave();
+                            list.popTo(at);
+                            if ((index = active.indexOf(entry)) >= 0) active.splice(index, 1);
+                            return true;
+                        }
+                        var bookmark = index, kept = false, seen = 0;
+                        for (n = block - 1; n > at; n--) {
+                            var k = activeAt(list.id(n));
+                            if (++seen > 3 && k >= 0) {
+                                active.splice(k, 1);
+                                if (k < bookmark) bookmark--;
+                                k = -1;
+                            }
+                            if (k < 0) {
+                                list.remove(n);
+                                block--;
+                            } else if (!kept) {
+                                bookmark = k + 1;
+                                kept = true;
+                            }
+                        }
+                        index = active.indexOf(entry);
+                        active.splice(index, 1);
+                        active.splice(index < bookmark ? bookmark - 1 : bookmark, 0, entry);
+                        list.remove(at);
+                        list.insert(block, name, entry.id);
+                    }
+                    return true;
                 };
                 // How each open template element of a list reads a table part, as a browser keeps it. The first
                 // start tag in the element sets that value (modeOfTag):
@@ -2111,6 +2243,9 @@ function cama_get_tinymce_settings(settings){
                         if ((at = endedIn(list, 'p')) >= 0) list.popTo(at);
                         if (endedIn(list, 'select') >= 0) endsOnTopOf(list, '');
                     }
+                    // Before most start tags, a browser opens its formatting elements again. The start tag of a
+                    // formatting element, of a button and of an option element does that later (opensIn).
+                    if (!keepsClosed.test(name) && !formatting.test(name) && (name === 'template' || !inColumns(list))) reopens(list);
                 };
                 // Opens an element in the list outside, or in the list of the svg element, with these rules of a browser:
                 // - A browser opens no element for some start tags (ignoredInBody), and for the start tag of a
@@ -2123,7 +2258,7 @@ function cama_get_tinymce_settings(settings){
                 //   (endsOnTop, endedOnTop). An a, nobr, button or select start tag can end an open element of
                 //   its own name.
                 // - After a form start tag, a browser opens no second form element (inForm).
-                var opensIn = function (list, name) {
+                var opensIn = function (list, name, tag) {
                     var names = list.names, at;
                     if (ignoredInBody.test(name) || (name !== 'template' && inColumns(list))) return;
                     if (tableParts.test(name) && name !== 'table') {
@@ -2160,13 +2295,31 @@ function cama_get_tinymce_settings(settings){
                         // start tag ends no rtc element.
                         if (/^r(b|p|t|tc)$/.test(name) && inScope(list, 'ruby')) endsOnTopOf(list, /^r[pt]$/.test(name) ? 'rtc' : '');
                         if (hasOwn(endsOnTop, name) && names.length && endsOnTop[name].test(names[names.length - 1])) list.popTo(names.length - 1);
-                        if (/^(a|nobr|button)$/.test(name) && (at = endedIn(list, name)) >= 0) endIn(list, name, at);
+                        if (name === 'button' && (at = endedIn(list, name)) >= 0) list.popTo(at);
+                        // An a start tag ends an a element of "active", also one that the tag does not end as an
+                        // end tag does. A nobr start tag ends an open nobr element.
+                        for (at = active.length - 1; name === 'a' && at >= 0 && active[at] !== null && active[at].name !== 'a'; at--);
+                        var link = name === 'a' && at >= 0 ? active[at] : null;
+                        if (link) {
+                            adopts('a');
+                            if ((at = active.indexOf(link)) >= 0) active.splice(at, 1);
+                            var place = placeOf(link.id);
+                            if (place) place.list.remove(place.at);
+                        }
+                        if (formatting.test(name) || /^(button|option|optgroup)$/.test(name)) reopens(list);
+                        if (name === 'nobr' && inScope(list, 'nobr')) {
+                            adopts('nobr');
+                            reopens(list);
+                        }
                     }
                     list.push(name);
+                    if (formatting.test(name)) remembers(name, tag || '', list.id(names.length - 1));
+                    // A browser puts a marker into its list of formatting elements at these start tags.
+                    if (/^(applet|caption|marquee|object|td|template|th)$/.test(name)) active.push(null);
                     if (name === 'form' && !inTemplate()) inForm = true;
                 };
                 // Opens an element of HTML in the list outside, or in the list of the svg element.
-                var opensHtml = function (element) {
+                var opensHtml = function (element, tag) {
                     // A table part can start in an element of the svg element that holds HTML. With no table in
                     // the svg element, a table outside reads that start tag, which also ends the svg element.
                     var reads = open.length > 0 && !within.has('table') && !within.has('template');
@@ -2175,7 +2328,7 @@ function cama_get_tinymce_settings(settings){
                     var table = reads && element === 'table' ? tableStartIn(outside) : opensTable;
                     if (table === ignoresTable) return;
                     if (table >= 0) leave();
-                    opensIn(open.length ? within : outside, element);
+                    opensIn(open.length ? within : outside, element, tag);
                     if (outside.names.length > maxOpenElements || work > maxOutsideWork) { outside = null; past = true; }
                 };
                 return {
@@ -2204,13 +2357,15 @@ function cama_get_tinymce_settings(settings){
                         // element.
                         if (outside) {
                             var list = open.length ? within : outside;
+                            quiet = false;
                             startsIn(list, element);
                             if (element === 'col' && list.names[list.names.length - 1] !== 'colgroup') opensHtml('colgroup');
+                            if (outside && (outside.names.length > maxOpenElements || work > maxOutsideWork)) { outside = null; past = true; }
                         }
                         return element === 'svg' || element === 'math' ? element : 'html';
                     },
                     open: function (element, space, tag) {
-                        if (outside && space === 'html') return opensHtml(element);
+                        if (outside && space === 'html') return opensHtml(element, tag);
                         if (!open.length && space === 'html') return;
                         // Such a template element also ignores an svg or math start tag.
                         if (outside && inColumns(open.length ? within : outside)) return;
@@ -2222,6 +2377,7 @@ function cama_get_tinymce_settings(settings){
                     },
                     end: function (name) {
                         var size = open.length, space = size ? open[size - 1].space : 'html';
+                        quiet = name === 'template';
                         // In an svg or math element, a browser reads an end tag of p or br as a
                         // start tag of breaksOut (of). Such a tag ends each element up to a part
                         // that holds HTML.
@@ -2253,12 +2409,19 @@ function cama_get_tinymce_settings(settings){
                         if (!outside || (space === 'svg' && svgNameWithCapital.test(name))) return;
                         // A form end tag lets the next form start tag open an element again.
                         if (name === 'form' && !inTemplate()) inForm = false;
+                        // A browser ends a formatting element with its list of such elements (adopts). Without an
+                        // element of that name in that list, the tag is as each other end tag.
+                        var other = formatting.test(name);
+                        if (other && adopts(name)) {
+                            if (work > maxOutsideWork) { outside = null; past = true; }
+                            return;
+                        }
                         // An element of HTML in the svg element reads the end tag with the rules of the list outside.
-                        if (open.length && (at = endedIn(within, name)) >= 0) return endIn(within, name, at);
+                        if (open.length && (at = endedIn(within, name, other)) >= 0) return endIn(within, name, at);
                         // In a template element with no table, a table end tag ends an open row, row group or caption.
                         if (open.length && name === 'table' && (at = partsEndIn(within)) >= 0) return within.popTo(at);
                         if (open.length && open.length !== size) return;
-                        at = endedIn(outside, name);
+                        at = endedIn(outside, name, other);
                         if (work > maxOutsideWork) { outside = null; past = true; return; }
                         // Such an end tag does not pass an element that holds HTML, such as foreignObject, or an
                         // annotation-xml element. The end tag of a template element passes each element. So does
@@ -2366,6 +2529,11 @@ function cama_get_tinymce_settings(settings){
                     find: function (name) { return count[name] ? names.lastIndexOf(name) : -1; },
                     // Takes the element at that index off the list. The elements after it stay.
                     remove: function (index) { count[names.splice(index, 1)[0]]--; },
+                    // Puts an element of that name at that index. The elements from that index stay after it.
+                    insert: function (index, name) {
+                        names.splice(index, 0, name);
+                        count[name] = (count[name] || 0) + 1;
+                    },
                     // Ends each element from that index. "ended" gets the name and the index of
                     // each one.
                     popTo: function (index, ended) {
@@ -5314,10 +5482,10 @@ function cama_get_tinymce_settings(settings){
                             restored++;
                             return '<' + contents[number][0] + attributes + '>' + contents[number][1];
                         });
-                        // The search of withoutNoscript does not know each element that a browser ends without
-                        // a tag. So the noembed element for a noscript element can be in the text of a CDATA section
-                        // of an svg element. The noscript element cannot come back from that text. TinyMCE then
-                        // reads the markup alone.
+                        // Past its limits, the search of withoutNoscript follows no rule of a browser for the
+                        // elements in an svg element (namespaces). So the noembed element for a noscript element
+                        // can be in the text of a CDATA section of an svg element. The noscript element cannot
+                        // come back from that text. TinyMCE then reads the markup alone.
                         if (restored !== contents.length) return markup;
                         // A browser drops a tag with no end at the end of the markup, and TinyMCE keeps it as text.
                         // That difference alone does not change the markup of the author. When TinyMCE reads an

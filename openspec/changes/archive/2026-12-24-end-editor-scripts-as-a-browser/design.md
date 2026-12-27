@@ -73,6 +73,10 @@ A browser sets how a `template` element reads a table part at the first start ta
 function keeps that value for each open `template` element. Without it, a `tr` start tag after
 `<template><div></div>` ended an `svg` element that a browser keeps open.
 
+A browser opens a formatting element, such as `b`, again after another tag ended it. The function keeps
+the list of those elements as a browser does. Without it, the `</b>` in `<p><b></p><svg></b>` ended no
+`svg` element.
+
 Options that lost:
 
 - **Only a rule for a CDATA section:** an end tag in a comment still ended the script. A start tag

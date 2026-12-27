@@ -193,19 +193,32 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
       .to eq("<p>one <i>two</i></p>\n<noscript>x</noscript>\n<p><i>three</i></p>")
   end
 
-  # The search for noscript elements does not know each element that a browser opens again. An example is
-  # a b element that a div end tag ended: a browser opens it again for the u element, and the b end tag then
-  # ends both. So the search can take a CDATA section of a foreignObject element for HTML. The content of a
-  # noscript element in that section then cannot come back after the read. TinyMCE then reads the markup
-  # alone, as before the browser reading, and the content holds no mark of the editor.
+  # Past 512 open elements around an svg element, the search for noscript elements follows no rule of a
+  # browser for the elements in the svg element. So the p element stays open for the search, which takes the
+  # CDATA section of the foreignObject element for HTML. The content of the noscript element in that section
+  # then cannot come back after the read. TinyMCE then reads the markup alone, as before the browser reading,
+  # and the content holds no mark of the editor.
   it 'reads the markup as TinyMCE when the content of a noscript element cannot come back' do
+    open_editor_as
+    written = "<p>one</p>#{'<span>' * 513}<svg><foreignObject><p>a<div>b</div>" \
+              '<![CDATA[ y > <noscript>c</noscript> ]]></foreignObject></svg>'
+    stored = through_the_editor(written)
+
+    expect(stored).to include("<svg></svg><foreignobject></foreignobject>\n<p>a</p>\n<div>b</div>")
+    expect(stored).not_to include('noscript')
+  end
+
+  # A browser opens a b element again that a div end tag ended, and the b end tag then ends it with the u
+  # element. The search for noscript elements knows that. So it reads the CDATA section there as a browser
+  # does, and the noscript tag in that section stays text.
+  it 'reads a CDATA section of a foreignObject element after a formatting element that a browser opens again' do
     open_editor_as
     written = '<p>one <i>two</p><svg><foreignObject><div><b></div><u></b>' \
               '<![CDATA[ y > <noscript>c</noscript> ]]></foreignObject></svg>'
-    section = '<![CDATA[ y > <noscript>c</noscript> ]]>'
+    text = ' y &gt; &lt;noscript&gt;c&lt;/noscript&gt; '
+    stored = "<svg><foreignobject><div></div><u></u><u>#{text}</u></foreignobject></svg>"
 
-    expect(through_the_editor(written))
-      .to eq("<p>one <i>two</i></p>\n<p><svg><foreignobject><div></div><u>#{section}</u></foreignobject></svg></p>")
+    expect(through_the_editor(written)).to eq("<p>one <i>two</i></p>\n<p><i>#{stored}</i></p>")
   end
 
   # The search knows that a div or an hr start tag ends a p element in a foreignObject element. So it reads

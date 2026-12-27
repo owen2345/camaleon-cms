@@ -372,6 +372,23 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n<p>c</p>")
   end
 
+  # A browser opens a b element again that the end tag of a paragraph ended. So the svg element stands in a
+  # b element, and the b end tag ends it. In a table cell, a browser opens no such element again, and the
+  # svg element stays open. An a start tag ends an open a element.
+  it 'ends an svg element at the end tag of a formatting element that a browser opens again' do
+    open_editor_as_writer
+    bold = "<p><strong>x</strong></p>\n"
+    html = "<section>t</section>\n"
+
+    { '<p><b>x</p><svg></b>' => "#{bold}#{html}",
+      '<p><b>x</p><svg><g></b>' => "#{bold}#{html}",
+      '<p><b>x</p><table><td><svg></b>' => "#{bold}<section></section>\n<p>t</p>\n",
+      '<a href="x">1<a href="y"><svg></a>' => "<p><a href=\"x\">1</a><a href=\"y\"></a></p>\n#{html}" }
+      .each do |markup, kept|
+      expect(through_the_editor("<p>a</p>#{markup}<section/>t</section><p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
   # In a select element, an optgroup start tag ends the optgroup element before it. So 513 of them stay
   # below the limit of 512 open elements, and the script element after them is an element of svg.
   it 'ends an optgroup element at the next optgroup start tag in the list of the elements around an svg element' do
