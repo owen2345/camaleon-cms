@@ -443,14 +443,49 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n<p>c</p>")
   end
 
-  # Such a template element also ignores the text and the other tags in it, up to a tag that it reads. So no
-  # part of the text of the ignored script element is content.
+  # A template element after a col start tag ignores a script start tag, also in content with no svg or math
+  # element. So the paragraph after the template end tag is no text of a script element.
+  it 'reads the text after an ignored script start tag as markup in content with no svg element' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p>a</p><template><col><script></template><p>x</p><p>c</p>'))
+      .to eq("<p>a</p>\n<p>x</p>\n<p>c</p>")
+  end
+
+  # A template element after a col start tag also ignores the text and the other tags in it, but it reads a
+  # template element. For TinyMCE, the text of the ignored script element goes on to the end tag of the
+  # template element that ignored it. So no part of that text is content, also with a comment start, a col
+  # tag or a template element in it.
   it 'keeps no text of a script element whose start tag a template element ignores' do
     open_editor_as_writer
 
     ['<template><col><script>a()</script></template><svg></svg>',
-     '<svg></svg><template><col><script>if (a<b) x()</script><col><script>y()</script></template>'].each do |markup|
+     '<svg></svg><template><col><script>if (a<b) x()</script><col><script>y()</script></template>',
+     '<svg></svg><template><col><script>var x = "<?xml v?>"; var key = "k";</script></template>',
+     '<svg></svg><template><col><script>s = "<col>" + key;</script></template>',
+     '<svg></svg><template><col><script>s = "<template></template>" + key;</script></template>'].each do |markup|
       expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n<p>c</p>")
+    end
+  end
+
+  # TinyMCE reads no script start tag with a quote after its name. So it reads the second script start tag
+  # here, which the template element ignores too. The text of that script element ends at the template end
+  # tag, and the paragraph after it stays.
+  it 'ends each script element that a template element ignores at the template end tag' do
+    open_editor_as_writer
+    markup = '<svg></svg><template><col><script "x"></script><script>b()</script></template>'
+
+    expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n<p>&lt;script \"x\"&gt;</p>\n<p>c</p>")
+  end
+
+  # A browser drops a tag whose value has a first quote and no second one, with the markup after it. TinyMCE
+  # ends that tag at its first ">", and reads the script element after it. That element still ends where the
+  # rules of a browser end it, so no part of its text is content.
+  it 'keeps no text of a script element after a tag whose value has no second quote' do
+    open_editor_as_writer
+
+    ['<script><!--<script></script>S--></script>', '<svg><script><!-- </script> -->S</script></svg>'].each do |script|
+      expect(through_the_editor("<p title=\"x>b</p>#{script}<p>d</p>")).to eq("<p title=\"&quot;x\">b</p>\n<p>d</p>")
     end
   end
 
@@ -1038,6 +1073,78 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     insert_markup('<svg><!--ab{$caret}cd')
     page.execute_script("tinymce.get('post_content').insertContent('X')")
     expect(content).to eq('<p>w&lt;!--abXcd</p>')
+  end
+
+  # A template element that ignores a script start tag also ignores a script end tag. So such an insert gets
+  # the template end tag, and TinyMCE puts its marker after the insert. The next insert goes to that place.
+  it 'keeps the caret after an insert that ends in a script element that a template element ignores' do
+    open_editor_as_writer
+
+    insert_markup('<svg></svg><template><col><script>x')
+    page.execute_script("tinymce.get('post_content').insertContent('X')")
+    expect(content).to eq('<p>wX</p>')
+  end
+
+  # TinyMCE can put no marker in raw text, such as the text of a textarea element. So the caret text leaves
+  # an insert there, the element gets its end tag, and the editor stores no marker of TinyMCE.
+  it 'stores no marker of TinyMCE for an insert with the caret text in an element with raw text' do
+    open_editor_as
+
+    { '<p>a<p>b</p><svg><foreignObject><textarea>{$caret}' =>
+        "<p>w</p>\n<p>a</p>\n<p>b</p>\n<p><svg><foreignobject><textarea></textarea></foreignobject></svg></p>",
+      '<h3>T</h4><noscript>x{$caret}' => "<p>w</p>\n<h3>T</h3>\n<p><noscript>x</noscript></p>",
+      '<p>a<p>b</p><textarea>{$caret}' => "<p>w</p>\n<p>a</p>\n<p>b</p>" }.each do |markup, stored|
+      insert_markup(markup)
+      expect(content).to eq(stored)
+    end
+  end
+
+  # The marker of TinyMCE is a span element, and a span start tag ends an svg or math element for a browser.
+  # So the caret text also leaves such an element when the content after it gets an end. In an element that
+  # holds HTML, such as foreignObject, the caret text stays.
+  it 'takes the caret text out of an svg or math element whose content gets an end' do
+    open_editor_as
+
+    { '<svg>{$caret}<![CDATA[a>b' => '<svg><![CDATA[a>b]]></svg>X',
+      '<math><mrow>{$caret}</mrow><![CDATA[1>0' => '<math><mrow></mrow><![CDATA[1>0]]></math>X',
+      '<svg>{$caret}<script><foreignObject><p>y' =>
+        '<svg><script><foreignObject><p>y</p></foreignObject></script></svg>X',
+      '<svg><foreignObject><p>q{$caret}</p></foreignObject><!--x' =>
+        '<svg><foreignobject><p>qX</p></foreignobject><!--x--></svg>' }.each do |markup, stored|
+      insert_markup(markup)
+      page.execute_script("tinymce.get('post_content').insertContent('X')")
+      expect(content).to eq("<p>w#{stored}</p>")
+    end
+  end
+
+  # TinyMCE reads the content of a textarea element as text, also in an svg element. So it reads no script
+  # start tag there. An end tag that the content gets there is text, so the content gets none.
+  it 'adds no end tag to a script element of svg in text that TinyMCE reads as raw text' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p>a</p><svg><textarea><script><g>x'))
+      .to eq("<p>a</p>\n<p><textarea>&lt;script&gt;&lt;g&gt;x</textarea></p>")
+  end
+
+  # A form end tag in a select element ends no form element, and a browser then ignores each form end tag.
+  # So no end tag ends the form element here, or the script element around it. The content gets no end tag,
+  # and TinyMCE puts its marker before the insert. The editor keeps the form and the select element.
+  it 'adds no end tag to a script element of svg with a form element that no end tag ends' do
+    open_editor_as
+    insert_markup('<svg><script><foreignObject><form><select></form>')
+    page.execute_script("tinymce.get('post_content').insertContent('X')")
+
+    expect(content)
+      .to eq('<p>wX<svg><script><foreignObject><form><select></select></form></foreignObject></script></svg></p>')
+  end
+
+  # The same insert raises no error in the editor of a role that is not trusted, which removes the script.
+  it 'raises no error for an insert with such a form element in the editor of a role that is not trusted' do
+    open_editor_as_writer
+    insert_markup('<svg><script><foreignObject><form><table></form></table><p>q')
+    page.execute_script("tinymce.get('post_content').insertContent('X')")
+
+    expect(content).to eq('<p>wX</p>')
   end
 
   # TinyMCE reads the content of a style element as text up to its end tag. A browser reads the CDATA
