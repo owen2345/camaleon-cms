@@ -336,6 +336,42 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # An hr start tag ends an open p element. In a ruby element, an rt start tag ends an open p element too.
+  # After a form start tag, a browser ignores a second form start tag. So in each row, the end tag of the
+  # foreignObject element ends that element, and the script element after it is an element of svg. With
+  # no ruby element, the rt start tag ends no p element, and the script element is an element of HTML.
+  it 'ends the elements of HTML in an svg element at an hr or rt start tag, and opens no second form element' do
+    open_editor_as_writer
+    script = '<script><![CDATA[x</script>]]></script>'
+
+    { '<p>t<hr>' => "<p>t</p>\n<hr />\n",
+      '<ruby><p>x<rt>y</rt></ruby>' => "<p>xy</p>\n",
+      '<form>a<form>b</form>' => "<form>a</form><form>b</form>\n",
+      '<p>x<rt>y</rt>' => "<p>xy</p>\n<p>]]&gt;</p>\n" }.each do |markup, kept|
+      expect(through_the_editor("<p>a</p><svg><foreignObject>#{markup}</foreignObject>#{script}</svg><p>c</p>"))
+        .to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
+  # An hr start tag also ends a p element around an svg element. So the end tag of the span element ends the
+  # svg element, and the section element is an element of HTML.
+  it 'ends a p element around an svg element at an hr start tag' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p>a</p><span><p>a<hr><svg></span><section/>t</section><p>c</p>'))
+      .to eq("<p>a</p>\n<p>a</p>\n<hr />\n<section>t</section>\n<p>c</p>")
+  end
+
+  # After a col start tag, a template element ignores each other start tag, also a script start tag. A
+  # browser then reads the text after that tag as markup. So the template end tag ends the template element,
+  # and the script element after it is an element of svg.
+  it 'reads the text after a script start tag as markup in a template element that ignores the tag' do
+    open_editor_as_writer
+    markup = '<template><col><script></template><svg><script><!-- </script> -->X</script></svg>'
+
+    expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n<p>c</p>")
+  end
+
   # In a select element, an optgroup start tag ends the optgroup element before it. So 513 of them stay
   # below the limit of 512 open elements, and the script element after them is an element of svg.
   it 'ends an optgroup element at the next optgroup start tag in the list of the elements around an svg element' do

@@ -193,29 +193,34 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
       .to eq("<p>one <i>two</i></p>\n<noscript>x</noscript>\n<p><i>three</i></p>")
   end
 
-  # The search for noscript elements does not know each element that a browser ends with no tag. An
-  # example is a p element before an hr element. So the search can take a CDATA section of a
-  # foreignObject element for HTML. The content of a noscript element in that section then cannot come
-  # back after the read. TinyMCE then reads the markup alone, as before the browser reading, and the
-  # content holds no mark of the editor.
+  # The search for noscript elements does not know each element that a browser opens again. An example is
+  # a b element that a div end tag ended: a browser opens it again for the u element, and the b end tag then
+  # ends both. So the search can take a CDATA section of a foreignObject element for HTML. The content of a
+  # noscript element in that section then cannot come back after the read. TinyMCE then reads the markup
+  # alone, as before the browser reading, and the content holds no mark of the editor.
   it 'reads the markup as TinyMCE when the content of a noscript element cannot come back' do
     open_editor_as
-    written = '<p>one <i>two</p><svg><foreignObject><p>a<hr><![CDATA[ y > <noscript>c</noscript> ]]>' \
-              '</foreignObject></svg>'
+    written = '<p>one <i>two</p><svg><foreignObject><div><b></div><u></b>' \
+              '<![CDATA[ y > <noscript>c</noscript> ]]></foreignObject></svg>'
+    section = '<![CDATA[ y > <noscript>c</noscript> ]]>'
 
     expect(through_the_editor(written))
-      .to eq("<p>one <i>two</i></p>\n<p><svg><foreignobject><p>a</p><hr /></foreignobject></svg></p>")
+      .to eq("<p>one <i>two</i></p>\n<p><svg><foreignobject><div></div><u>#{section}</u></foreignobject></svg></p>")
   end
 
-  # The search knows that a div start tag ends a p element in a foreignObject element. So it reads the
-  # CDATA section there as a browser does, and the noscript tag in that section stays text.
+  # The search knows that a div or an hr start tag ends a p element in a foreignObject element. So it reads
+  # the CDATA section there as a browser does, and the noscript tag in that section stays text.
   it 'reads a CDATA section of a foreignObject element after a p element that a start tag ended' do
     open_editor_as
-    written = '<p>one <i>two</p><svg><foreignObject><p>a<div>b</div><![CDATA[ y > <noscript>c</noscript> ]]>' \
-              '</foreignObject></svg>'
-    stored = '<svg><foreignobject><p>a</p><div>b</div>y &gt; &lt;noscript&gt;c&lt;/noscript&gt; </foreignobject></svg>'
+    text = 'y &gt; &lt;noscript&gt;c&lt;/noscript&gt; '
 
-    expect(through_the_editor(written)).to eq("<p>one <i>two</i></p>\n<p><i>#{stored}</i></p>")
+    { '<div>b</div>' => '<div>b</div>', '<hr>' => '<hr />' }.each do |tag, kept|
+      written = "<p>one <i>two</p><svg><foreignObject><p>a#{tag}<![CDATA[ y > <noscript>c</noscript> ]]>" \
+                '</foreignObject></svg>'
+      stored = "<svg><foreignobject><p>a</p>#{kept}#{text}</foreignobject></svg>"
+
+      expect(through_the_editor(written)).to eq("<p>one <i>two</i></p>\n<p><i>#{stored}</i></p>")
+    end
   end
 
   # A browser reads a comment start with no end as a comment to the end of the markup. A noscript tag
