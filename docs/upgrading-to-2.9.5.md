@@ -2164,7 +2164,18 @@ that script at the first `</script>`.
 
 Content can end in an open comment or CDATA section of an `svg` or `math` element, as `<svg><!--x` does.
 A browser reads that comment up to the end of the content. The editor of a trusted role stores the
-comment with its end, as `<svg><!--x--></svg>`.
+comment with its end, as `<svg><!--x--></svg>`. The same applies in an element of HTML in such an
+element, as in `<svg><foreignObject><b><!--x`. Before, that editor stored the comment start of this
+example as text.
+
+Content can also end in a tag with no end in an `svg` or `math` element, as `<svg><g><a b="` does. A
+browser drops that tag, and the editor of a trusted role now drops it too. Before, that editor stored
+such a tag as text.
+
+Such content can also end in `</` or `<?`. The editor of a trusted role now stores `</` as text, and
+drops `<?`. Before, in a `title`, `style` or `textarea` element of `svg`, that editor stored a comment
+start with no end in their place. In a `noscript` element, `</` leaves the content too, because TinyMCE
+writes `&lt;` as `<` there at a save.
 
 An open comment in a `style` element of `svg` can hold the end tag of that element, as in
 `<svg><style>x<!-- y</style>z`. The editor adds no end to such a comment. A save of a trusted role then

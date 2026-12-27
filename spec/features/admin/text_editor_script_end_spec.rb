@@ -1287,13 +1287,13 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(content).to eq("<p>w<svg><script><foreignObject>#{stored}</foreignObject></script></svg>X</p>")
   end
 
-  # An insert can end in a tag with no end, outside a script. TinyMCE would put its marker in that tag. So
-  # the caret text then stays in the raw text, and the editor stores no marker.
+  # An insert can end in a tag with no end after an svg element. That tag stays in the insert, and TinyMCE
+  # would put its marker in it. So the caret text then stays in the raw text, and the editor stores no marker.
   it 'stores no marker of TinyMCE for an insert with the caret text in raw text and a tag with no end' do
     open_editor_as
 
-    insert_markup('<svg><style>x{$caret}<a title="')
-    expect(content).to eq('<p>w<svg><style>x</style></svg></p>')
+    insert_markup('<svg><g><style>x{$caret}</svg><g')
+    expect(content).to eq('<p>w<svg><g><style>x</style></g></svg></p>')
   end
 
   # An element with raw text can end before a tag with an open value. TinyMCE then puts its marker after
@@ -1471,6 +1471,89 @@ RSpec.describe 'The end of a script element in a text editor', :js do
 
     expect(through_the_editor('<p>a</p><svg><style>x<!-- y</style>z'))
       .to eq("<p>a</p>\n<p><svg><style>x<!-- y</style>z</svg></p>\n<p>--&gt;</p>")
+  end
+
+  # A browser reads a comment in each element of an svg or math element, also in an element of HTML there.
+  # TinyMCE reads the content of a title element as text, so the b element gets its end tag too.
+  it 'ends an open comment in an element of HTML in an svg or math element for a trusted role' do
+    open_editor_as
+
+    { '<svg><title><b><!--x' => '<svg><title><b><!--x--></b></title></svg>',
+      '<svg><foreignObject><b><!--x' => '<svg><foreignobject><strong><!--x--></strong></foreignobject></svg>',
+      '<math><mtext><i><!--x-' => '<math><mtext><i><!--x--></i></mtext></math>' }.each do |markup, stored|
+      first = through_the_editor("<p>a</p>#{markup}")
+
+      expect(first).to eq("<p>a</p>\n<p>#{stored}</p>")
+      expect(through_the_editor(first)).to eq(first)
+    end
+  end
+
+  it 'raises no error for an insert that ends in an open comment in a title element of an svg element' do
+    open_editor_as
+
+    insert_markup('<svg><title><b><!--x')
+    page.execute_script("tinymce.get('post_content').insertContent('X')")
+    expect(content).to eq('<p>w<svg><title><b><!--x--></b></title></svg>X</p>')
+  end
+
+  # A browser drops a tag that the content ends in, and "<?" with no ">" after it. It reads "</" at the end
+  # as text. The content of a trusted role stays the same at a second save.
+  it 'drops a tag with no end at the end of content in an svg or math element for a trusted role' do
+    open_editor_as
+
+    { '<svg><g><a b="' => '<svg><g></g></svg>',
+      '<svg><foreignObject><p>q<a b="' => '<svg><foreignobject><p>q</p></foreignobject></svg>',
+      '<svg><title><g><a b="' => '<svg><title><g></g></title></svg>',
+      '<svg><style>x<?' => '<svg><style>x</style></svg>',
+      '<math><mi><b>t<i ' => '<math><mi><strong>t</strong></mi></math>',
+      '<svg><title></' => '<svg><title>&lt;/</title></svg>' }.each do |markup, stored|
+      first = through_the_editor("<p>a</p>#{markup}")
+
+      expect(first).to eq("<p>a</p>\n<p>#{stored}</p>")
+      expect(through_the_editor(first)).to eq(first)
+    end
+  end
+
+  it 'stores no marker of TinyMCE for an insert that ends in a tag with no end in a title element of svg' do
+    open_editor_as
+
+    insert_markup('<svg><title><g><a b="')
+    page.execute_script("tinymce.get('post_content').insertContent('X')")
+    expect(content).to eq('<p>w<svg><title><g></g></title></svg>X</p>')
+  end
+
+  # Outside an svg or math element, the editor of a trusted role keeps such a tag and such a comment as text.
+  it 'keeps a tag with no end and an open comment as text outside an svg or math element' do
+    open_editor_as
+
+    expect(through_the_editor('<p>a</p><p>q<a b="')).to eq("<p>a</p>\n<p>q&lt;a b=\"</p>")
+    expect(through_the_editor('<p>a</p><p><b><!--x')).to eq("<p>a</p>\n<p><strong>&lt;!--x</strong></p>")
+  end
+
+  # The editor of a role that is not trusted keeps the rules of TinyMCE for such content.
+  it 'keeps a tag with no end in an svg element as text for a role that is not trusted' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p>a</p><svg><g><a b="')).to eq("<p>a</p>\n<p>&lt;a b=\"</p>")
+  end
+
+  # At a save, TinyMCE writes "&lt;/" in the text of a noscript element as "</". A browser then reads a
+  # comment start in it. So "</" leaves the text of that element.
+  it 'drops the text "</" at the end of content in a noscript element of an svg element' do
+    open_editor_as
+    first = through_the_editor('<p>a</p><svg><noscript>x</')
+
+    expect(first).to eq("<p>a</p>\n<p><svg><noscript>x</noscript></svg></p>")
+    expect(through_the_editor(first)).to eq(first)
+  end
+
+  # TinyMCE reads the content of a title element as text, also in an svg element. It wrote an empty p
+  # element into a b element that was open there. The b element now gets its end tag first.
+  it 'ends an element that is open in a title element of an svg element for a trusted role' do
+    open_editor_as
+
+    expect(through_the_editor('<p>a</p><svg><title><b>t'))
+      .to eq("<p>a</p>\n<p><svg><title><b>t</b></title></svg></p>")
   end
 
   # Starts a second editor whose "special" setting names no script element. With no entry for script in that

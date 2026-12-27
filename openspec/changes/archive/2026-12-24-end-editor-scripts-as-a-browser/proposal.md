@@ -25,6 +25,8 @@ that rule.
 - An insert of a trusted role can end in an open comment or CDATA section of an `svg` or `math` element,
   outside a script. It gets that end too. So does other content of that role. An open comment that
   holds the end tag of an element whose content TinyMCE reads as text, such as `style`, gets no end.
+- In an `svg` or `math` element, content of a trusted role can end in a tag with no end, such as
+  `<a b="`. That tag leaves the content, as a browser drops it.
 
 `camaleon_editor` does not change here. It can remove its own rule after a release of Camaleon has
 this one.

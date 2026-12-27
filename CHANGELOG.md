@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Fix:** A script can insert markup that ends in an open script of an `svg` or `math` element. It can also end in a script of HTML that needs two end tags. Such an insert could stop with an error. The text editor now adds the missing end. For a trusted role, it also ends an open comment or CDATA section of an `svg` or `math` element. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
+- **Fix:** A script can insert markup that ends in an open script of an `svg` or `math` element. It can also end in a script of HTML that needs two end tags. Such an insert could stop with an error, so the text editor now adds the missing end. For a trusted role, it also ends an open comment or CDATA section of an `svg` or `math` element. There, it drops a tag with no end at the end of the content, such as `<a b="`. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
 
 - **Fix:** A text editor cut a script at the first `</script>` after `<!--` and `<script`, or at a tag such as `</scripts>`. The page then hid or changed the content after it. Each text editor with no rule of a plugin now ends a script where a browser ends it, also in an `svg` or `math` element. Correct a script that an earlier save cut. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).
 
