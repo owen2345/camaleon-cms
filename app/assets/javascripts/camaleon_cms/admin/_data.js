@@ -451,6 +451,26 @@ function cama_get_tinymce_settings(settings){
                 } catch (error) { return false; }
                 return raw;
             };
+            // A template element can ignore a script start tag (scriptsOf). For TinyMCE, the text of that script
+            // goes up to the end tag of the template element. TinyMCE drops the col tag of that template element
+            // at a save, and a browser then reads that text as markup. An element with raw text and no end tag
+            // in it, such as noscript, then takes the content after it. So that element gets its end tag at the
+            // end of that text.
+            // - The second search reads the text as a browser reads it then: in a template element with no col tag.
+            // - The editor of a role that is not trusted removes the script with its text, so it needs no end.
+            // - Limit: no tag ends a plaintext element, and an open comment in that text gets no end.
+            var endsIgnoredText = function (markup) {
+                var parts = [], until = -1;
+                tinymce.each(scriptsOf(markup).scripts, function (script) {
+                    if (script.level === undefined || script.text < until) return;
+                    parts.push([script.at, until = script.end ? script.end.index : markup.length]);
+                });
+                for (var p = parts.length - 1; p >= 0; p--) {
+                    var open = scriptsOf('<template>' + markup.slice(parts[p][0], parts[p][1]), true).openText;
+                    if (open && open !== 'script' && open !== 'plaintext') markup = markup.slice(0, parts[p][1]) + '</' + open + '>' + markup.slice(parts[p][1]);
+                }
+                return markup;
+            };
             // True when TinyMCE reads a tag at that place of the markup. It reads none in a comment or in a CDATA
             // section, and its own rules give the end of those.
             var readsTag = function (markup, at) {
@@ -467,6 +487,7 @@ function cama_get_tinymce_settings(settings){
                 if (typeof e.content !== 'string' || !editor.schema || !/<[a-z]/i.test(e.content)) return;
                 // TinyMCE writes content with the raw format into the document as it is.
                 if (!e.selection && e.format === 'raw') return;
+                if (trusted) e.content = endsIgnoredText(e.content);
                 var scripts = scriptsOf(e.content), caret = e.selection ? e.content.indexOf('{$caret}') : -1;
                 var ends = (scripts.inScript && caret >= scripts.scriptText) || ((trusted || scripts.inScript) && scripts.part && caret > scripts.partAt);
                 // The caret text also leaves an element of svg or MathML when the content gets an end.

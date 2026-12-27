@@ -1204,6 +1204,27 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(content).to eq('<p>w<template><!--y--></template></p>')
   end
 
+  # TinyMCE drops the col tag of such a template element at a save, and a browser then reads the text of
+  # the ignored script as markup. An open noscript element in that text then takes the content after it. So
+  # the noscript element gets its end tag, and the editor of a trusted role stores no marker of TinyMCE.
+  it 'ends a noscript element in the text of an ignored script at an insert of a trusted role' do
+    open_editor_as
+
+    insert_markup('<template><col><script></script><noscript>x')
+    page.execute_script("tinymce.get('post_content').insertContent('X')")
+    expect(content).to eq('<p>w<template><script></script><noscript>x</noscript></template>X</p>')
+  end
+
+  # Content that the editor of a trusted role loads gets that noscript end tag too, before the template end
+  # tag. The paragraph after the template element stays, also at a second save.
+  it 'ends a noscript element in the text of an ignored script in content of a trusted role' do
+    open_editor_as
+    stored = "<p><template><script>a</script><noscript>y</noscript></template></p>\n<p>c</p>"
+
+    expect(through_the_editor('<template><col><script>a</script><noscript>y</template><p>c</p>')).to eq(stored)
+    expect(through_the_editor(stored)).to eq(stored)
+  end
+
   # TinyMCE can put no marker in raw text, such as the text of a textarea element. So the caret text leaves
   # an insert there, the element gets its end tag, and the editor stores no marker of TinyMCE.
   it 'stores no marker of TinyMCE for an insert with the caret text in an element with raw text' do
