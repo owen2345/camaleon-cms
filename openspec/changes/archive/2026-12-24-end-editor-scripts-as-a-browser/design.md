@@ -69,14 +69,11 @@ The same rules serve the elements of HTML in an element of `svg` that holds HTML
 `foreignObject`. Without them, a `p` element with no end tag stayed open there. The editor then read the
 script after the `foreignObject` element as a script of HTML.
 
-A browser sets how a `template` element reads a table part at the first start tag in that element. The
-function keeps that value for each open `template` element. Without it, a `tr` start tag after
-`<template><div></div>` ended an `svg` element that a browser keeps open.
-
-A browser opens a formatting element, such as `b`, again after another tag ended it. The function keeps
-the list of those elements as a browser does. Without it, the `</b>` in `<p><b></p><svg></b>` ended no
-`svg` element. A browser opens those elements again at text too. So each step that calls `namespaces`
-gives the function the text between two tags.
+The function also keeps two more states, as a browser does. The first is the way in which each open
+`template` element reads a table part. The second is the list of the formatting elements that a browser
+opens again. The comment of `namespaces` gives the rules of a browser for both. Without the first state, a
+`tr` start tag after `<template><div></div>` ended an `svg` element that a browser keeps open. Without the
+second one, the `</b>` in `<p><b></p><svg></b>` ended no `svg` element.
 
 Options that lost:
 
