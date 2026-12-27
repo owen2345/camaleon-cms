@@ -2166,13 +2166,17 @@ Content can end in an open comment or CDATA section of an `svg` or `math` elemen
 A browser reads that comment up to the end of the content. The editor of a trusted role stores the
 comment with its end, as `<svg><!--x--></svg>`.
 
+An open comment in a `style` element of `svg` can hold the end tag of that element, as in
+`<svg><style>x<!-- y</style>z`. The editor adds no end to such a comment. A save then stores a paragraph
+with `-->`, and each later save adds more. End such a comment in the source code before a save.
+
 A page can give its own `setup` to `cama_get_tinymce_settings`, or start TinyMCE without that function.
 The editor of such a page still ends a script at the first `</script>`, unless a plugin gives that editor
 its own rule.
 
 On a page that loads the grid editor of the plugin `camaleon_editor`, each text editor uses the rule of
 that plugin. That rule reads a script in an `svg` or `math` element as a script of HTML. So such an
-editor still ends that script at the first `</script>`.
+editor can still cut that script at a `</script>` in a comment or in a CDATA section.
 
 An editor whose TinyMCE setting `special` leaves `script` out also ends a script where a browser ends it.
 Before, TinyMCE read the text of a script in such an editor as markup, and stored `a<b` as the start of a
