@@ -59,6 +59,10 @@ The same rules serve the elements of HTML in an element of `svg` that holds HTML
 `foreignObject`. Without them, a `p` element with no end tag stayed open there. The editor then read the
 script after the `foreignObject` element as a script of HTML.
 
+A browser sets how a `template` element reads a table part at the first start tag in that element. The
+function keeps that value for each open `template` element. Without it, a `tr` start tag after
+`<template><div></div>` ended an `svg` element that a browser keeps open.
+
 Options that lost:
 
 - **Only a rule for a CDATA section:** an end tag in a comment still ended the script. A start tag

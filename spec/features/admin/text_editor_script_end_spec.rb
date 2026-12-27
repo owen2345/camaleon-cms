@@ -251,6 +251,64 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       .to eq("<p>a</p>\n<div><br />\n<section></section>\nt\n<p>c</p>\n</div>")
   end
 
+  # An input start tag ends an open select element. So the end tag of the select element ends nothing, and
+  # the svg or math element stays open. The section element and the script element are then in that element.
+  it 'ends a select element at an input start tag before an svg element' do
+    open_editor_as_writer
+    input = "<p><input type=\"text\" /></p>\n"
+    section = "<section></section>\n<p>t</p>\n"
+
+    { '<select><input><svg></select><section/>t</section>' => "#{input}#{section}",
+      '<svg><foreignObject><select><input><svg></select><section/>t</section>' => "#{input}#{section}",
+      '<select><input><math></select><script><!-- </script> -->X</script>' => input }.each do |markup, kept|
+      expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
+  # In a colgroup element, a start tag that is no col start tag ends that element. So after an svg start tag,
+  # the end tag of the colgroup element ends nothing, and the script element is an element of svg. In a
+  # table, a col start tag ends an svg element. The script element after it is then an element of HTML.
+  it 'ends a colgroup element at a start tag that is no col start tag' do
+    open_editor_as_writer
+    script = '<script><!-- </script> -->X</script>'
+
+    { "<table><colgroup><svg></colgroup>#{script}" => "<p>a</p>\n<p>c</p>",
+      "<template><colgroup><svg></colgroup>#{script}" => "<p>a</p>\n<p>c</p>",
+      "<table><svg><desc><col></desc>#{script}" => "<p>a</p>\n<p>--&gt;Xc</p>" }.each do |markup, stored|
+      expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq(stored)
+    end
+  end
+
+  # A browser sets how a template element reads a table part at the first start tag in that element. A meta
+  # start tag sets nothing. After an img or an svg start tag, the element ignores the start tag of a table
+  # part. After a col start tag, it ignores each start tag that is no col or template start tag.
+  it 'reads a table part in a template element as the first start tag in that element sets it' do
+    open_editor_as_writer
+    html = "<section>t</section>\n"
+    svg = "<section></section>\n<p>t</p>\n"
+
+    { '<template><meta><tr><svg></tr>' => html,
+      '<template><img><tr><svg></tr>' => "<p><img /></p>\n#{svg}",
+      '<template><col><svg><template>' => html,
+      '<template><svg><desc><td></desc>' => "<br />\n#{svg}",
+      '<template><tr></tr><svg><foreignObject><caption></foreignObject>' => "<br />\n#{svg}" }.each do |markup, kept|
+      expect(through_the_editor("<p>a</p>#{markup}<section/>t</section><p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
+  # In a template element with no table, a table end tag ends an open row or caption, and the svg element in
+  # it. In a cell, a browser ignores that tag.
+  it 'ends a row or a caption of a template element at a table end tag' do
+    open_editor_as_writer
+    html = "<section>t</section>\n"
+
+    { '<div><template><tr><svg></table></div>' => "<div></div>\n#{html}",
+      '<template><caption><svg></table>' => html,
+      '<template><td><svg></table>' => "<section></section>\n<p>t</p>\n" }.each do |markup, kept|
+      expect(through_the_editor("<p>a</p>#{markup}<section/>t</section><p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
   # In a select element, an optgroup start tag ends the optgroup element before it. So 513 of them stay
   # below the limit of 512 open elements, and the script element after them is an element of svg.
   it 'ends an optgroup element at the next optgroup start tag in the list of the elements around an svg element' do

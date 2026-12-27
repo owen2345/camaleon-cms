@@ -1083,6 +1083,8 @@ function cama_get_tinymce_settings(settings){
             var itemStop = { test: function (name) { return special.test(name) && !notItemStop.test(name); } };
             // In a body, a browser ignores the tags of these names.
             var ignoredInBody = /^(html|head|body|frameset)$/;
+            // A start tag of these names does not set how a template element reads a table part (namespaces).
+            var templateHead = /^(link|meta|script|style|template)$/;
             // The SVG names with a capital letter. In an svg element, Chrome gives an end tag that name.
             var svgNameWithCapital = /^(altglyph(def|item)?|animate(color|motion|transform)|clippath|fe(blend|colormatrix|componenttransfer|composite|convolvematrix|diffuselighting|displacementmap|distantlight|dropshadow|flood|func[abgr]|gaussianblur|image|merge|mergenode|morphology|offset|pointlight|specularlighting|spotlight|tile|turbulence)|foreignobject|glyphref|(linear|radial)gradient|textpath)$/;
             // The place after the "</script" that ends the text of a script element of HTML, or the end of the source.
@@ -1901,22 +1903,24 @@ function cama_get_tinymce_settings(settings){
             // The namespace of each open element of a source, as a browser reads it.
             // - An end tag of an HTML element around an svg or math element can end that element too, as in
             //   "<div><svg></div>". So with "tracks", the object also keeps the open elements of HTML outside
-            //   each svg and math element. It opens and ends them with rules of a browser (opensIn, endedIn,
-            //   endIn).
+            //   each svg and math element. It opens and ends them with rules of a browser (startsIn, opensIn,
+            //   endedIn, endIn).
             // - The same rules serve the elements of HTML in an element that holds HTML, such as foreignObject
             //   (within). There, "<p>a<ul>" ends the p element, and the end tag of the foreignObject element
             //   then ends that element.
             // - A caller gives "tracks" for a source that can hold an svg or math element. A caller that reads
             //   the tokens of TinyMCE tests foreignName: TinyMCE also ends a tag name at a no-break space.
             //   The search of scriptsOf reads the tokens of a browser, and tests foreignStart.
-            // - Limit: the object has only the rules of a browser that these three functions name. It lacks
+            // - A browser sets how a template element reads a table part at the first start tag in that
+            //   element. The object keeps that value for each open template element (modesOf).
+            // - Limit: the object has only the rules of a browser that these functions name. It lacks
             //   these rules, for example:
             //   - A browser can open a formatting element again after another tag ended it. The end tag of
             //     that element then ends an svg element in it.
             //   - In a ruby element, an rb, rp, rt or rtc start tag ends an open dd, dt, li or p element.
-            //   - An input start tag ends a select element. A start tag that is no col start tag ends a
-            //     colgroup element.
             //   - An hr start tag ends an open p element.
+            //   - A table start tag ends an open table element, unless a cell or a caption holds that tag.
+            //   - A template element that reads only col start tags ignores a script start tag too.
             // - Limit: past maxOpenElements elements outside, the object keeps that list no longer (past). The
             //   same applies when its searches read more than maxOutsideWork elements. An end tag of an
             //   element outside then ends no svg or math element, and the rules serve no list.
@@ -1960,6 +1964,7 @@ function cama_get_tinymce_settings(settings){
                 var within = {
                     names: names,
                     has: function (name) { return htmlCount[name] > 0; },
+                    count: function (name) { return htmlCount[name] || 0; },
                     find: function (name) { return htmlCount[name] ? names.lastIndexOf(name) : -1; },
                     remove: function (index) {
                         var entry = open.splice(index, 1)[0];
@@ -2001,36 +2006,92 @@ function cama_get_tinymce_settings(settings){
                     list.popTo(at);
                     for (k = 0; k <= lastSpecial; k++) if (special.test(above[k]) || formatting.test(above[k])) list.push(above[k]);
                 };
-                // The place of the table or template element that reads the start tag of that table part, or -1.
-                // In a template element, a browser reads a table part only when a table part comes first.
-                var tableIn = function (list, name) {
-                    if (!tableParts.test(name) || name === 'table') return -1;
+                // How each open template element of a list reads a table part, as a browser keeps it. The first
+                // start tag in the element sets that value (modeOfTag):
+                // - 'table' for a row group, a caption or a colgroup tag, and 'columns' for a col tag.
+                // - 'rows' for a tr tag, 'row' for a cell tag, and 'body' for each other tag.
+                // Before that tag, the value is ''. A start tag of templateHead sets no value.
+                var modesOutside = [], modesWithin = [];
+                var modesOf = function (list) {
+                    var modes = list === within ? modesWithin : modesOutside, templates = list.count('template');
+                    while (modes.length > templates) modes.pop();
+                    while (modes.length < templates) modes.push('');
+                    return modes;
+                };
+                var modeOfTag = function (name) {
+                    if (name === 'col') return 'columns';
+                    if (name === 'tr') return 'rows';
+                    return name === 'td' || name === 'th' ? 'row' : tableParts.test(name) && name !== 'table' ? 'table' : 'body';
+                };
+                // True when the element on top of the list is a template element that reads only col and
+                // template start tags.
+                var inColumns = function (list) {
+                    var modes = modesOf(list);
+                    return list.names[list.names.length - 1] === 'template' && modes[modes.length - 1] === 'columns';
+                };
+                // What the start tag of a table part does in the nearest table or template element of the list.
+                // The result has the place from which the tag ends the elements (to). It has the tbody and tr
+                // elements that a browser adds for the tag (adds). It tells if the tag opens its element (opens).
+                // The result is null when a browser ignores the tag.
+                // - A template element of the value 'rows' holds rows with no row group. There, the tag of a row
+                //   group, a caption or a colgroup only ends an open row.
+                // - A template element of the value 'row' holds cells with no row. There, each other tag of a
+                //   table part only ends an open cell.
+                var partIn = function (list, name) {
+                    if (!tableParts.test(name) || name === 'table') return null;
                     var names = list.names, table = Math.max(list.find('table'), list.find('template'));
-                    return table >= 0 && names[table] === 'template' && names.length > table + 1 && !tableParts.test(names[table + 1]) ? -1 : table;
+                    if (table < 0) return null;
+                    var mode = names[table] === 'table' ? 'table' : modesOf(list)[list.count('template') - 1];
+                    var cell = name === 'td' || name === 'th', inRow = cell || name === 'tr', adds = [];
+                    if (mode === 'row') return cell || /^t[dh]$/.test(names[table + 1]) ? { to: table + 1, adds: adds, opens: cell } : null;
+                    if (mode !== 'table' && mode !== 'rows') return null;
+                    var group = /^(tbody|thead|tfoot)$/.test(names[table + 1]) ? table + 1 : table;
+                    var row = names[group + 1] === 'tr' ? group + 1 : -1;
+                    if (!inRow && mode === 'rows') return row < 0 ? null : { to: row, adds: adds, opens: false };
+                    if (!inRow) return { to: table + 1, adds: adds, opens: true };
+                    if (mode === 'table' && group === table && row < 0) adds.push('tbody');
+                    if (cell && row < 0) adds.push('tr');
+                    return { to: row < 0 ? group + 1 : name === 'tr' ? row : row + 1, adds: adds, opens: true };
+                };
+                // In a template element with no table, a table end tag ends an open row, row group or caption.
+                // The result is the place of that element, or -1. In a cell, a browser ignores that tag.
+                var partsEndIn = function (list) {
+                    var names = list.names, found = -1, cell = false;
+                    for (var n = names.length - 1; n >= 0 && !cell && !inTable.test(names[n]); n--) {
+                        cell = names[n] === 'td' || names[n] === 'th';
+                        if (/^(tr|tbody|thead|tfoot|caption)$/.test(names[n])) found = n;
+                    }
+                    work += names.length - n;
+                    return !cell && n >= 0 && names[n] === 'template' ? found : -1;
+                };
+                // What a start tag that a browser reads as HTML does before it opens an element.
+                var startsIn = function (list, name) {
+                    var names = list.names, modes = modesOf(list), top = names.length - 1, at;
+                    // In a colgroup element, a start tag that is no col or template start tag ends that element.
+                    if (names[top] === 'colgroup' && name !== 'col' && name !== 'template') list.popTo(top--);
+                    if (names[top] === 'template' && modes[modes.length - 1] === '' && !templateHead.test(name)) modes[modes.length - 1] = modeOfTag(name);
+                    // An input start tag ends an open select element.
+                    if (name === 'input' && (at = endedIn(list, 'select')) >= 0) list.popTo(at);
                 };
                 // Opens an element in the list outside, or in the list of the svg element, with these rules of a browser:
                 // - A browser opens no element for some start tags (ignoredInBody), and for the start tag of a
                 //   table part outside a table.
-                // - In a table, the start tag of a table part ends the elements up to the place of that part.
-                //   A browser adds the tbody and tr elements that the markup lacks.
+                // - In a table, the start tag of a table part ends the elements up to the place of that part
+                //   (partIn).
+                // - A template element that reads only col and template start tags opens no other element
+                //   (inColumns).
                 // - A start tag can end a p element (closesP), a list item (itemStop) or the element on top
                 //   (endsOnTop, endedOnTop). An a, nobr, button or select start tag can end an open element of
                 //   its own name.
                 var opensIn = function (list, name) {
                     var names = list.names, at;
-                    if (ignoredInBody.test(name)) return;
+                    if (ignoredInBody.test(name) || (name !== 'template' && inColumns(list))) return;
                     if (tableParts.test(name) && name !== 'table') {
-                        var table = tableIn(list, name), inTemplate = names[table] === 'template';
-                        if (table < 0) return;
-                        var group = /^(tbody|thead|tfoot)$/.test(names[table + 1]) ? table + 1 : table;
-                        var row = names[group + 1] === 'tr' ? group + 1 : -1;
-                        if (name === 'tr' || name === 'td' || name === 'th') {
-                            list.popTo(row < 0 ? group + 1 : name === 'tr' ? row : row + 1);
-                            if (group === table && row < 0 && !inTemplate) list.push('tbody');
-                            if (name !== 'tr' && row < 0 && !inTemplate) list.push('tr');
-                        } else {
-                            list.popTo(table + 1);
-                        }
+                        var part = partIn(list, name);
+                        if (!part) return;
+                        list.popTo(part.to);
+                        for (at = 0; at < part.adds.length; at++) list.push(part.adds[at]);
+                        if (!part.opens) return;
                     } else {
                         // A select start tag in a select element ends that element, and opens no element.
                         if (name === 'select' && (at = endedIn(list, 'select')) >= 0) return list.popTo(at);
@@ -2054,6 +2115,14 @@ function cama_get_tinymce_settings(settings){
                     }
                     list.push(name);
                 };
+                // Opens an element of HTML in the list outside, or in the list of the svg element.
+                var opensHtml = function (element) {
+                    // A table part can start in an element of the svg element that holds HTML. With no table in
+                    // the svg element, a table outside reads that start tag, which also ends the svg element.
+                    if (open.length > 0 && !within.has('table') && !within.has('template') && partIn(outside, element)) leave();
+                    opensIn(open.length ? within : outside, element);
+                    if (outside.names.length > maxOpenElements || work > maxOutsideWork) { outside = null; past = true; }
+                };
                 return {
                     // The namespace of the current element. A browser reads a CDATA section only in an SVG
                     // or MathML element, also in one that holds HTML, such as foreignObject.
@@ -2070,20 +2139,21 @@ function cama_get_tinymce_settings(settings){
                             html = true;
                         }
                         if (!html) return top.space;
+                        // A caller opens no element for a start tag such as col or input. So the effects of a
+                        // start tag on the open elements are here. In a table, a col start tag opens a colgroup
+                        // element.
+                        if (outside) {
+                            var list = open.length ? within : outside;
+                            startsIn(list, element);
+                            if (element === 'col' && list.names[list.names.length - 1] !== 'colgroup') opensHtml('colgroup');
+                        }
                         return element === 'svg' || element === 'math' ? element : 'html';
                     },
                     open: function (element, space, tag) {
-                        if (outside && space === 'html') {
-                            // A table part can start in an element of the svg element that holds HTML. With no
-                            // table in the svg element, a table outside reads that start tag, which also ends the
-                            // svg element.
-                            var tableOutside = open.length > 0 && !within.has('table') && !within.has('template') && tableIn(outside, element) >= 0;
-                            if (tableOutside) leave();
-                            opensIn(open.length ? within : outside, element);
-                            if (outside.names.length > maxOpenElements || work > maxOutsideWork) { outside = null; past = true; }
-                            return;
-                        }
+                        if (outside && space === 'html') return opensHtml(element);
                         if (!open.length && space === 'html') return;
+                        // Such a template element also ignores an svg or math start tag.
+                        if (outside && inColumns(open.length ? within : outside)) return;
                         var encoding = space === 'math' && element === 'annotation-xml' ? attributeOfStartTag(tag, encodingName) : null;
                         enter({
                             name: element, space: space, text: space === 'math' && mathHoldsHtml.test(element),
@@ -2120,6 +2190,8 @@ function cama_get_tinymce_settings(settings){
                         if (!outside || (space === 'svg' && svgNameWithCapital.test(name))) return;
                         // An element of HTML in the svg element reads the end tag with the rules of the list outside.
                         if (open.length && (at = endedIn(within, name)) >= 0) return endIn(within, name, at);
+                        // In a template element with no table, a table end tag ends an open row, row group or caption.
+                        if (open.length && name === 'table' && (at = partsEndIn(within)) >= 0) return within.popTo(at);
                         if (open.length && open.length !== size) return;
                         at = endedIn(outside, name);
                         if (work > maxOutsideWork) { outside = null; past = true; return; }
@@ -2127,6 +2199,10 @@ function cama_get_tinymce_settings(settings){
                         // annotation-xml element. The end tag of a template element passes each element. So does
                         // the end tag of a table part, up to a table or a template element.
                         var passes = name === 'template' || (tableParts.test(name) && !within.has('table') && !within.has('template'));
+                        if (at < 0 && name === 'table' && passes && (at = partsEndIn(outside)) >= 0) {
+                            leave();
+                            return outside.popTo(at);
+                        }
                         if (at < 0 || (!passes && stops > 0)) return;
                         // A browser ends no svg or math element at the end tag of a form element.
                         if (name !== 'form' || outside.has('template')) leave();
@@ -2219,6 +2295,8 @@ function cama_get_tinymce_settings(settings){
                     names: names,
                     // True when an element of that name is open.
                     has: function (name) { return count[name] > 0; },
+                    // The number of the open elements of that name.
+                    count: function (name) { return count[name] || 0; },
                     // The index of the nearest open element of that name, or -1.
                     find: function (name) { return count[name] ? names.lastIndexOf(name) : -1; },
                     // Takes the element at that index off the list. The elements after it stay.
@@ -4420,7 +4498,9 @@ function cama_get_tinymce_settings(settings){
                                 validate: false, allow_conditional_comments: true, self_closing_elements: endedByNext,
                                 start: function (name, attributes, empty) {
                                     tags.push('<' + name);
-                                    if (!empty) spaces.open(name, spaces.of(name, ''), '');
+                                    // The object also reads a start tag that opens no element, such as col.
+                                    var space = spaces.of(name, '');
+                                    if (!empty) spaces.open(name, space, '');
                                 },
                                 end: function (name) { tags.push('>' + name); spaces.end(name); },
                                 text: text,
