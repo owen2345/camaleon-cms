@@ -414,8 +414,10 @@ function cama_get_tinymce_settings(settings){
             //   no HTML. So the caret text also leaves such an element when the content gets an end.
             // - A browser drops a tag that the content ends in, and "<?" with no ">" after it. It reads "</" at
             //   the end as text. In such a script element, a browser reads the added ends as a part of that
-            //   tag. So the tag leaves the content first, and "</" becomes "&lt;/" (tail). A plaintext start
-            //   tag leaves it too, with the text after it: no tag ends that element.
+            //   tag. So the tag leaves the content first, and "</" becomes "&lt;/" (tail).
+            // - The text after a plaintext start tag goes into a pre element first (plainAsPre). A plaintext start
+            //   tag can stay when that step leaves the markup as it is. In such a script element, that tag then
+            //   leaves the content with the text after it: no tag ends a plaintext element.
             // - For a trusted role, that tag also leaves each other content of an svg or math element, and "</"
             //   becomes "&lt;/" there too. A plaintext start tag stays in that content.
             // - In an svg or math element, the content can end in the text of an element of HTML, such as
@@ -474,7 +476,8 @@ function cama_get_tinymce_settings(settings){
             // end of that text.
             // - The second search reads the text as a browser reads it then: in a template element with no col tag.
             // - The editor of a role that is not trusted removes the script with its text, so it needs no end.
-            // - Limit: no tag ends a plaintext element, and an open comment in that text gets no end.
+            // - No tag ends a plaintext element, so that element gets no end tag. An open comment in that text gets
+            //   no end too: a browser reads that comment up to the end of the content, with the col tag or without it.
             var endsIgnoredText = function (markup) {
                 var parts = [], until = -1;
                 tinymce.each(scriptsOf(markup).scripts, function (script) {
@@ -499,10 +502,55 @@ function cama_get_tinymce_settings(settings){
                 } catch (error) { return false; }
                 return read;
             };
+            // A browser reads each character after a plaintext start tag as text, up to the end of the page. No
+            // tag ends that element. TinyMCE reads that text as markup, and writes a plaintext end tag after it.
+            // A page then showed that end tag as text, and the tags that TinyMCE wrote again. So the text goes into
+            // a pre element, with the attributes of the plaintext tag. A browser gives both elements the same style,
+            // and shows the same text.
+            // - The search finds the plaintext start tag that a browser reads (scriptsOf, tailPlain). An inert
+            //   document reads the markup too. Its plaintext element must hold the same text, else the markup stays
+            //   as it is.
+            // - A page reads the content of a noscript element as text, and the inert document reads it as markup.
+            //   So each noscript tag before the plaintext start tag becomes an xmp tag for that document: it reads
+            //   the content of an xmp element as text.
+            // - A browser ignores a line feed directly after a pre start tag, so such a text gets one more.
+            var plainStart = /<plaintext(?=[\t\n\f\r \/>])/i, noscriptTag = /<(\/?)noscript(?=[\t\n\f\r \/>])/gi;
+            var firstPlain = function (root) {
+                for (var node = root.firstElementChild; node; node = node.nextElementSibling) {
+                    if (node.localName === 'plaintext' && node.namespaceURI === 'http://www.w3.org/1999/xhtml') return node;
+                    var inner = firstPlain(node.content || node);
+                    if (inner) return inner;
+                }
+                return null;
+            };
+            var plainAsPre = function (markup) {
+                if (!plainStart.test(markup)) return markup;
+                // The search keeps its last result (scriptSearch). This step asks for a search of all the markup, and
+                // the listener asks for a search that can stop early. So the kept result stays as it was.
+                var kept = scriptSearch, found = scriptsOf(markup, true);
+                scriptSearch = kept;
+                if (!found.tail || !found.tailPlain) return markup;
+                // A browser reads a carriage return as a line feed, and a NUL character in that text as U+FFFD.
+                var text = markup.slice(found.tailPlain).replace(/\r\n?/g, '\n').replace(/\0/g, '\uFFFD');
+                var reader = inertDocument.createElement('div'), start = '<pre';
+                reader.innerHTML = markup.slice(0, found.tail[0]).replace(noscriptTag, '<$1xmp') + markup.slice(found.tail[0]);
+                var element = firstPlain(reader);
+                if (!element || element.textContent !== text) return markup;
+                // TinyMCE writes a no-break space into an empty pre element. A plaintext element with no text shows
+                // nothing, so its tag leaves the markup.
+                if (!text) return markup.slice(0, found.tail[0]);
+                for (var a = 0; a < element.attributes.length; a++) {
+                    var attribute = element.attributes[a];
+                    if (/^[^\s"'<>\/=]+$/.test(attribute.name)) start += ' ' + attribute.name + '="' + attribute.value.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"';
+                }
+                text = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                return markup.slice(0, found.tail[0]) + start + '>' + (text.charAt(0) === '\n' ? '\n' : '') + text + '</pre>';
+            };
             editor.on('BeforeSetContent', function (e) {
                 if (typeof e.content !== 'string' || !editor.schema || !/<[a-z]/i.test(e.content)) return;
                 // TinyMCE writes content with the raw format into the document as it is.
                 if (!e.selection && e.format === 'raw') return;
+                e.content = plainAsPre(e.content);
                 if (trusted) e.content = endsIgnoredText(e.content);
                 var scripts = scriptsOf(e.content), caret = e.selection ? e.content.indexOf('{$caret}') : -1;
                 var ends = (scripts.inScript && caret >= scripts.scriptText) || ((trusted || scripts.inScript) && scripts.part && caret > scripts.partAt);
@@ -1330,13 +1378,14 @@ function cama_get_tinymce_settings(settings){
                 var text = search.text = source + '>', tokens = browserTokens(), spaces = namespaces(tracks), open = [], read, skipped = [];
                 var tinymceTokens = browserTokens(true);
                 // Keeps the first tail, and the start of the text of the script element that is open at that place.
-                // It also keeps whether that place is in an svg or math element, and whether the tail is a plaintext tag.
+                // It also keeps whether that place is in an svg or math element. For a plaintext start tag, it keeps the
+                // place after that tag (tailPlain).
                 var tails = function (at, text, plain) {
                     if (search.tail) return;
                     search.tail = [at, text];
                     search.tailScript = open.length ? open[0].text : -1;
                     search.tailIn = spaces.size() > 0;
-                    search.tailPlain = !!plain;
+                    search.tailPlain = plain || 0;
                 };
                 // Ends the text of each script element whose start tag a template element ignored (below), when the
                 // tag at that place ended that template element.
@@ -1400,7 +1449,7 @@ function cama_get_tinymce_settings(settings){
                         }
                         // A browser reads each character after a plaintext start tag as text, and no tag ends that text.
                         if (!ignored && space === 'html' && name === 'plaintext') {
-                            tails(token.index, '', true);
+                            tails(token.index, '', token.index + tag.length);
                             break;
                         }
                         if (!ignored && space === 'html' && textElement.test(name)) {

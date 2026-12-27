@@ -940,13 +940,68 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
-  # A browser reads each character after a plaintext start tag as text. So the content ends in no comment of
-  # an svg element, and gets no end of a comment.
-  it 'adds no end to an open comment after a plaintext start tag' do
+  # A browser reads each character after a plaintext start tag as text, and no tag ends that element. The
+  # editor stores that text in a pre element, which a browser shows in the same way. So the content ends in
+  # no comment of an svg element, and a page shows no plaintext end tag as text.
+  it 'stores the text after a plaintext start tag in a pre element' do
     open_editor_as
 
-    expect(through_the_editor('<p>a</p><plaintext><svg><script><!--x'))
-      .to eq("<p>a</p>\n<plaintext><svg><script><!--x</script></svg></plaintext>")
+    { '<plaintext>y<b>z' => '<pre>y&lt;b&gt;z</pre>',
+      '<plaintext class="k">a &amp; b</plaintext><p>c</p>' =>
+        '<pre class="k">a &amp;amp; b&lt;/plaintext&gt;&lt;p&gt;c&lt;/p&gt;</pre>',
+      '<plaintext><svg><script><!--x' => '<pre>&lt;svg&gt;&lt;script&gt;&lt;!--x</pre>' }.each do |markup, stored|
+      first = through_the_editor("<p>a</p>#{markup}")
+
+      expect(first).to eq("<p>a</p>\n#{stored}")
+      expect(through_the_editor(first)).to eq(first)
+    end
+  end
+
+  # Before, the editor of that role removed the plaintext tag, and the text after it became markup.
+  it 'stores the text after a plaintext start tag in a pre element for a role that is not trusted' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p>a</p><plaintext>y<script>alert(1)</script><b>z'))
+      .to eq("<p>a</p>\n<pre>y&lt;script&gt;alert(1)&lt;/script&gt;&lt;b&gt;z</pre>")
+  end
+
+  # A browser ignores a line feed directly after a pre start tag, and keeps it after a plaintext start tag.
+  it 'keeps the lines of the text after a plaintext start tag' do
+    open_editor_as
+
+    expect(through_the_editor("<p>a</p><plaintext>\ny\n  z")).to eq("<p>a</p>\n<pre>\n\ny\n  z</pre>")
+  end
+
+  it 'stores no mark of TinyMCE for an insert with a plaintext element' do
+    open_editor_as
+
+    insert_markup('<p>a</p><plaintext>y<b>z')
+    page.execute_script("tinymce.get('post_content').insertContent('X')")
+    expect(content).to eq("<p>w</p>\n<p>a</p>\n<pre>y&lt;b&gt;zX</pre>")
+  end
+
+  # TinyMCE writes a no-break space into an empty pre element, and a plaintext element with no text shows
+  # nothing.
+  it 'drops a plaintext start tag with no text after it' do
+    open_editor_as
+
+    expect(through_the_editor('<p>a</p><plaintext>')).to eq('<p>a</p>')
+  end
+
+  # A page reads the content of a noscript element as text, so the first plaintext tag is no element.
+  it 'reads a plaintext tag in a noscript element as text' do
+    open_editor_as
+
+    expect(through_the_editor('<noscript><plaintext></noscript><p>a</p><plaintext>y'))
+      .to eq("<noscript><plaintext></noscript>\n<p>a</p>\n<pre>y</pre>")
+  end
+
+  # In an svg element, a plaintext element is an element of svg, and an end tag ends it.
+  it 'keeps a plaintext element of an svg element' do
+    open_editor_as
+
+    expect(through_the_editor('<svg><plaintext>y</plaintext></svg><p>c</p>'))
+      .to eq("<p><svg><plaintext>y</plaintext></svg></p>\n<p>c</p>")
   end
 
   # A browser reads "<!", and "</" before a digit, as the start of a comment that ends at ">".
@@ -1082,8 +1137,8 @@ RSpec.describe 'The end of a script element in a text editor', :js do
   end
 
   # The editor of a trusted role stores what a browser reads of such an insert: no tag that the insert ends
-  # in, the text "</", and each open comment and element with its end. No tag ends a plaintext element, so
-  # that element leaves the insert with its text.
+  # in, the text "</", and each open comment and element with its end. The text of a plaintext element goes
+  # into a pre element.
   it 'ends an insert in a script element of svg as a browser reads it for a trusted role' do
     open_editor_as
 
@@ -1101,7 +1156,8 @@ RSpec.describe 'The end of a script element in a text editor', :js do
         '<svg><script><foreignObject><script>x</script></foreignObject></script></svg>',
       '<svg><script><foreignObject><b><!--x' =>
         '<svg><script><foreignObject><b><!--x--></b></foreignObject></script></svg>',
-      '<svg><script><foreignObject><plaintext>x' => '<svg><script><foreignObject></foreignObject></script></svg>',
+      '<svg><script><foreignObject><plaintext>x' =>
+        '<svg><script><foreignObject><pre>x</pre></foreignObject></script></svg>',
       '<svg><title><script>x' => '<svg><title><script>x</script></title></svg>' }.each do |markup, stored|
       insert_markup(markup)
       expect(content).to eq("<p>w#{stored}</p>")
