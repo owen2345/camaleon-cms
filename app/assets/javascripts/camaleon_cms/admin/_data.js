@@ -5617,10 +5617,11 @@ function cama_get_tinymce_settings(settings){
                             restored++;
                             return '<' + contents[number][0] + attributes + '>' + contents[number][1];
                         });
-                        // Past its limits, the search of withoutNoscript follows no rule of a browser for the
-                        // elements in an svg element (namespaces). So the noembed element for a noscript element
-                        // can be in the text of a CDATA section of an svg element. The noscript element cannot
-                        // come back from that text. TinyMCE then reads the markup alone.
+                        // The search of withoutNoscript has only the rules of a browser that the list of namespaces
+                        // has. Past the limits of that list, it follows no rule for the elements in an svg element. So
+                        // the noembed element for a noscript element can be in the text of a CDATA section of an svg
+                        // element. The noscript element cannot come back from that text. TinyMCE then reads the markup
+                        // alone.
                         if (restored !== contents.length) return markup;
                         // A browser drops a tag with no end at the end of the markup, and TinyMCE keeps it as text.
                         // That difference alone does not change the markup of the author. When TinyMCE reads an
