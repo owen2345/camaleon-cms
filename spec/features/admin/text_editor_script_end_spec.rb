@@ -1275,6 +1275,30 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(content).to eq('<p>w<svg><style>x</style></svg></p>')
   end
 
+  # An element with raw text can end before a tag with an open value. TinyMCE then puts its marker after
+  # the insert. So the caret text leaves that raw text, and the editor stores no marker.
+  it 'stores no marker of TinyMCE for an insert with the caret text in raw text that ends before a tag' do
+    open_editor_as
+
+    { '<svg></svg><textarea>a{$caret}b</textarea><a b="' => '<textarea>ab</textarea>',
+      '<svg><style>.a{}{$caret}.b{}</style><rect></rect></svg><b c="' => '<style>.a{}.b{}</style>' }
+      .each do |markup, kept|
+      insert_markup(markup)
+      expect(content).to include(kept)
+      expect(content).not_to include('mce_marker')
+    end
+  end
+
+  # In the text of a script that a template element ignored, the caret text leaves the insert too. No end
+  # tag ends that script in the open value, so TinyMCE puts its marker before the insert.
+  it 'puts the caret before an insert with the caret text and an open value in the text of an ignored script' do
+    open_editor_as
+
+    insert_markup('<template><col><script>x{$caret}<a b="')
+    page.execute_script("tinymce.get('post_content').insertContent('X')")
+    expect(content).to eq('<p>wX<template></template></p>')
+  end
+
   # A browser can keep a b element in its list of formatting elements that is not open. The first b end tag
   # then ends no element. So the search reads the content again, and the insert gets the ends that are left.
   it 'ends a formatting element in a script element of svg whose first end tag ends no element' do
@@ -1284,6 +1308,57 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     page.execute_script("tinymce.get('post_content').insertContent('X')")
     expect(content)
       .to eq('<p>w<svg><script><foreignObject><b><div><b></b></div></b></foreignObject></script></svg>X</p>')
+  end
+
+  # The caret text can stand in the tag with the open value. A browser drops that tag with the caret text.
+  # So the caret text leaves the insert, and the editor stores no marker.
+  it 'stores no marker of TinyMCE for an insert with the caret text in a tag with an open value' do
+    open_editor_as
+
+    insert_markup('<svg><style><a title=">{$caret}')
+    expect(content).to eq('<p>w<svg><style></style></svg></p>')
+  end
+
+  # With the caret text in the insert, TinyMCE adds no marker to its end. So the insert gets the end tag of
+  # an element with raw text only where a browser reads that tag. In the textarea element here, a browser
+  # reads a style end tag as text.
+  it 'adds no end tag that a browser reads as text to an insert with the caret text' do
+    open_editor_as
+
+    insert_markup('{$caret}<svg><style><p><textarea>')
+    expect(content).to eq("<p>w<svg><style></style></svg></p>\n<p><textarea></textarea></p>")
+  end
+
+  # A tag with an open value at the end of an insert leaves the insert, also when TinyMCE reads a p end tag
+  # after it. The insert then raises no error in the editor of a role that is not trusted.
+  it 'raises no error for an insert that ends in a tag with an open value and a p end tag in an svg script' do
+    open_editor_as_writer
+
+    insert_markup('<svg><script><a title="<p></p>')
+    page.execute_script("tinymce.get('post_content').insertContent('X')")
+    expect(content).to eq('<p>wX</p>')
+  end
+
+  # Four b elements with different attributes stay in the list of a browser, and none of them is open. Each
+  # round of the search ends one of them, and the last round ends the open b element.
+  it 'ends an open formatting element after four elements of that name that are not open' do
+    open_editor_as
+    inner = '<b a="1"><b a="2"><b a="3"><b a="4">'
+
+    insert_markup("<svg><script><foreignObject><b><div>#{inner}</div>")
+    page.execute_script("tinymce.get('post_content').insertContent('X')")
+    stored = "<b><div>#{inner}</b></b></b></b></div></b>"
+    expect(content).to eq("<p>w<svg><script><foreignObject>#{stored}</foreignObject></script></svg>X</p>")
+  end
+
+  # The content of a role that is not trusted gets no end tag in text that TinyMCE reads as raw text. The
+  # search for an element with raw text then ends the textarea element, and the caret stays after the insert.
+  it 'keeps the caret after an insert of a script of svg in text that TinyMCE reads as raw text' do
+    open_editor_as_writer
+
+    insert_markup('<svg><textarea><script><g>x')
+    page.execute_script("tinymce.get('post_content').insertContent('X')")
+    expect(content).to eq('<p>w<textarea>&lt;script&gt;&lt;g&gt;x</textarea>X</p>')
   end
 
   # A form end tag in a select element ends no form element, and a browser then ignores each form end tag.
