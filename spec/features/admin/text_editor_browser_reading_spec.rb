@@ -236,6 +236,17 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     end
   end
 
+  # The search reads the end tag of a title element of HTML as the end of that element only. So the title
+  # element of svg around it stays open, and the noscript element in it holds markup. The b tag there opens
+  # no element, and the text after the svg element is not bold.
+  it 'keeps a title element of svg open at the end tag of a title element of HTML in it' do
+    open_editor_as
+    markup = '<svg><title><title></title><noscript><b>x</noscript></title></svg>'
+
+    expect(through_the_editor("<p>a</p>#{markup}<p>c</p>"))
+      .to eq("<p>a</p>\n<p><svg><title><title></title><noscript><b>x</noscript></svg></p>\n<p>c</p>")
+  end
+
   # A browser reads a comment start with no end as a comment to the end of the markup. A noscript tag
   # after that start is text of that comment.
   it 'reads a noscript tag after a comment start with no end as text of that comment' do

@@ -5581,7 +5581,11 @@ function cama_get_tinymce_settings(settings){
                                 end = scriptStop < source.length ? scriptStop - '</script'.length : markup.length;
                             }
                             tags.lastIndex = end;
-                            if (name !== 'noscript') continue;
+                            if (name !== 'noscript') {
+                                // The search reads the end tag of that element here. That tag ends no element of the list.
+                                if (end < markup.length) tags.exec(source);
+                                continue;
+                            }
                             // The end tag as written, when it has its ">". Without it, the element ends with the markup.
                             var whole = end < markup.length && tags.exec(source) && tags.lastIndex <= markup.length;
                             var after = whole ? tags.lastIndex : markup.length;
