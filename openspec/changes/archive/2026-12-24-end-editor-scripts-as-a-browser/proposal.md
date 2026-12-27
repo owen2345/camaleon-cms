@@ -19,9 +19,9 @@ that rule.
   place of the object of Camaleon.
 - In an `svg` or `math` element, the editor reads the text of a script as markup, as a browser does.
 - An insert can end in a script with no end tag, or in an open comment or CDATA section of an `svg` or
-  `math` element. An insert that ends in a script gets the ends that it lacks. It gets no end tag that a
-  browser ignores, such as a form end tag after one that ended no element. For a role that is not
-  trusted, it gets none in text that TinyMCE reads as raw text.
+  `math` element. An insert that ends in a script gets the ends that it lacks. It gets no form end tag
+  that a browser ignores, and no end tag after that one. For a role that is not trusted, it gets none in
+  text that TinyMCE reads as raw text.
 - An insert of a trusted role can end in an open comment or CDATA section of an `svg` or `math` element,
   outside a script. It gets that end too. So does other content of that role. An open comment that
   holds the end tag of an element whose content TinyMCE reads as text, such as `style`, gets no end.
