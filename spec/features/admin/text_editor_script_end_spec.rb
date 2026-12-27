@@ -678,12 +678,13 @@ RSpec.describe 'The end of a script element in a text editor', :js do
   end
 
   # A browser ignores the end tag of a script element of svg while an element of HTML is open in it. So
-  # such an insert also gets the end tags of those elements.
+  # such an insert also gets the end tags of those elements. Without them, the editor loses an empty p
+  # element that the insert ends in.
   it 'ends the elements that are open in a script element of an svg element at an insert' do
     open_editor_as
 
-    insert_markup('<svg><script><title><b>x')
-    expect(content).to eq('<p>w<svg><script><title><b>x</b></title></script></svg></p>')
+    insert_markup('<svg><script><desc><p>')
+    expect(content).to eq('<p>w<svg><script><desc><p></p></desc></script></svg></p>')
   end
 
   # A div start tag ends an open p element. So the end tags that the insert gets hold no end tag of that p
