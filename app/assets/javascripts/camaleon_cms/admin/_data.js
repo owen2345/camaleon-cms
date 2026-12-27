@@ -396,8 +396,8 @@ function cama_get_tinymce_settings(settings){
             //   elements that are open in it.
             // - A browser ignores a form end tag when the form start tag in effect names no open element. With a
             //   form element open in the script element then, a browser can also ignore each end tag after it.
-            //   So the content gets no end, and the caret text goes before an insert: TinyMCE then puts no marker
-            //   in the script.
+            //   So the content gets only the end tags of the elements in that form element, and the caret text goes
+            //   before an insert: TinyMCE then puts no marker in the script.
             // - For a role that is not trusted, only content that ends in such a script element gets these
             //   ends. TinyMCE reads the other content of that role with its own rules.
             // - An editor has no schema before TinyMCE makes its document. It then reads no content.
@@ -405,9 +405,7 @@ function cama_get_tinymce_settings(settings){
             //   put no marker in such a script element with no end, or in such an open comment or section. So
             //   that text leaves the markup there, and TinyMCE puts its marker after the insert. For a role that
             //   is not trusted, that text leaves only such a script element: the other content gets no end.
-            //   Before such a part, that text stays, and the content still gets its ends. The search for an
-            //   element with raw text and no end tag then does not run: TinyMCE adds no marker to the end of
-            //   that insert.
+            //   Before such a part, that text stays, and the content still gets its ends.
             // - TinyMCE can put no marker in raw text either, such as the text of a textarea or a style element
             //   (readsRaw). So the caret text leaves the markup there too.
             // - The marker is a span element, and a span start tag ends an element of svg or MathML that holds
@@ -449,6 +447,18 @@ function cama_get_tinymce_settings(settings){
                 } catch (error) { return false; }
                 return raw;
             };
+            // True when TinyMCE reads a tag at that place of the markup. It reads none in a comment or in a CDATA
+            // section, and its own rules give the end of those.
+            var readsTag = function (markup, at) {
+                var read = false;
+                try {
+                    new tinymce.html.SaxParser({
+                        validate: false,
+                        start: function (name, attrs) { if (name === 'wbr' && attrs.map['data-cama-probe'] === paragraph_mark) read = true; }
+                    }, editor.schema).parse(markup.slice(0, at) + '<wbr data-cama-probe="' + paragraph_mark + '">' + markup.slice(at));
+                } catch (error) { return false; }
+                return read;
+            };
             editor.on('BeforeSetContent', function (e) {
                 if (typeof e.content !== 'string' || !editor.schema || !/<[a-z]/i.test(e.content)) return;
                 // TinyMCE writes content with the raw format into the document as it is.
@@ -458,30 +468,43 @@ function cama_get_tinymce_settings(settings){
                 // The caret text also leaves an element of svg or MathML when the content gets an end.
                 var gets = scripts.inScript || (trusted && (scripts.part || scripts.rawText));
                 if (caret >= 0 && !ends && gets) ends = scriptsOf(e.content.slice(0, caret)).foreign;
-                if (caret >= 0 && (ends || readsRaw(e.content.replace('{$caret}', ''), caret))) {
+                // Content can end in a tag with no end, outside a script. That tag stays, and for a browser the marker
+                // of TinyMCE would go into it. A browser reads the markup of a trusted role first. So for that role,
+                // the caret text then stays in raw text.
+                var tagStays = trusted && !!scripts.tail && !(scripts.inScript && scripts.tail[0] >= scripts.scriptText);
+                if (caret >= 0 && (ends || (!tagStays && readsRaw(e.content.replace('{$caret}', ''), caret)))) {
                     scripts = scriptsOf(e.content = e.content.replace('{$caret}', ''));
                     caret = -1;
                 }
                 if (scripts.inScript && scripts.tail && scripts.tail[0] >= scripts.scriptText) scripts = scriptsOf(e.content = e.content.slice(0, scripts.tail[0]) + scripts.tail[1]);
-                // A browser can ignore the end tags that the content would get (scriptsOf, open). The script element
-                // then stays open, and TinyMCE would put its marker in the text of that element. So the content gets
-                // no end, and the caret text goes before the insert.
-                if (scripts.inScript && scripts.open) {
-                    // Only an insert reads the caret text. TinyMCE also sets the markup that it made of the insert
-                    // at the selection (set), and that markup has the marker.
-                    if (e.selection && !e.set && caret < 0) e.content = '{$caret}' + e.content;
-                    return;
-                }
                 for (var ended = 0; ended < 2 && scripts.rawText && (trusted || scripts.inScript); ended++) {
                     scripts = scriptsOf(e.content += '</' + scripts.rawText + '>');
                 }
                 var part = (trusted && scripts.part === ']]>') || (scripts.part && readsToEnd(e.content, scripts.partAt)) ? scripts.part : '';
                 // TinyMCE can read an element around the script as raw text, such as a textarea element of svg. The
                 // content of a role that is not trusted then gets no end tags: TinyMCE reads them as text.
-                if (trusted || (scripts.inScript && !readsRaw(e.content, scripts.scriptAt))) e.content += part + scripts.ends;
-                // With the caret text in the insert, TinyMCE adds no marker to its end.
-                if (!e.selection || caret >= 0) return;
-                var probe = '<wbr data-cama-probe="' + paragraph_mark + '">', last, unclosed;
+                if (trusted || (scripts.inScript && !readsRaw(e.content, scripts.scriptAt))) {
+                    e.content += part + scripts.ends;
+                    // The end tag of a formatting element can end no element: a browser can keep an element of that name
+                    // in its list of formatting elements that is not open. So the search reads the content again, and
+                    // the content gets the ends that are left.
+                    for (var round = 0; round < 4 && scripts.inScript && scripts.ends && !scripts.open; round++) {
+                        scripts = scriptsOf(e.content);
+                        e.content += scripts.ends;
+                    }
+                }
+                // A browser can ignore the end tag of a form element in the script, and each end tag after it (scriptsOf,
+                // open). The search then gives only the ends before that one. The script element stays open, and TinyMCE
+                // would put its marker in the text of that element. So the caret text goes before the insert. The same
+                // applies when the search still gives ends after those rounds.
+                if (scripts.inScript && (scripts.open || scripts.ends)) {
+                    // Only an insert reads the caret text. TinyMCE also sets the markup that it made of the insert
+                    // at the selection (set), and that markup has the marker.
+                    if (e.selection && !e.set && caret < 0) e.content = '{$caret}' + e.content;
+                    return;
+                }
+                if (!e.selection) return;
+                var probe = '<wbr data-cama-probe="' + paragraph_mark + '">', last, unclosed, given = e.content;
                 for (var search = 0; search < 2; search++) {
                     last = unclosed = '';
                     try {
@@ -491,11 +514,27 @@ function cama_get_tinymce_settings(settings){
                             text: function (value, raw) { if (raw && value.slice(-probe.length) === probe) unclosed = last; }
                         }, editor.schema).parse(e.content + probe);
                     } catch (error) { return; }
-                    if (!unclosed) return;
+                    if (!unclosed) break;
                     // A template element that ignores a script start tag also ignores a script end tag. The end
-                    // tag of that template element ends the text of the script (scriptsOf).
-                    e.content += unclosed === 'script' && scriptsOf(e.content).ignored ? '</template>' : '</' + unclosed + '>';
+                    // tag of that template element ends the text of the script (scriptsOf, ignoredEnds). In an open
+                    // comment or tag, a browser reads those end tags as text. The insert then gets no end, and the
+                    // caret text goes before it, so TinyMCE puts no marker in the script.
+                    var now = scriptsOf(e.content);
+                    if (unclosed !== 'script' || !now.ignored) e.content += '</' + unclosed + '>';
+                    else if (!scriptsOf(e.content + now.ignoredEnds).ignored) e.content += now.ignoredEnds;
+                    else {
+                        if (!e.set && caret < 0) e.content = '{$caret}' + e.content;
+                        return;
+                    }
                 }
+                // An added end tag can change how TinyMCE reads the place of the caret text. In raw text, that text
+                // leaves the insert, as above. Where TinyMCE reads no tag, as in a comment or a CDATA section, the
+                // insert stays as it came. So does an insert of a trusted role where a browser reads no tag: a
+                // browser reads the markup of that role first.
+                if (caret < 0 || tagStays || e.content === given) return;
+                var bare = e.content.replace('{$caret}', '');
+                if (readsRaw(bare, caret)) e.content = bare;
+                else if (!readsTag(bare, caret) || (trusted && scriptsOf(bare.slice(0, caret), true).cut)) e.content = given;
             });
             // TinyMCE also compares two levels as a browser reads them, and a browser ignores a line feed at
             // the start of a pre element. So the delete of an empty first line was no change for TinyMCE. The
@@ -1216,6 +1255,8 @@ function cama_get_tinymce_settings(settings){
                     var tag = token[0], name = token[3] && lowerCase(token[3]), script = null, foreign = spaces.current() !== 'html';
                     if (token[1]) {
                         tokens.lastIndex = afterToken(text, token, foreign);
+                        // The source ends in this comment, or in the tag below: a browser reads no tag at that place.
+                        if (tokens.lastIndex > source.length) search.cut = true;
                         if (foreign) sectionText(spaces, text, token, tokens.lastIndex, source.length);
                         // In an open script element of svg or MathML, TinyMCE reads no token of an element of HTML.
                         if ((foreign || open.length) && tokens.lastIndex > source.length) {
@@ -1236,6 +1277,7 @@ function cama_get_tinymce_settings(settings){
                     // first quote and no second one, and reads the markup after it. The search then reads that markup
                     // too, so the object knows each script element that TinyMCE reads there (asTinymce).
                     if (token.index + tag.length > source.length) {
+                        search.cut = true;
                         search.tail = search.tail || [token.index, ''];
                         tinymceTokens.lastIndex = token.index;
                         token = tinymceTokens.exec(text);
@@ -1281,6 +1323,7 @@ function cama_get_tinymce_settings(settings){
                             // Without a whole end tag, the source ends in the text of that element.
                             var cut = endOfText && endOfText.index + endOfText[0].length > source.length;
                             if (spaces.size() && (!endOfText || cut)) search.rawText = name;
+                                if (!endOfText || cut) search.openText = name;
                             // A browser drops such an end tag when a character follows its name. It reads "</textarea" at
                             // the end of the source as text.
                             if (cut && endOfText.index + 2 + name.length < source.length) search.tail = search.tail || [endOfText.index, ''];
@@ -1308,23 +1351,41 @@ function cama_get_tinymce_settings(settings){
                 if (!search.stopped && !search.tail) spaces.between(text, read, source.length);
                 search.inScript = !search.stopped && open.length > 0;
                 search.ignored = !search.stopped && skipped.length > 0;
+                // The end tags that end the first script whose start tag a template element ignored. They end an open
+                // element with raw text, such as a script element in a template element in it, and then each template
+                // element down to the one that ignored the start tag.
+                search.ignoredEnds = search.ignored && search.openText ? '</' + search.openText + '>' : '';
+                for (var depth = spaces.templates(); search.ignored && depth >= skipped[0].level; depth--) search.ignoredEnds += '</template>';
                 search.scriptText = search.inScript ? open[0].text : -1;
                 search.scriptAt = search.inScript ? open[0].at : -1;
                 search.foreign = spaces.foreign();
-                // A browser ignores a form end tag when the form start tag in effect names no open element (endsForm).
+                // A browser ignores a form end tag when the form start tag in effect names no open element (formAt).
                 // The form element then stays open, and a browser can also ignore each end tag after it. The search
-                // then gives no end tags (open).
-                var formEnds = spaces.endsForm();
+                // then gives only the end tags of the elements in it (open). While a template element is open, a form
+                // end tag is as each other end tag. The end tags come from the top of the list, so the loop counts the
+                // template and the form elements that are open at each one.
+                // Chrome also ends a form element around the first one at that tag, when no special element is between
+                // the two (endIn). That element then gets no end tag (around).
+                var formAt = spaces.formAt(), forms = spaces.forms(), templates = spaces.templates(), around = false;
                 for (var last = spaces.size() - 1; search.inScript && last >= 0 && spaces.at(last) !== open[0].element; last--) {
                     var entry = spaces.at(last);
                     if (entry.space === 'html' && entry.name === 'form') {
-                        if (!formEnds) {
+                        if (!templates && around) {
+                            around = false;
+                            forms--;
+                            continue;
+                        }
+                        if (!templates && (!formAt || forms < formAt)) {
                             search.open = true;
-                            search.ends = '';
                             break;
                         }
-                        formEnds = spaces.templates() > 0;
-                    }
+                        if (!templates) {
+                            formAt = 0;
+                            around = true;
+                        }
+                        forms--;
+                    } else if (entry.space === 'html' ? special.test(entry.name) : entry.stop) around = false;
+                    if (entry.space === 'html' && entry.name === 'template') templates--;
                     search.ends += '</' + entry.name + '>';
                 }
                 return search;
@@ -2524,9 +2585,10 @@ function cama_get_tinymce_settings(settings){
                     ignores: function (element) {
                         return !!outside && element !== 'template' && element !== 'col' && inColumns(open.length ? within : outside);
                     },
-                    // True when a form end tag can end a form element: the element of the form start tag that is in
-                    // effect is open, or a template element is open.
-                    endsForm: function () { return !!outside && (inTemplate() || (inForm && forms() >= formLevel)); },
+                    // The number of the open form elements, and the place among them of the element that the form start
+                    // tag in effect opened. That place is 0 when no form start tag is in effect.
+                    forms: forms,
+                    formAt: function () { return inForm ? formLevel : 0; },
                     // The number of the open template elements of HTML.
                     templates: function () { return (outside ? outside.count('template') : 0) + within.count('template'); },
                     // True when the current element is an element of svg or MathML that holds no HTML. A start tag of

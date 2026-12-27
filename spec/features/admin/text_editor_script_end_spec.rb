@@ -1172,6 +1172,38 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(content).to eq('<p>wX</p>')
   end
 
+  # A template element in the text of the ignored script is an element for a browser, and so is a script
+  # element in it. So such an insert gets the script end tag first, and then the end tag of each template
+  # element.
+  it 'ends a script element in a template element in the text of an ignored script at an insert' do
+    open_editor_as
+
+    insert_markup('<template><col><script>a</script><template><script>x')
+    page.execute_script("tinymce.get('post_content').insertContent('X')")
+    expect(content).to eq('<p>w<template><template><script>x</script></template></template>X</p>')
+  end
+
+  # In an open comment or tag, a browser reads an added end tag as text. So an insert that ends in one, in
+  # the text of an ignored script, gets no end tag. TinyMCE puts its marker before the insert, and the next
+  # insert goes to that place.
+  it 'adds no end tag to an insert that ends in an open comment or tag in the text of an ignored script' do
+    open_editor_as_writer
+
+    ['<template><col><script>x<!--y', '<template><col><script>x<a b="'].each do |markup|
+      insert_markup(markup)
+      page.execute_script("tinymce.get('post_content').insertContent('X')")
+      expect(content).to eq('<p>wX</p>')
+    end
+  end
+
+  # The editor of a trusted role stores no end tag in such a comment. The comment gets its end from TinyMCE.
+  it 'stores no end tag in an open comment in the text of an ignored script for a trusted role' do
+    open_editor_as
+
+    insert_markup('<template><col><script>x<!--y')
+    expect(content).to eq('<p>w<template><!--y--></template></p>')
+  end
+
   # TinyMCE can put no marker in raw text, such as the text of a textarea element. So the caret text leaves
   # an insert there, the element gets its end tag, and the editor stores no marker of TinyMCE.
   it 'stores no marker of TinyMCE for an insert with the caret text in an element with raw text' do
@@ -1213,9 +1245,51 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       .to eq("<p>a</p>\n<p><textarea>&lt;script&gt;&lt;g&gt;x</textarea></p>")
   end
 
+  # With the caret text before it, an insert can end in an element with raw text and no end tag. The insert
+  # still gets that end tag, and it raises no error.
+  it 'adds the end tag of an element with raw text to an insert with the caret text before it' do
+    open_editor_as
+
+    insert_markup('{$caret}<math><textarea><a title="')
+    page.execute_script("tinymce.get('post_content').insertContent('X')")
+    expect(content).to eq('<p>wX<math><textarea></textarea></math></p>')
+  end
+
+  # Chrome ends a form element around a second one at the end tag of the second one. So the insert gets one
+  # form end tag for the two elements, and its other ends. TinyMCE puts its marker after the insert.
+  it 'ends two form elements with one form end tag at an insert in a script element of svg' do
+    open_editor_as
+
+    insert_markup('<svg><script><foreignObject><form><object></form></object><form>x')
+    page.execute_script("tinymce.get('post_content').insertContent('X')")
+    stored = '<form><object></object><form>x</form></form>'
+    expect(content).to eq("<p>w<svg><script><foreignObject>#{stored}</foreignObject></script></svg>X</p>")
+  end
+
+  # An insert can end in a tag with no end, outside a script. TinyMCE would put its marker in that tag. So
+  # the caret text then stays in the raw text, and the editor stores no marker.
+  it 'stores no marker of TinyMCE for an insert with the caret text in raw text and a tag with no end' do
+    open_editor_as
+
+    insert_markup('<svg><style>x{$caret}<a title="')
+    expect(content).to eq('<p>w<svg><style>x</style></svg></p>')
+  end
+
+  # A browser can keep a b element in its list of formatting elements that is not open. The first b end tag
+  # then ends no element. So the search reads the content again, and the insert gets the ends that are left.
+  it 'ends a formatting element in a script element of svg whose first end tag ends no element' do
+    open_editor_as
+
+    insert_markup('<svg><script><foreignObject><b><div><b></div>')
+    page.execute_script("tinymce.get('post_content').insertContent('X')")
+    expect(content)
+      .to eq('<p>w<svg><script><foreignObject><b><div><b></b></div></b></foreignObject></script></svg>X</p>')
+  end
+
   # A form end tag in a select element ends no form element, and a browser then ignores each form end tag.
-  # So no end tag ends the form element here, or the script element around it. The content gets no end tag,
-  # and TinyMCE puts its marker before the insert. The editor keeps the form and the select element.
+  # So no end tag ends the form element here, or the script element around it. The content gets only the
+  # end tag of the select element, and TinyMCE puts its marker before the insert. The editor keeps the form
+  # and the select element.
   it 'adds no end tag to a script element of svg with a form element that no end tag ends' do
     open_editor_as
     insert_markup('<svg><script><foreignObject><form><select></form>')
@@ -1225,13 +1299,30 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       .to eq('<p>wX<svg><script><foreignObject><form><select></select></form></foreignObject></script></svg></p>')
   end
 
-  # The same insert raises no error in the editor of a role that is not trusted, which removes the script.
+  # An element in such a form element gets its end tag, and so does an open comment. A browser reads those
+  # ends, and ignores the form end tag after them.
+  it 'ends a template element and a comment in a form element that no end tag ends' do
+    open_editor_as
+
+    { '<form><object></form></object><template><p>q' =>
+        '<form><object></object><template><p>q</p></template></form>',
+      '<form><select></form><!--x' => '<form><select><!--x--></select></form>' }.each do |markup, stored|
+      insert_markup("<svg><script><foreignObject>#{markup}")
+      page.execute_script("tinymce.get('post_content').insertContent('X')")
+      expect(content).to eq("<p>wX<svg><script><foreignObject>#{stored}</foreignObject></script></svg></p>")
+    end
+  end
+
+  # An insert with a form element that no end tag ends raises no error in the editor of a role that is not
+  # trusted, also with a template element in that form element. That editor removes the script.
   it 'raises no error for an insert with such a form element in the editor of a role that is not trusted' do
     open_editor_as_writer
-    insert_markup('<svg><script><foreignObject><form><table></form></table><p>q')
-    page.execute_script("tinymce.get('post_content').insertContent('X')")
 
-    expect(content).to eq('<p>wX</p>')
+    ['<form><table></form></table><p>q', '<form><table></form></table><template>x'].each do |markup|
+      insert_markup("<svg><script><foreignObject>#{markup}")
+      page.execute_script("tinymce.get('post_content').insertContent('X')")
+      expect(content).to eq('<p>wX</p>')
+    end
   end
 
   # TinyMCE reads the content of a style element as text up to its end tag. A browser reads the CDATA
