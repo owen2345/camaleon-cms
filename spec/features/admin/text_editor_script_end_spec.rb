@@ -639,10 +639,9 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
-  # The rules of a browser for the elements around an svg element also serve the elements of HTML in an
-  # element that holds HTML, such as foreignObject. There, a start tag can end a p element, a list item, a
-  # heading or a link. The end tag of the foreignObject element then ends it, and the script element after
-  # it is an element of svg.
+  # The rules of a browser for the elements around an svg element also serve an element that holds HTML,
+  # such as foreignObject. There, a start tag can end a p element, a list item, a heading or a link. The end
+  # tag of the foreignObject element then ends it, and the script element after it is an element of svg.
   it 'follows the rules of a browser for the elements of HTML in an svg element' do
     open_editor_as_writer
     script = '<script><![CDATA[x</script>]]></script>'

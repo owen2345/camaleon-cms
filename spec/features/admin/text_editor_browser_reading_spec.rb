@@ -193,11 +193,11 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
       .to eq("<p>one <i>two</i></p>\n<noscript>x</noscript>\n<p><i>three</i></p>")
   end
 
-  # Past 512 open elements around an svg element, the search for noscript elements follows no rule of a
-  # browser for the elements in the svg element. So the p element stays open for the search, which takes the
-  # CDATA section of the foreignObject element for HTML. The content of the noscript element in that section
-  # then cannot come back after the read. TinyMCE then reads the markup alone, as before the browser reading,
-  # and the content holds no mark of the editor.
+  # Past 512 open elements around an svg element, the search for noscript elements keeps no list of those
+  # elements. It then follows no rule of a browser for the elements in the svg element. So the p element
+  # stays open for the search, which takes the CDATA section of the foreignObject element for HTML. The
+  # content of the noscript element in that section then cannot come back after the read. TinyMCE then reads
+  # the markup alone, as before the browser reading, and the content holds no mark of the editor.
   it 'reads the markup as TinyMCE when the content of a noscript element cannot come back' do
     open_editor_as
     written = "<p>one</p>#{'<span>' * 513}<svg><foreignObject><p>a<div>b</div>" \
