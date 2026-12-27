@@ -426,6 +426,16 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       .to eq("<p>a</p>\n<form></form>\n<p>x() --&gt;</p>\n<p>c</p>")
   end
 
+  # With an svg element open in the form element, a form end tag ends no p element: the svg element is on top
+  # of that element. So the span end tag ends nothing, the svg element stays open, and the "/" ends the
+  # section element.
+  it 'ends no p element at a form end tag while an svg element is open in the form element' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p>a</p><span><form><p><svg></form></span><section/>t</section><p>c</p>'))
+      .to eq("<p>a</p>\n<form>\n<br />\n</form>\n<section></section>\n<p>t</p>\n<p>c</p>")
+  end
+
   # Without those end tags, the editor of a trusted role read the circle start tag as HTML. A save then moved
   # the rect element into the circle element.
   it 'keeps two elements of svg apart after a foreignObject element with a form end tag' do
@@ -602,6 +612,16 @@ RSpec.describe 'The end of a script element in a text editor', :js do
 
       expect(through_the_editor("<p>a</p>#{written}<p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
     end
+  end
+
+  # A template element with no start tag in it ignores a br end tag. So the tr start tag after that tag opens
+  # a row in the template element. The tr end tag then ends the svg element in that row, and the section
+  # element is an element of HTML.
+  it 'ignores a br end tag in a template element with no start tag in it' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p>a</p><template></br><tr><svg></tr><section/>t</section><p>c</p>'))
+      .to eq("<p>a</p>\n<section>t</section>\n<p>c</p>")
   end
 
   # The step that reads a "/" before the end of a start tag reads the text of a CDATA section too. So the
@@ -1117,16 +1137,17 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
-  # Before the part with no end, the caret text stays in the insert, and TinyMCE puts its marker there. The
-  # insert still gets the missing ends.
+  # Before the part with no end, the caret text stays in the insert, and TinyMCE puts its marker there. So
+  # the next insert goes to that place. The first insert still gets the missing ends.
   it 'adds the missing ends to an insert with the caret text before the part with no end' do
     open_editor_as
 
-    { 'a{$caret}<svg><script><!--x' => 'a<svg><script><!--x--></script></svg>',
-      '{$caret}<svg><script><![CDATA[x' => '<svg><script>x</script></svg>',
-      'q{$caret}<svg><script><a title="x' => 'q<svg><script></script></svg>',
-      'a{$caret}<svg><!--x' => 'a<svg><!--x--></svg>' }.each do |markup, stored|
+    { 'a{$caret}<svg><script><!--x' => 'aX<svg><script><!--x--></script></svg>',
+      '{$caret}<svg><script><![CDATA[x' => 'X<svg><script>x</script></svg>',
+      'q{$caret}<svg><script><a title="x' => 'qX<svg><script></script></svg>',
+      'a{$caret}<svg><!--x' => 'aX<svg><!--x--></svg>' }.each do |markup, stored|
       insert_markup(markup)
+      page.execute_script("tinymce.get('post_content').insertContent('X')")
       expect(content).to eq("<p>w#{stored}</p>")
     end
   end

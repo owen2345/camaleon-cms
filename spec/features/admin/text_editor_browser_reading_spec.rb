@@ -247,6 +247,18 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
       .to eq("<p>a</p>\n<p><svg><title><title></title><noscript><b>x</noscript></svg></p>\n<p>c</p>")
   end
 
+  # The search for noscript elements reads the text of a CDATA section in a foreignObject element. A browser
+  # opens the b element again at that text, so the end tag of the foreignObject element ends nothing. The
+  # noscript element after it is then an element of HTML with raw text, and the b tag in it opens no element.
+  it 'reads a noscript element as HTML after the text of a CDATA section in a foreignObject element' do
+    open_editor_as
+    written = '<p>one <i>two</p><svg><foreignObject><p><b></p><![CDATA[y]]></foreignObject>' \
+              '<noscript><b>x</noscript></svg><p>c</p>'
+    stored = '<svg><foreignobject><br /><strong>y<noscript><b>x</noscript><p>c</p></strong></foreignobject></svg>'
+
+    expect(through_the_editor(written)).to eq("<p>one <i>two</i></p>\n<p><i>#{stored}</i></p>")
+  end
+
   # A browser reads a comment start with no end as a comment to the end of the markup. A noscript tag
   # after that start is text of that comment.
   it 'reads a noscript tag after a comment start with no end as text of that comment' do
