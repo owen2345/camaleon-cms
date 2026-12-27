@@ -362,6 +362,77 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       .to eq("<p>a</p>\n<p>a</p>\n<hr />\n<section>t</section>\n<p>c</p>")
   end
 
+  # An xmp start tag ends an open p element. So the span end tag ends the svg element, and the script
+  # element is an element of HTML. In a foreignObject element, the end tag of that element then ends it,
+  # and the script element is an element of svg.
+  it 'ends a p element at an xmp start tag' do
+    open_editor_as_writer
+    script = '<script><![CDATA[x</script>]]></script>'
+
+    { "<span><p>b<xmp></xmp><svg></span>#{script}" => "<p>b</p>\n<p>]]&gt;</p>\n",
+      "<svg><foreignObject><p>b<xmp></xmp></foreignObject>#{script}</svg>" => "<p>b</p>\n" }.each do |markup, kept|
+      expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
+  # A form end tag first ends a p element or a list item on top of the form element. It then takes only the
+  # form element off the list. So the span end tag ends the svg element, and the script element is an
+  # element of HTML. In a foreignObject element, the end tag of that element ends it, and the script element
+  # is an element of svg.
+  it 'ends an element with an optional end tag at a form end tag' do
+    open_editor_as_writer
+    script = '<script><![CDATA[x</script>]]></script>'
+
+    { "<span><form><p></form><svg></span>#{script}" => "<form>\n<br />\n</form>\n<p>]]&gt;</p>\n",
+      "<span><form><li></form><svg></span>#{script}" => "<form>\n<ul>\n<li></li>\n</ul>\n</form>\n<p>]]&gt;</p>\n",
+      "<svg><foreignObject><form><p>t</form></foreignObject>#{script}</svg>" => "<form>\n<p>t</p>\n</form>\n" }
+      .each do |markup, kept|
+      expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
+  # Without those end tags, the editor of a trusted role read the circle start tag as HTML. A save then moved
+  # the rect element into the circle element.
+  it 'keeps two elements of svg apart after a foreignObject element with a form end tag' do
+    open_editor_as
+    markup = '<svg><foreignObject><form><li>t</form></foreignObject><circle r="5"/><rect/></svg>'
+    stored = '<svg><foreignobject><form><li>t</li></form></foreignobject><circle r="5"></circle><rect></rect></svg>'
+
+    expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n<p>#{stored}</p>\n<p>c</p>")
+  end
+
+  # In a table, outside a cell, a browser ends a form element at its start tag. A table around a
+  # foreignObject element does the same. So the span end tag ends the svg element, and the script element
+  # is an element of HTML. In a cell, the form element stays open, and the script element is an element of
+  # svg.
+  it 'ends a form element at its start tag in a table' do
+    open_editor_as_writer
+    script = '<script><![CDATA[x</script>]]></script>'
+
+    { '<table><span><form><svg></span>%s</table>' => "<p>]]&gt;</p>\n",
+      '<template><tr><span><form><svg></span>%s</template>' => "<div><form></form></div>\n<p>]]&gt;</p>\n",
+      '<table><svg><foreignObject><span><form><svg></span>%s</foreignObject></svg></table>' => "<p>]]&gt;</p>\n",
+      '<table><td><span><form><svg></span>%s</table>' => "<br />\n" }.each do |markup, kept|
+      expect(through_the_editor("<p>a</p>#{format(markup, script)}<p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
+  # With a template element open, a browser reads a form end tag as each other end tag. A special element
+  # such as div stops that tag. So the form element stays open, and the div end tag ends the svg element. The
+  # script element is then an element of HTML. A span element does not stop the tag, which ends the form
+  # element. The script element is then an element of svg.
+  it 'reads a form end tag in a template element as each other end tag' do
+    open_editor_as_writer
+    script = '<script><![CDATA[x</script>]]></script>'
+
+    { '<template><form><div></form><svg></div>%s</template>' => "<form>\n<div></div>\n</form>\n<p>]]&gt;</p>\n",
+      '<template><form><span></form><svg></span>%s</template>' => "<form><span></span></form>\n",
+      '<template><svg><foreignObject><form><span></form></foreignObject>%s</svg></template>' =>
+        "<form><span></span></form>\n" }.each do |markup, kept|
+      expect(through_the_editor("<p>a</p>#{format(markup, script)}<p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
   # After a col start tag, a template element ignores each other start tag, also a script start tag. A
   # browser then reads the text after that tag as markup. So the template end tag ends the template element,
   # and the script element after it is an element of svg.
@@ -403,6 +474,71 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       '<table> ' => "#{bold}<p>--&gt;X</p>\n" }.each do |markup, kept|
       expect(through_the_editor("<p>a</p><p><b>x</p>#{markup}<svg></b>#{script}</svg></table><p>c</p>"))
         .to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
+  # A browser reads a br end tag as a br start tag, and the characters of a CDATA section as text. At each
+  # of them, it opens a formatting element again. So the b element is open in the foreignObject element,
+  # whose end tag then ends nothing. The script element is an element of HTML.
+  it 'opens a formatting element again at a br end tag and at the text of a CDATA section' do
+    open_editor_as_writer
+    script = '<script><![CDATA[x</script>]]></script>'
+
+    { '</br>' => "<br />\n<p>]]&gt;</p>\n", '<![CDATA[y]]>' => "<br />\n<![CDATA[y]]>\n<p>]]&gt;</p>\n" }
+      .each do |markup, kept|
+      written = "<svg><foreignObject><p><b></p>#{markup}</foreignObject>#{script}</svg>"
+
+      expect(through_the_editor("<p>a</p>#{written}<p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
+  # The step that reads a "/" before the end of a start tag reads the text of a CDATA section too. So the
+  # section element is an element of HTML, which that "/" does not end.
+  it 'reads a start tag with a "/" as HTML after the text of a CDATA section in a foreignObject element' do
+    open_editor_as_writer
+    markup = '<svg><foreignObject><p><b></p><![CDATA[y]]></foreignObject><section class="k"/>t</section></svg>'
+
+    expect(through_the_editor("<p>a</p>#{markup}<p>c</p>"))
+      .to eq("<p>a</p>\n<br />\n<![CDATA[y]]>\n<section class=\"k\">t</section>\n<p>c</p>")
+  end
+
+  # In a table outside a cell, white space opens no formatting element again. In a foreignObject element in
+  # that table, it does. So the end tag of the foreignObject element ends nothing, and the script element is
+  # an element of HTML. That element ends at its second end tag, and a save adds no "-->".
+  it 'opens a formatting element again at white space in a foreignObject element in a table' do
+    open_editor_as
+    script = '<script><!--<script></script>a</script>'
+    written = "<table><tr><svg><foreignObject><p><b></p> </foreignObject>#{script}</svg></table>"
+    stored = "<svg><foreignobject><br /><strong> #{script}</strong></foreignobject></svg>"
+
+    expect(through_the_editor("<p>a</p>#{written}<p>c</p>"))
+      .to eq("<p>a</p>\n<p>#{stored}</p>\n<p><strong>c</strong></p>")
+  end
+
+  # A browser keeps three formatting elements with the same name and attributes in its list. So the list
+  # does not hold the second b element here. The end tag of that element ends only it, and the first b
+  # element stays open. The last b end tag then ends the svg element, and the script element is an element
+  # of HTML.
+  it 'ends only the current element at the end tag of a formatting element that the list does not hold' do
+    open_editor_as_writer
+    markup = '<b id="x"><b><b><b><b></b></b></b></b><svg></b><script><![CDATA[x</script>]]></script>'
+
+    expect(through_the_editor("<p>a</p>#{markup}<p>c</p>"))
+      .to eq("<p>a</p>\n<p><strong id=\"x\"></strong>]]&gt;</p>\n<p>c</p>")
+  end
+
+  # A browser compares two formatting elements by their name and attributes, and not by the text of their
+  # start tags. So the list holds three of the four b elements, and the fourth b end tag ends no element. The
+  # svg element stays open, and the script element is an element of svg. With four different values, the
+  # list holds each b element, and that end tag ends the svg element.
+  it 'compares the start tags of formatting elements as a browser reads them' do
+    open_editor_as_writer
+    script = '<script><![CDATA[x</script>]]></script>'
+
+    { '<b><b><b><B>' => "<p>x</p>\n", %(<b a=1><b a="1"><b a='1'><b A=1 >) => "<p>x</p>\n",
+      '<b a=1><b a=2><b a=3><b a=4>' => "<p>x]]&gt;</p>\n" }.each do |tags, kept|
+      expect(through_the_editor("<p>a</p><p>#{tags}</p>x</b></b></b><svg></b>#{script}</svg><p>c</p>"))
+        .to eq("<p>a</p>\n<br />\n#{kept}<p>c</p>")
     end
   end
 
