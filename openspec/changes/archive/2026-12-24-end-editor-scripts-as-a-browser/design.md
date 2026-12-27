@@ -38,10 +38,20 @@ Options that lost:
 The paste filter and the rule for two attributes with one name read markup with a schema of their own.
 Without the object, they read a part of a script text as tags.
 
+Options that lost:
+
+- **Only the schema of the editor gets the object:** the dialog box of a paste then lists a part of a
+  script text as items.
+
 ### D4: The rule applies to each role
 
 For a role that is not trusted, the editor removes a `script` element. With the rule of TinyMCE, the
 rest of the script text stayed in the content of that role.
+
+Options that lost:
+
+- **The rule applies only to a trusted role:** a part of a script text then stays in the content of each
+  other role.
 
 ### D5: The editor reads a script of an svg or math element with the tokens of a browser
 
