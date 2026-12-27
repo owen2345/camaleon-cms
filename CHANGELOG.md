@@ -8,7 +8,7 @@
 
 - **Fix:** A text editor read the tags after `<div><svg></div>` as SVG, although the `</div>` ends the `svg` element. The text after a tag such as `<section/>` then moved out of that element. Each text editor now reads those tags as HTML. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
 
-- **Fix:** In a `foreignObject` element of an `svg` element, a text editor did not end a `p` element at a start tag such as `<div>`. It then read the tags after that element as HTML, and a role that is not trusted kept a part of a script text. Each text editor now follows the rules of a browser in such an element. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
+- **Fix:** In an `svg` element, a `foreignObject` element can hold a `p` element and then a block such as `<div>`. After such an element, the text editor of a role that is not trusted kept a part of a script text. That editor now removes the whole script. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
 
 - **Fix:** After content such as `<svg><title><title></title>`, the text editor of a trusted role read a `noscript` element as markup. A save could then make the text after the `svg` element bold. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
 
