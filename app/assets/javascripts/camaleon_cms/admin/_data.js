@@ -399,7 +399,8 @@ function cama_get_tinymce_settings(settings){
             // - An editor has no schema before TinyMCE makes its document. It then reads no content.
             // - The text {$caret} in the markup of an insert tells TinyMCE where to put its marker. TinyMCE can
             //   put no marker in such a script element with no end, or in such an open comment or section. So
-            //   that text leaves the markup there, and TinyMCE puts its marker after the insert.
+            //   that text leaves the markup there, and TinyMCE puts its marker after the insert. Before such a
+            //   part, that text stays, and the content still gets its ends.
             // - A browser drops a tag that the content ends in, and "<?" with no ">" after it. It reads "</" at
             //   the end as text. In such a script element, a browser reads the added ends as a part of that
             //   tag. So the tag leaves the content first, and "</" becomes "&lt;/" (tail). A plaintext start
@@ -431,8 +432,9 @@ function cama_get_tinymce_settings(settings){
                 // TinyMCE writes content with the raw format into the document as it is.
                 if (!e.selection && e.format === 'raw') return;
                 var scripts = scriptsOf(e.content), caret = e.selection ? e.content.indexOf('{$caret}') : -1;
-                if (caret >= 0 && !((scripts.inScript && caret >= scripts.scriptText) || (scripts.part && caret > scripts.partAt))) return;
-                if (caret >= 0) scripts = scriptsOf(e.content = e.content.replace('{$caret}', ''));
+                if (caret >= 0 && ((scripts.inScript && caret >= scripts.scriptText) || ((trusted || scripts.inScript) && scripts.part && caret > scripts.partAt))) {
+                    scripts = scriptsOf(e.content = e.content.replace('{$caret}', ''));
+                }
                 if (scripts.inScript && scripts.tail) scripts = scriptsOf(e.content = e.content.slice(0, scripts.tail[0]) + scripts.tail[1]);
                 for (var ended = 0; ended < 2 && scripts.rawText && (trusted || scripts.inScript); ended++) {
                     scripts = scriptsOf(e.content += '</' + scripts.rawText + '>');

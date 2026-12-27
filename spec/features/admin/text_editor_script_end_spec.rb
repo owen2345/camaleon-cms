@@ -1017,6 +1017,30 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # Before the part with no end, the caret text stays in the insert, and TinyMCE puts its marker there. The
+  # insert still gets the missing ends.
+  it 'adds the missing ends to an insert with the caret text before the part with no end' do
+    open_editor_as
+
+    { 'a{$caret}<svg><script><!--x' => 'a<svg><script><!--x--></script></svg>',
+      '{$caret}<svg><script><![CDATA[x' => '<svg><script>x</script></svg>',
+      'q{$caret}<svg><script><a title="x' => 'q<svg><script></script></svg>',
+      'a{$caret}<svg><!--x' => 'a<svg><!--x--></svg>' }.each do |markup, stored|
+      insert_markup(markup)
+      expect(content).to eq("<p>w#{stored}</p>")
+    end
+  end
+
+  # The editor of a role that is not trusted adds no end to an open comment of an svg element. So the caret
+  # text stays in the insert there, and the next insert goes to that place.
+  it 'keeps the caret text in an open comment of an svg element for a role that is not trusted' do
+    open_editor_as_writer
+
+    insert_markup('<svg><!--ab{$caret}cd')
+    page.execute_script("tinymce.get('post_content').insertContent('X')")
+    expect(content).to eq('<p>w&lt;!--abXcd</p>')
+  end
+
   # TinyMCE reads the content of a style element as text up to its end tag. A browser reads the CDATA
   # section up to the end of the insert.
   it 'ends an open CDATA section after the end tag of a style element in an svg element at an insert' do
