@@ -443,6 +443,17 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n<p>c</p>")
   end
 
+  # Such a template element also ignores the text and the other tags in it, up to a tag that it reads. So no
+  # part of the text of the ignored script element is content.
+  it 'keeps no text of a script element whose start tag a template element ignores' do
+    open_editor_as_writer
+
+    ['<template><col><script>a()</script></template><svg></svg>',
+     '<svg></svg><template><col><script>if (a<b) x()</script><col><script>y()</script></template>'].each do |markup|
+      expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n<p>c</p>")
+    end
+  end
+
   # A browser opens a b element again that the end tag of a paragraph ended. So the svg element stands in a
   # b element, and the b end tag ends it. In a table cell, a browser opens no such element again, and the
   # svg element stays open. An a start tag ends an open a element.
@@ -567,6 +578,29 @@ RSpec.describe 'The end of a script element in a text editor', :js do
         "<p><a></a></p>\n" }.each do |markup, kept|
       expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
     end
+  end
+
+  # A form end tag takes the form element off the list of the open elements, and the elements in it stay
+  # open. A second a start tag does the same to the first a element. So a script element of svg in that
+  # element stays open, and its text is no content.
+  it 'keeps a script element of an svg element open when a tag takes an element under it off the list' do
+    open_editor_as_writer
+
+    { '<form><svg><script></form>x(1)</script></svg></form>' => "<form></form>\n",
+      '<a><svg><script><foreignObject><a></a></foreignObject>x(2)</script></svg></a>' => "<p><a></a></p>\n" }
+      .each do |markup, kept|
+      expect(through_the_editor("<p>a</p><svg><foreignObject>#{markup}</foreignObject></svg><p>c</p>"))
+        .to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
+  it 'keeps such a script element whole for a trusted role, also at a second save' do
+    open_editor_as
+    markup = '<a><svg><script><foreignObject><a></a></foreignObject>x(2)</script></svg></a>'
+    first = through_the_editor("<p>a</p><svg><foreignObject>#{markup}</foreignObject></svg><p>c</p>")
+
+    expect(first).to eq("<p>a</p>\n<p><svg><foreignobject>#{markup}</foreignobject></svg></p>\n<p>c</p>")
+    expect(through_the_editor(first)).to eq(first)
   end
 
   # The end tag of a table also ends a cell with its content. An end tag of a heading ends a heading of
@@ -912,11 +946,16 @@ RSpec.describe 'The end of a script element in a text editor', :js do
   # A browser drops a tag that an insert ends in, and reads an open comment up to the end of the insert. An
   # element of HTML with raw text, such as textarea, takes each character after its start tag as text. With no
   # end for them, the script element had no end, and the insert stopped with an error.
+  # - A tag with a first quote and no second one goes up to the end of the insert, also past a ">".
+  # - The end tag of a textarea element can be such a tag.
+  # - At the text after the last tag, a browser opens a b element again, which then needs its end tag.
   it 'raises no error for an insert that ends in an open tag, comment or element in a script element of svg' do
     open_editor_as_writer
 
     ['<svg><script>a<a href="', '<svg><script><foreignObject><textarea>x', '<svg><script><title><b><!--x',
-     '<svg><script><foreignObject><plaintext>x', '<svg><script>a{$caret}<a href="'].each do |markup|
+     '<svg><script><foreignObject><plaintext>x', '<svg><script>a{$caret}<a href="', '<svg><script><a href="x>y',
+     '<svg><script><foreignObject><textarea>x</textarea x="', '<svg><script><foreignObject><p><b>x</p>y']
+      .each do |markup|
       insert_markup(markup)
       expect(content).to eq('<p>w</p>')
     end
@@ -929,10 +968,15 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     open_editor_as
 
     { '<svg><script>a<a href="' => '<svg><script>a</script></svg>',
+      '<svg><script>a<a title="1>2' => '<svg><script>a</script></svg>',
       '<svg><script>a<?x' => '<svg><script>a</script></svg>',
       '<svg><script><g>a</' => '<svg><script><g>a&lt;/</g></script></svg>',
       '<svg><script><foreignObject><textarea>x' =>
         '<svg><script><foreignObject><textarea>x</textarea></foreignObject></script></svg>',
+      '<svg><script><foreignObject><textarea>x</textarea x="' =>
+        '<svg><script><foreignObject><textarea>x</textarea></foreignObject></script></svg>',
+      '<svg><script><foreignObject><textarea>x</textarea' =>
+        '<svg><script><foreignObject><textarea>x&lt;/textarea</textarea></foreignObject></script></svg>',
       '<svg><script><foreignObject><script>x' =>
         '<svg><script><foreignObject><script>x</script></foreignObject></script></svg>',
       '<svg><script><foreignObject><b><!--x' =>
@@ -948,6 +992,8 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     open_editor_as
 
     { '<svg><script><g>a<b' => '<svg><script><g>a</g></script></svg>',
+      '<svg><script><foreignObject><p><b></p>x' =>
+        '<svg><script><foreignObject><p><b></b></p><b>x</b></foreignObject></script></svg>',
       '<svg><script><foreignObject><script>x' =>
         '<svg><script><foreignObject><script>x</script></foreignObject></script></svg>' }.each do |markup, stored|
       first = through_the_editor("<p>a</p>#{markup}")

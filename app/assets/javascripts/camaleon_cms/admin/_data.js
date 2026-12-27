@@ -1015,18 +1015,23 @@ function cama_get_tinymce_settings(settings){
             // Only an element that is void for a browser has no content. For TinyMCE, an isindex element
             // is void too. A browser renames an image start tag to img.
             var voidElements = /^(area|base|basefont|bgsound|br|col|embed|frame|hr|image|img|input|keygen|link|meta|param|source|track|wbr)$/;
-            // A pattern for the tokens that a browser reads. A token is a whole tag, or the start of a
-            // comment, a doctype, a processing instruction or a CDATA section. The caller adds a ">" to
-            // the markup.
-            // - A tag name ends only at the white space of HTML, at "/" or at ">". A quote starts a value
-            //   only after an attribute name and "=".
             // A name in lower case, as a browser reads it. A browser changes only the letters A to Z. The method
             // toLowerCase also changes other characters, such as U+212A to "k".
             var lowerCase = function (name) {
                 return name.replace(/[A-Z]+/g, function (upper) { return upper.toLowerCase(); });
             };
-            var browserTokens = function () {
-                return /<(!--|[!?]|\/(?![a-z]))|<(\/?)([a-z][^\t\n\f\r \/>]*)(?:[\t\n\f\r \/]|(?:=[^\t\n\f\r \/>=]*|[^\t\n\f\r \/>=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*"|'[^']*'|([^\t\n\f\r >]*)))?)*>/gi;
+            // A pattern for the tokens that a browser reads. A token is a whole tag, or the start of a
+            // comment, a doctype, a processing instruction or a CDATA section. The caller adds a ">" to
+            // the markup.
+            // - A tag name ends only at the white space of HTML, at "/" or at ">". A quote starts a value
+            //   only after an attribute name and "=".
+            // - A value with a first quote and no second one goes to the end of the markup. A browser drops such
+            //   a tag. The token then goes past the markup without the added ">", as each tag with no end.
+            // - TinyMCE ends such a value at the first ">". With "asTinymce", the pattern does the same
+            //   (withoutOpenTag).
+            var browserTokens = function (asTinymce) {
+                if (asTinymce) return /<(!--|[!?]|\/(?![a-z]))|<(\/?)([a-z][^\t\n\f\r \/>]*)(?:[\t\n\f\r \/]|(?:=[^\t\n\f\r \/>=]*|[^\t\n\f\r \/>=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*"|'[^']*'|([^\t\n\f\r >]*)))?)*>/gi;
+                return /<(!--|[!?]|\/(?![a-z]))|<(\/?)([a-z][^\t\n\f\r \/>]*)(?:[\t\n\f\r \/]|(?:=[^\t\n\f\r \/>=]*|[^\t\n\f\r \/>=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|([^\t\n\f\r >]*)))?)*(?:>|$)/gi;
             };
             // The place after a token that is no tag, as a browser reads it. A comment ends at "-->" or
             // "--!>", and "<!-->" and "<!--->" are whole comments. With cdata, a CDATA section ends at "]]>".
@@ -1126,7 +1131,10 @@ function cama_get_tinymce_settings(settings){
             //   browser drops that tag, and "<?" with no ">" after it. It reads "</" at the end as text. A
             //   plaintext start tag is such a place too: no tag ends that element.
             // - "rawText" is the name of an element of HTML with raw text that the source ends in. Only an
-            //   element in an svg or math element gets that name.
+            //   element in an svg or math element gets that name. The end tag of such an element can have no
+            //   end. A browser drops that tag when a character follows its name, so "tail" holds its place.
+            // - The search knows a script element by its entry in the list of namespaces, and not by a place in
+            //   that list. A form end tag takes one element off the list, and the places after it change.
             // - "inScript" tells if the source ends in such a script element. "ends" then holds the end tags of
             //   the elements that are open in it.
             // - The search reads the tokens as a browser reads them (browserTokens, namespaces). It skips the
@@ -1148,11 +1156,17 @@ function cama_get_tinymce_settings(settings){
                 var tracks = source.search(foreignStart) >= 0;
                 search = scriptSearch = { source: source, all: all || tracks, scripts: [], part: '', ends: '', inScript: false };
                 if (!search.all) return search;
-                var text = search.text = source + '>', tokens = browserTokens(), spaces = namespaces(tracks), open = [], read;
+                var text = search.text = source + '>', tokens = browserTokens(), spaces = namespaces(tracks), open = [], read, skipped = null;
+                // Ends the text of a script element whose start tag a template element ignored (below).
+                var reads = function (at) {
+                    if (skipped) skipped.end = { index: at, length: 0 };
+                    skipped = null;
+                };
                 while ((token = (read = tokens.lastIndex, tokens.exec(text)))) {
                     spaces.between(text, read, token.index);
                     var tag = token[0], name = token[3] && lowerCase(token[3]), script = null, foreign = spaces.current() !== 'html';
                     if (token[1]) {
+                        reads(token.index);
                         tokens.lastIndex = afterToken(text, token, foreign);
                         if (foreign) sectionText(spaces, text, token, tokens.lastIndex, source.length);
                         // In an open script element of svg or MathML, TinyMCE reads no token of an element of HTML.
@@ -1176,17 +1190,20 @@ function cama_get_tinymce_settings(settings){
                         break;
                     }
                     if (token[2]) {
+                        if (name === 'template') reads(token.index);
                         spaces.end(name);
                     } else {
                         var space = spaces.of(name, tag);
                         // A "/" at the end of a value with no quotes is a part of that value.
                         var closed = tag.slice(-2) === '/>' && !(token[4] && token[4].slice(-1) === '/');
-                        // A template element can ignore the start tag (ignores). The text of the element is then
-                        // markup, and a script element of TinyMCE ends at once.
-                        var ignored = space === 'html' && spaces.ignores(name);
+                        // A template element can ignore the start tag (ignores). Such an element also ignores the text
+                        // and the other tags in it, up to a tag that it reads, such as its end tag. For TinyMCE, that
+                        // part is the text of the script element. So a role that is not trusted keeps no part of it.
+                        var ignores = spaces.ignores(name), ignored = space === 'html' && ignores;
+                        if (!ignores) reads(token.index);
                         if (name === 'script') search.scripts.push(script = { text: tokens.lastIndex, html: space === 'html' && !ignored });
                         if (ignored && script) {
-                            script.end = { index: tokens.lastIndex, length: 0 };
+                            skipped = skipped || script;
                             script = null;
                         }
                         // A browser reads each character after a plaintext start tag as text, and no tag ends that text.
@@ -1206,12 +1223,15 @@ function cama_get_tinymce_settings(settings){
                             // The search reads the end tag of that element here. That tag ends no element of the list.
                             var endOfText = tokens.lastIndex < text.length ? tokens.exec(text) : null;
                             // Without a whole end tag, the source ends in the text of that element.
-                            if (spaces.size() && (!endOfText || endOfText.index + endOfText[0].length > source.length)) search.rawText = name;
+                            var cut = endOfText && endOfText.index + endOfText[0].length > source.length;
+                            if (spaces.size() && (!endOfText || cut)) search.rawText = name;
+                            // A browser drops such an end tag when a character follows its name. It reads "</textarea" at
+                            // the end of the source as text.
+                            if (cut && endOfText.index + 2 + name.length < source.length) search.tail = [endOfText.index, ''];
                         } else if (space === 'html' ? !voidElements.test(name) : !closed) {
                             spaces.open(name, space, tag);
                             if (script) {
-                                script.depth = spaces.size() - 1;
-                                script.element = spaces.at(script.depth);
+                                script.element = spaces.at(spaces.size() - 1);
                                 open.push(script);
                             }
                         } else if (script) {
@@ -1220,7 +1240,7 @@ function cama_get_tinymce_settings(settings){
                         }
                     }
                     // The token ended each script element that is no longer in the list of open elements.
-                    while (open.length && spaces.at(open[open.length - 1].depth) !== open[open.length - 1].element) {
+                    while (open.length && open[open.length - 1].element.ended) {
                         open.pop().end = { index: token.index, length: token[2] && name === 'script' ? tag.length : 0 };
                     }
                     if (spaces.size() > maxOpenElements || spaces.past()) {
@@ -1228,9 +1248,11 @@ function cama_get_tinymce_settings(settings){
                         break;
                     }
                 }
+                // A browser also opens its formatting elements again at the text after the last tag.
+                if (!search.stopped && !search.tail) spaces.between(text, read, source.length);
                 search.inScript = !search.stopped && open.length > 0;
                 search.scriptText = search.inScript ? open[0].text : -1;
-                for (var last = spaces.size() - 1; search.inScript && last > open[0].depth; last--) search.ends += '</' + spaces.at(last).name + '>';
+                for (var last = spaces.size() - 1; search.inScript && last >= 0 && spaces.at(last) !== open[0].element; last--) search.ends += '</' + spaces.at(last).name + '>';
                 return search;
             };
             // The script element whose text starts at that place, when the search read its start tag there.
@@ -1990,6 +2012,7 @@ function cama_get_tinymce_settings(settings){
                 }
                 var drop = function () {
                     var entry = open.pop();
+                    entry.ended = true;
                     names.pop();
                     count[entry.name]--;
                     if (entry.space === 'html') htmlCount[entry.name]--;
@@ -4842,9 +4865,10 @@ function cama_get_tinymce_settings(settings){
                     };
                     // The markup without a tag or a comment that has no end at the end of the markup. A quoted
                     // value of that tag can hold a ">". So the search reads the tokens as a browser reads them
-                    // (browserTokens). A token that needs the ">" that the search adds has no end.
+                    // (browserTokens). A token that needs the ">" that the search adds has no end. TinyMCE ends a
+                    // value with a first quote and no second one at the first ">". So the search does the same.
                     var withoutOpenTag = function (markup) {
-                        var source = markup + '>', tokens = browserTokens(), token;
+                        var source = markup + '>', tokens = browserTokens(true), token;
                         while ((token = tokens.exec(source))) {
                             if (token[1]) tokens.lastIndex = afterToken(source, token, false);
                             if (tokens.lastIndex > markup.length) return markup.slice(0, token.index);
