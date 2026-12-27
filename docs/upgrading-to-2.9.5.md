@@ -2136,8 +2136,10 @@ text of the script. A browser ends no script at such a tag. Each text editor now
 `<script>a("</scripts>")</script>` as one script.
 
 **Correct each script that an earlier save cut.** Only an editor that keeps a `script` element stored
-such a script. The text editor now reads such content as the page does. The content after the cut
-script is a part of the script, and does not show in the editor.
+such a script. The text editor now reads such content as the page does.
+
+A script that a save cut after `<!--` and `<script` has no end. The content after it is a part of the
+script, and does not show on the page or in the editor.
 
 1. Find a page that shows no content after such a script.
 2. Open that content as an administrator, and open **Tools > Source code**.
@@ -2145,6 +2147,10 @@ script is a part of the script, and does not show in the editor.
 
 Do this before a user with a role that is not trusted saves that content. The editor of that user
 removes the script, and with it the content that it holds.
+
+A script that a save cut at a tag such as `</scripts>` has its end tag. The page shows the rest of the
+script as text after it, such as `")`. Open the source code as in step 2, remove that text, and write the
+whole script again.
 
 For content such as `<script>var s = "<!--<script>";</script><p>text</p>`, a browser reads the paragraph
 as a part of the script. The editor now does the same, and the paragraph does not show in the editor.
@@ -2163,6 +2169,10 @@ comment with its end, as `<svg><!--x--></svg>`.
 A page can give its own `setup` to `cama_get_tinymce_settings`, or start TinyMCE without that function.
 The editor of such a page still ends a script at the first `</script>`, unless a plugin gives that editor
 its own rule.
+
+On a page that loads the grid editor of the plugin `camaleon_editor`, each text editor uses the rule of
+that plugin. That rule reads a script in an `svg` or `math` element as a script of HTML. So such an
+editor still ends that script at the first `</script>`.
 
 An editor whose TinyMCE setting `special` leaves `script` out also ends a script where a browser ends it.
 Before, TinyMCE read the text of a script in such an editor as markup, and stored `a<b` as the start of a
@@ -2183,7 +2193,7 @@ rule of Camaleon. These steps of the editor script of Camaleon keep that rule to
 - For the content of a trusted role, the step that takes each `noscript` element out of the markup
   before a browser reads it.
 - The step that adds an end to content that ends in a comment, a CDATA section or a script of an `svg`
-  or `math` element. That end is `-->`, `]]>` or an end tag.
+  or `math` element. That end closes the comment or the CDATA section, or it is an end tag.
 
 Make your object end a script where a browser ends it. TinyMCE and those steps then read the same script.
 
