@@ -309,6 +309,33 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # In a table, a table start tag outside a cell and a caption ends that table. So the second table end tag
+  # ends nothing, and the svg element stays open. In a cell, the tag opens a table in that cell. A template
+  # element that holds a row group ignores the tag.
+  it 'ends a table element at a table start tag outside a cell' do
+    open_editor_as_writer
+    svg = "<section></section>\n<p>t</p>\n"
+    cell = "<table>\n<tbody>\n<tr>\n<td>&nbsp;</td>\n</tr>\n</tbody>\n</table>\n"
+
+    { '<table><table></table><svg></table>' => svg,
+      '<table><tr><td><table></table><svg></table>' => "#{cell}<section>t</section>\n",
+      '<template><tbody></tbody><table><svg></table>' => svg }.each do |markup, kept|
+      expect(through_the_editor("<p>a</p>#{markup}<section/>t</section><p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
+  # In a math element, Chrome gives the end tag "</foreignObject>" no SVG name. So that tag ends no
+  # foreignObject element there, and the mi element reads the section start tag as HTML. In an svg element,
+  # the tag ends the foreignObject element.
+  it 'ends no foreignObject element at its end tag in a math element' do
+    open_editor_as_writer
+
+    { '<svg><foreignObject><math><mi></foreignObject>' => "<section>t</section>\n",
+      '<svg><foreignObject><svg><g></foreignObject>' => "<section></section>\n<p>t</p>\n" }.each do |markup, kept|
+      expect(through_the_editor("<p>a</p>#{markup}<section/>t</section><p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
   # In a select element, an optgroup start tag ends the optgroup element before it. So 513 of them stay
   # below the limit of 512 open elements, and the script element after them is an element of svg.
   it 'ends an optgroup element at the next optgroup start tag in the list of the elements around an svg element' do

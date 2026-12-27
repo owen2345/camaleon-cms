@@ -1919,7 +1919,6 @@ function cama_get_tinymce_settings(settings){
             //     that element then ends an svg element in it.
             //   - In a ruby element, an rb, rp, rt or rtc start tag ends an open dd, dt, li or p element.
             //   - An hr start tag ends an open p element.
-            //   - A table start tag ends an open table element, unless a cell or a caption holds that tag.
             //   - A template element that reads only col start tags ignores a script start tag too.
             // - Limit: past maxOpenElements elements outside, the object keeps that list no longer (past). The
             //   same applies when its searches read more than maxOutsideWork elements. An end tag of an
@@ -2053,6 +2052,23 @@ function cama_get_tinymce_settings(settings){
                     if (cell && row < 0) adds.push('tr');
                     return { to: row < 0 ? group + 1 : name === 'tr' ? row : row + 1, adds: adds, opens: true };
                 };
+                // What a table start tag does in the list, as a browser reads it:
+                // - In a cell or a caption, and with no table around it, the tag opens a table (opensTable).
+                // - In a table outside a cell and a caption, the tag first ends that table. The result is then
+                //   the place of that table.
+                // - A template element that holds table parts with no table ignores the tag (ignoresTable).
+                var opensTable = -1, ignoresTable = -2;
+                var tableStartIn = function (list) {
+                    var names = list.names, result = opensTable;
+                    for (var n = names.length - 1; n >= 0 && !/^(td|th|caption)$/.test(names[n]); n--) {
+                        if (names[n] !== 'table' && names[n] !== 'template') continue;
+                        var mode = names[n] === 'template' ? modesOf(list)[list.count('template') - 1] : '';
+                        result = names[n] === 'table' ? n : /^(table|rows|row)$/.test(mode) ? ignoresTable : opensTable;
+                        break;
+                    }
+                    work += names.length - n;
+                    return result;
+                };
                 // In a template element with no table, a table end tag ends an open row, row group or caption.
                 // The result is the place of that element, or -1. In a cell, a browser ignores that tag.
                 var partsEndIn = function (list) {
@@ -2077,7 +2093,7 @@ function cama_get_tinymce_settings(settings){
                 // - A browser opens no element for some start tags (ignoredInBody), and for the start tag of a
                 //   table part outside a table.
                 // - In a table, the start tag of a table part ends the elements up to the place of that part
-                //   (partIn).
+                //   (partIn). A table start tag can end the table (tableStartIn).
                 // - A template element that reads only col and template start tags opens no other element
                 //   (inColumns).
                 // - A start tag can end a p element (closesP), a list item (itemStop) or the element on top
@@ -2093,6 +2109,11 @@ function cama_get_tinymce_settings(settings){
                         for (at = 0; at < part.adds.length; at++) list.push(part.adds[at]);
                         if (!part.opens) return;
                     } else {
+                        if (name === 'table') {
+                            var table = tableStartIn(list);
+                            if (table === ignoresTable) return;
+                            if (table >= 0) list.popTo(table);
+                        }
                         // A select start tag in a select element ends that element, and opens no element.
                         if (name === 'select' && (at = endedIn(list, 'select')) >= 0) return list.popTo(at);
                         if (closesP.test(name) && (at = endedIn(list, 'p')) >= 0) list.popTo(at);
@@ -2119,7 +2140,12 @@ function cama_get_tinymce_settings(settings){
                 var opensHtml = function (element) {
                     // A table part can start in an element of the svg element that holds HTML. With no table in
                     // the svg element, a table outside reads that start tag, which also ends the svg element.
-                    if (open.length > 0 && !within.has('table') && !within.has('template') && partIn(outside, element)) leave();
+                    var reads = open.length > 0 && !within.has('table') && !within.has('template');
+                    if (reads && partIn(outside, element)) leave();
+                    // The same applies to a table start tag: a table outside can read it too.
+                    var table = reads && element === 'table' ? tableStartIn(outside) : opensTable;
+                    if (table === ignoresTable) return;
+                    if (table >= 0) leave();
                     opensIn(open.length ? within : outside, element);
                     if (outside.names.length > maxOpenElements || work > maxOutsideWork) { outside = null; past = true; }
                 };
@@ -2179,8 +2205,11 @@ function cama_get_tinymce_settings(settings){
                             if (open[i].space === 'html') inHtml = true;
                         }
                         // In an element of svg or MathML, an end tag ends the nearest such element with its name.
+                        // In a MathML element, Chrome gives an end tag no SVG name with a capital letter. So such
+                        // a tag, as "</foreignObject>", ends no element of svg there.
+                        var plain = space === 'math' && svgNameWithCapital.test(name);
                         for (; outside && i >= 0 && open[i].space !== 'html'; i--) {
-                            if (open[i].name !== name) continue;
+                            if (open[i].name !== name || (plain && open[i].space === 'svg')) continue;
                             while (open.length > i) drop();
                             return;
                         }
