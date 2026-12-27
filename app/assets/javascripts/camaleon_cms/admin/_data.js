@@ -2165,7 +2165,13 @@ function cama_get_tinymce_settings(settings){
                     // of the list outside is no such element.
                     if (name === 'form' && !inTemplate()) {
                         if (list === within || !open.length) endsOnTopOf(list, '');
-                        return list.remove(at);
+                        list.remove(at);
+                        // Chrome then also reads the tag as each other end tag. So the tag also ends a form element around
+                        // the first one, with the elements in it, when no special element is between the two.
+                        var around = endedIn(list, name, true);
+                        if (around < 0) return;
+                        if (list === outside) leave();
+                        return list.popTo(around);
                     }
                     list.popTo(at);
                     // A browser then takes the elements after the last marker off its list of formatting elements.
@@ -2276,7 +2282,7 @@ function cama_get_tinymce_settings(settings){
                         active.splice(index, 1);
                         active.splice(index < bookmark ? bookmark - 1 : bookmark, 0, entry);
                         list.remove(at);
-                        list.insert(block, name, entry.id);
+                        list.insert(block, name, entry.id = ++lastId);
                     }
                     return true;
                 };
@@ -2458,9 +2464,12 @@ function cama_get_tinymce_settings(settings){
                         for (at = active.length - 1; name === 'a' && at >= 0 && active[at] !== null && active[at].name !== 'a'; at--);
                         var link = name === 'a' && at >= 0 ? active[at] : null;
                         if (link) {
+                            var linkId = link.id;
                             adopts('a');
-                            if ((at = active.indexOf(link)) >= 0) active.splice(at, 1);
-                            var place = placeOf(link.id);
+                            // A browser then takes that element off its two lists, when the steps left it there. The
+                            // steps can leave a copy of the element, which has a new number and stays.
+                            var place = link.id === linkId ? placeOf(linkId) : null;
+                            if (link.id === linkId && (at = active.indexOf(link)) >= 0) active.splice(at, 1);
                             if (place) place.list.remove(place.at);
                         }
                         if (formatting.test(name) || /^(button|option|optgroup)$/.test(name)) reopens(list);
@@ -2552,7 +2561,14 @@ function cama_get_tinymce_settings(settings){
                         if (!open.length && space === 'html') return;
                         // Such a template element also ignores an svg or math start tag.
                         if (outside && inColumns(open.length ? within : outside)) return;
-                        var encoding = space === 'math' && element === 'annotation-xml' ? attributeOfStartTag(tag, encodingName) : null;
+                        var encoding = null;
+                        // A browser reads the character references in the value of the encoding attribute. So the inert
+                        // element reads the tag, as for keyOf.
+                        if (space === 'math' && element === 'annotation-xml') {
+                            tagReader.innerHTML = tag;
+                            if (tagReader.firstChild && tagReader.firstChild.nodeType === 1) encoding = tagReader.firstChild.getAttribute('encoding');
+                            tagReader.innerHTML = '';
+                        }
                         enter({
                             name: element, space: space, text: space === 'math' && mathHoldsHtml.test(element),
                             html: space === 'svg' ? svgHoldsHtml.test(element) : encoding !== null && htmlEncoding.test(encoding)
@@ -2587,10 +2603,11 @@ function cama_get_tinymce_settings(settings){
                         }
                         // In an element of svg or MathML, an end tag ends the nearest such element with its name.
                         // In a MathML element, Chrome gives an end tag no SVG name with a capital letter. So such
-                        // a tag, as "</foreignObject>", ends no element of svg there.
-                        var plain = space === 'math' && svgNameWithCapital.test(name);
+                        // a tag, as "</foreignObject>", ends no element of svg there. In an svg element, Chrome gives
+                        // the tag that name, and the tag ends no element of MathML.
+                        var capital = svgNameWithCapital.test(name), apart = !capital ? '' : space === 'math' ? 'svg' : space === 'svg' ? 'math' : '';
                         for (; outside && i >= 0 && open[i].space !== 'html'; i--) {
-                            if (open[i].name !== name || (plain && open[i].space === 'svg')) continue;
+                            if (open[i].name !== name || open[i].space === apart) continue;
                             while (open.length > i) drop();
                             return;
                         }
@@ -2598,8 +2615,15 @@ function cama_get_tinymce_settings(settings){
                         // element, Chrome gives an end tag its SVG name with a capital letter, such as foreignObject.
                         // With that name, the tag ends no element of HTML.
                         if (!outside || (space === 'svg' && svgNameWithCapital.test(name))) return;
-                        // A form end tag lets the next form start tag open an element again.
-                        if (name === 'form' && !inTemplate()) inForm = false;
+                        // A form end tag lets the next form start tag open an element again. After a form end tag that
+                        // ended no element, a browser ignores each form end tag up to the next form start tag.
+                        if (name === 'form' && !inTemplate()) {
+                            if (!inForm) return;
+                            inForm = false;
+                            // The tag ends only the element of the form start tag that was in effect. Another tag can end
+                            // that element first.
+                            if (forms() < formLevel) return;
+                        }
                         // A browser ends a formatting element with its list of such elements (adopts). Without an
                         // element of that name in that list, the tag is as each other end tag.
                         var other = formatting.test(name);
@@ -4688,7 +4712,7 @@ function cama_get_tinymce_settings(settings){
                             // - An HTML element in an svg or math element gets the same rule, such
                             //   as a div element in a foreignObject element (namespaces).
                             var isVoid = hasOwn(voidElements, element), isRaw = hasOwn(special, element);
-                            var ns = tracker.of(element, text.slice(match.index, at));
+                            var ns = tracker.of(element, text.slice(match.index, at + 1));
                             if (types.length) tailFrom = Math.max(keptEnd, slashAt + 1);
                             var inValue = at < text.length && bare.length > 0 && bare[bare.length - 1][1] === at && text.charAt(at - 1) === '/' && !within(types, at - 1);
                             var closing = inValue;
@@ -4723,7 +4747,7 @@ function cama_get_tinymce_settings(settings){
                             // An element that a browser reads with no content.
                             var staysEmpty = isVoid || (ns !== 'html' && slashEnd) || pastLimit;
                             if (!staysEmpty && !isRaw && at < text.length) {
-                                tracker.open(element, ns, text.slice(match.index, at));
+                                tracker.open(element, ns, text.slice(match.index, at + 1));
                                 opened.push(element, closeTag);
                                 if (headingName.test(element)) headingAt.push(tags.length - 1);
                                 if (headingScope.test(element)) scopeAt.push(tags.length - 1);

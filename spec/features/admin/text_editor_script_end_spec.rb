@@ -331,8 +331,21 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     open_editor_as_writer
 
     { '<svg><foreignObject><math><mi></foreignObject>' => "<section>t</section>\n",
-      '<svg><foreignObject><svg><g></foreignObject>' => "<section></section>\n<p>t</p>\n" }.each do |markup, kept|
+      '<svg><foreignObject><svg><g></foreignObject>' => "<section></section>\n<p>t</p>\n",
+      '<math><foreignObject><mi><svg></foreignObject></svg>' => "<section>t</section>\n" }.each do |markup, kept|
       expect(through_the_editor("<p>a</p>#{markup}<section/>t</section><p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
+    end
+  end
+
+  # A browser reads the character references in the value of the encoding attribute. So each of these
+  # annotation-xml elements holds HTML, and the script element in it ends at the first script end tag.
+  it 'reads the character references in the encoding of an annotation-xml element' do
+    open_editor_as_writer
+
+    ['text&#47;html', 'text&#47html', 'TEXT&sol;HTML'].each do |encoding|
+      script = '<script><!-- </script> -->words'
+      markup = "<math><annotation-xml encoding=\"#{encoding}\">#{script}</annotation-xml></math>"
+      expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n<p>--&gt;words</p>\n<p>c</p>")
     end
   end
 
@@ -389,6 +402,28 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       .each do |markup, kept|
       expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n#{kept}<p>c</p>")
     end
+  end
+
+  # A form end tag in a table ends no form element around that table. A browser then ignores each form end
+  # tag up to the next form start tag. So the form element stays open, the span end tag ends nothing, and the
+  # script element is an element of svg.
+  it 'ignores a form end tag after a form end tag that ended no element' do
+    open_editor_as_writer
+    markup = '<span><form><table></form></table></form><svg></span><script><!-- </script> x() --></script></svg>'
+
+    expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n<form></form>\n<p>c</p>")
+  end
+
+  # After the first form end tag here, the form element stays open, and the next form start tag opens a
+  # second form element in it. Chrome reads the end tag of the second one also as each other end tag. So
+  # that tag ends the first form element too, with the svg element in it. The script element is then an
+  # element of HTML.
+  it 'ends a form element around a second form element at the end tag of the second one' do
+    open_editor_as_writer
+    markup = '<span><form><table></form></table><form><svg></form></span><script><!-- </script> x() --></script></svg>'
+
+    expect(through_the_editor("<p>a</p>#{markup}<p>c</p>"))
+      .to eq("<p>a</p>\n<form></form>\n<p>x() --&gt;</p>\n<p>c</p>")
   end
 
   # Without those end tags, the editor of a trusted role read the circle start tag as HTML. A save then moved
@@ -487,6 +522,37 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     ['<script><!--<script></script>S--></script>', '<svg><script><!-- </script> -->S</script></svg>'].each do |script|
       expect(through_the_editor("<p title=\"x>b</p>#{script}<p>d</p>")).to eq("<p title=\"&quot;x\">b</p>\n<p>d</p>")
     end
+  end
+
+  # After eight rounds, the steps of a browser for an a start tag leave a copy of the first a element open.
+  # The a end tag then ends that copy with the svg element in it. With seven div elements, the steps end the
+  # first a element, and the svg element stays open.
+  it 'keeps the copy of an a element that the steps of a browser leave open' do
+    open_editor_as_writer
+
+    { 8 => "<section>t</section>\n", 7 => "<section></section>\n<p>t</p>\n" }.each do |count, kept|
+      written = "<a>#{'<div>' * count}<a></a><svg></a><section/>t</section>"
+      divs = "#{"<div>\n" * (count - 1)}<div><a></a></div>\n#{"</div>\n" * (count - 1)}"
+
+      expect(through_the_editor("<p>a</p>#{written}<p>c</p>")).to eq("<p>a</p>\n#{divs}#{kept}<p>c</p>")
+    end
+  end
+
+  # The step that reads the markup of a trusted role gives the list each start tag with its attributes. So
+  # four b elements with different attributes stay in the list, and the fourth b end tag ends the svg
+  # element. The section element is then an element of HTML, which the "/" does not end.
+  it 'compares the start tags of formatting elements in markup that a script sets at the selection' do
+    open_editor_as
+    page.execute_script(<<~JS)
+      var editor = tinymce.get('post_content');
+      editor.setContent('<p>w</p>');
+      editor.focus();
+      editor.selection.select(editor.getBody(), true);
+      editor.selection.collapse(false);
+      editor.selection.setContent('<p><b a=1><b a=2><b a=3><b a=4></p>x</b></b></b><svg></b><section/>t</section>');
+    JS
+
+    expect(content).to include('<section>t</section>')
   end
 
   # A browser opens a b element again that the end tag of a paragraph ended. So the svg element stands in a
