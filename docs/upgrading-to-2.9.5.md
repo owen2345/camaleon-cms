@@ -2167,8 +2167,9 @@ A browser reads that comment up to the end of the content. The editor of a trust
 comment with its end, as `<svg><!--x--></svg>`.
 
 An open comment in a `style` element of `svg` can hold the end tag of that element, as in
-`<svg><style>x<!-- y</style>z`. The editor adds no end to such a comment. A save then stores a paragraph
-with `-->`, and each later save adds more. End such a comment in the source code before a save.
+`<svg><style>x<!-- y</style>z`. The editor adds no end to such a comment. A save of a trusted role then
+stores a paragraph with `-->`, and each later save adds more. End such a comment in the source code
+before a save.
 
 A page can give its own `setup` to `cama_get_tinymce_settings`, or start TinyMCE without that function.
 The editor of such a page still ends a script at the first `</script>`, unless a plugin gives that editor
