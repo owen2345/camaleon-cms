@@ -2168,15 +2168,16 @@ another tag ends the script, as `<p>` does in `<svg><script>a<p>b</p>`.
 
 To use your own rule, set an object of that form in a `PreInit` listener. Add that listener at the
 `AddEditor` event of TinyMCE. TinyMCE then uses your object to read content. The paste filter keeps the
-rule of Camaleon. These parts also end a script where Camaleon ends it:
+rule of Camaleon. These steps of the editor script of Camaleon keep that rule too:
 
-- The rule for two attributes with one name in a paste.
-- For the content of a trusted role, the count of the open elements and the search for a `noscript`
-  element.
-- The end that the editor adds to content that ends in a script, a comment or a CDATA section of an
-  `svg` or `math` element.
+- In a paste, the step that removes the second of two attributes with one name.
+- For the content of a trusted role, the test for more than 10,000 open elements.
+- For the content of a trusted role, the step that takes each `noscript` element out of the markup
+  before a browser reads it.
+- The step that adds an end to content that ends in a comment, a CDATA section or a script of an `svg`
+  or `math` element. That end is `-->`, `]]>` or an end tag.
 
-Make your object end a script where a browser ends it. TinyMCE and these parts then read the same script.
+Make your object end a script where a browser ends it. TinyMCE and those steps then read the same script.
 
 ### A text editor keeps a line feed at the start of a `pre` element
 
