@@ -31,8 +31,8 @@ The change has these effects on content that a browser already reads in another 
 - For a role that is not trusted, the text of such an element no longer leaves a part in the content,
   such as `-->`. An open comment in such an element hides the content after it on a page. The editor of
   that role now removes that content with the element.
-- The paste dialog lists an element with an `on*` attribute that a browser reads after a start tag such as
-  `<svg><style>`. Before, the dialog listed the `style` element as one item.
+- The paste dialog box lists an element with an `on*` attribute that a browser reads after a start tag
+  such as `<svg><style>`. Before, that dialog box listed the `style` element as one item.
 
 ## Capabilities
 

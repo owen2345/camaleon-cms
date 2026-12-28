@@ -2211,9 +2211,9 @@ does an element of HTML in an element of `svg` that holds HTML, such as a `texta
 For a role that is not trusted, TinyMCE removes an `svg` element, and a `style` or `title` element with
 its text. The text after an end tag in a comment or in a value no longer stays in the content, such as
 `-->`. An open comment in such an element hides the content after it on a page. The editor of that role
-now removes that content with the element. The paste dialog now lists an element with an `on*` attribute
-that a browser reads after a start tag such as `<svg><style>`. Before, it listed the `style` element as
-one item.
+now removes that content with the element. The paste dialog box now lists an element with an `on*`
+attribute that a browser reads after a start tag such as `<svg><style>`. Before, it listed the `style`
+element as one item.
 
 A page can give its own `setup` to `cama_get_tinymce_settings`, or start TinyMCE without that function.
 The editor of such a page still ends a script at the first `</script>`, unless a plugin gives that editor

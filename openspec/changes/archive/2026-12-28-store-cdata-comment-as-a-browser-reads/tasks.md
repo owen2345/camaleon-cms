@@ -9,8 +9,8 @@
 - [x] 1.2 Give the mark to each comment that a browser reads as a comment (`design.md` D2, D3). Make
   the serializer choose the stored form (`design.md` D1). Verify: the new spec file passes, and so do the
   other spec files of the text editor (`docs/ai/testing.md`, "Which specs to run")
-- [x] 1.3 List such a comment in the paste dialog in its stored form (`design.md` D4). Verify: an example
-  of the new spec file reads the list of the dialog
+- [x] 1.3 List such a comment in the paste dialog box in its stored form (`design.md` D4). Verify: an
+  example of the new spec file reads the list of the dialog box
 - [x] 1.4 Describe the change in the 2.9.5 upgrade guide, with the limits of `proposal.md`, and in
   `CHANGELOG.md`. Verify: the guide tells an author what a save changes
 
