@@ -126,8 +126,8 @@ no element.
 
 A plugin sets the rule in `editor.schema.getSpecialElements()`, under the name of the element. An object
 with an `exec` method SHALL take the place of the rule of Camaleon. A `RegExp` SHALL give the end of the
-element outside an `svg` or `math` element, and the rule of Camaleon SHALL stay in such an element. The
-media plugin of TinyMCE sets a `RegExp` for `iframe`, `video`, `audio` and `object`.
+element outside an `svg` or `math` element. In such an element, the rule of Camaleon SHALL stay. The media
+plugin of TinyMCE sets a `RegExp` for `iframe`, `video`, `audio` and `object`.
 
 #### Scenario: The RegExp of the media plugin of TinyMCE
 

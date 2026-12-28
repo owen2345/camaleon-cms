@@ -30,8 +30,8 @@ token is no end tag of the element, as for a script.
 
 Options that lost:
 
-- **A change of the markup before TinyMCE reads it:** each listener of a plugin then gets changed text, and
-  each later step of the editor must know the change.
+- **A change of the markup before TinyMCE reads it:** each listener of a plugin then gets changed text.
+  Each later step of the editor must know the change too.
 - **The stated limit:** the page hides content after such an element, and each save adds a paragraph.
 
 ### D2: One object for each name asks the search, and keeps the pattern of TinyMCE for HTML
@@ -69,7 +69,7 @@ browser reads the same comment from both.
 
 ### D6: Three cases have a rule of their own
 
-- **A `plaintext` element of HTML in such an element:** no tag ends a `plaintext` element, so the element
+- **A `plaintext` element of HTML in such an element:** no tag ends a `plaintext` element. So the element
   around it has no end for a browser. TinyMCE writes its end tags into the text of the `plaintext`
   element, and that text grew at each save. So an element that is open at a `plaintext` start tag ends at
   the first end tag with its name after that start tag. An end tag before the `plaintext` start tag ends
@@ -77,14 +77,14 @@ browser reads the same comment from both.
 - **A `noscript` element of HTML in such an element:** TinyMCE serializes a copy of its document that runs
   no script. That copy writes the text of a `noscript` element with character references. A serializer
   filter writes them as their characters, as TinyMCE does for a `noscript` element that it parses.
-- **An insert with the caret text in such an element and a tag with no end after it:** the caret text
-  stays when no end tag of its own ends the element. Before, the caret text stayed only when the raw text
-  went up to the end of the insert.
+- **An insert with the caret text in such an element:** a tag with no end can follow the element. The
+  caret text then stays when no end tag of its own ends the element. Before, the caret text stayed only
+  when the raw text went up to the end of the insert.
 
 ## Risks / Trade-offs
 
-- [A plugin sets a `RegExp` for such an element and expects that rule in an `svg` element] → The upgrade
-  guide tells the plugin developer to set an object.
+- [A plugin expects the rule of its `RegExp` in an `svg` element] → The upgrade guide tells the plugin
+  developer to set an object.
 - [The search costs time for long markup with an `svg` element] → The search keeps its last result, and
   its limits stay as they are. Content with 4,000 `svg` elements loads in the same time as before.
 - [The editor of a role that is not trusted removes content that a page already hid] → `proposal.md` and

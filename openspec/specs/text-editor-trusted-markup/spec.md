@@ -2007,8 +2007,8 @@ such as markup above 10,000 open elements, SHALL keep the reading of TinyMCE.
 This requirement applies to each TinyMCE text editor with the settings of `cama_get_tinymce_settings`. A
 browser reads `<![CDATA[x]]>` as a comment in an element of HTML, and as text in an element of SVG or
 MathML. The editor of a trusted role SHALL store a comment that starts with `[CDATA[` as a CDATA section
-only in an element of HTML, and only when its text holds no `>`. In each other place, it SHALL store a
-comment.
+only in an element of HTML. It SHALL do so only when the text of the comment holds no `>`. In each other
+place, it SHALL store a comment.
 
 #### Scenario: A section in a formatting element in a foreignObject element
 

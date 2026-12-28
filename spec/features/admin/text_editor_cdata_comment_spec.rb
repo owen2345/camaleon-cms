@@ -126,7 +126,7 @@ RSpec.describe 'A comment that starts with "[CDATA[" in a text editor', :js do
     end
   end
 
-  # A browser reads these sections as the author wrote them: as text in an element of SVG, and as a comment
+  # A browser reads these sections as the author wrote them. It reads text in an element of SVG, and a comment
   # in an element of HTML. A comment of HTML with no ">" in its text gets the form of a section, as before.
   it 'keeps a CDATA section where a browser reads it as written' do
     open_editor_as

@@ -63,8 +63,8 @@ Options that lost:
 
 - **A node filter after the parse:** TinyMCE removes the formatting element during the parse. After the
   parse, the tree of TinyMCE does not tell where the section was.
-- **A change of the test of TinyMCE for an element with no content:** that test is shared by each editor
-  of the page, also by the editor of another role.
+- **A change of the empty-element test of TinyMCE:** each editor of the page shares that test, also the
+  editor of another role.
 
 ### D3: The mark of a comment applies where the other marks of the editor apply
 
@@ -84,6 +84,6 @@ the form that a save gives it (D1), without the mark.
 - [A script reads the editor document with the `raw` format, and gets a mark] → The other marks of the
   editor have the same limit. The upgrade guide names it.
 - [An author moves such a comment into an `svg` element in the editor] → The serializer reads the parent
-  at each save, so the comment is stored as a comment there.
+  at each save. So the editor stores a comment there.
 - [A formatting element with only such a comment now stays] → TinyMCE already keeps such an element for
   each other comment. The upgrade guide names the change.

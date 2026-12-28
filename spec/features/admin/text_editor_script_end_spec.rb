@@ -1473,8 +1473,8 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(content).to eq('<p>w<template></template>X</p>')
   end
 
-  # The editor of a trusted role also drops those elements from content that it loads, with a script before the
-  # noscript start tag or without one. The paragraph after the template element stays, also at a second save.
+  # The editor of a trusted role also drops those elements from content that it loads. A script can stand
+  # before the noscript start tag there. The paragraph after the template element stays, also at a second save.
   # A noscript element before the template element stays too.
   it 'drops a noscript element that a template element ignores in content of a trusted role' do
     open_editor_as
@@ -1875,7 +1875,7 @@ RSpec.describe 'The end of a script element in a text editor', :js do
   end
 
   # The editor of a role that is not trusted removes an svg element, and a style or title element with its
-  # text. Before, TinyMCE ended such an element at the end tag in the comment or in the value, and the text
+  # text. Before, TinyMCE ended such an element at the end tag in the comment or in the value. The text
   # after that tag stayed in the content.
   it 'leaves no part of the text of such an element in the content of a role that is not trusted' do
     open_editor_as_writer
