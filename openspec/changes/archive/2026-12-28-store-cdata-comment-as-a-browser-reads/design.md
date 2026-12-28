@@ -74,10 +74,19 @@ mark of this change uses the same condition. A second run finds the mark and add
 The markup of an insert or a paste goes into the element at the caret. So `carryNames` reads a section of
 such markup in the elements of SVG or MathML around the caret. A browser reads a section as text there.
 
+Option that lost:
+
+- **The mark only for content that a page loads:** TinyMCE then writes such a comment of an insert or a
+  paste as a section again.
+
 ### D4: The paste dialog box lists such a comment in its stored form
 
 The paste filter lists each comment and each section that it removes. It lists a comment with the mark in
-the form that a save gives it (D1), without the mark.
+the form that a save gives it (D1), without the mark. The author then sees in the list what a save stores.
+
+Option that lost:
+
+- **The comment with its mark:** the list then shows a text of the editor that no content holds.
 
 ## Risks / Trade-offs
 

@@ -41,6 +41,13 @@ that the search recorded, it gives the end that the search found. For each other
 the pattern that it replaces. The search runs only for markup with an `svg` or `math` element, or with a
 `template` element and a `col` tag, as before.
 
+Options that lost:
+
+- **One object for all names:** TinyMCE gives the `exec` method only the markup. An element that the
+  search did not record needs the pattern of its own name.
+- **The end rule of a browser for such an element of HTML too:** that rule changes content outside an
+  `svg` element, which is a non-goal.
+
 ### D3: The schema gives the object when a caller asks for the patterns
 
 The media plugin of TinyMCE sets a `RegExp` for `iframe`, `video`, `audio` and `object` in its own
@@ -60,12 +67,22 @@ The schema of an editor is the same for each role, as for the `script` rule. For
 trusted, TinyMCE then removes the content that a browser reads in such an element. `proposal.md` names the
 effects.
 
+Option that lost:
+
+- **The rule only for a trusted role:** each other role then keeps the text after an end tag in a comment,
+  such as `-->`.
+
 ### D5: The content of such an element is stored as the editor document writes it
 
 TinyMCE shows the content in a document of its own, the editor document. It keeps the content of such an
 element as one text and writes it into that document. A browser reads it there, and the serializer reads
 the markup that the browser writes. So `<!y</title>` is stored as `<!--y</title-->`. A
 browser reads the same comment from both.
+
+Option that lost:
+
+- **The markup of the author for that content:** the serializer reads only the editor document, which
+  does not hold that markup.
 
 ### D6: Three cases have a rule of their own
 
@@ -80,6 +97,11 @@ browser reads the same comment from both.
 - **An insert with the caret text in such an element:** a tag with no end can follow the element. The
   caret text then stays when no end tag of its own ends the element. Before, the caret text stayed only
   when the raw text went up to the end of the insert.
+
+Option that lost:
+
+- **No rule for these cases:** the text of the `plaintext` element then grows at each save. So does the
+  text of the `noscript` element.
 
 ## Risks / Trade-offs
 
