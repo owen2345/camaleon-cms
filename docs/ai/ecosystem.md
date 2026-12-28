@@ -549,6 +549,11 @@ Changes that look free from inside this repository and are not:
     between white space and an element that shows nothing, such as `script` or `meta`. A comment that
     starts with `cama-br-` stands after a `br` element with an attribute, before an end tag or a
     block.
+  - The editor of a trusted role has two more comment marks. A comment whose text starts with `[CDATA[`
+    has the mark `cama-comment-` before that text. So does a CDATA section in an element of HTML, which a
+    browser reads as a comment. A CDATA section of an `svg` or `math` element is a comment with the mark
+    `cama-section-`. A `#comment` filter of `editor.parser` gets the first mark. The `PreProcess` event and
+    a read with the `raw` format give both, and the stored content holds neither.
   - For a role that is not trusted, a text stands for the white space beside a `script`, `style` or
     similar element. That text starts with `_cama-gap-`. A paste listener after the listener of
     Camaleon reads it, and so does a filter of `editor.parser`. The document of that editor can still
