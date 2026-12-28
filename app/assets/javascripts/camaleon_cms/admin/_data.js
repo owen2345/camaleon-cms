@@ -481,6 +481,8 @@ function cama_get_tinymce_settings(settings){
             //   tag.
             // - An open comment in that text gets no end either. A browser reads that comment up to the end of the
             //   content, with the col tag or without it.
+            // - The browser reading of a trusted role drops the text that such a template element ignores
+            //   (withoutNoscript). So this step changes only markup that this reading leaves as it is.
             var endsIgnoredText = function (markup) {
                 var parts = [], until = -1;
                 tinymce.each(scriptsOf(markup).scripts, function (script) {
@@ -2311,6 +2313,8 @@ function cama_get_tinymce_settings(settings){
             // - A caller gives "tracks" for a source that can hold an svg or math element. A caller that reads
             //   the tokens of TinyMCE tests foreignName: TinyMCE also ends a tag name at a no-break space.
             //   The search of scriptsOf reads the tokens of a browser, and tests foreignStart.
+            // - scriptsOf and withoutNoscript also give "tracks" for a source with a template element and a col
+            //   start tag. Such a template element can ignore a start tag (ignores).
             // - A browser sets how a template element reads a table part at the first start tag in that
             //   element. The object keeps that value for each open template element (modesOf).
             // - A browser can open a formatting element, such as b, again after another tag ended it. The end
@@ -5952,11 +5956,14 @@ function cama_get_tinymce_settings(settings){
                     //   markup.
                     // - A tag that needs the ">" that the search adds is no tag for a browser. The search ends
                     //   there.
+                    // - A template element can ignore a noscript start tag after a col start tag (scriptsOf). That
+                    //   noscript element gets no noembed element, and the browser drops the tag with its text.
                     var noscriptMark = 'data-cama-noscript-' + paragraph_mark + '-';
                     var noscriptHolder = new RegExp('<noembed ' + noscriptMark + '(\\d+)=""([^>]*)></noembed>', 'g');
                     var withoutNoscript = function (markup, contents) {
                         if (!/<noscript/i.test(markup)) return markup;
-                        var source = markup + '>', out = '', index = 0, token, spaces = namespaces(foreignName.test(markup)), tags = browserTokens();
+                        var tracks = foreignName.test(markup) || (templateStart.test(markup) && colStart.test(markup));
+                        var source = markup + '>', out = '', index = 0, token, spaces = namespaces(tracks), tags = browserTokens();
                         var read;
                         while ((token = (read = tags.lastIndex, tags.exec(source)))) {
                             spaces.between(source, read, token.index);
