@@ -1793,6 +1793,37 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # TinyMCE reads the content of a script element of svg as text too. The media plugin of TinyMCE gives a
+  # video element the same rule, after the setup of Camaleon. Before, the text of a noscript element in such
+  # an element grew at each save.
+  it 'keeps the text of a noscript element of HTML in a script or video element of an svg or math element' do
+    open_editor_as
+
+    ['<svg><video><foreignObject><noscript>a&lt;b</noscript></foreignObject></video></svg>',
+     '<svg><script><foreignObject><noscript>a&lt;b</noscript></foreignObject></script></svg>',
+     '<math><script><mtext><noscript>a&lt;b</noscript></mtext></script></math>'].each do |markup|
+      expect(through_the_editor(markup)).to eq("<p>#{markup}</p>")
+      expect(through_the_editor("<p>#{markup}</p>")).to eq("<p>#{markup}</p>")
+    end
+  end
+
+  # TinyMCE serializes that copy only for a read with events. A read with the no_events option gets the text
+  # of the document, which has no added character reference. Before, the editor wrote the characters of that
+  # text too, and "&lt;/noscript&gt;" became an end tag.
+  it 'keeps the text of such a noscript element at a read with the no_events option' do
+    open_editor_as
+    text = '<noscript>&lt;/noscript&gt;&lt;b&gt;x</noscript>'
+
+    stored = page.evaluate_script(<<~JS, "<svg><title><foreignObject>#{text}</foreignObject></title></svg>")
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent(markup);
+        return editor.getContent({ no_events: true });
+      })(arguments[0])
+    JS
+    expect(stored).to eq("<p><svg><title><foreignobject>#{text}</foreignobject></title></svg></p>")
+  end
+
   # In an element that holds HTML, such as desc, a textarea element is an element of HTML. A browser reads
   # its content as text, up to its end tag. Outside an svg element, the rule of TinyMCE stays too.
   it 'keeps the rule of TinyMCE for an element of HTML with raw text' do

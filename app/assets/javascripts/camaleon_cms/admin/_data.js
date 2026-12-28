@@ -1750,25 +1750,33 @@ function cama_get_tinymce_settings(settings){
                 // - The search gives the noscript elements of HTML in that text (scriptsOf, noscripts). It reads
                 //   the text after the start tags of the elements around it, from the outer svg or math element.
                 // - TinyMCE does the same for all the text of a noscript element of svg, so the filter leaves it.
-                var rawNames = [];
-                tinymce.each(editor.schema.getSpecialElements(), function (pattern, name) { if (name !== 'script' && name !== 'noscript') rawNames.push(name); });
-                editor.serializer.addNodeFilter(rawNames.join(','), function (nodes) {
-                    for (var n = 0; n < nodes.length; n++) {
-                        var text = nodes[n].firstChild, prefix = '', out = '', from = 0;
-                        if (!text || text.type !== 3 || !/<noscript/i.test(text.value) || !notHtml(nodes[n])) continue;
-                        for (var up = nodes[n]; up && up.type === 1; up = up.parent) {
-                            var encoding = up.name === 'annotation-xml' && up.attr('encoding');
-                            prefix = '<' + up.name + (encoding ? ' encoding="' + editor.dom.encode(encoding) + '"' : '') + '>' + prefix;
-                            if (foreignRoot.test(up.name) && !notHtml(up.parent)) break;
+                // - A plugin can give the schema more elements with raw text in a later PreInit listener, as the
+                //   media plugin of TinyMCE does. So the filter gets its names at the init event.
+                // - TinyMCE serializes that copy only when the editor has a PreProcess listener, and not for a
+                //   read with the no_events option. The template plugin, a default plugin of Camaleon, adds such
+                //   a listener. Without the copy, the text has no added character reference, so the filter
+                //   leaves it.
+                editor.on('init', function () {
+                    var rawNames = [];
+                    tinymce.each(editor.schema.getSpecialElements(), function (pattern, name) { if (name !== 'noscript') rawNames.push(name); });
+                    editor.serializer.addNodeFilter(rawNames.join(','), function (nodes, name, args) {
+                        if ((args && args.no_events) || !editor.hasEventListeners('PreProcess')) return;
+                        for (var n = 0; n < nodes.length; n++) {
+                            var text = nodes[n].firstChild, prefix = '', out = '', from = 0;
+                            if (!text || text.type !== 3 || !/<noscript/i.test(text.value) || !notHtml(nodes[n])) continue;
+                            for (var up = nodes[n]; up && up.type === 1; up = up.parent) {
+                                prefix = '<' + up.name + '>' + prefix;
+                                if (foreignRoot.test(up.name) && !notHtml(up.parent)) break;
+                            }
+                            tinymce.each(scriptsOf(prefix + text.value).noscripts, function (content) {
+                                var start = content[0] - prefix.length, end = content[1] - prefix.length;
+                                if (start < from) return;
+                                out += text.value.slice(from, start) + tinymce.html.Entities.decode(text.value.slice(start, end));
+                                from = end;
+                            });
+                            text.value = out + text.value.slice(from);
                         }
-                        tinymce.each(scriptsOf(prefix + text.value).noscripts, function (content) {
-                            var start = content[0] - prefix.length, end = content[1] - prefix.length;
-                            if (start < from) return;
-                            out += text.value.slice(from, start) + tinymce.html.Entities.decode(text.value.slice(start, end));
-                            from = end;
-                        });
-                        text.value = out + text.value.slice(from);
-                    }
+                    });
                 });
                 // In an svg or math element, a plaintext element can be an element of svg or MathML, which an end
                 // tag ends. Such an element stays (plainAsPre).
