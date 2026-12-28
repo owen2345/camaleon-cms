@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Security bumps:** nokogiri 1.19.7 → 1.20.0 (GHSA-6hw9-9f4r-6qjx, GHSA-gqcm-cgjr-rj43, GHSA-m2m9-x8hc-cr69), mini_magick 5.4.1 → 5.4.2, nio4r 2.7.5 → 2.8.1, parallel 2.3.0 → 2.3.1, rbs 4.4.0 → 4.4.1, regexp_parser 2.13.4 → 2.14.0, rexml 3.5.2 → 3.5.3, rspec-rails 8.1.1 → 8.1.2, rubyzip 3.9.0 → 3.10.1, sqlite3 2.11.0 → 2.12.0, zeitwerk 2.8.3 → 2.8.4. Host apps keep the versions in their own lockfiles. Update nokogiri there too. [#1403](https://github.com/owen2345/camaleon-cms/pull/1403).
+
 - **Tooling:** The `review-loop` skill now reads the `AGENTS.md` of a sibling checkout that has one. That file gives the conventions, the commands of the checks and the suite workflows of the checkout. Development-only. [#1402](https://github.com/owen2345/camaleon-cms/pull/1402).
 
 - **Fix:** The text editor of a trusted role now reads markup with missing or wrong end tags as a browser reads it. A save thus stores what a page shows. A block in a paragraph can leave an empty line after a save. [#1394](https://github.com/owen2345/camaleon-cms/pull/1394). [Upgrade notes](docs/upgrading-to-2.9.5.md#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser).
