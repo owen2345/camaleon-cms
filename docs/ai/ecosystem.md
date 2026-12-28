@@ -596,6 +596,11 @@ Changes that look free from inside this repository and are not:
     object takes the place of the object of Camaleon. The object of `camaleon_editor`
     also reads a `</script>` after `<!--` and `<script` as text of the script. The object of
     `camaleon_editor` reads a script in an `svg` or `math` element as a script of HTML, and not as markup.
+  - Camaleon also gives `editor.schema.getSpecialElements()` an object with an `exec` method for each other
+    element with raw text, such as `title`, `style` and `textarea`. In an `svg` or `math` element, the object
+    ends such an element where a browser ends it. `getSpecialElements` puts that object in the place of each
+    `RegExp` that it finds, also one that a plugin sets later. The media plugin of TinyMCE sets one for `iframe`, `video`, `audio` and
+    `object`. An object that a plugin sets stays as it is.
   - For a paste that holds the text `<script`, the paste listener of `camaleon_editor` writes the
     markup again with a parser of TinyMCE. That parser removes a last `br` element, also when it
     has an attribute.

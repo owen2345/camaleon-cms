@@ -77,6 +77,7 @@ what theme/plugin developers should know.
 | Has trusted roles that save content with missing or wrong end tags in a text editor, such as `<p>a <i>b</p><p>c</p>` | A save now stores what a page shows: `c` in italics here. A block in a paragraph can leave an empty line, and a link around a block in a paragraph becomes two links ([details](#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser)) |
 | Has a role other than an administrator that stores content with a `data-mce-` attribute, such as `data-mce-src`, or with a `data-*` or `aria-*` name that holds a dot, or with an attribute value with no quotes that holds a quote or a no-break space, or with a tag that TinyMCE reads in another way than the browser, or with a character reference such as `&#106q;` or `&ltp;`, or the character U+FEFF, in an attribute value | The save of such a value is now refused, unless the role is trusted for the owner of the value, as for other markup outside the allowlist. Run the scan task ([details](#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save)) |
 | Has content with a script that holds `<!--` and then `<script`, or a tag such as `</scripts>`, in its text | The text editor of a trusted role now keeps the whole script at a save. Before, a text editor with no rule of a plugin cut such a script. If an earlier save cut a script, correct it ([details](#a-text-editor-ends-a-script-where-a-browser-ends-it)) |
+| Has content with a `title`, `style` or `textarea` element in an `svg` or `math` element | A text editor now ends such an element where a browser ends it. Before, an end tag in a comment ended it, and a save could store a comment start with no end. If an earlier save did so, end that comment in the source code ([details](#a-text-editor-ends-a-script-where-a-browser-ends-it)) |
 | Has content with a `plaintext` element | A save in a text editor now stores the text of that element in a `pre` element at most places, so a page shows that text as written there. Before, that element also made text of the rest of the page. After that save, the rest of the page shows as it does on other pages ([details](#a-text-editor-stores-the-text-of-a-plaintext-element-in-a-pre-element)) |
 | Has content with `<![CDATA[` or `<!--[CDATA[` that a trusted role saves in a text editor | A save in the text editor of that role no longer stores a hidden comment in a form that a page shows. If an earlier save did so, correct that content ([details](#the-text-editor-of-a-trusted-role-keeps-a-comment-that-starts-with-cdata-hidden)) |
 | Has content with two attributes of one name on an element, such as two `style` attributes | A save in a text editor now keeps the first one, as a browser shows it. Before, it kept the second `style`, `href` or `src` ([details](#a-text-editor-keeps-the-first-of-two-attributes-with-one-name)) |
@@ -2185,10 +2186,28 @@ drops `<?`. Before, that editor stored a comment start with no end in their plac
 `noscript` element of `svg` or MathML, `</` leaves the content too, because TinyMCE writes `&lt;` as `<`
 there at a save.
 
-An open comment in a `style` element of `svg` can hold the end tag of that element, as in
-`<svg><style>x<!-- y</style>z`. The editor adds no end to such a comment. A save of a trusted role then
-stores a paragraph with `-->`, and each later save adds more. End such a comment in the source code
-before a save.
+TinyMCE reads the content of some elements as text, up to the first end tag with the name of the element.
+These are `title`, `style`, `textarea`, `noscript`, `xmp`, `noembed`, `noframes`, `iframe`, `video`,
+`audio` and `object`. In an `svg` or `math` element, a browser reads the content of such an element as
+markup. There, an end tag in a comment, in a CDATA section or in a value ends no element. Each text editor
+now ends such an element of `svg` or MathML where a browser ends it, for each role.
+
+For example, a browser reads `y</title` in `<svg><title>x<!y</title></svg>` as a comment. The editor of a
+trusted role now stores `<svg><title>x<!--y</title--></title></svg>`. Before, it stored a comment start
+with no end. A page then hid the content after it, and each later save added a paragraph with `-->`. A
+save of `<svg><style>x<!-- y</style>z` had the same result. If an earlier save stored such a comment
+start, end the comment in the source code.
+
+Outside an `svg` or `math` element, such an element still ends at the first end tag with its name. So
+does an element of HTML in an element of `svg` that holds HTML, such as a `textarea` element in a
+`foreignObject` element.
+
+For a role that is not trusted, TinyMCE removes an `svg` element, and a `style` or `title` element with
+its text. The text after an end tag in a comment or in a value no longer stays in the content, such as
+`-->`. An open comment in such an element hides the content after it on a page. The editor of that role
+now removes that content with the element. The paste dialog now lists an element with an `on*` attribute
+that a browser reads after a start tag such as `<svg><style>`. Before, it listed the `style` element as
+one item.
 
 A page can give its own `setup` to `cama_get_tinymce_settings`, or start TinyMCE without that function.
 The editor of such a page still ends a script at the first `</script>`, unless a plugin gives that editor
@@ -2223,6 +2242,14 @@ rule of Camaleon. These steps of the editor script of Camaleon keep that rule to
   element ignored.
 
 Make your object end a script where a browser ends it. TinyMCE and those steps then read the same script.
+
+`editor.schema.getSpecialElements()` now also gives an object with a `lastIndex` property and an `exec`
+method for each other element with raw text, and no `RegExp`. `getSpecialElements` puts that object in the
+place of each `RegExp` that it finds. So a `RegExp` that your plugin sets for such an element still gives
+the end of that element outside an `svg` or `math` element.
+In such an element, the rule of Camaleon applies. The media plugin of TinyMCE sets such a `RegExp` for
+`iframe`, `video`, `audio` and `object`. To use your own rule in each place, set an object with an `exec`
+method.
 
 ### A text editor stores the text of a `plaintext` element in a `pre` element
 

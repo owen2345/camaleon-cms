@@ -295,8 +295,7 @@ and a `plaintext` element of HTML.
 
 #### Scenario: An SVG element with a raw text name that ends at a "/"
 
-- **GIVEN** TinyMCE reads the content of a `title` element as raw text, to its end tag or to
-  the end of the markup
+- **GIVEN** TinyMCE reads the content of a `title` element as raw text
 - **WHEN** the editor of an administrator gets an `svg` element with `<title/>` and a `path`
   element, and then a paragraph
 - **THEN** the editor returns an empty `title` element, the `path` element and the paragraph, as

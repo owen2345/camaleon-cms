@@ -238,13 +238,16 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
 
   # The search reads the end tag of a title element of HTML as the end of that element only. So the title
   # element of svg around it stays open, and the noscript element in it is an element of HTML with raw text.
-  # The b tag there opens no element, and the text after the svg element is not bold.
+  # The b tag there opens no element, and the text after the svg element is not bold. TinyMCE ends the title
+  # element of svg where a browser ends it, so the editor returns the markup as written. The text of the
+  # noscript element keeps its characters, also at a second save.
   it 'keeps a title element of svg open at the end tag of a title element of HTML in it' do
     open_editor_as
     markup = '<svg><title><title></title><noscript><b>x</noscript></title></svg>'
+    stored = "<p>a</p>\n<p>#{markup}</p>\n<p>c</p>"
 
-    expect(through_the_editor("<p>a</p>#{markup}<p>c</p>"))
-      .to eq("<p>a</p>\n<p><svg><title><title></title><noscript><b>x</noscript></svg></p>\n<p>c</p>")
+    expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq(stored)
+    expect(through_the_editor(stored)).to eq(stored)
   end
 
   # The search for noscript elements reads the text of a CDATA section in a foreignObject element. A browser

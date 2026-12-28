@@ -914,18 +914,18 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(dialog_items).to eq(['<div onclick="a()">', '<div onmouseover="b()">'])
     end
 
-    # A comment, a raw text element and the helper element of an editor can hide markup from the
-    # editor. The dialog box shows them with their text. The editor of a trusted role reads the paste
-    # as a browser reads it (below).
-    it 'shows a comment, a raw text element with markup and a helper element that holds an item' do
+    # A comment and the helper element of an editor can hide markup from the editor. The dialog box shows
+    # them with their text. The editor of a trusted role reads the paste as a browser reads it (below).
+    # A div start tag ends a style element of svg for a browser. So the dialog box shows that div element
+    # as an item of its own, and not as text of the style element.
+    it 'shows a comment, an element after a style element of svg and a helper element that holds an item' do
       open_editor_as_writer
 
       start_paste('<p>pasted</p><!---><div onmouseover="b()">hidden</div>-->' \
                   '<video controls><svg><style><div onmouseover="c()">x</div></style></svg></video>' \
                   '<p a="b"><i id="x" data-mce-bogus="all"><b onclick="d()">x</b></i></p>')
 
-      expect(dialog_items).to eq(['<!---><div onmouseover="b()">hidden</div>-->',
-                                  '<style><div onmouseover="c()">x</div></style>',
+      expect(dialog_items).to eq(['<!---><div onmouseover="b()">hidden</div>-->', '<div onmouseover="c()">',
                                   '<i id="x" data-mce-bogus="all"><b onclick="d()">x</b></i>'])
     end
 

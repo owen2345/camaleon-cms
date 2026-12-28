@@ -423,13 +423,12 @@ function cama_get_tinymce_settings(settings){
             //   "</" becomes "&lt;/" there too. A plaintext start tag stays in that content.
             // - In an svg or math element, the content can end in the text of an element of HTML, such as
             //   textarea. That element gets its end tag before the other ends (rawText).
-            // - TinyMCE reads the content of some elements as text up to their end tag, also in an svg element.
-            //   An example is a style element. After that end tag, TinyMCE reads no open comment, and reads an
-            //   added end as text. So the end goes only to a comment whose start TinyMCE reads as markup
-            //   (readsToEnd). The text of such an element counts too, when it goes up to the end of the content.
-            // - Limit: an open comment can hold the end tag of such an element, as in "<svg><style><!--</style>".
-            //   That comment gets no end. A save of a trusted role then stores a paragraph with "-->", and
-            //   each later save adds more.
+            // - TinyMCE reads the content of some elements as text, also in an svg element. An example is a style
+            //   element. In an svg or math element, that text ends where a browser ends the element
+            //   (rawTextEndPattern). In an element of HTML, it ends at the first end tag of that name. After the
+            //   end of that text, TinyMCE reads no open comment, and reads an added end as text. So the end goes
+            //   only to a comment whose start TinyMCE reads as markup (readsToEnd). The text of such an element
+            //   counts too, when it goes up to the end of the content.
             // - A CDATA section of a trusted role gets its end at each place. The editor of that role writes
             //   the text of the section with character references, so that text holds no end tag.
             var readsToEnd = function (markup, at) {
@@ -469,6 +468,16 @@ function cama_get_tinymce_settings(settings){
                     }, editor.schema).parse(markup.slice(0, at) + probe + markup.slice(at));
                 } catch (error) { return false; }
                 return raw;
+            };
+            // True when that place is in an element of svg or MathML whose content TinyMCE reads as text, and no end
+            // tag of its own ends that element. Another tag ends it then, such as the end tag of the svg element
+            // (scriptsOf, texts). TinyMCE reads the first such element around that place.
+            var endsWithNoEndTag = function (markup, at) {
+                var texts = scriptsOf(markup).texts;
+                for (var t = 0; t < texts.length && texts[t].text <= at; t++) {
+                    if (!texts[t].end || at <= texts[t].end.index) return !texts[t].end || !texts[t].end.length;
+                }
+                return false;
             };
             // A template element can ignore a script start tag (scriptsOf). For TinyMCE, the text of that script
             // goes up to the end tag of the template element. TinyMCE drops the col tag of that template element
@@ -624,13 +633,14 @@ function cama_get_tinymce_settings(settings){
                 // Another is a tag after an svg or math element that a tag such as "<b>" ended.
                 // - For a browser, the marker of TinyMCE can go into that tag. A browser reads the markup of a trusted
                 //   role first. So for that role, the caret text then stays in raw text of TinyMCE that holds that tag,
-                //   and the insert gets no end tag. That raw text goes up to the end, and it is markup of svg or
-                //   MathML for a browser.
+                //   and the insert gets no end tag. That raw text goes up to the end, or no end tag of its own ends
+                //   its element (endsWithNoEndTag). It is markup of svg or MathML for a browser.
                 // - In the text of a script that a template element ignored, the caret text leaves: the insert gets
                 //   that text before it.
                 var bared = e.content.replace('{$caret}', '');
                 var tagStays = trusted && caret >= 0 && !!scripts.tail && caret < scripts.tail[0] && !scripts.ignored && !cutsTail(scripts);
-                tagStays = tagStays && readsRaw(bared, caret, true) && !!scriptsOf(bared.slice(0, caret)).foreign;
+                tagStays = tagStays && (readsRaw(bared, caret, true) || (readsRaw(bared, caret) && endsWithNoEndTag(bared, caret)));
+                tagStays = tagStays && !!scriptsOf(bared.slice(0, caret)).foreign;
                 if (caret >= 0 && (ends || (!tagStays && readsRaw(bared, caret)))) {
                     scripts = scriptsOf(e.content = e.content.replace('{$caret}', ''));
                     caret = -1;
@@ -1423,6 +1433,9 @@ function cama_get_tinymce_settings(settings){
             //   that list. A form end tag takes one element off the list, and the places after it change.
             // - "inScript" tells if the source ends in such a script element. "ends" then holds the end tags of
             //   the elements that are open in it.
+            // - "texts" holds each other element of svg or MathML whose content TinyMCE reads as text, such as
+            //   title or style. A browser reads markup there. Such an element ends as a script element of svg
+            //   ends: at its end tag, or at a tag that ends an element around it (rawTextEndPattern).
             // - The search reads the tokens as a browser reads them (browserTokens, namespaces). It skips the
             //   text of each raw text element of HTML.
             // - An end tag of an HTML element around an svg element can end the svg element too, as in
@@ -1445,9 +1458,10 @@ function cama_get_tinymce_settings(settings){
                 // Only a source with an svg or math element needs the list of the elements outside. So does a source
                 // with a template element and a col start tag: such a template element can ignore a script start tag.
                 var tracks = source.search(foreignStart) >= 0 || (templateStart.test(source) && colStart.test(source));
-                search = scriptSearch = { source: source, all: all || tracks, scripts: [], part: '', ends: '', inScript: false, noscripts: [] };
+                search = scriptSearch = { source: source, all: all || tracks, scripts: [], texts: [], part: '', ends: '', inScript: false, noscripts: [] };
                 if (!search.all) return search;
                 var text = search.text = source + '>', tokens = browserTokens(), spaces = namespaces(tracks), open = [], read, skipped = [];
+                var rawNames = editor.schema ? editor.schema.getSpecialElements() : {}, openTexts = [], rawElement = null;
                 var tinymceTokens = browserTokens(true);
                 // Keeps the first tail, and the start of the text of the script element that is open at that place.
                 // It also keeps whether that place is in an svg or math element. For a plaintext start tag, it keeps the
@@ -1514,6 +1528,9 @@ function cama_get_tinymce_settings(settings){
                         // element in it.
                         var ignored = space === 'html' && spaces.ignores(name);
                         if (name === 'script') search.scripts.push(script = { text: tokens.lastIndex, at: token.index, html: space === 'html' && !ignored });
+                        // An element of svg or MathML whose content TinyMCE reads as text (texts).
+                        rawElement = space !== 'html' && name !== 'script' && hasOwn(rawNames, name) ? { text: tokens.lastIndex, at: token.index, name: name } : null;
+                        if (rawElement) search.texts.push(rawElement);
                         if (ignored && script) {
                             script.level = spaces.templates();
                             skipped.push(script);
@@ -1549,14 +1566,24 @@ function cama_get_tinymce_settings(settings){
                                 script.element = spaces.at(spaces.size() - 1);
                                 open.push(script);
                             }
+                            if (rawElement) {
+                                rawElement.element = spaces.at(spaces.size() - 1);
+                                openTexts.push(rawElement);
+                            }
                         } else if (script) {
                             // A "/" at the end of its start tag ends an element of svg or MathML.
                             script.end = { index: tokens.lastIndex, length: 0 };
+                        } else if (rawElement) {
+                            rawElement.end = { index: tokens.lastIndex, length: 0 };
                         }
                     }
                     // The token ended each script element that is no longer in the list of open elements.
                     while (open.length && open[open.length - 1].element.ended) {
                         open.pop().end = { index: token.index, length: token[2] && name === 'script' ? tag.length : 0 };
+                    }
+                    while (openTexts.length && openTexts[openTexts.length - 1].element.ended) {
+                        var endedText = openTexts.pop();
+                        endedText.end = { index: token.index, length: token[2] && name === endedText.name ? tag.length : 0 };
                     }
                     if (spaces.size() > maxOpenElements || spaces.past()) {
                         search.stopped = true;
@@ -1653,7 +1680,47 @@ function cama_get_tinymce_settings(settings){
             // The schema gets the object also when the "special" setting of a page leaves "script" out (intended).
             // With no entry for script, TinyMCE reads the text of a script as markup. It then writes "a<b && c>d"
             // with a strong element, and that text stays in the content of a role that is not trusted.
+            // TinyMCE ends the text of an element such as title, style or textarea at the first end tag with the name
+            // of the element. In an svg or math element, a browser reads the content of such an element as markup,
+            // and an end tag in a comment ends no element. TinyMCE then stored a comment start with no end, which
+            // hid the content after it on a page. With this object in the schema, TinyMCE ends such an element of
+            // svg or MathML where a browser ends it. The object has the form of scriptEndPattern.
+            // - For each other start tag, the object gives the result of the pattern that it replaces. Examples
+            //   are the start tag of an element of HTML, and a start tag that only TinyMCE reads.
+            // - The search runs only for markup with an svg or math element, or with a template element and a col
+            //   tag (scriptsOf). Other markup keeps the pattern, and costs no search.
+            // - A plaintext start tag of HTML ends the search, and no tag ends a plaintext element. An element that
+            //   is open at that tag keeps the pattern. TinyMCE writes its end tags into the text of the plaintext
+            //   element, and without the pattern that text grew at each save.
+            var rawTextEndPattern = function (pattern) {
+                return {
+                    lastIndex: 0,
+                    exec: function (markup) {
+                        var from = this.lastIndex, search = scriptsOf(markup), raw = search.all ? scriptAt(search.texts, from) : null;
+                        if (raw && (raw.end || !(search.stopped || search.tailPlain))) {
+                            if (!raw.end) return null;
+                            var found = [markup.slice(raw.end.index, raw.end.index + raw.end.length)];
+                            found.index = raw.end.index;
+                            return found;
+                        }
+                        pattern.lastIndex = from;
+                        return pattern.exec(markup);
+                    }
+                };
+            };
+            // Each other element with raw text gets an object too (rawTextEndPattern). The media plugin of TinyMCE
+            // sets a RegExp for iframe, video, audio and object in its own PreInit listener, after the listener
+            // below. So the schema puts an object in the place of each RegExp when a caller asks for the patterns.
+            // An object that a plugin sets stays as it is.
             var endScriptsAsBrowser = function (schema) {
+                var specialOf = schema.getSpecialElements;
+                schema.getSpecialElements = function () {
+                    var specialElements = specialOf.call(schema);
+                    tinymce.each(specialElements, function (pattern, name) {
+                        if (name !== 'script' && pattern instanceof RegExp) specialElements[name] = rawTextEndPattern(pattern);
+                    });
+                    return specialElements;
+                };
                 schema.getSpecialElements().script = scriptEndPattern;
                 return schema;
             };
@@ -1663,6 +1730,33 @@ function cama_get_tinymce_settings(settings){
             // takes the place of this one.
             editor.on('PreInit', function () {
                 endScriptsAsBrowser(editor.schema);
+                // TinyMCE serializes a copy of its document that runs no script. That copy writes the text of a
+                // noscript element of HTML with character references, and TinyMCE writes them as their characters
+                // for each noscript element that it parses. In the text of an element of svg such as title, TinyMCE
+                // parses no element, and that text grew at each save. So this filter writes the characters there.
+                // - The search gives the noscript elements of HTML in that text (scriptsOf, noscripts). It reads
+                //   the text after the start tags of the elements around it, from the outer svg or math element.
+                // - TinyMCE does the same for all the text of a noscript element of svg, so the filter leaves it.
+                var rawNames = [];
+                tinymce.each(editor.schema.getSpecialElements(), function (pattern, name) { if (name !== 'script' && name !== 'noscript') rawNames.push(name); });
+                editor.serializer.addNodeFilter(rawNames.join(','), function (nodes) {
+                    for (var n = 0; n < nodes.length; n++) {
+                        var text = nodes[n].firstChild, prefix = '', out = '', from = 0;
+                        if (!text || text.type !== 3 || !/<noscript/i.test(text.value) || !notHtml(nodes[n])) continue;
+                        for (var up = nodes[n]; up && up.type === 1; up = up.parent) {
+                            var encoding = up.name === 'annotation-xml' && up.attr('encoding');
+                            prefix = '<' + up.name + (encoding ? ' encoding="' + editor.dom.encode(encoding) + '"' : '') + '>' + prefix;
+                            if (foreignRoot.test(up.name) && !notHtml(up.parent)) break;
+                        }
+                        tinymce.each(scriptsOf(prefix + text.value).noscripts, function (content) {
+                            var start = content[0] - prefix.length, end = content[1] - prefix.length;
+                            if (start < from) return;
+                            out += text.value.slice(from, start) + tinymce.html.Entities.decode(text.value.slice(start, end));
+                            from = end;
+                        });
+                        text.value = out + text.value.slice(from);
+                    }
+                });
                 // In an svg or math element, a plaintext element can be an element of svg or MathML, which an end
                 // tag ends. Such an element stays (plainAsPre).
                 editor.parser.addNodeFilter('plaintext', function (nodes) {

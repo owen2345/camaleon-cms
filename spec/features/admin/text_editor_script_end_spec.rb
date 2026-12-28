@@ -928,14 +928,16 @@ RSpec.describe 'The end of a script element in a text editor', :js do
   end
 
   # TinyMCE reads the content of a role that is not trusted with its own rules. Without an end of the
-  # section, TinyMCE removes the script element and the onerror attribute.
+  # section, TinyMCE removes the script element and the onerror attribute. A style element of svg ends where a
+  # browser ends it. The comment in it has no end, so the element goes up to the end of the content, and the
+  # editor removes the paragraph after it with the element. A page does not show that paragraph.
   it 'adds no end to an open comment or CDATA section in the content of a role that is not trusted' do
     open_editor_as_writer
 
     { '<svg><!--x' => '<p>&lt;!--x</p>', '<svg><![CDATA[x' => '<p>&lt;![CDATA[x</p>',
       '<svg><![CDATA[><script>x()</script><img src="x" onerror="y()">' =>
         '<p>&lt;![CDATA[&gt;<img src="x" /></p>',
-      '<p>a</p><svg><style><!--x</style></svg><p>c</p>' => "<p>a</p>\n<p>c</p>" }.each do |markup, stored|
+      '<p>a</p><svg><style><!--x</style></svg><p>c</p>' => '<p>a</p>' }.each do |markup, stored|
       expect(through_the_editor(markup)).to eq(stored)
     end
   end
@@ -1675,13 +1677,102 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
-  # TinyMCE ends the text of a style element at its end tag, also in an svg element. A browser reads the comment
-  # there up to the end of the content. The editor adds no end to that comment (a limit).
-  it 'adds no end to an open comment that holds the end tag of a style element of an svg element' do
+  # TinyMCE reads the content of some elements as text, up to the first end tag with the name of the element.
+  # In an svg or math element, a browser reads that content as markup, and "<!y</title>" is a comment there.
+  # The editor stored a comment start with no end, which hid the content after it on a page. The editor now
+  # ends such an element where a browser ends it. The comment comes back as the editor document writes it.
+  it 'ends each element with raw text of an svg element where a browser ends it' do
     open_editor_as
 
-    expect(through_the_editor('<p>a</p><svg><style>x<!-- y</style>z'))
-      .to eq("<p>a</p>\n<p><svg><style>x<!-- y</style>z</svg></p>\n<p>--&gt;</p>")
+    %w[title style textarea noscript xmp noembed noframes iframe video audio object].each do |name|
+      stored = "<p>a</p>\n<p><svg><#{name}>x<!--y</#{name}--></#{name}></svg></p>\n<p>c</p>"
+
+      expect(through_the_editor("<p>a</p><svg><#{name}>x<!y</#{name}></svg><p>c</p>")).to eq(stored)
+      expect(through_the_editor(stored)).to eq(stored)
+    end
+  end
+
+  it 'ends an element with raw text of a math element where a browser ends it' do
+    open_editor_as
+    stored = "<p><math><mtext><style>a</style></mtext><style>b<!--c</style--></style></math></p>\n<p>c</p>"
+
+    expect(through_the_editor('<math><mtext><style>a</style></mtext><style>b<!c</style></math><p>c</p>')).to eq(stored)
+    expect(through_the_editor(stored)).to eq(stored)
+  end
+
+  # The end tag in the comment ends no element, also when the comment has its end.
+  it 'reads an end tag in a comment of such an element as a part of the comment' do
+    open_editor_as
+
+    ['<svg><style><!--</style>--></style></svg>',
+     '<svg><textarea>x<!--y</textarea--></textarea><noscript>n<!--</noscript>--></noscript></svg>'].each do |markup|
+      stored = "<p>a</p>\n<p>#{markup}</p>\n<p>c</p>"
+
+      expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq(stored)
+      expect(through_the_editor(stored)).to eq(stored)
+    end
+  end
+
+  # A browser reads the comment up to the end of the content. The editor ends the comment and the style
+  # element there. Before, each save added a paragraph with "-->".
+  it 'ends an open comment that holds the end tag of a style element of an svg element' do
+    open_editor_as
+    stored = "<p>a</p>\n<p><svg><style>x<!-- y</style>z--></style></svg></p>"
+
+    expect(through_the_editor('<p>a</p><svg><style>x<!-- y</style>z')).to eq(stored)
+    expect(through_the_editor(stored)).to eq(stored)
+  end
+
+  # A p start tag ends an svg element for a browser, and each element in it. An end tag of an element around
+  # the element ends it too.
+  it 'ends such an element at a tag that ends it for a browser' do
+    open_editor_as
+
+    { '<svg><textarea><p>x</p></textarea></svg>' => "<p><svg><textarea></textarea></svg></p>\n<p>x</p>",
+      '<svg><g><style>x</g>y</style></svg><p>c</p>' =>
+        "<p><svg><g><style>x</style></g>y</svg></p>\n<p>c</p>" }.each do |markup, stored|
+      expect(through_the_editor(markup)).to eq(stored)
+      expect(through_the_editor(stored)).to eq(stored)
+    end
+  end
+
+  # TinyMCE serializes a copy of its document that runs no script. That copy writes the text of a noscript
+  # element of HTML with character references. The editor writes them as their characters again, as TinyMCE
+  # does for a noscript element that it parses. Without that step, the text grew at each save.
+  it 'keeps the text of a noscript element of HTML in an element with raw text of an svg element' do
+    open_editor_as
+
+    ['<svg><title><noscript>&amp; &lt;b&gt;</noscript></title></svg>',
+     '<svg><style><foreignObject><noscript><b>x</noscript></foreignObject></style></svg>'].each do |markup|
+      expect(through_the_editor(markup)).to eq("<p>#{markup}</p>")
+      expect(through_the_editor("<p>#{markup}</p>")).to eq("<p>#{markup}</p>")
+    end
+  end
+
+  # In an element that holds HTML, such as desc, a textarea element is an element of HTML. A browser reads
+  # its content as text, up to its end tag. Outside an svg element, the rule of TinyMCE stays too.
+  it 'keeps the rule of TinyMCE for an element of HTML with raw text' do
+    open_editor_as
+
+    { '<svg><desc><textarea>x<!y</textarea></desc></svg>' =>
+        '<p><svg><desc><textarea>x&lt;!y</textarea></desc></svg></p>',
+      '<svg><foreignObject><title>h<!y</title></foreignObject></svg>' =>
+        '<p><svg><foreignobject><title>h&lt;!y</title></foreignobject></svg></p>',
+      '<p>a</p><style>x<!y</style><p>c</p>' => "<p>a</p>\n<style>x<!y</style>\n<p>c</p>" }.each do |markup, stored|
+      expect(through_the_editor(markup)).to eq(stored)
+    end
+  end
+
+  # The editor of a role that is not trusted removes an svg element, and a style or title element with its
+  # text. Before, TinyMCE ended such an element at the end tag in the comment or in the value, and the text
+  # after that tag stayed in the content.
+  it 'leaves no part of the text of such an element in the content of a role that is not trusted' do
+    open_editor_as_writer
+
+    ['<svg><style><!--</style>--></style></svg><p>c</p>', '<svg><title>x<a b="</title>">y</a></title></svg><p>c</p>',
+     '<svg><style><![CDATA[</style>]]></style></svg><p>c</p>'].each do |markup|
+      expect(through_the_editor(markup)).to eq('<p>c</p>')
+    end
   end
 
   # A browser reads a comment in each element of an svg or math element, also in an element of HTML there.
@@ -1820,5 +1911,51 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     items = paste('<p>a</p><script>x</script><p>b</p>', choice: 'remove', editor: 'of_plugin')
     expect(items).to eq(['<script>x</script>'])
     expect(content('of_plugin')).to eq("<p>written</p>\n<p>a</p>\n<p>b</p>")
+  end
+
+  # The media plugin of TinyMCE sets a RegExp for a video element in its own PreInit listener. That RegExp
+  # ends the element at "</videox>". Camaleon keeps it outside an svg element. In an svg element, the
+  # element ends where a browser ends it.
+  it 'keeps the RegExp of a plugin for an element with raw text outside an svg element' do
+    open_editor_as
+
+    ends = page.evaluate_script(<<~JS)
+      (function () {
+        var rule = tinymce.get('post_content').schema.getSpecialElements().video;
+        var endAt = function (markup, from) {
+          rule.lastIndex = from;
+          var end = rule.exec(markup);
+          return end && [end.index, end[0]];
+        };
+        return [rule instanceof RegExp, endAt('<video>x</videox>y</video>', 7), endAt('<svg><video>x</videox>y</video></svg>', 12)];
+      })()
+    JS
+    expect(ends).to eq([false, [8, '</videox>'], [23, '</video>']])
+  end
+
+  # The object of this example ends a style element only at "</style>END".
+  it 'reads content with the object that a plugin sets for another element with raw text' do
+    open_editor_as_writer
+    page.execute_script(<<~JS)
+      window.ofPlugin = {
+        lastIndex: 0,
+        exec: function (markup) {
+          var end = /<\\/style>END/g;
+          end.lastIndex = this.lastIndex;
+          return end.exec(markup);
+        }
+      };
+      tinymce.on('AddEditor', function (e) {
+        e.editor.on('PreInit', function () { e.editor.schema.getSpecialElements().style = window.ofPlugin; });
+      });
+      $('body').append('<textarea id="of_plugin"></textarea>');
+      tinymce.init(cama_get_tinymce_settings({ selector: '#of_plugin' }));
+    JS
+    wait_for_editor('of_plugin')
+
+    markup = '<p>a</p><svg><style>x</style><p>b</p><style>y</style>END</svg><p>c</p>'
+    expect(through_the_editor(markup, editor: 'of_plugin')).to eq("<p>a</p>\n<p>c</p>")
+    expect(page.evaluate_script("tinymce.get('of_plugin').schema.getSpecialElements().style === window.ofPlugin"))
+      .to be(true)
   end
 end

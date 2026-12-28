@@ -1,0 +1,90 @@
+# Design
+
+## Context
+
+See `proposal.md` for the defect. The rule for a `script` element is already in the code. An object in
+the schema of TinyMCE takes the place of the pattern for `script` (`scriptEndPattern`). The object asks a
+search (`scriptsOf`), which reads the markup as a browser reads it and follows the namespace of each open
+element. TinyMCE keeps one such pattern for each element with raw text.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- In an `svg` or `math` element, TinyMCE reads the same end of such an element as a browser.
+- Content with no `svg` or `math` element costs no new search.
+
+**Non-Goals:**
+
+- The end of such an element of HTML. TinyMCE ends `<title>` at `</titlex>`, and a browser does not. That
+  rule stays.
+- A repair of content that an earlier save stored with a comment start and no end.
+
+## Decisions
+
+### D1: The search for scripts also keeps each element of svg or MathML with a raw text name
+
+The search already keeps such an element in its list of open elements. It now records the start of its
+content and, when a token ends the element, the place of that token. The end has a length of 0 when the
+token is no end tag of the element, as for a script.
+
+Options that lost:
+
+- **A change of the markup before TinyMCE reads it:** each listener of a plugin then gets changed text, and
+  each later step of the editor must know the change.
+- **The stated limit:** the page hides content after such an element, and each save adds a paragraph.
+
+### D2: One object for each name asks the search, and keeps the pattern of TinyMCE for HTML
+
+The object has the form of `scriptEndPattern`: a `lastIndex` property and an `exec` method. For an element
+that the search recorded, it gives the end that the search found. For each other start tag, it gives the result of
+the pattern that it replaces. The search runs only for markup with an `svg` or `math` element, or with a
+`template` element and a `col` tag, as before.
+
+### D3: The schema gives the object when a caller asks for the patterns
+
+The media plugin of TinyMCE sets a `RegExp` for `iframe`, `video`, `audio` and `object` in its own
+`PreInit` listener, after the listener of Camaleon. So `getSpecialElements` of each schema of Camaleon
+puts the object in the place of each `RegExp` that it finds, at each call. An object that a plugin sets
+stays as it is.
+
+Options that lost:
+
+- **A second listener after the plugins:** the `setup` function cannot add a listener after the listener
+  of a plugin.
+- **A limit for those four names:** the same defect then stays for them.
+
+### D4: The rule applies to each role
+
+The schema of an editor is the same for each role, as for the `script` rule. For a role that is not
+trusted, TinyMCE then removes the content that a browser reads in such an element. `proposal.md` names the
+effects.
+
+### D5: The content of such an element is stored as the editor document writes it
+
+TinyMCE shows the content in a document of its own, the editor document. It keeps the content of such an
+element as one text and writes it into that document. A browser reads it there, and the serializer reads
+the markup that the browser writes. So `<!y</title>` is stored as `<!--y</title-->`. A
+browser reads the same comment from both.
+
+### D6: Three cases have a rule of their own
+
+- **A `plaintext` element of HTML in such an element:** no tag ends a `plaintext` element, so the element
+  around it has no end for a browser. TinyMCE writes its end tags into the text of the `plaintext`
+  element, and that text grew at each save. So an element that is open at a `plaintext` start tag keeps
+  the pattern of TinyMCE.
+- **A `noscript` element of HTML in such an element:** TinyMCE serializes a copy of its document that runs
+  no script. That copy writes the text of a `noscript` element with character references. A serializer
+  filter writes them as their characters, as TinyMCE does for a `noscript` element that it parses.
+- **An insert with the caret text in such an element and a tag with no end after it:** the caret text
+  stays when no end tag of its own ends the element. Before, the caret text stayed only when the raw text
+  went up to the end of the insert.
+
+## Risks / Trade-offs
+
+- [A plugin sets a `RegExp` for such an element and expects that rule in an `svg` element] → The upgrade
+  guide tells the plugin developer to set an object.
+- [The search costs time for long markup with an `svg` element] → The search keeps its last result, and
+  its limits stay as they are. Content with 4,000 `svg` elements loads in the same time as before.
+- [The editor of a role that is not trusted removes content that a page already hid] → `proposal.md` and
+  the upgrade guide name that effect.
