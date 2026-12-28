@@ -983,7 +983,7 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(through_the_editor("<p>a</p><plaintext>\ny\n  z")).to eq("<p>a</p>\n<pre>\n\ny\n  z</pre>")
   end
 
-  it 'stores no mark of TinyMCE for an insert with a plaintext element' do
+  it 'stores no marker of TinyMCE for an insert with a plaintext element' do
     open_editor_as
 
     insert_markup('<p>a</p><plaintext>y<b>z')
@@ -1408,9 +1408,10 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(content).to eq('<p>w<template><!--y--></template></p>')
   end
 
-  # TinyMCE drops the col tag of such a template element at a save, and a browser then reads the text of
-  # the ignored script as markup. An open noscript element in that text then takes the content after it. So
-  # the noscript element gets its end tag, and the editor of a trusted role stores no marker of TinyMCE.
+  # TinyMCE drops the col tag of a template element at a save. A browser then reads the text of a script
+  # that the template element ignored as markup. An open noscript element in that text then takes the content
+  # after it. So the noscript element gets its end tag, and the editor of a trusted role stores no marker of
+  # TinyMCE.
   it 'ends a noscript element in the text of an ignored script at an insert of a trusted role' do
     open_editor_as
 
@@ -1491,8 +1492,9 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(content).to eq("<p>w<svg><script><foreignObject>#{stored}</foreignObject></script></svg>X</p>")
   end
 
-  # An insert can end in a tag with no end after an svg element. That tag stays in the insert, and TinyMCE
-  # would put its marker in it. So the caret text then stays in the raw text, and the editor stores no marker.
+  # An insert can end in a tag with no end after an svg element. That tag stays in the insert, and the marker
+  # of TinyMCE at the end of the insert goes into it. So the caret text then stays in the raw text, and the
+  # editor stores no marker.
   it 'stores no marker of TinyMCE for an insert with the caret text in raw text and a tag with no end' do
     open_editor_as
 

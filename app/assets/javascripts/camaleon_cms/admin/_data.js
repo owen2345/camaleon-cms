@@ -391,7 +391,8 @@ function cama_get_tinymce_settings(settings){
             // - In an svg or math element, a browser reads a comment and a CDATA section, and a tag in them is
             //   text. TinyMCE writes end tags after the content, also when the content is no insert. So content
             //   that ends in a comment or a section of such an element gets the missing end first (scriptsOf).
-            //   The same applies in an element of HTML there, such as a b element in a foreignObject element.
+            //   A comment in an element of HTML in such an element gets that end too, such as in a b element in a
+            //   foreignObject element.
             // - A browser ignores the end tag of a script element of svg or MathML while an element of HTML is
             //   open in it. So content that ends in such a script element also gets the end tags of the
             //   elements that are open in it.
@@ -418,8 +419,8 @@ function cama_get_tinymce_settings(settings){
             // - The text after a plaintext start tag goes into a pre element first (plainAsPre). A plaintext start
             //   tag can stay when that step leaves the markup as it is. In such a script element, that tag then
             //   leaves the content with the text after it: no tag ends a plaintext element.
-            // - For a trusted role, that tag also leaves each other content of an svg or math element, and "</"
-            //   becomes "&lt;/" there too. A plaintext start tag stays in that content.
+            // - For a trusted role, a tag with no end also leaves all other content of an svg or math element, and
+            //   "</" becomes "&lt;/" there too. A plaintext start tag stays in that content.
             // - In an svg or math element, the content can end in the text of an element of HTML, such as
             //   textarea. That element gets its end tag before the other ends (rawText).
             // - TinyMCE reads the content of some elements as text up to their end tag, also in an svg element.
@@ -611,18 +612,20 @@ function cama_get_tinymce_settings(settings){
                 if (caret >= 0 && !ends && gets) ends = scriptsOf(e.content.slice(0, caret)).foreign;
                 // The tail leaves the content of a script element of svg or MathML (above). The search reads the markup
                 // after a tag with an open value as TinyMCE reads it, and a tag there can end the script. So the test is
-                // the script that was open at the tail. For a trusted role, the tail also leaves each other content of an
+                // the script that was open at the tail. For a trusted role, the tail also leaves all other content of an
                 // svg or math element, as a browser drops it. A plaintext start tag stays there: its text is content.
                 var cutsTail = function (found) {
                     if (!found.tail) return false;
                     return (found.tailScript >= 0 && found.tail[0] >= found.tailScript) || (trusted && found.tailIn && !found.tailPlain);
                 };
                 // A tag with no end can stay in the content of a trusted role. One example is a plaintext start tag.
-                // Another is a tag after an svg or math element that a tag such as "<b>" ended. For a browser, the marker
-                // of TinyMCE can go into that tag. A browser reads the markup of a trusted role first. So for that role, the
-                // caret text then stays in raw text of TinyMCE that holds that tag, and the insert gets no end tag.
-                // That raw text goes up to the end, and it is markup of svg or MathML for a browser. In the text of a
-                // script that a template element ignored, the caret text leaves: the insert gets that text before it.
+                // Another is a tag after an svg or math element that a tag such as "<b>" ended.
+                // - For a browser, the marker of TinyMCE can go into that tag. A browser reads the markup of a trusted
+                //   role first. So for that role, the caret text then stays in raw text of TinyMCE that holds that tag,
+                //   and the insert gets no end tag. That raw text goes up to the end, and it is markup of svg or
+                //   MathML for a browser.
+                // - In the text of a script that a template element ignored, the caret text leaves: the insert gets
+                //   that text before it.
                 var bared = e.content.replace('{$caret}', '');
                 var tagStays = trusted && caret >= 0 && !!scripts.tail && caret < scripts.tail[0] && !scripts.ignored && !cutsTail(scripts);
                 tagStays = tagStays && readsRaw(bared, caret, true) && !!scriptsOf(bared.slice(0, caret)).foreign;
@@ -634,7 +637,8 @@ function cama_get_tinymce_settings(settings){
                     // The caret text in that tail leaves with it.
                     if (caret >= scripts.tail[0]) caret = -1;
                     // At a save, TinyMCE writes each character reference in the text of a noscript element as its
-                    // character. A browser then reads "</" before a tag as the start of a comment. So "</" leaves there.
+                    // character. A browser then reads "</" before a tag as the start of a comment. So "</" leaves the
+                    // text of a noscript element.
                     var kept = scripts.tail[1] && rawTextAtEnd(e.content.slice(0, scripts.tail[0])) === 'noscript' ? '' : scripts.tail[1];
                     scripts = scriptsOf(e.content = e.content.slice(0, scripts.tail[0]) + kept);
                 }
