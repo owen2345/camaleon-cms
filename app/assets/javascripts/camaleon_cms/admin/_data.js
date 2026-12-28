@@ -3857,7 +3857,10 @@ function cama_get_tinymce_settings(settings){
             // - editorComment is true for the text of such a comment.
             // - withoutComments gives the markup without those comments, and with the white space in the
             //   place of each text that stands for it.
+            // - writtenComment gives the markup of a comment of the tree of TinyMCE. For a trusted role, it gives a
+            //   comment that starts with "[CDATA[" the form that a save stores (commentMark, below).
             var editorComment = function () { return false; }, withoutComments = function (markup) { return markup; };
+            var writtenComment = function (node) { return '<!--' + node.value + '-->'; };
 
             // The editor of a trusted role keeps each element, each attribute and each script URL.
             // Else the editor removes markup that the role wrote or chose to keep, also at each
@@ -4470,6 +4473,59 @@ function cama_get_tinymce_settings(settings){
                     //   decides: a comment with no pre or code element around it goes with the
                     //   white space before it (dropMarks).
                     var spaceMark = 'cama-space-' + paragraph_mark, spaceComment = '<!--' + spaceMark + '-->';
+                    // A browser reads "<![CDATA[x]]>" as a comment in an element of HTML. In an element of SVG or
+                    // MathML, it reads a CDATA section, and a page shows the text of that section. The parser of
+                    // TinyMCE changes each section into a comment that starts with "[CDATA[", and its serializer
+                    // changes each such comment into a section. So the editor stored some comments in a form that
+                    // a page shows:
+                    // - The parser removes a formatting element that holds only a section, such as b. In a
+                    //   foreignObject element, a browser then reads the section as text.
+                    // - A comment such as "<!--[CDATA[x]]-->" in an svg element became a section.
+                    // - A comment such as "<!--[CDATA[a>b]]-->" in an element of HTML became a section, and a
+                    //   browser ends that section at the first ">".
+                    // So each comment that a browser reads as a comment gets a mark at the start of its text
+                    // (carryNames, commentMark). A section that a browser reads as a comment becomes such a
+                    // comment too, and the parser then keeps the formatting element around it.
+                    // - The serializer removes the mark. It writes a section only where a browser reads that
+                    //   section as the same comment: in an element of HTML, when the text holds no ">". In each
+                    //   other place it writes a comment (storedComment).
+                    // - TinyMCE parses the markup of an insert two times, and the second parse reads a section
+                    //   of the first one as a comment. So a section that the parser of the editor reads gets a
+                    //   mark of its own (sectionMark). The serializer always writes a section for that mark.
+                    // - The filter of TinyMCE for a section runs before the filter that adds sectionMark. The
+                    //   filter of TinyMCE for a comment reads no comment with a mark.
+                    // - Limit: a script that reads the editor document with the "raw" format gets the marks.
+                    var commentMark = 'cama-comment-' + paragraph_mark + ':', sectionMark = 'cama-section-' + paragraph_mark + ':';
+                    editor.parser.addNodeFilter('#cdata', function (nodes) {
+                        for (var i = 0; i < nodes.length; i++) {
+                            if (nodes[i].type === 8 && nodes[i].value.indexOf('[CDATA[') === 0) nodes[i].value = sectionMark + nodes[i].value;
+                        }
+                    });
+                    // The form that a save gives a comment with a mark: true for a section, and the text. The
+                    // result is null for a comment with no mark.
+                    var storedComment = function (node) {
+                        var ofSection = node.value.indexOf(sectionMark) === 0;
+                        if (!ofSection && node.value.indexOf(commentMark) !== 0) return null;
+                        var text = node.value.slice((ofSection ? sectionMark : commentMark).length);
+                        var section = ofSection || (text.indexOf('>') < 0 && !(node.parent && node.parent.type === 1 && notHtml(node.parent)));
+                        return [section, section ? text.replace(/^\[CDATA\[|\]\]$/g, '') : text];
+                    };
+                    editor.serializer.addNodeFilter('#comment', function (nodes) {
+                        for (var i = 0; i < nodes.length; i++) {
+                            var node = nodes[i], stored = node.type === 8 ? storedComment(node) : null;
+                            if (!stored) continue;
+                            node.value = stored[1];
+                            if (stored[0]) {
+                                node.name = '#cdata';
+                                node.type = 4;
+                            }
+                        }
+                    });
+                    writtenComment = function (node) {
+                        var stored = storedComment(node);
+                        if (!stored) return '<!--' + node.value + '-->';
+                        return stored[0] ? '<![CDATA[' + stored[1] + ']]>' : '<!--' + stored[1] + '-->';
+                    };
                     // The parser of TinyMCE reads six elements that show nothing as blocks. So it
                     // removed the white space beside such an element between two words, and the
                     // words stood together on the page. The serializer wrote a line feed before
@@ -4797,6 +4853,15 @@ function cama_get_tinymce_settings(settings){
                                 if (kind === 1 && tagStart.lastIndex === at && openComment < 0) openComment = match.index;
                                 // In an svg or math element, a browser reads the characters of a CDATA section as text.
                                 if (kind === 2 && tracker.current() !== 'html') tracker.between(text, at, tagStart.lastIndex - 3);
+                                // A comment that a browser reads as a comment gets the mark of commentMark.
+                                // A section in an element of HTML with no ">" in its text becomes such a comment.
+                                var tokenEnd = tagStart.lastIndex;
+                                if (comments && kind === 1 && tokenEnd > at && text.substr(at, 7) === '[CDATA[') {
+                                    tagEdits.push([at, at, commentMark]);
+                                } else if (comments && kind === 2 && tracker.current() === 'html' && text.substr(tokenEnd - 3, 3) === ']]>' && text.slice(at, tokenEnd - 3).indexOf('>') < 0) {
+                                    tagEdits.push([match.index, at, '<!--' + commentMark + '[CDATA[']);
+                                    tagEdits.push([tokenEnd - 1, tokenEnd - 1, '--']);
+                                }
                                 gapFrom = tagStart.lastIndex;
                                 continue;
                             }
@@ -6747,7 +6812,7 @@ function cama_get_tinymce_settings(settings){
                             remove(node, '<?' + node.name + (node.value ? ' ' + node.value : '') + '?>');
                         } else if (node.type === 8) {
                             // A mark of the editor is no item, and it stays for the paste plugin.
-                            if (!editorComment(node.value)) remove(node, '<!--' + node.value + '-->');
+                            if (!editorComment(node.value)) remove(node, writtenComment(node));
                         } else if (node.name === 'script') {
                             remove(node, startTag(node) + rawText(node) + '</script>');
                         } else if (node.name === 'base' || metaRefresh(node)) {

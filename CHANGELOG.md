@@ -8,6 +8,8 @@
 
 - **Fix:** A browser reads each character after a `<plaintext>` tag as text. A text editor read that text as markup. After a save, a page showed changed tags and `</plaintext>` as text. Each text editor now stores that text in a `pre` element, with the limits of the upgrade notes. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-stores-the-text-of-a-plaintext-element-in-a-pre-element).
 
+- **Fix:** After a save of a trusted role, a page could show the text of a hidden comment that starts with `[CDATA[`, such as one in an `svg` element. The text editor of that role now stores such a comment as a CDATA section only where a browser reads the same comment. Check content that an earlier save changed. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#the-text-editor-of-a-trusted-role-keeps-a-comment-that-starts-with-cdata-hidden).
+
 - **Fix:** A text editor read the tags after `<div><svg></div>` as SVG, although the `</div>` ends the `svg` element. The text after a tag such as `<section/>` then moved out of that element. Each text editor now reads those tags as HTML. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
 
 - **Fix:** In an `svg` element, a `foreignObject` element can hold a `p` element and then a block such as `<div>`. After such an element, the text editor of a role that is not trusted kept a part of a script text. That editor now removes the whole script. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).

@@ -78,6 +78,7 @@ what theme/plugin developers should know.
 | Has a role other than an administrator that stores content with a `data-mce-` attribute, such as `data-mce-src`, or with a `data-*` or `aria-*` name that holds a dot, or with an attribute value with no quotes that holds a quote or a no-break space, or with a tag that TinyMCE reads in another way than the browser, or with a character reference such as `&#106q;` or `&ltp;`, or the character U+FEFF, in an attribute value | The save of such a value is now refused, unless the role is trusted for the owner of the value, as for other markup outside the allowlist. Run the scan task ([details](#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save)) |
 | Has content with a script that holds `<!--` and then `<script`, or a tag such as `</scripts>`, in its text | The text editor of a trusted role now keeps the whole script at a save. Before, a text editor with no rule of a plugin cut such a script. If an earlier save cut a script, correct it ([details](#a-text-editor-ends-a-script-where-a-browser-ends-it)) |
 | Has content with a `plaintext` element | A save in a text editor now stores the text of that element in a `pre` element at most places, so a page shows that text as written there. Before, that element also made text of the rest of the page. After that save, the rest of the page shows as it does on other pages ([details](#a-text-editor-stores-the-text-of-a-plaintext-element-in-a-pre-element)) |
+| Has content with `<![CDATA[` or `<!--[CDATA[` that a trusted role saves in a text editor | A save in the text editor of that role no longer stores a hidden comment in a form that a page shows. If an earlier save did so, correct that content ([details](#the-text-editor-of-a-trusted-role-keeps-a-comment-that-starts-with-cdata-hidden)) |
 | Has content with two attributes of one name on an element, such as two `style` attributes | A save in a text editor now keeps the first one, as a browser shows it. Before, it kept the second `style`, `href` or `src` ([details](#a-text-editor-keeps-the-first-of-two-attributes-with-one-name)) |
 | Has content with a character reference that needs no `;` for a browser, such as `&amp` or `&copy` before a space | A save in a text editor now keeps the value that the page shows, and stores `&amp` as `&amp;`. Before, it stored `&amp;amp`, and the page then showed `&amp` ([details](#a-text-editor-reads-a-character-reference-as-a-browser-reads-it)) |
 | Has content with a `/` before the end of the start tag of an element that can have content, such as `<i class="fa fa-check" />` | A save in a text editor now keeps that element open, as a page shows it. Write `<i class="fa fa-check"></i>` for an element with no content ([details](#a-text-editor-keeps-an-element-open-after-a-slash-in-its-start-tag)) |
@@ -2258,6 +2259,46 @@ that save, the rest of the page shows as it does on other pages.
 A `plaintext` element can be an element of SVG or MathML, as in `<svg><plaintext>`. An end tag ends such
 an element, and it does not change. In an element that holds HTML, such as `foreignObject`, a `plaintext`
 element is an element of HTML, and its text goes into a `pre` element.
+
+### The text editor of a trusted role keeps a comment that starts with `[CDATA[` hidden
+
+A browser reads `<![CDATA[x]]>` as a comment in an element of HTML, and a page does not show it. In an
+element of SVG or MathML, a browser reads the same markup as a CDATA section, and a page shows its text.
+TinyMCE wrote each comment that starts with `[CDATA[` as a CDATA section. So a save of a trusted role
+could show hidden text on the page:
+
+- A `b`, `strong`, `em`, `sub`, `sup` or `font` element that held only such a section lost its tags. In a
+  `foreignObject`, `desc`, `mi` or `annotation-xml` element, the page then showed the text of the section.
+- A comment such as `<!--[CDATA[x]]-->` in an `svg` or `math` element became a section, and the page
+  showed `x`.
+- A comment such as `<!--[CDATA[a>b]]-->` in an element of HTML became a section. A browser ends that
+  section at the first `>`, so the page showed `b]]>`.
+
+The text editor of a trusted role now stores such a comment as a CDATA section only in an element of
+HTML, and only when its text holds no `>`. A browser reads that section as the same comment. In each
+other place, the editor stores a comment, such as `<!--[CDATA[x]]-->`. An insert and a paste follow the
+same rule.
+
+These parts do not change:
+
+- `<p><![CDATA[x]]></p>` stays as written.
+- A CDATA section in an element of SVG or MathML, which a page shows, stays a section.
+- The text editor of a role that is not trusted keeps the rules of TinyMCE.
+
+A formatting element that holds only such a comment now keeps its tags. For example,
+`<p><b><![CDATA[x]]></b></p>` becomes `<p><strong><![CDATA[x]]></strong></p>`. Before, the editor stored
+`<p><![CDATA[x]]></p>`.
+
+A save before this release can have stored hidden text as a section in an `svg` or `math` element. The
+editor cannot tell that section from a section that the author wrote, so the section stays. Search the
+content of your site for `<![CDATA[` in an `svg` or `math` element. Where the text must not show, write
+the section as a comment, such as `<!--[CDATA[x]]-->`.
+
+TinyMCE shows the content in a document of its own. In that document, such a comment holds a mark at the
+start of its text. The mark is `cama-comment-`, a random text and `:`. A CDATA section of an `svg` or
+`math` element is also a comment in that document, with the mark `cama-section-`. The editor removes
+each mark at a save. A script of a plugin that reads that document with the `raw` format gets the marks.
+Read the content with `getContent()` instead, with no `format` option.
 
 ### A text editor keeps a line feed at the start of a `pre` element
 
