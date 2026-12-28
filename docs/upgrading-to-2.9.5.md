@@ -2167,7 +2167,7 @@ Content can end in an open comment or CDATA section of an `svg` or `math` elemen
 A browser reads that comment up to the end of the content. The editor of a trusted role stores the
 comment with its end, as `<svg><!--x--></svg>`. The same applies in an element of HTML in such an
 element, as in `<svg><foreignObject><b><!--x`. Before, that editor stored the comment start of this
-example as text.
+example as text. A browser also reads `<!x` as a comment, and the editor stores it as `<!--x-->`.
 
 Content can also end in a tag with no end in an `svg` or `math` element, as `<svg><g><a b="` does. A
 browser drops that tag, and the editor of a trusted role now drops it too. Before, that editor stored

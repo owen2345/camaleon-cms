@@ -1130,6 +1130,28 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # TinyMCE reads a comment with no "--", such as "<!x>", as text. Before, the editor added only ">" to such a
+  # comment. After a text, a page then showed "<!x>".
+  it 'stores an open comment with no "--" after a text as a comment with "--"' do
+    open_editor_as
+
+    { '<svg><g>x<!y' => '<svg><g>x<!--y--></g></svg>',
+      '<svg><foreignObject><p>q</1' =>
+        '<svg><foreignobject><p>q<!--1--></p></foreignobject></svg>' }.each do |markup, stored|
+      expect(through_the_editor(markup)).to eq("<p>#{stored}</p>")
+    end
+  end
+
+  # The marker of TinyMCE ends an element of svg. Before, the caret text stayed in the g element. The textarea
+  # element was then an element of HTML for a browser, and the two added end tags showed as its text.
+  it 'takes the caret text out of an svg element when an element with raw text gets the ends of its elements' do
+    open_editor_as
+
+    insert_markup('<svg><g>{$caret}</g><textarea><desc><b>t')
+    page.execute_script("tinymce.get('post_content').insertContent('X')")
+    expect(content).to eq('<p>w<svg><g></g><textarea><desc><b>t</b></desc></textarea></svg>X</p>')
+  end
+
   # Outside an svg element, TinyMCE reads an open comment as text, and the editor stores that text. A browser
   # reads a comment there.
   it 'adds no end to an open comment after an svg element' do

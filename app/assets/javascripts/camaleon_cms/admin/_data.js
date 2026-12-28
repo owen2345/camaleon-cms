@@ -643,6 +643,13 @@ function cama_get_tinymce_settings(settings){
                 // content of a role that is not trusted then gets no end tags: TinyMCE reads them as text.
                 var adds = trusted || (scripts.inScript && !readsRaw(e.content, scripts.scriptAt));
                 if (adds) {
+                    // TinyMCE reads a comment with no "--", such as "<!x>" or "</3>", as text. So that comment gets
+                    // "<!--" and "-->" in the place of its start and of the added ">". A browser reads the same text
+                    // in both comments. A browser reads "<!doctype" as no comment, so that text keeps its form.
+                    var open = part === '>' ? e.content.slice(scripts.partAt, scripts.partAt + 9) : '';
+                    if (open && open.slice(0, 4) !== '<!--' && !/^<!doctype/i.test(open)) {
+                        e.content = e.content.slice(0, scripts.partAt) + '<!--' + e.content.slice(scripts.partAt + 2) + '--';
+                    }
                     e.content += part;
                     // The end tag of a formatting element can end no element: a browser can keep an element of that name
                     // in its list of formatting elements that is not open. So the search reads the content again after
@@ -673,6 +680,13 @@ function cama_get_tinymce_settings(settings){
                     for (var holder = scripts.entries.length - 1; unclosed && holder >= 0; holder--) {
                         if (scripts.entries[holder].html || scripts.entries[holder].name !== unclosed) continue;
                         for (var inner = scripts.entries.length - 1; inner > holder; inner--) e.content += '</' + scripts.entries[inner].name + '>';
+                        // The marker of TinyMCE ends an element of svg or MathML. The element with raw text is then
+                        // an element of HTML for a browser, and the added end tags became its text. So the caret
+                        // text leaves an element of svg or MathML here too.
+                        if (holder < scripts.entries.length - 1 && caret >= 0 && scriptsOf(e.content.slice(0, caret)).foreign) {
+                            e.content = e.content.replace('{$caret}', '');
+                            caret = -1;
+                        }
                         break;
                     }
                 }
