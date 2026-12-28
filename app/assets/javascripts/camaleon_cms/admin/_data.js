@@ -2933,13 +2933,16 @@ function cama_get_tinymce_settings(settings){
                     // Reads the text of a source between two tags, or the text of a CDATA section. At text in the
                     // content of HTML, a browser opens its formatting elements again. White space does not do that
                     // when the current element is one of tableNode, or a template element that holds table parts.
-                    // Text with another character also ends a colgroup element.
+                    // Text with another character also ends a colgroup element. Chrome drops each NUL character in
+                    // the content of HTML, so such a character is no text here.
                     between: function (source, from, to) {
                         var top = open[open.length - 1];
                         if (!outside || to <= from || (top && !holdsHtml(top, ''))) return;
                         var list = top ? within : outside, names = list.names, last = names[names.length - 1], columns = last === 'colgroup';
                         if ((!active.length && !columns) || inColumns(list)) return;
-                        var visible = /[^\t\n\f\r ]/.test(source.slice(from, to)), modes = modesOf(list);
+                        var read = source.slice(from, to).replace(/\0/g, '');
+                        if (!read) return;
+                        var visible = /[^\t\n\f\r ]/.test(read), modes = modesOf(list);
                         if (visible && columns) list.popTo(names.length - 1);
                         var parts = tableNode.test(last) || (last === 'template' && /^(table|rows|row)$/.test(modes[modes.length - 1]));
                         if (visible || !parts) reopens(list);

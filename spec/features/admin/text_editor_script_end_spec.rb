@@ -862,6 +862,22 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(through_the_editor("<p>a</p>#{'<div>' * 513}#{script}")).to eq(stored.call("<div>--&gt;</div>\n"))
   end
 
+  # Chrome drops a NUL character in the content of HTML, so it opens no b element again at that character.
+  # The b end tag then ends the svg element, and a browser reads a script of HTML. Before, the editor read
+  # that character as text, and the editor of a role that is not trusted dropped text that a page shows.
+  it 'reads a NUL character between two tags as no text' do
+    open_editor_as_writer
+
+    stored = page.evaluate_script(<<~JS)
+      (function () {
+        var editor = tinymce.get('post_content'), nul = String.fromCharCode(0);
+        editor.setContent('<p><b>x</p>' + nul + '<table><svg></b><script><!-- </script> -->X</script></svg></table><p>c</p>');
+        return editor.getContent();
+      })()
+    JS
+    expect(stored).to eq("<p><strong>x</strong></p>\n<br />\n<p>--&gt;X</p>\n<p>c</p>")
+  end
+
   # A "/" at the end of a value with no quotes is a part of that value. So the start tag ends no element.
   it 'reads a "/" at the end of a value with no quotes as a part of that value in a script start tag' do
     open_editor_as_writer
