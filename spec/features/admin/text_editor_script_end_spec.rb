@@ -1095,6 +1095,26 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(content).to eq("<p>written</p>\n<p>a</p>\n<pre>y&lt;b&gt;z</pre>")
   end
 
+  # A browser writes an end tag for each element that it copies. The clipboard of some systems also puts the
+  # markup in a wrapper, and the paste plugin removes that wrapper after the editor reads the markup. Before,
+  # the pre element got that end tag and the end of the wrapper as text.
+  it 'ends the text of a pasted plaintext element before the end tag that a copy writes' do
+    open_editor_as_writer
+    wrapper = ["<html>\r\n<body>\r\n<!--StartFragment-->", "<!--EndFragment-->\r\n</body>\r\n</html>"]
+
+    expect(paste("#{wrapper[0]}<p>a</p><plaintext>x<b>y</plaintext>#{wrapper[1]}")).to eq([])
+    expect(content).to eq("<p>written</p>\n<p>a</p>\n<pre>x&lt;b&gt;y</pre>")
+  end
+
+  # Only the last plaintext end tag is such a tag, with the end tags of the elements around it. An end tag
+  # before it is text of the element.
+  it 'keeps a plaintext end tag in the text of a pasted plaintext element' do
+    open_editor_as
+
+    expect(paste("<p>a</p><div><plaintext>x</plaintext>\n</b></plaintext></div>")).to eq([])
+    expect(content).to eq("<p>written</p>\n<p>a</p>\n<div>\n<pre>x&lt;/plaintext&gt;\n&lt;/b&gt;</pre>\n</div>")
+  end
+
   # TinyMCE reads "</style" before a no-break space as an end tag, and a browser reads the text of the style
   # element there. So only TinyMCE reads this plaintext start tag. Before, the document of the editor read
   # the marker of the insert as text of the plaintext element, and the next insert went to another place.

@@ -2264,8 +2264,10 @@ that element. TinyMCE read that text as markup, and wrote a `</plaintext>` tag a
 Each text editor now stores that text in a `pre` element, with the attributes of the `plaintext` tag.
 For example, `<plaintext>y<b>z` becomes `<pre>y&lt;b&gt;z</pre>`. A browser gives a `pre` element and a
 `plaintext` element the same default style. A CSS rule of a theme for `pre` now applies to that text, and
-a rule for `plaintext` no longer does. A `plaintext` tag with no text after it leaves the content. A
-paste gets the same `pre` element.
+a rule for `plaintext` no longer does. A `plaintext` tag with no text after it leaves the content.
+
+A paste gets the same `pre` element. A browser writes a `</plaintext>` tag for a `plaintext` element that
+it copies. For a paste, the text of the element ends before that tag.
 
 Two kinds of content keep their markup:
 

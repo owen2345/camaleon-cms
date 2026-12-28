@@ -2184,6 +2184,18 @@ function cama_get_tinymce_settings(settings){
                 var first = firstInMarkup(markup), restored = restoreNames(first);
                 return first !== markup && carryNames(restored, null, 'texts') === first ? restored : written;
             };
+            // A browser writes an end tag for each element that it copies, also for a plaintext element. The end
+            // tags of the elements around that element can follow, and the comment "<!--EndFragment-->" of the
+            // clipboard. The paste plugin removes that comment only after this step. Before, the pre element
+            // got all of them as text. So for a paste, the text ends before the last plaintext end tag that only
+            // such tags and that comment follow. They stay after the pre element.
+            var endOfCopy = /^([\s\S]*)<\/plaintext[\t\n\f\r ]*>((?:[\t\n\f\r ]*(?:<\/[a-z][^<>]*>|<!--EndFragment-->))*[\t\n\f\r ]*)$/i;
+            var plainOfPaste = function (markup) {
+                var copied = typeof markup === 'string' && plainStart.test(markup) ? endOfCopy.exec(markup) : null;
+                if (!copied) return plainAsPre(markup);
+                var stored = plainAsPre(copied[1]);
+                return stored === copied[1] ? markup : stored + copied[2];
+            };
             editor.on('paste', function (e) {
                 var data = e.clipboardData;
                 if (!editor.plugins.paste || !data || !data.getData) return;
@@ -2194,7 +2206,7 @@ function cama_get_tinymce_settings(settings){
                         // The paste plugin reads markup with only p, div, span and br tags as plain
                         // text, before the PastePreProcess event. So that markup gets each character
                         // reference here in the form that a browser reads (sameReferences, below).
-                        return /^text\/html$/i.test(type) ? sameReferences(keepFirstInMarkup(plainAsPre(value))) : value;
+                        return /^text\/html$/i.test(type) ? sameReferences(keepFirstInMarkup(plainOfPaste(value))) : value;
                     }
                 };
             }, true);
@@ -2203,7 +2215,7 @@ function cama_get_tinymce_settings(settings){
                 if (!clipboard) return;
                 var pasteHtml = clipboard.pasteHtml;
                 clipboard.pasteHtml = function (html, internal) {
-                    return pasteHtml.call(this, keepFirstInMarkup(plainAsPre(html)), internal);
+                    return pasteHtml.call(this, keepFirstInMarkup(plainOfPaste(html)), internal);
                 };
             });
 
