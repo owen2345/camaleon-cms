@@ -77,7 +77,7 @@ what theme/plugin developers should know.
 | Has trusted roles that save content with missing or wrong end tags in a text editor, such as `<p>a <i>b</p><p>c</p>` | A save now stores what a page shows: `c` in italics here. A block in a paragraph can leave an empty line, and a link around a block in a paragraph becomes two links ([details](#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser)) |
 | Has a role other than an administrator that stores content with a `data-mce-` attribute, such as `data-mce-src`, or with a `data-*` or `aria-*` name that holds a dot, or with an attribute value with no quotes that holds a quote or a no-break space, or with a tag that TinyMCE reads in another way than the browser, or with a character reference such as `&#106q;` or `&ltp;`, or the character U+FEFF, in an attribute value | The save of such a value is now refused, unless the role is trusted for the owner of the value, as for other markup outside the allowlist. Run the scan task ([details](#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save)) |
 | Has content with a script that holds `<!--` and then `<script`, or a tag such as `</scripts>`, in its text | The text editor of a trusted role now keeps the whole script at a save. Before, a text editor with no rule of a plugin cut such a script. If an earlier save cut a script, correct it ([details](#a-text-editor-ends-a-script-where-a-browser-ends-it)) |
-| Has content with a `plaintext` element | A save in a text editor now stores the text of that element in a `pre` element, so a page shows that text as written. Before, that element also made text of the rest of the page. After that save, the rest of the page shows as it does on other pages ([details](#a-text-editor-stores-the-text-of-a-plaintext-element-in-a-pre-element)) |
+| Has content with a `plaintext` element | A save in a text editor now stores the text of that element in a `pre` element at most places, so a page shows that text as written there. Before, that element also made text of the rest of the page. After that save, the rest of the page shows as it does on other pages ([details](#a-text-editor-stores-the-text-of-a-plaintext-element-in-a-pre-element)) |
 | Has content with two attributes of one name on an element, such as two `style` attributes | A save in a text editor now keeps the first one, as a browser shows it. Before, it kept the second `style`, `href` or `src` ([details](#a-text-editor-keeps-the-first-of-two-attributes-with-one-name)) |
 | Has content with a character reference that needs no `;` for a browser, such as `&amp` or `&copy` before a space | A save in a text editor now keeps the value that the page shows, and stores `&amp` as `&amp;`. Before, it stored `&amp;amp`, and the page then showed `&amp` ([details](#a-text-editor-reads-a-character-reference-as-a-browser-reads-it)) |
 | Has content with a `/` before the end of the start tag of an element that can have content, such as `<i class="fa fa-check" />` | A save in a text editor now keeps that element open, as a page shows it. Write `<i class="fa fa-check"></i>` for an element with no content ([details](#a-text-editor-keeps-an-element-open-after-a-slash-in-its-start-tag)) |
@@ -2163,6 +2163,11 @@ element, the editor now reads the text of a script as markup too. For example, t
 role keeps the script of `<svg><script><!-- </script> --></script></svg>` whole. Before, each editor cut
 that script at the first `</script>`.
 
+A script of a page can insert markup that ends in an open script, as `<svg><script>a` does. The editor
+adds the missing end to such an insert. Before, such an insert could stop with an error for a script of
+an `svg` or `math` element. It could also stop for a script of HTML that needs two end tags, after
+`<!--` and `<script` in its text.
+
 Content can end in an open comment or CDATA section of an `svg` or `math` element, as `<svg><!--x` does.
 A browser reads that comment up to the end of the content. The editor of a trusted role stores the
 comment with its end, as `<svg><!--x--></svg>`. The same applies in an element of HTML in such an
@@ -2174,9 +2179,10 @@ browser drops that tag, and the editor of a trusted role now drops it too. Befor
 such a tag as text.
 
 Such content can also end in `</` or `<?`. The editor of a trusted role now stores `</` as text, and
-drops `<?`. Before, in a `title`, `style` or `textarea` element of `svg`, that editor stored a comment
-start with no end in their place. In a `noscript` element, `</` leaves the content too, because TinyMCE
-writes `&lt;` as `<` there at a save.
+drops `<?`. Before, that editor stored a comment start with no end in their place in some elements of
+`svg`. These are the elements whose content TinyMCE reads as text, such as `title` or `style`. In a
+`noscript` element of `svg` or MathML, `</` leaves the content too, because TinyMCE writes `&lt;` as `<`
+there at a save.
 
 An open comment in a `style` element of `svg` can hold the end tag of that element, as in
 `<svg><style>x<!-- y</style>z`. The editor adds no end to such a comment. A save of a trusted role then
@@ -2211,6 +2217,9 @@ rule of Camaleon. These steps of the editor script of Camaleon keep that rule to
   before a browser reads it.
 - The step that adds an end to content that ends in a comment, a CDATA section or a script of an `svg`
   or `math` element. That end closes the comment or the CDATA section, or it is an end tag.
+- The step that stores the text after a `plaintext` start tag in a `pre` element.
+- For a trusted role, the step that ends an element with raw text in a script that a `template`
+  element ignored.
 
 Make your object end a script where a browser ends it. TinyMCE and those steps then read the same script.
 
@@ -2226,8 +2235,9 @@ that element. TinyMCE read that text as markup, and wrote a `</plaintext>` tag a
 
 Each text editor now stores that text in a `pre` element, with the attributes of the `plaintext` tag.
 For example, `<plaintext>y<b>z` becomes `<pre>y&lt;b&gt;z</pre>`. A browser gives a `pre` element and a
-`plaintext` element the same default style, so the text looks the same on a page. A `plaintext` tag
-with no text after it leaves the content. A paste gets the same `pre` element.
+`plaintext` element the same default style. A CSS rule of a theme for `pre` now applies to that text, and
+a rule for `plaintext` no longer does. A `plaintext` tag with no text after it leaves the content. A
+paste gets the same `pre` element.
 
 Two kinds of content keep their markup:
 
@@ -2237,13 +2247,17 @@ Two kinds of content keep their markup:
   read it. TinyMCE then reads the text after the tag as markup, as before. For a trusted role, the
   editor stores a `pre` element in the place of that `plaintext` element.
 
+TinyMCE permits no `pre` element directly in a `table`, `tbody` or `tr` element. There, the editor of a
+role that is not trusted stores that text in a `p` element, on one line. The tags in that text still show
+as text.
+
 The stored content changes at the next save of that content in a text editor. A `plaintext` element
 also makes text of the rest of the page, after the content: the tags of the theme show as text. After
-that save, the rest of the page shows as it does on other pages. A CSS rule of a theme for `plaintext`
-does not apply to the `pre` element.
+that save, the rest of the page shows as it does on other pages.
 
-In an `svg` element, as in `<svg><plaintext>`, a `plaintext` element is an element of SVG that an end
-tag ends. It does not change.
+A `plaintext` element can be an element of SVG or MathML, as in `<svg><plaintext>`. An end tag ends such
+an element, and it does not change. In an element that holds HTML, such as `foreignObject`, a `plaintext`
+element is an element of HTML, and its text goes into a `pre` element.
 
 ### A text editor keeps a line feed at the start of a `pre` element
 
