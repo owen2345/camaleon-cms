@@ -3,7 +3,8 @@
 ## Purpose
 
 The place where a TinyMCE text editor of Camaleon ends a `script` element. A save then stores the whole
-script that a page runs, and no part of the script text becomes content.
+script that a page runs, and no part of the script text becomes content. The spec also gives the element
+that stores the text of a `plaintext` element, which no tag ends.
 
 ## Requirements
 
@@ -37,6 +38,29 @@ no element.
 - **WHEN** the editor of a role that is not trusted gets
   `<svg><script><![CDATA[a("<!--<script>")]]></script></svg><p>c</p>`
 - **THEN** the editor removes the `svg` element with its script, and returns the paragraph
+
+### Requirement: A text editor stores the text of a plaintext element in a pre element
+
+This requirement applies to each TinyMCE text editor with the `setup` of
+`cama_get_tinymce_settings`, for each role. A browser reads each character after a `plaintext` start
+tag of HTML as text. The editor SHALL store that text in a `pre` element, with the attributes of that
+tag, also for a paste. The rules of TinyMCE then apply to that `pre` element. A `plaintext` tag with no
+text after it SHALL leave the content. A `plaintext` element of SVG or MathML SHALL stay.
+
+#### Scenario: Markup after a plaintext start tag
+
+- **WHEN** the editor of a role gets `<p>a</p><plaintext>y<b>z`
+- **THEN** the editor returns the paragraph and `<pre>y&lt;b&gt;z</pre>`
+
+#### Scenario: A plaintext element of an svg element
+
+- **WHEN** the editor of an administrator gets `<svg><plaintext>y</plaintext></svg>`
+- **THEN** the editor returns that `plaintext` element
+
+#### Scenario: A place where TinyMCE permits no pre element
+
+- **WHEN** the editor of a role that is not trusted gets `<table><plaintext>y<b>z`
+- **THEN** the editor returns `y&lt;b&gt;z` in a `p` element, as it does for a `pre` element there
 
 ### Requirement: A plugin can set its own rule for the end of a script element
 

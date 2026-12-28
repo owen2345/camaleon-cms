@@ -965,6 +965,17 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       .to eq("<p>a</p>\n<pre>y&lt;script&gt;alert(1)&lt;/script&gt;&lt;b&gt;z</pre>")
   end
 
+  # TinyMCE permits no pre element directly in a table element. For a role that is not trusted, it writes the
+  # text of such an element in a p element, on one line. A pre element that an author writes there gets the
+  # same rule.
+  it 'stores the text after a plaintext start tag in a table element as TinyMCE stores a pre element there' do
+    open_editor_as_writer
+
+    ['<table><plaintext>y<b>z', '<table><pre>y&lt;b&gt;z</pre></table>'].each do |markup|
+      expect(through_the_editor(markup)).to eq('<p>y&lt;b&gt;z</p>')
+    end
+  end
+
   # A browser ignores a line feed directly after a pre start tag, and keeps it after a plaintext start tag.
   it 'keeps the lines of the text after a plaintext start tag' do
     open_editor_as

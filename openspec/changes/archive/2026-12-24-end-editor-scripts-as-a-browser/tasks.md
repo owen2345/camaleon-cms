@@ -11,6 +11,9 @@
   an insert, and the content of a trusted role, the end that it lacks. Verify:
   `spec/features/admin/text_editor_script_end_spec.rb` passes
 
+- [x] 1.4 Store the text after a `plaintext` start tag in a `pre` element (`design.md` D6). Verify:
+  the plaintext examples of `spec/features/admin/text_editor_script_end_spec.rb` pass
+
 ## 2. Archive
 
 - [x] 2.1 Archive the change on the branch, with the sync of the delta spec. Verify:

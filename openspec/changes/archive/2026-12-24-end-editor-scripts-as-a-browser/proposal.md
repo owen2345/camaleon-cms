@@ -27,6 +27,8 @@ that rule.
   holds the end tag of an element whose content TinyMCE reads as text, such as `style`, gets no end.
 - In an `svg` or `math` element, content of a trusted role can end in a tag with no end, such as
   `<a b="`. That tag leaves the content, as a browser drops it.
+- A browser reads each character after a `plaintext` start tag as text, and no tag ends that element.
+  Each text editor stores that text in a `pre` element.
 
 `camaleon_editor` does not change here. It can remove its own rule after a release of Camaleon has
 this one.

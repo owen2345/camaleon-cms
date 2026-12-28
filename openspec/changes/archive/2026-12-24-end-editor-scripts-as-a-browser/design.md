@@ -86,3 +86,18 @@ Options that lost:
   text of that `style` element then started a script, which took the rest of the content.
 - **One rule for each end tag of HTML:** a `</form>` then ended a script that a browser keeps open. An
   end tag behind a `foreignObject` element ended such a script too.
+
+### D6: The text of a plaintext element goes into a pre element
+
+A browser reads each character after a `plaintext` start tag as text, and no tag ends that element.
+TinyMCE read that text as markup, and wrote a `plaintext` end tag after it. A page then showed that end
+tag and the changed tags as text, and the element made text of the rest of the page. A `pre` element
+shows the same text with the same default style, and an end tag ends it. So each text editor stores that
+text in a `pre` element.
+
+Options that lost:
+
+- **The `plaintext` element stays:** TinyMCE cannot write that element with no end tag, and a page shows
+  each end tag after it as text.
+- **Only the editor of a trusted role:** the editor of another role removed the tag, and the text after it
+  became markup.

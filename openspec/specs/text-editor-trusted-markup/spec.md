@@ -13,9 +13,9 @@ keeps the rules of TinyMCE, except where a requirement gives another rule.
 This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. A trusted role is a role that the save scan lets store unfiltered
 markup in the field of the editor. The editor of such a role SHALL return each element, each
-attribute and each script URL of its content. This SHALL apply to content that the page loads,
-that the author writes, and that a script inserts. An element with no content and no attribute is
-an exception.
+attribute and each script URL of its content. This SHALL apply to content that a page loads, an
+author writes or a script inserts. The exceptions are an element with no content and no attribute,
+and a `plaintext` element of HTML.
 
 #### Scenario: Markup that TinyMCE removes by default
 
@@ -1994,7 +1994,7 @@ such as markup above 10,000 open elements, SHALL keep the reading of TinyMCE.
 #### Scenario: Markup that TinyMCE reads with the same elements
 
 - **WHEN** the editor of an administrator gets a `p` element with a CDATA section
-- **OR** the text of a tag with no end at the end of the content
+- **OR** the text of a tag with no end at the end of the content, outside an `svg` or `math` element
 - **THEN** the editor returns the CDATA section as written, and that text as text in a `p` element
 
 #### Scenario: Markup with more than 10,000 open elements
