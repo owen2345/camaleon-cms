@@ -443,7 +443,7 @@ function cama_get_tinymce_settings(settings){
                 return !cut;
             };
             // The name of the element whose content TinyMCE reads as raw text at the end of that markup, such as
-            // textarea. Else an empty text.
+            // textarea. Else an empty text. The result is null when the parser of TinyMCE stops with an error.
             var rawTextAtEnd = function (markup) {
                 var probe = '<wbr data-cama-probe="' + paragraph_mark + '">', last = '', unclosed = '';
                 try {
@@ -452,7 +452,7 @@ function cama_get_tinymce_settings(settings){
                         start: function (name) { last = name; },
                         text: function (value, raw) { if (raw && value.slice(-probe.length) === probe) unclosed = last; }
                     }, editor.schema).parse(markup + probe);
-                } catch (error) { return ''; }
+                } catch (error) { return null; }
                 return unclosed;
             };
             // True when TinyMCE reads that place of the markup as raw text, such as the text of a textarea element.
@@ -689,7 +689,7 @@ function cama_get_tinymce_settings(settings){
                     if (e.selection && !e.set && caret < 0) e.content = '{$caret}' + e.content;
                     return;
                 }
-                var probe = '<wbr data-cama-probe="' + paragraph_mark + '">', last, unclosed, given;
+                var unclosed, given;
                 // TinyMCE reads the content of a title, style or textarea element as raw text, also in an svg or math
                 // element. A browser reads markup there. Content of a trusted role can end in such an element, with
                 // elements open in it. TinyMCE then writes its own markup after the content, into those elements. So
@@ -712,14 +712,8 @@ function cama_get_tinymce_settings(settings){
                 if (!e.selection || tagStays) return;
                 given = e.content;
                 for (var search = 0; search < 2; search++) {
-                    last = unclosed = '';
-                    try {
-                        new tinymce.html.SaxParser({
-                            validate: false,
-                            start: function (name) { last = name; },
-                            text: function (value, raw) { if (raw && value.slice(-probe.length) === probe) unclosed = last; }
-                        }, editor.schema).parse(e.content + probe);
-                    } catch (error) { return; }
+                    unclosed = rawTextAtEnd(e.content);
+                    if (unclosed === null) return;
                     if (!unclosed) break;
                     // A template element that ignores a script start tag also ignores a script end tag. The end
                     // tag of that template element ends the text of the script (scriptsOf, ignoredEnds). In an open
@@ -1557,7 +1551,7 @@ function cama_get_tinymce_settings(settings){
                             // Without a whole end tag, the source ends in the text of that element.
                             var cut = endOfText && endOfText.index + endOfText[0].length > source.length;
                             if (spaces.size() && (!endOfText || cut)) search.rawText = name;
-                                if (!endOfText || cut) search.openText = name;
+                            if (!endOfText || cut) search.openText = name;
                             // A browser drops such an end tag when a character follows its name. It reads "</textarea" at
                             // the end of the source as text.
                             if (cut && endOfText.index + 2 + name.length < source.length) tails(endOfText.index, '');
@@ -2344,8 +2338,9 @@ function cama_get_tinymce_settings(settings){
             //   "open" adds an element that can have content, and "end" reads an end tag.
             // - The list holds the open elements from the first svg or math element. Outside such
             //   an element, the list is empty.
-            // - An end tag ends the nearest open element with its name. As for a browser, an end
-            //   tag in HTML content does not end an element outside that content.
+            // - An end tag of an element of svg or MathML ends the nearest open element with its name.
+            //   An end tag of an element of HTML follows the scope rules of a browser (endIn). As for a
+            //   browser, an end tag in HTML content does not end an element outside that content.
             var svgHoldsHtml = /^(foreignobject|desc|title)$/, mathHoldsHtml = /^(mi|mo|mn|ms|mtext)$/;
             var htmlEncoding = /^(text\/html|application\/xhtml\+xml)$/i;
             var breaksOut = /^(b|big|blockquote|body|br|center|code|dd|div|dl|dt|em|embed|h[1-6]|head|hr|i|img|li|listing|menu|meta|nobr|ol|p|pre|ruby|s|small|span|strong|strike|sub|sup|table|tt|u|ul|var)$/;
