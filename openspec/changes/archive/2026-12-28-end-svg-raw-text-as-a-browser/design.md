@@ -71,8 +71,9 @@ browser reads the same comment from both.
 
 - **A `plaintext` element of HTML in such an element:** no tag ends a `plaintext` element, so the element
   around it has no end for a browser. TinyMCE writes its end tags into the text of the `plaintext`
-  element, and that text grew at each save. So an element that is open at a `plaintext` start tag keeps
-  the pattern of TinyMCE.
+  element, and that text grew at each save. So an element that is open at a `plaintext` start tag ends at
+  the first end tag with its name after that start tag. An end tag before the `plaintext` start tag ends
+  no element for a browser: it is in a comment or in a value.
 - **A `noscript` element of HTML in such an element:** TinyMCE serializes a copy of its document that runs
   no script. That copy writes the text of a `noscript` element with character references. A serializer
   filter writes them as their characters, as TinyMCE does for a `noscript` element that it parses.

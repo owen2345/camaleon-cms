@@ -1736,6 +1736,18 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # No tag ends a plaintext element, so a noscript element of svg around it has no end for a browser. TinyMCE
+  # writes its end tags into the text of the plaintext element. The editor ends the noscript element at the
+  # first of those end tags. An end tag in a comment before the plaintext start tag ends no element.
+  it 'reads no end tag in a comment before a plaintext start tag in a noscript element of an svg element' do
+    open_editor_as
+    markup = '<svg><noscript>x<!--y</noscript--><foreignObject><plaintext>z<b>k'
+    stored = "<p>a</p>\n<p>#{markup}</foreignobject></noscript></svg></p>"
+
+    expect(through_the_editor('<p>a</p><svg><noscript>x<!y</noscript><foreignObject><plaintext>z<b>k')).to eq(stored)
+    expect(through_the_editor(stored)).to eq(stored)
+  end
+
   # TinyMCE serializes a copy of its document that runs no script. That copy writes the text of a noscript
   # element of HTML with character references. The editor writes them as their characters again, as TinyMCE
   # does for a noscript element that it parses. Without that step, the text grew at each save.

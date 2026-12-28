@@ -1539,6 +1539,7 @@ function cama_get_tinymce_settings(settings){
                         // A browser reads each character after a plaintext start tag as text, and no tag ends that text.
                         if (!ignored && space === 'html' && name === 'plaintext') {
                             tails(token.index, '', token.index + tag.length);
+                            search.plainAt = token.index + tag.length;
                             break;
                         }
                         if (!ignored && space === 'html' && textElement.test(name)) {
@@ -1689,21 +1690,23 @@ function cama_get_tinymce_settings(settings){
             //   are the start tag of an element of HTML, and a start tag that only TinyMCE reads.
             // - The search runs only for markup with an svg or math element, or with a template element and a col
             //   tag (scriptsOf). Other markup keeps the pattern, and costs no search.
-            // - A plaintext start tag of HTML ends the search, and no tag ends a plaintext element. An element that
-            //   is open at that tag keeps the pattern. TinyMCE writes its end tags into the text of the plaintext
-            //   element, and without the pattern that text grew at each save.
+            // - A plaintext start tag of HTML ends the search, and no tag ends a plaintext element. So an element
+            //   that is open at that tag has no end for a browser. TinyMCE writes its end tags into the text of
+            //   the plaintext element, and with no end that text grew at each save. So such an element ends at
+            //   the first end tag of the pattern after the plaintext start tag (plainAt). An end tag before
+            //   that start tag ends no element for a browser: it is in a comment or in a value.
             var rawTextEndPattern = function (pattern) {
                 return {
                     lastIndex: 0,
                     exec: function (markup) {
                         var from = this.lastIndex, search = scriptsOf(markup), raw = search.all ? scriptAt(search.texts, from) : null;
-                        if (raw && (raw.end || !(search.stopped || search.tailPlain))) {
+                        if (raw && (raw.end || !(search.stopped || search.plainAt))) {
                             if (!raw.end) return null;
                             var found = [markup.slice(raw.end.index, raw.end.index + raw.end.length)];
                             found.index = raw.end.index;
                             return found;
                         }
-                        pattern.lastIndex = from;
+                        pattern.lastIndex = raw && !raw.end && !search.stopped ? search.plainAt : from;
                         return pattern.exec(markup);
                     }
                 };
