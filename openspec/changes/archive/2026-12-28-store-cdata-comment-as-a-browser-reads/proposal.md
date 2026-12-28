@@ -21,8 +21,9 @@ shows:
   place. That place is an element of HTML, and the text of the comment must hold no `>`. A browser reads
   that section as a comment too. In each other place, the editor stores a comment, such as
   `<!--[CDATA[x]]-->`.
-- A CDATA section that a browser reads as text stays a section. Such a section is in an element of SVG or
-  MathML.
+- A CDATA section that a browser reads as text stays a section where TinyMCE reads markup. Such a section
+  is in an element of SVG or MathML. In an element whose content TinyMCE reads as text, such as `style`,
+  the editor stores the text of the section with no section, as before.
 - A formatting element, such as `b`, that holds only such a comment keeps its tags. TinyMCE already
   keeps the tags of an element that holds another comment.
 - The rule applies to content, to an insert and to a paste.

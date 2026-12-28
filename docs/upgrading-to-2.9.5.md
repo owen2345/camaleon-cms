@@ -2311,7 +2311,10 @@ stores a comment, such as `<!--[CDATA[x]]-->`. An insert and a paste follow the 
 These parts do not change:
 
 - `<p><![CDATA[x]]></p>` stays as written.
-- A CDATA section in an element of SVG or MathML, which a page shows, stays a section.
+- A CDATA section in an element of SVG or MathML stays a section where TinyMCE reads markup, such as in a
+  `text` element. TinyMCE reads the content of some elements as text, such as `style`, `title` and
+  `script`. There, the editor stores the text of the section with no section, as before. A browser reads
+  the same text.
 - The text editor of a role that is not trusted keeps the rules of TinyMCE.
 
 A formatting element that holds only such a comment now keeps its tags. For example,
