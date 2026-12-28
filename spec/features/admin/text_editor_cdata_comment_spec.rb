@@ -271,11 +271,15 @@ RSpec.describe 'A comment that starts with "[CDATA[" in a text editor', :js do
       .to eq('<p>a <!--?=$x? &gt;&lt;!--[CDATA[y]]--&gt;&lt;?=$z?--> b</p>')
   end
 
+  # TinyMCE removes the svg element of that role, and writes each such comment as a section.
   it 'keeps the rules of TinyMCE for a role that is not trusted' do
     open_editor_as_writer
 
     { '<p><b><![CDATA[x]]></b></p>' => '<p><![CDATA[x]]></p>',
-      '<p><!--[CDATA[a>b]]--></p>' => '<p><![CDATA[a>b]]></p>' }.each do |markup, stored|
+      '<p><!--[CDATA[a>b]]--></p>' => '<p><![CDATA[a>b]]></p>',
+      '<svg><text><![CDATA[x]]></text></svg>' => '<![CDATA[x]]>',
+      '<svg><text><!--[CDATA[x]]--></text></svg>' => '<![CDATA[x]]>',
+      '<svg><foreignObject><b><![CDATA[x]]></b></foreignObject></svg>' => '<![CDATA[x]]>' }.each do |markup, stored|
       expect(through_the_editor(markup)).to eq(stored)
     end
   end
