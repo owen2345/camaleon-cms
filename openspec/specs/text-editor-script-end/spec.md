@@ -63,6 +63,25 @@ text after it SHALL leave the content. A `plaintext` element of SVG or MathML SH
 - **WHEN** the editor of a role that is not trusted gets `<table><plaintext>y<b>z`
 - **THEN** the editor returns `y&lt;b&gt;z` in a `p` element, as it does for a `pre` element there
 
+### Requirement: The rules for a script and a plaintext element have limits
+
+The other requirements of this spec apply to markup within the limits of the editor, which keep it fast.
+The 2.9.5 upgrade guide lists the limits. Some limits are for the open elements in or around an `svg` or
+`math` element. Past such a limit, the editor SHALL end a script of that element as a script of HTML
+ends. Past a limit for the markup before a `plaintext` start tag, the text after that tag SHALL stay
+markup, as TinyMCE reads it.
+
+#### Scenario: More than 512 open elements in an svg element
+
+- **WHEN** the editor of a role that is not trusted gets `<svg>`, 513 `<g>` start tags and
+  `<script><!-- </script> --><p>b</p></script>`
+- **THEN** the editor ends the script at the first `</script>`, and returns `-->` and `b` in two paragraphs
+
+#### Scenario: More than 100 formatting tags with no end tag before a plaintext start tag
+
+- **WHEN** the editor of a role that is not trusted gets 101 `<b>` start tags and then `<plaintext>y<i>z`
+- **THEN** the editor returns `y` and `z` as markup, with `z` in an `i` element
+
 ### Requirement: A plugin can set its own rule for the end of a script element
 
 A plugin sets the rule in `editor.schema.getSpecialElements().script`, in a `PreInit` listener that it

@@ -2134,6 +2134,12 @@ Each text editor now ends the element where a browser ends it. The editor of a t
 whole script at a save. For a role that is not trusted, the editor removes the whole script. No part of
 its text stays in the content.
 
+This rule has two limits for a script in an `svg` or `math` element. The search of the editor reads 512
+open elements at most, in such an element and around it. It also stops when stray end tags make it read
+more than 1,000,000 open elements. Past a limit, the editor reads a script of that element as a script of
+HTML, as before. A part of the text of such a script can then stay in the content of a role that is not
+trusted.
+
 TinyMCE also ended a script at a tag whose name only starts with `script`, such as `</scripts>` in the
 text of the script. A browser ends no script at such a tag. Each text editor now reads
 `<script>a("</scripts>")</script>` as one script.
@@ -2269,13 +2275,20 @@ a rule for `plaintext` no longer does. A `plaintext` tag with no text after it l
 A paste gets the same `pre` element. A browser writes a `</plaintext>` tag for a `plaintext` element that
 it copies. For a paste, the text of the element ends before that tag.
 
-Two kinds of content keep their markup:
+Some content keeps its markup:
 
 - A `plaintext` tag in a `noscript` element of `svg` or MathML.
-- A `plaintext` tag after more than 100 formatting elements with no end tag, such as `<b>`, or in more
-  than 10,000 open elements. A browser needs a long time to read such markup, so the editor does not
-  read it. TinyMCE then reads the text after the tag as markup, as before. For a trusted role, the
-  editor stores a `pre` element in the place of that `plaintext` element.
+- A `plaintext` tag after markup that passes a limit of the editor. TinyMCE then reads the text after the
+  tag as markup, as before. For a trusted role, the editor stores a `pre` element in the place of that
+  `plaintext` element. In an `svg` or `math` element, that element stays a `plaintext` element.
+
+The limits are:
+
+- more than 100 formatting tags with no end tag before the `plaintext` tag, such as `<b>`
+- more than 10,000 start tags with no end tag before it, or fewer in markup with very many tags
+- more than 512 open elements in or around an `svg` or `math` element before it
+
+A browser needs a long time to read markup past the first two limits, so the editor does not read it.
 
 TinyMCE permits no `pre` element directly in a `table`, `tbody` or `tr` element. There, the editor of a
 role that is not trusted stores that text in a `p` element, on one line. The tags in that text still show
