@@ -2227,7 +2227,15 @@ that element. TinyMCE read that text as markup, and wrote a `</plaintext>` tag a
 Each text editor now stores that text in a `pre` element, with the attributes of the `plaintext` tag.
 For example, `<plaintext>y<b>z` becomes `<pre>y&lt;b&gt;z</pre>`. A browser gives a `pre` element and a
 `plaintext` element the same default style, so the text looks the same on a page. A `plaintext` tag
-with no text after it leaves the content.
+with no text after it leaves the content. A paste gets the same `pre` element.
+
+Two kinds of content keep their markup:
+
+- A `plaintext` tag in a `noscript` element of `svg` or MathML.
+- A `plaintext` tag after more than 100 formatting elements with no end tag, such as `<b>`, or in more
+  than 10,000 open elements. A browser needs a long time to read such markup, so the editor does not
+  read it. TinyMCE then reads the text after the tag as markup, as before. For a trusted role, the
+  editor stores a `pre` element in the place of that `plaintext` element.
 
 The stored content changes at the next save of that content in a text editor. A `plaintext` element
 also makes text of the rest of the page, after the content: the tags of the theme show as text. After

@@ -980,6 +980,119 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(content).to eq("<p>w</p>\n<p>a</p>\n<pre>y&lt;b&gt;zX</pre>")
   end
 
+  # A browser reads the text after a plaintext start tag in a template element too. It reads a carriage return
+  # in that text as a line feed, and a NUL character as U+FFFD. A plaintext element of svg before the tag is
+  # no element of HTML.
+  it 'stores the text after a plaintext start tag as a browser reads it' do
+    open_editor_as
+
+    { '<template><plaintext>q<b>r' => "<p><template>\n<pre>q&lt;b&gt;r</pre>\n</template></p>",
+      '<svg><plaintext></plaintext></svg><p>c</p><plaintext>y<b>z' =>
+        "<p><svg><plaintext></plaintext></svg></p>\n<p>c</p>\n<pre>y&lt;b&gt;z</pre>",
+      "<plaintext>k\r\nl\rm" => "<pre>k\nl\nm</pre>",
+      "<plaintext>k\u0000l" => "<pre>k\uFFFDl</pre>" }.each do |markup, stored|
+      expect(through_the_editor("<p>a</p>#{markup}")).to eq("<p>a</p>\n#{stored}")
+    end
+  end
+
+  # A form element gives a control as a property under the name of the control, and a canvas element has a
+  # "content" property. Before, the search for the plaintext element read such a property, and found no element.
+  it 'stores the text after a plaintext start tag in a form or a canvas element in a pre element' do
+    open_editor_as
+
+    { '<form><textarea name="content"></textarea><plaintext>y<b>z' =>
+        "<form><textarea name=\"content\"></textarea>\n<pre>y&lt;b&gt;z</pre>\n</form>",
+      '<form><input name="nextElementSibling" /></form><plaintext>y<b>z' =>
+        "<form><input name=\"nextElementSibling\" type=\"text\" /></form>\n<pre>y&lt;b&gt;z</pre>",
+      '<form><div><input name="firstElementChild" /></div><plaintext>y<b>z' =>
+        "<form>\n<div><input name=\"firstElementChild\" type=\"text\" /></div>\n<pre>y&lt;b&gt;z</pre>\n</form>",
+      '<canvas><plaintext>y<b>z' => "<canvas>\n<pre>y&lt;b&gt;z</pre>\n</canvas>" }.each do |markup, stored|
+      expect(through_the_editor("<p>a</p>#{markup}")).to eq("<p>a</p>\n#{stored}")
+    end
+  end
+
+  # A browser can read a quote in the name of an attribute, and the editor of a trusted role keeps that name.
+  # That editor writes such a name after the other names.
+  it 'gives the pre element an attribute name with a quote for a trusted role' do
+    open_editor_as
+
+    expect(through_the_editor('<p>a</p><plaintext a"class="k" title="t">y'))
+      .to eq("<p>a</p>\n<pre title=\"t\" a\"class=\"k\">y</pre>")
+  end
+
+  # TinyMCE reads another attribute from a name with a quote, here a class attribute.
+  it 'gives the pre element no attribute name with a quote for a role that is not trusted' do
+    open_editor_as_writer
+
+    expect(through_the_editor('<p>a</p><plaintext a"class="k" title="t">y'))
+      .to eq("<p>a</p>\n<pre title=\"t\">y</pre>")
+  end
+
+  # TinyMCE reads the content of a noscript element of svg as text, and writes each character reference in it
+  # as its character at a save. So the text of a pre element became markup there: here a script element. The
+  # markup thus stays as it is, and TinyMCE writes the end tags after it.
+  it 'leaves a plaintext element in a noscript element of an svg element as it is' do
+    open_editor_as
+    markup = '<svg><noscript><foreignObject><plaintext><b>t</b><script>x()</script>'
+
+    first = through_the_editor("<p>a</p>#{markup}")
+
+    expect(first).to eq("<p>a</p>\n<p>#{markup}</foreignobject></noscript></svg></p>")
+    expect(through_the_editor(first)).to eq(first)
+  end
+
+  # The parser of the inert document is slow for markup with many formatting elements to open again. Past 100
+  # such elements with no end tag, the editor does not read the text after the tag in that document. TinyMCE
+  # then reads that text as markup, as before.
+  it 'reads the text after a plaintext start tag as text with up to 100 formatting elements with no end tag' do
+    open_editor_as_writer
+    open_bold = ->(count) { (1..count).map { |number| "<p><b class=\"c#{number}\">x</p>" }.join }
+
+    expect(through_the_editor("#{open_bold.call(100)}<plaintext>y<b>z")).to end_with("\n<pre>y&lt;b&gt;z</pre>")
+    expect(through_the_editor("#{open_bold.call(101)}<plaintext>y<b>z")).to end_with("\n<p>y<strong>z</strong></p>")
+  end
+
+  # For a trusted role, the parser of the editor makes a pre element of the plaintext element that TinyMCE
+  # reads then. A browser opens the b elements again in that element.
+  it 'stores a pre element for a trusted role past 100 formatting elements with no end tag' do
+    open_editor_as
+    open_bold = (1..101).map { |number| "<p><b class=\"c#{number}\">x</p>" }.join
+
+    stored = through_the_editor("#{open_bold}<plaintext>y<b>z")
+
+    expect(stored).to include('<pre>').and include('y<strong>z</strong>')
+    expect(stored).not_to include('plaintext')
+  end
+
+  # The paste plugin parses a paste, and writes its markup again with an end tag for the plaintext element.
+  # Before, that end tag and the tags that TinyMCE wrote again became the text of the pre element. A character
+  # reference in the text after a plaintext start tag is text too.
+  it 'stores the text after a plaintext start tag of a paste in a pre element' do
+    open_editor_as
+
+    expect(paste("<p>a</p><plaintext>y<b>z\n  &amp q")).to eq([])
+    expect(content).to eq("<p>written</p>\n<p>a</p>\n<pre>y&lt;b&gt;z\n  &amp;amp q</pre>")
+  end
+
+  # Before, the paste of that role lost the plaintext tag, and the text after it became markup.
+  it 'stores the text after a plaintext start tag of a paste in a pre element for a role that is not trusted' do
+    open_editor_as_writer
+
+    expect(paste('<p>a</p><plaintext>y<b>z')).to eq([])
+    expect(content).to eq("<p>written</p>\n<p>a</p>\n<pre>y&lt;b&gt;z</pre>")
+  end
+
+  # TinyMCE reads "</style" before a no-break space as an end tag, and a browser reads the text of the style
+  # element there. So only TinyMCE reads this plaintext start tag. Before, the document of the editor read
+  # the marker of the insert as text of the plaintext element, and the next insert went to another place.
+  it 'makes a pre element of a plaintext element that only TinyMCE reads in an insert' do
+    open_editor_as
+
+    insert_markup("<style></style\u00a0><plaintext>y</style>")
+    page.execute_script("tinymce.get('post_content').insertContent('X')")
+    expect(content).to eq("<p>w<style></style>\n</p>\n<pre>yX</pre>")
+  end
+
   # TinyMCE writes a no-break space into an empty pre element, and a plaintext element with no text shows
   # nothing.
   it 'drops a plaintext start tag with no text after it' do
@@ -988,12 +1101,14 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(through_the_editor('<p>a</p><plaintext>')).to eq('<p>a</p>')
   end
 
-  # A page reads the content of a noscript element as text, so the first plaintext tag is no element.
+  # A page reads the content of a noscript element as text, so the first plaintext tag is no element. That
+  # text can hold each tag, also an end tag of another element with raw text.
   it 'reads a plaintext tag in a noscript element as text' do
     open_editor_as
 
-    expect(through_the_editor('<noscript><plaintext></noscript><p>a</p><plaintext>y'))
-      .to eq("<noscript><plaintext></noscript>\n<p>a</p>\n<pre>y</pre>")
+    ['<noscript><plaintext></noscript>', '<noscript></xmp><plaintext></noscript>'].each do |markup|
+      expect(through_the_editor("#{markup}<p>a</p><plaintext>y")).to eq("#{markup}\n<p>a</p>\n<pre>y</pre>")
+    end
   end
 
   # In an svg element, a plaintext element is an element of svg, and an end tag ends it.

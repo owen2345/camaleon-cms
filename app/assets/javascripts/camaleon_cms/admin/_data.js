@@ -505,23 +505,63 @@ function cama_get_tinymce_settings(settings){
             // A browser reads each character after a plaintext start tag as text, up to the end of the page. No
             // tag ends that element. TinyMCE reads that text as markup, and writes a plaintext end tag after it.
             // A page then showed that end tag as text, and the tags that TinyMCE wrote again. So the text goes into
-            // a pre element, with the attributes of the plaintext tag. A browser gives both elements the same style,
-            // and shows the same text.
+            // a pre element, with the attributes of the plaintext tag. A browser gives both elements the same
+            // default style, and shows the same text.
             // - The search finds the plaintext start tag that a browser reads (scriptsOf, tailPlain). An inert
             //   document reads the markup too. Its plaintext element must hold the same text, else the markup stays
             //   as it is.
             // - A page reads the content of a noscript element as text, and the inert document reads it as markup.
-            //   So each noscript tag before the plaintext start tag becomes an xmp tag for that document: it reads
-            //   the content of an xmp element as text.
-            // - A browser ignores a line feed directly after a pre start tag, so such a text gets one more.
-            var plainStart = /<plaintext(?=[\t\n\f\r \/>])/i, noscriptTag = /<(\/?)noscript(?=[\t\n\f\r \/>])/gi;
-            var firstPlain = function (root) {
-                for (var node = root.firstElementChild; node; node = node.nextElementSibling) {
-                    if (node.localName === 'plaintext' && node.namespaceURI === 'http://www.w3.org/1999/xhtml') return node;
-                    var inner = firstPlain(node.content || node);
-                    if (inner) return inner;
+            //   So that document gets each noscript element before the plaintext start tag with no content
+            //   (scriptsOf, noscripts).
+            // - TinyMCE reads the content of a noscript element of svg or MathML as text, and a browser reads
+            //   markup there. At a save, TinyMCE writes each character reference in that text as its character.
+            //   The text of the pre element then became markup. So in such a noscript element, the markup stays
+            //   as it is.
+            // - The parser of the inert document is slow for some markup (slowToRead). That markup stays as it
+            //   is too.
+            // - A browser ignores a line feed directly after a pre start tag. So a text that starts with a line
+            //   feed gets one more.
+            // - A paste gets the pre element before the first step of the paste reads it (keepFirstInMarkup).
+            // - TinyMCE can read a plaintext start tag where a browser reads none, or in markup that stayed as
+            //   it was. The document of the editor then read the marker of an insert as text of that element.
+            //   So the parser of the editor makes a pre element of each plaintext element of HTML that it reads,
+            //   with the content that TinyMCE read (PreInit, below).
+            var plainStart = /<plaintext(?=[\t\n\f\r \/>])/i, htmlSpace = 'http://www.w3.org/1999/xhtml';
+            // The plaintext element of HTML in that tree, or null. A browser reads one such start tag at most: no
+            // tag comes after it. A form element gives each of its controls as a property under the name of the
+            // control, also under a name such as "content" (domGetter). So the search asks only its own root
+            // and the content of a template element for elements, and reads a property only of those two
+            // kinds of element.
+            var plainElement = function (root) {
+                for (var roots = [root]; roots.length;) {
+                    var found = roots.pop().querySelectorAll('plaintext, template');
+                    for (var n = 0; n < found.length; n++) {
+                        if (found[n].namespaceURI !== htmlSpace) continue;
+                        if (found[n].localName === 'plaintext') return found[n];
+                        roots.push(found[n].content);
+                    }
                 }
                 return null;
+            };
+            // True when the parser of the inert document needs a long time for that markup. Its time grows with
+            // the square of the number of open elements. It grows faster with formatting elements to open again:
+            // 200 paragraphs that each leave a b element of another class open take 0.2 seconds, and 600 take
+            // 20 seconds.
+            // - The count is not exact. It reads each tag, also in a comment, and it knows no rule that ends
+            //   an element with no end tag.
+            // - The reading of a trusted role has an exact count for its own parse (opensTooMany). The editor
+            //   of another role does not have that count.
+            var formattingName = /^(a|b|big|code|em|font|i|nobr|s|small|strike|strong|tt|u)$/;
+            var slowToRead = function (markup) {
+                var tags = /<(\/?)([a-z][^\t\n\f\r \/>]*)/gi, open = 0, most = 0, again = 0, count = 0, tag;
+                while ((tag = tags.exec(markup))) {
+                    var name = lowerCase(tag[2]), step = tag[1] ? -1 : 1;
+                    if (voidElements.test(name)) continue;
+                    count++;
+                    most = Math.max(most, open = Math.max(0, open + step));
+                    if (formattingName.test(name) && (again = Math.max(0, again + step)) > 100) return true;
+                }
+                return most > 10000 || count * most > 100000000;
             };
             var plainAsPre = function (markup) {
                 if (!plainStart.test(markup)) return markup;
@@ -530,18 +570,27 @@ function cama_get_tinymce_settings(settings){
                 var kept = scriptSearch, found = scriptsOf(markup, true);
                 scriptSearch = kept;
                 if (!found.tail || !found.tailPlain) return markup;
+                if (rawTextAtEnd(markup.slice(0, found.tail[0])) === 'noscript') return markup;
                 // A browser reads a carriage return as a line feed, and a NUL character in that text as U+FFFD.
                 var text = markup.slice(found.tailPlain).replace(/\r\n?/g, '\n').replace(/\0/g, '\uFFFD');
-                var reader = inertDocument.createElement('div'), start = '<pre';
-                reader.innerHTML = markup.slice(0, found.tail[0]).replace(noscriptTag, '<$1xmp') + markup.slice(found.tail[0]);
-                var element = firstPlain(reader);
+                var reader = inertDocument.createElement('div'), start = '<pre', read = '', from = 0;
+                tinymce.each(found.noscripts, function (content) {
+                    read += markup.slice(from, content[0]);
+                    from = content[1];
+                });
+                read += markup.slice(from, found.tail[0]);
+                if (slowToRead(read)) return markup;
+                reader.innerHTML = read + markup.slice(found.tail[0]);
+                var element = plainElement(reader);
                 if (!element || element.textContent !== text) return markup;
                 // TinyMCE writes a no-break space into an empty pre element. A plaintext element with no text shows
                 // nothing, so its tag leaves the markup.
                 if (!text) return markup.slice(0, found.tail[0]);
+                // A browser can read a quote or "<" in a name. TinyMCE reads another attribute from such a name, and
+                // the reading of a trusted role keeps the name. So only that role gets such a name.
                 for (var a = 0; a < element.attributes.length; a++) {
                     var attribute = element.attributes[a];
-                    if (/^[^\s"'<>\/=]+$/.test(attribute.name)) start += ' ' + attribute.name + '="' + attribute.value.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"';
+                    if (trusted || /^[^\s"'<>\/=]+$/.test(attribute.name)) start += ' ' + attribute.name + '="' + attribute.value.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"';
                 }
                 text = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                 return markup.slice(0, found.tail[0]) + start + '>' + (text.charAt(0) === '\n' ? '\n' : '') + text + '</pre>';
@@ -1363,7 +1412,7 @@ function cama_get_tinymce_settings(settings){
             // - Limit: for TinyMCE, a ">" in a value with a first quote can end the tag, also when a later quote
             //   ends that value for a browser. The marker of an insert brings such a quote. A script element after
             //   that ">" is then no element for a browser, and it keeps the rule of TinyMCE (scriptEndPattern).
-            var foreignStart = /<(?:svg|math)(?=[\t\n\f\r \/>])/i;
+            var foreignStart = /<(?:svg|math)(?=[\t\n\f\r \/>])/i, foreignRoot = /^(svg|math)$/i;
             var templateStart = /<template(?=[\t\n\f\r \/>])/i, colStart = /<col(?=[\t\n\f\r \/>])/i;
             var scriptSearch = { source: null };
             var scriptsOf = function (source, all) {
@@ -1373,7 +1422,7 @@ function cama_get_tinymce_settings(settings){
                 // Only a source with an svg or math element needs the list of the elements outside. So does a source
                 // with a template element and a col start tag: such a template element can ignore a script start tag.
                 var tracks = source.search(foreignStart) >= 0 || (templateStart.test(source) && colStart.test(source));
-                search = scriptSearch = { source: source, all: all || tracks, scripts: [], part: '', ends: '', inScript: false };
+                search = scriptSearch = { source: source, all: all || tracks, scripts: [], part: '', ends: '', inScript: false, noscripts: [] };
                 if (!search.all) return search;
                 var text = search.text = source + '>', tokens = browserTokens(), spaces = namespaces(tracks), open = [], read, skipped = [];
                 var tinymceTokens = browserTokens(true);
@@ -1457,9 +1506,10 @@ function cama_get_tinymce_settings(settings){
                                 var stop = scriptEnd(text, tokens.lastIndex);
                                 tokens.lastIndex = stop < text.length ? stop - '</script'.length : stop;
                             } else {
-                                var end = new RegExp('</' + name + '(?=[\\t\\n\\f\\r />])|$', 'ig');
-                                end.lastIndex = tokens.lastIndex;
+                                var end = new RegExp('</' + name + '(?=[\\t\\n\\f\\r />])|$', 'ig'), textFrom = tokens.lastIndex;
+                                end.lastIndex = textFrom;
                                 tokens.lastIndex = end.exec(text).index;
+                                if (name === 'noscript') search.noscripts.push([textFrom, Math.min(tokens.lastIndex, source.length)]);
                             }
                             // The search reads the end tag of that element here. That tag ends no element of the list.
                             var endOfText = tokens.lastIndex < text.length ? tokens.exec(text) : null;
@@ -1588,7 +1638,17 @@ function cama_get_tinymce_settings(settings){
             // TinyMCE runs this setup function before it fires the AddEditor event for the new editor. So a PreInit
             // listener that a plugin adds at that event runs after this one. An object that the plugin sets there
             // takes the place of this one.
-            editor.on('PreInit', function () { endScriptsAsBrowser(editor.schema); });
+            editor.on('PreInit', function () {
+                endScriptsAsBrowser(editor.schema);
+                // In an svg or math element, a plaintext element can be an element of svg or MathML, which an end
+                // tag ends. Such an element stays (plainAsPre).
+                editor.parser.addNodeFilter('plaintext', function (nodes) {
+                    for (var n = 0; n < nodes.length; n++) {
+                        for (var around = nodes[n].parent; around && !foreignRoot.test(around.name); around = around.parent);
+                        if (!around) nodes[n].name = 'pre';
+                    }
+                });
+            });
             // TinyMCE parses markup that goes in at the caret two times, and the second time with
             // no element around it. So an insert at a caret in a pre element got one space for each
             // group of white space. Lines of pasted code became one line.
@@ -1990,7 +2050,7 @@ function cama_get_tinymce_settings(settings){
                         // The paste plugin reads markup with only p, div, span and br tags as plain
                         // text, before the PastePreProcess event. So that markup gets each character
                         // reference here in the form that a browser reads (sameReferences, below).
-                        return /^text\/html$/i.test(type) ? sameReferences(keepFirstInMarkup(value)) : value;
+                        return /^text\/html$/i.test(type) ? sameReferences(keepFirstInMarkup(plainAsPre(value))) : value;
                     }
                 };
             }, true);
@@ -1999,7 +2059,7 @@ function cama_get_tinymce_settings(settings){
                 if (!clipboard) return;
                 var pasteHtml = clipboard.pasteHtml;
                 clipboard.pasteHtml = function (html, internal) {
-                    return pasteHtml.call(this, keepFirstInMarkup(html), internal);
+                    return pasteHtml.call(this, keepFirstInMarkup(plainAsPre(html)), internal);
                 };
             });
 
@@ -6517,7 +6577,7 @@ function cama_get_tinymce_settings(settings){
             //   plugin and the paste_preprocess setting of the page thus run first.
             // - The markup is parsed with a new schema and no validation. The schema of the editor reads
             //   the content of video, audio and object as raw text, and a browser reads it as markup.
-            // - In media content, a paste keeps a link, a plaintext and a style element (intended).
+            // - In media content, a paste keeps a link and a style element (intended).
             // - With a PastePostProcess listener of a page, an old browser writes "<" in an attribute
             //   value as it is. The filter does not guard against that (intended).
             // - Before the filter removes an item that can run code or hide markup, a dialog box shows
