@@ -4,7 +4,7 @@
 # element of SVG or MathML, a browser reads the same markup as a CDATA section, and a page shows its text.
 # TinyMCE wrote each comment that starts with "[CDATA[" as a CDATA section. So the text editor of a trusted
 # role stored hidden text in a form that a page shows. That editor now stores such a comment as a section
-# only where a browser reads the section as the same comment.
+# only where a browser reads the section as a comment.
 #
 # The editor runs in the browser, so a request spec cannot show this.
 RSpec.describe 'A comment that starts with "[CDATA[" in a text editor', :js do

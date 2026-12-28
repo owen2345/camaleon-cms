@@ -4630,8 +4630,9 @@ function cama_get_tinymce_settings(settings){
                     // (carryNames, commentMark). A section that a browser reads as a comment becomes such a
                     // comment too, and the parser then keeps the formatting element around it.
                     // - The serializer removes the mark. It writes a section only where a browser reads that
-                    //   section as the same comment: in an element of HTML, when the text holds no ">". In each
-                    //   other place it writes a comment (storedComment).
+                    //   section as a comment: in an element of HTML, when the text holds no ">". A text with no
+                    //   "]]" at its end gets it in that section, as before. In each other place, the serializer
+                    //   writes a comment (storedComment).
                     // - TinyMCE parses the markup of an insert two times, and the second parse reads a section
                     //   of the first one as a comment. So a section that the parser of the editor reads gets a
                     //   mark of its own (sectionMark). The serializer always writes a section for that mark.

@@ -27,8 +27,9 @@ keeps such an element when it holds a comment.
 ### D1: The place decides the stored form
 
 A comment that starts with `[CDATA[` is stored as a CDATA section only when two conditions are true. The
-parent of the comment is an element of HTML, and the text of the comment holds no `>`. A browser then reads the section as the same
-comment. In each other place, the editor stores `<!--[CDATA[x]]-->`.
+parent of the comment is an element of HTML, and the text of the comment holds no `>`. A browser then reads
+the section as a comment. A text with no `]]` at its end gets it in that section, as TinyMCE wrote it
+before. In each other place, the editor stores `<!--[CDATA[x]]-->`.
 
 So `<p><![CDATA[x]]></p>` stays as written, which a scenario of `text-editor-trusted-markup` already
 states. The stored content of most sites does not change.

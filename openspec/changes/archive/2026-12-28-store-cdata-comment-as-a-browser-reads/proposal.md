@@ -17,9 +17,10 @@ shows:
 
 ## What Changes
 
-- The editor of a trusted role stores a comment that starts with `[CDATA[` as a CDATA section only where a
-  browser reads that section as the same comment. That place is an element of HTML, and the text of the
-  comment must hold no `>`. In each other place, the editor stores a comment, such as `<!--[CDATA[x]]-->`.
+- The editor of a trusted role stores a comment that starts with `[CDATA[` as a CDATA section only in one
+  place. That place is an element of HTML, and the text of the comment must hold no `>`. A browser reads
+  that section as a comment too. In each other place, the editor stores a comment, such as
+  `<!--[CDATA[x]]-->`.
 - A CDATA section that a browser reads as text stays a section. Such a section is in an element of SVG or
   MathML.
 - A formatting element, such as `b`, that holds only such a comment keeps its tags. TinyMCE already
