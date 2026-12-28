@@ -837,6 +837,12 @@ function cama_get_tinymce_settings(settings){
             };
             var parentOf = domGetter('parentNode'), previousOf = domGetter('previousSibling'), nextOf = domGetter('nextSibling');
             var childrenOf = domGetter('childNodes'), nodeTypeOf = domGetter('nodeType'), nodeNameOf = domGetter('nodeName');
+            // The same for a property of the class Element.
+            var elementGetter = function (name) {
+                var read = Object.getOwnPropertyDescriptor(Element.prototype, name);
+                return function (element) { return read && read.get ? read.get.call(element) : element[name]; };
+            };
+            var spaceOfElement = elementGetter('namespaceURI'), localNameOf = elementGetter('localName');
             var isListOrItem = function (node, templateStays) {
                 if (nodeTypeOf(node) !== 1) return false;
                 return /^(LI|UL|OL)$/.test(nodeNameOf(node)) || (templateStays === true && nodeNameOf(node) === 'TEMPLATE');
@@ -3461,13 +3467,19 @@ function cama_get_tinymce_settings(settings){
             };
             // "keeps" is true for a caret in an element such as code, whose white space the parser keeps.
             // "spaced" is true for a caret directly after white space in a text, and "inline" for a caret in an
-            // inline element.
+            // inline element. "context" holds the start tags of the elements of svg or MathML around the caret, from
+            // the outer one. It is null for a caret in an element of HTML.
             var sidesOfCaret = function () {
                 var rng = editor.selection.getRng(), whiteSpace = editor.schema.getWhiteSpaceElements();
                 var keeps = editor.dom.getParent(rng.startContainer, function (node) { return hasOwn(whiteSpace, String(nodeNameOf(node))); });
                 var start = rng.startContainer, inText = nodeTypeOf(start) === 3, holder = inText ? parentOf(start) : start;
                 var spaced = inText && /[ \t\r\n]/.test(start.nodeValue.charAt(rng.startOffset - 1)), inline = holder !== editor.getBody() && !editor.dom.isBlock(holder);
-                return { before: showsBeside(start, rng.startOffset, true), after: showsBeside(rng.endContainer, rng.endOffset), keeps: !!keeps, spaced: spaced, inline: inline };
+                var context = null;
+                for (var up = holder; up && nodeTypeOf(up) === 1 && spaceOfElement(up) !== htmlSpace; up = parentOf(up)) {
+                    var encoding = localNameOf(up) === 'annotation-xml' && attributeOf(up, 'encoding');
+                    (context = context || []).unshift('<' + localNameOf(up) + (encoding ? ' encoding="' + editor.dom.encode(encoding) + '"' : '') + '>');
+                }
+                return { before: showsBeside(start, rng.startOffset, true), after: showsBeside(rng.endContainer, rng.endOffset), keeps: !!keeps, spaced: spaced, inline: inline, context: context };
             };
             // The test of that white space. It reads the markup that the editor gets (markGaps), and a
             // copy of the document for the serializer (markGapsOfTree). The two give it each text, each
@@ -4843,6 +4855,18 @@ function cama_get_tinymce_settings(settings){
                         // element, a "/" before the end of a start tag ends the element, also
                         // for a browser.
                         var tracker = namespaces(foreignName.test(text)), voidElements = editor.schema.getShortEndedElements();
+                        // The markup of an insert or a paste goes into the element at the caret. In an element of
+                        // svg or MathML there, a browser reads a CDATA section as text. So for such a caret, a
+                        // second list of namespaces starts with the elements around it (sides.context). That list
+                        // tells where a browser reads a section as a comment.
+                        var around = null;
+                        if (comments && sides && sides.context) {
+                            around = namespaces(true);
+                            tinymce.each(sides.context, function (tag) {
+                                var name = lowerCase(/^<([^ >]+)/.exec(tag)[1]);
+                                around.open(name, around.of(name, tag), tag);
+                            });
+                        }
                         // The white-space elements of the schema, and the number of them that are
                         // open. An outer one starts a group of white-space texts, and the group
                         // counts when the element holds an inner one (shield).
@@ -4947,6 +4971,7 @@ function cama_get_tinymce_settings(settings){
                         while ((match = tagStart.exec(text))) {
                             var at = tagStart.lastIndex, kind = 1;
                             tracker.between(text, gapFrom, match.index);
+                            if (around) around.between(text, gapFrom, match.index);
                             readGap(match.index);
                             // True for white space directly before this token. TinyMCE ignores an end
                             // tag with no open element of its name. So white space before such a tag
@@ -4969,12 +4994,16 @@ function cama_get_tinymce_settings(settings){
                                 if (kind === 1 && tagStart.lastIndex === at && openComment < 0) openComment = match.index;
                                 // In an svg or math element, a browser reads the characters of a CDATA section as text.
                                 if (kind === 2 && tracker.current() !== 'html') tracker.between(text, at, tagStart.lastIndex - 3);
+                                if (around && kind === 2 && around.current() !== 'html') around.between(text, at, tagStart.lastIndex - 3);
                                 // A comment that a browser reads as a comment gets the mark of commentMark.
                                 // A section in an element of HTML with no ">" in its text becomes such a comment.
+                                // After a comment start with no end, the loop below drops each edit that starts a
+                                // comment. A section there got only the end of its comment, which ended the open
+                                // comment of the author. So such a section stays as it is.
                                 var tokenEnd = tagStart.lastIndex;
                                 if (comments && kind === 1 && tokenEnd > at && text.substr(at, 7) === '[CDATA[') {
                                     tagEdits.push([at, at, commentMark]);
-                                } else if (comments && kind === 2 && tracker.current() === 'html' && text.substr(tokenEnd - 3, 3) === ']]>' && text.slice(at, tokenEnd - 3).indexOf('>') < 0) {
+                                } else if (comments && kind === 2 && openComment < 0 && (around || tracker).current() === 'html' && text.substr(tokenEnd - 3, 3) === ']]>' && text.slice(at, tokenEnd - 3).indexOf('>') < 0) {
                                     tagEdits.push([match.index, at, '<!--' + commentMark + '[CDATA[']);
                                     tagEdits.push([tokenEnd - 1, tokenEnd - 1, '--']);
                                 }
@@ -4986,6 +5015,7 @@ function cama_get_tinymce_settings(settings){
                                 if (shorterName.test(match[6].slice(1))) tagEdits.push([match.index + 2, at, carriedTag(lowerCase(match[6].slice(1)))]);
                                 gapFrom = closedAt < 0 ? text.length : closedAt + 1;
                                 tracker.end(closed);
+                                if (around) around.end(closed);
                                 // TinyMCE reads an end tag only with a ">" directly after its name.
                                 var endAt = text.charAt(at) === '>' ? opened.find(closed) : -1;
                                 var nearHeading = headingAt.length ? headingAt[headingAt.length - 1] : -1;
@@ -5187,6 +5217,7 @@ function cama_get_tinymce_settings(settings){
                             //   as a div element in a foreignObject element (namespaces).
                             var isVoid = hasOwn(voidElements, element), isRaw = hasOwn(special, element);
                             var ns = tracker.of(element, text.slice(match.index, at + 1));
+                            var nsAround = around ? around.of(element, text.slice(match.index, at + 1)) : null;
                             if (types.length) tailFrom = Math.max(keptEnd, slashAt + 1);
                             var inValue = at < text.length && bare.length > 0 && bare[bare.length - 1][1] === at && text.charAt(at - 1) === '/' && !within(types, at - 1);
                             var closing = inValue;
@@ -5220,6 +5251,7 @@ function cama_get_tinymce_settings(settings){
                             }
                             // An element that a browser reads with no content.
                             var staysEmpty = isVoid || (ns !== 'html' && slashEnd) || pastLimit;
+                            if (around && !isRaw && at < text.length && !(nsAround === 'html' ? isVoid : slashEnd)) around.open(element, nsAround, text.slice(match.index, at + 1));
                             if (!staysEmpty && !isRaw && at < text.length) {
                                 tracker.open(element, ns, text.slice(match.index, at + 1));
                                 opened.push(element, closeTag);

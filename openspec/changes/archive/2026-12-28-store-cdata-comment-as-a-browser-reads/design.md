@@ -70,6 +70,9 @@ Options that lost:
 `carryNames` already adds the other marks of the editor for content, for an insert and for a paste. The
 mark of this change uses the same condition. A second run finds the mark and adds no second one.
 
+The markup of an insert or a paste goes into the element at the caret. So `carryNames` reads a section of
+such markup in the elements of SVG or MathML around the caret. A browser reads a section as text there.
+
 ### D4: The paste dialog lists such a comment in its stored form
 
 The paste filter lists each comment and each section that it removes. It lists a comment with the mark in

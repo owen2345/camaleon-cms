@@ -52,6 +52,16 @@ RSpec.describe 'A comment that starts with "[CDATA[" in a text editor', :js do
     JS
   end
 
+  # Inserts the markup at a caret after the first character of the text of an element of the content.
+  def insert_at_caret(written, element, markup)
+    page.execute_script(<<~JS, written, element, markup)
+      var editor = tinymce.get('post_content');
+      editor.setContent(arguments[0]);
+      editor.selection.setCursorLocation(editor.getBody().querySelector(arguments[1]).firstChild, 1);
+      editor.insertContent(arguments[2]);
+    JS
+  end
+
   # The text that a page shows for the markup. A document with no window reads the markup, as a browser does.
   def shown_text(markup)
     page.evaluate_script(<<~JS, markup)
@@ -142,6 +152,54 @@ RSpec.describe 'A comment that starts with "[CDATA[" in a text editor', :js do
       insert_markup(markup)
       expect(content).to eq(stored)
       expect(through_the_editor(stored)).to eq(stored)
+    end
+  end
+
+  # The markup of an insert goes into the element at the caret. In an element of svg or MathML, a browser
+  # reads a CDATA section as text, also in an a element there. Before, the editor read each section of an
+  # insert as a section of HTML, and stored a comment that hid the text.
+  it 'keeps a section that goes in at a caret in an svg or math element' do
+    open_editor_as
+
+    { ['<svg><text>ab</text></svg>', 'text', '<![CDATA[x]]>'] => '<p><svg><text>a<![CDATA[x]]>b</text></svg></p>',
+      ['<svg><text>ab</text></svg>', 'text', '<a href="#"><![CDATA[x]]></a>'] =>
+        '<p><svg><text>a<a href="#"><![CDATA[x]]></a>b</text></svg></p>',
+      ['<math><mi>ab</mi></math>', 'mi', '<![CDATA[x]]>'] => '<p><math><mi>a<![CDATA[x]]>b</mi></math></p>',
+      ['<svg><foreignObject>ab</foreignObject></svg>', 'foreignObject', '<![CDATA[x]]>'] =>
+        '<p><svg><foreignobject>a<![CDATA[x]]>b</foreignobject></svg></p>' }.each do |(written, element, markup), kept|
+      insert_at_caret(written, element, markup)
+      expect(content).to eq(kept)
+      expect(shown_text(kept)).to eq('axb')
+    end
+  end
+
+  # In an element of HTML at the caret, and in a b element of the insert, a browser reads a comment. The rule
+  # for a comment applies there, and the page shows no text of the section.
+  it 'keeps a section hidden that goes in at a caret where a browser reads a comment' do
+    open_editor_as
+
+    { ['<svg><foreignObject>ab</foreignObject></svg>', 'foreignObject', '<b><![CDATA[x]]></b>'] =>
+        '<p><svg><foreignobject>a<strong><![CDATA[x]]></strong>b</foreignobject></svg></p>',
+      ['<svg><foreignObject><i>ab</i></foreignObject></svg>', 'i', '<![CDATA[x]]>'] =>
+        '<p><svg><foreignobject><i>a<![CDATA[x]]>b</i></foreignobject></svg></p>',
+      ['<svg><text>ab</text></svg>', 'text', '<b><![CDATA[x]]></b>'] =>
+        '<p><svg><text>a<strong><![CDATA[x]]></strong>b</text></svg></p>' }.each do |(written, element, markup), stored|
+      insert_at_caret(written, element, markup)
+      expect(content).to eq(stored)
+      expect(shown_text(stored)).to eq('ab')
+    end
+  end
+
+  # TinyMCE reads a comment start with no end as text. An added comment end after it ended the comment of the
+  # author for a browser. Before, a section after such a start got that end, and the page hid the text
+  # between the two.
+  it 'leaves a section after a comment start with no end as written' do
+    open_editor_as
+
+    { '<p>a<!--> b <![CDATA[x]]></p><p>c</p>' => "<p>a&lt;!--&gt; b <![CDATA[x]]></p>\n<p>c</p>",
+      '<p>a</p><!-- y <![CDATA[x]]> secret' =>
+        "<p>a</p>\n<p>&lt;!-- y</p>\n<![CDATA[x]]>\n<p>secret</p>" }.each do |markup, stored|
+      expect(through_the_editor(markup)).to eq(stored)
     end
   end
 
