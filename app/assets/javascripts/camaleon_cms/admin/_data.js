@@ -4622,6 +4622,12 @@ function cama_get_tinymce_settings(settings){
                     //   mark of its own (sectionMark). The serializer always writes a section for that mark.
                     // - The filter of TinyMCE for a section runs before the filter that adds sectionMark. The
                     //   filter of TinyMCE for a comment reads no comment with a mark.
+                    // - TinyMCE reads no comment in the raw text of an element such as an svg title element. It
+                    //   reads none in the value of a processing instruction either. An insert at a caret in such
+                    //   an element puts a comment with a mark there. TinyMCE can also read markup with such a
+                    //   comment into an instruction. So the serializer removes the mark from those comments too
+                    //   (the init listener below, withoutComments). In that raw text, it writes the comment of a
+                    //   section as a section again.
                     // - Limit: a script that reads the editor document with the "raw" format gets the marks.
                     var commentMark = 'cama-comment-' + paragraph_mark + ':', sectionMark = 'cama-section-' + paragraph_mark + ':';
                     editor.parser.addNodeFilter('#cdata', function (nodes) {
@@ -4648,6 +4654,19 @@ function cama_get_tinymce_settings(settings){
                                 node.type = 4;
                             }
                         }
+                    });
+                    // A plugin can give the schema more elements with raw text in a later PreInit listener. So this
+                    // filter gets its names at the init event.
+                    editor.on('init', function () {
+                        var names = [], markedSection = new RegExp('<!--' + sectionMark + '\\[CDATA\\[([\\s\\S]*?)\\]\\]-->', 'g');
+                        tinymce.each(editor.schema.getSpecialElements(), function (pattern, name) { names.push(name); });
+                        editor.serializer.addNodeFilter(names.join(','), function (nodes) {
+                            for (var n = 0; n < nodes.length; n++) {
+                                var text = nodes[n].firstChild;
+                                if (!text || text.type !== 3 || text.value.indexOf('<!--cama-') < 0) continue;
+                                text.value = text.value.replace(markedSection, function (all, inner) { return '<![CDATA[' + inner + ']]>'; }).split('<!--' + commentMark).join('<!--');
+                            }
+                        });
                     });
                     writtenComment = function (node) {
                         var stored = storedComment(node);
@@ -4716,7 +4735,7 @@ function cama_get_tinymce_settings(settings){
                     parseForFilter = function (parse, markup, special) { return parse(carryNames(markup, special, true, false, sidesOfCaret())); };
                     editorComment = function (value) { return value === spaceMark || value === breakComment; };
                     withoutComments = function (markup) {
-                        return unshield(String(markup).split(spaceComment).join('').split('<!--' + breakComment + '-->').join(''));
+                        return unshield(String(markup).split(spaceComment).join('').split('<!--' + breakComment + '-->').join('').split('<!--' + commentMark).join('<!--'));
                     };
                     var dropMarks = function (root) {
                         var marks = [], node, m;
@@ -6300,7 +6319,7 @@ function cama_get_tinymce_settings(settings){
                             given[0] = carryNames(unshield(restoreAnchors(markup)), null, true, true);
                             root = strictNames ? withRules(strictNames, parse) : parse();
                         }
-                        if (given[0].indexOf(spaceMark) >= 0 || given[0].indexOf(breakComment) >= 0) dropMarks(root);
+                        if (given[0].indexOf(spaceMark) >= 0 || given[0].indexOf(breakComment) >= 0 || given[0].indexOf(commentMark) >= 0) dropMarks(root);
                         if (given[0].indexOf(nameStart) >= 0 || given[0].indexOf(typeMask) >= 0 || given[0].indexOf(shieldStart) >= 0 || given[0].indexOf(tagStartText) >= 0) restoreTree(root);
                         if (insert && insert.inParagraph && args && args.context && !args.invalid && holdsBlock(root)) args.invalid = true;
                         return root;

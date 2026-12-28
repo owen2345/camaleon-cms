@@ -243,6 +243,34 @@ RSpec.describe 'A comment that starts with "[CDATA[" in a text editor', :js do
     expect(content).to eq('<p><svg><foreignobject><!--[CDATA[secret]]--></foreignobject></svg></p>')
   end
 
+  # TinyMCE reads the content of a title element of svg as one text, so its serializer reads no comment there.
+  # Content that goes in at a caret in such an element puts a comment with a mark of the editor into that
+  # text. Before, a save stored the mark.
+  it 'stores no mark of the editor for content that goes in at a caret in an element with raw text of svg' do
+    open_editor_as
+
+    { '<!--[CDATA[y]]-->' => '<p><svg><title>a<!--[CDATA[y]]-->b</title></svg></p>',
+      '<![CDATA[x]]>' => '<p><svg><title>a<![CDATA[x]]>b</title></svg></p>',
+      '<![CDATA[a>b]]>' => '<p><svg><title>a<![CDATA[a>b]]>b</title></svg></p>' }.each do |markup, stored|
+      page.execute_script(<<~JS, markup)
+        var editor = tinymce.get('post_content');
+        editor.setContent('<svg><title>ab</title></svg>');
+        editor.selection.setCursorLocation(editor.getBody().querySelector('title').firstChild, 1);
+        editor.selection.setContent(arguments[0]);
+      JS
+      expect(content).to eq(stored)
+    end
+  end
+
+  # TinyMCE can read the markup after a processing instruction into that instruction. Before, a comment with
+  # a mark of the editor in that markup kept its mark at a save.
+  it 'stores no mark of the editor in the value of a processing instruction' do
+    open_editor_as
+
+    expect(through_the_editor('<p>a <?=$x?><!--[CDATA[y]]--><?=$z?> b</p>'))
+      .to eq('<p>a <!--?=$x? &gt;&lt;!--[CDATA[y]]--&gt;&lt;?=$z?--> b</p>')
+  end
+
   it 'keeps the rules of TinyMCE for a role that is not trusted' do
     open_editor_as_writer
 
