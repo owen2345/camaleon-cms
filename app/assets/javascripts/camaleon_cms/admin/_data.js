@@ -616,7 +616,9 @@ function cama_get_tinymce_settings(settings){
                 if (!e.selection && e.format === 'raw') return;
                 e.content = plainAsPre(e.content);
                 if (trusted) e.content = endsIgnoredText(e.content);
-                var scripts = scriptsOf(e.content), caret = e.selection ? e.content.indexOf('{$caret}') : -1;
+                // Only an insert reads the caret text. TinyMCE also sets content at the selection (set), and the text
+                // "{$caret}" is content there.
+                var scripts = scriptsOf(e.content), caret = e.selection && !e.set ? e.content.indexOf('{$caret}') : -1;
                 var ends = (scripts.inScript && caret >= scripts.scriptText) || ((trusted || scripts.inScript) && scripts.part && caret > scripts.partAt);
                 // The caret text also leaves an element of svg or MathML when the content gets an end.
                 var gets = scripts.inScript || (trusted && (scripts.part || scripts.rawText));
@@ -637,15 +639,20 @@ function cama_get_tinymce_settings(settings){
                 //   its element (endsWithNoEndTag). It is markup of svg or MathML for a browser.
                 // - In the text of a script that a template element ignored, the caret text leaves: the insert gets
                 //   that text before it.
-                var bared = e.content.replace('{$caret}', '');
+                var bared = e.content.replace('{$caret}', ''), left = false;
                 var tagStays = trusted && caret >= 0 && !!scripts.tail && caret < scripts.tail[0] && !scripts.ignored && !cutsTail(scripts);
                 tagStays = tagStays && (readsRaw(bared, caret, true) || (readsRaw(bared, caret) && endsWithNoEndTag(bared, caret)));
                 tagStays = tagStays && !!scriptsOf(bared.slice(0, caret)).foreign;
                 if (caret >= 0 && (ends || (!tagStays && readsRaw(bared, caret)))) {
                     scripts = scriptsOf(e.content = e.content.replace('{$caret}', ''));
                     caret = -1;
+                    left = trusted && !scripts.ignored;
                 }
-                if (cutsTail(scripts)) {
+                // With no caret text, TinyMCE puts its marker after the insert. A tag with no end there took that
+                // marker, and the editor of a trusted role stored U+200B or the text of that tag. A browser drops
+                // such a tag. So it leaves the insert of that role when the caret text left (left). In the text of
+                // a script that a template element ignored, the caret text goes before the insert (below).
+                if (cutsTail(scripts) || (left && !!scripts.tail && !scripts.tailPlain)) {
                     // The caret text in that tail leaves with it.
                     if (caret >= scripts.tail[0]) caret = -1;
                     // At a save, TinyMCE writes each character reference in the text of a noscript element as its
@@ -726,6 +733,15 @@ function cama_get_tinymce_settings(settings){
                     var model = caret >= 0 ? scriptsOf(e.content.replace('{$caret}', ''), true) : null;
                     if (model && (/<\/$/.test(e.content) || (model.openText && model.openText !== unclosed))) {
                         e.content = given;
+                        return;
+                    }
+                    // The content of a role that is not trusted gets no end for an open comment, section or tag. In
+                    // an element of svg or MathML, a browser reads an added end tag as a part of such a token. The
+                    // element then stayed open for TinyMCE, which put its marker in that text. So such an insert
+                    // stays as it came, and the caret text goes before it.
+                    if (!trusted && unclosed !== 'script' && rawTextAtEnd(e.content + '</' + unclosed + '>') === unclosed) {
+                        e.content = given;
+                        if (!e.set && caret < 0) e.content = '{$caret}' + e.content;
                         return;
                     }
                     if (unclosed !== 'script' || !now.ignored) e.content += '</' + unclosed + '>';

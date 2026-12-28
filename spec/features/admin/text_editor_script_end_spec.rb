@@ -1286,6 +1286,22 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # In an element of svg such as video, a browser reads an added end tag as a part of an open comment, CDATA
+  # section or tag. The content of a role that is not trusted gets no end for those. Before, the element
+  # stayed open for TinyMCE. The insert then stored the marker of TinyMCE, or stopped with an error.
+  it 'stores no marker of TinyMCE for an insert that ends in an open comment in an element with raw text of svg' do
+    open_editor_as_writer
+
+    { '<svg><video><!--' => '<p>w<video width="300" height="150"><!--</video></p>',
+      '<svg><audio><![CDATA[' => '<p>w<audio><![CDATA[</audio></p>',
+      '<svg><video><a b="' => '<p>w<video width="300" height="150"><a b="</video></p>',
+      '<svg><video><a b' => '<p>w<video width="300" height="150"><a b</video></p>',
+      '<svg><xmp><!--' => '<p>w</p>', '<math><noembed><![CDATA[x' => '<p>w</p>' }.each do |markup, stored|
+      insert_markup(markup)
+      expect(content).to eq(stored)
+    end
+  end
+
   # The editor of a trusted role stores what a browser reads of such an insert: no tag that the insert ends
   # in, the text "</", and each open comment and element with its end. The text of a plaintext element goes
   # into a pre element.
@@ -1509,18 +1525,34 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(content).to eq('<p>w<svg><g><style>x</style></g></svg></p>')
   end
 
-  # An element with raw text can end before a tag with an open value. TinyMCE then puts its marker after
-  # the insert. So the caret text leaves that raw text, and the editor stores no marker.
+  # An element with raw text can end before a tag with no end. TinyMCE then puts its marker after the insert.
+  # So the caret text leaves that raw text. A browser drops that tag, so it leaves the insert too. Before,
+  # the tag took the marker, and the editor stored U+200B or the text of the tag.
   it 'stores no marker of TinyMCE for an insert with the caret text in raw text that ends before a tag' do
     open_editor_as
 
-    { '<svg></svg><textarea>a{$caret}b</textarea><a b="' => '<textarea>ab</textarea>',
-      '<svg><style>.a{}{$caret}.b{}</style><rect></rect></svg><b c="' => '<style>.a{}.b{}</style>' }
-      .each do |markup, kept|
+    { '<svg></svg><textarea>a{$caret}b</textarea><a b="' => '<p>w<svg></svg><textarea>ab</textarea></p>',
+      '<svg><style>.a{}{$caret}.b{}</style><rect></rect></svg><b c="' =>
+        '<p>w<svg><style>.a{}.b{}</style><rect></rect></svg></p>',
+      '<svg><style>x{$caret}</style></svg>y<g' => '<p>w<svg><style>x</style></svg>y</p>' }.each do |markup, stored|
       insert_markup(markup)
-      expect(content).to include(kept)
-      expect(content).not_to include('mce_marker')
+      expect(content).to eq(stored)
     end
+  end
+
+  # TinyMCE reads the text {$caret} only in an insert. A script can also set content at the selection, and
+  # that text is content there. Before, the editor removed it from the text of a textarea element.
+  it 'keeps the text {$caret} in content that a script sets at the selection' do
+    open_editor_as
+
+    page.execute_script(<<~JS)
+      var editor = tinymce.get('post_content');
+      editor.setContent('<p>w</p>');
+      editor.selection.select(editor.getBody(), true);
+      editor.selection.collapse(false);
+      editor.selection.setContent('<textarea>var a = "{$caret}";</textarea>');
+    JS
+    expect(content).to eq('<p>w<textarea>var a = "{$caret}";</textarea></p>')
   end
 
   # In the text of a script that a template element ignored, the caret text leaves the insert too. No end
