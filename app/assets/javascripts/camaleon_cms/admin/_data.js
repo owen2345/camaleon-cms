@@ -476,19 +476,22 @@ function cama_get_tinymce_settings(settings){
             // end of that text.
             // - The second search reads the text as a browser reads it then: in a template element with no col tag.
             // - The editor of a role that is not trusted removes the script with its text, so it needs no end.
-            // - No tag ends a plaintext element, so that element gets no end tag. An open comment in that text gets
-            //   no end too: a browser reads that comment up to the end of the content, with the col tag or without it.
+            // - No tag ends a plaintext element, and the search gives no name for it. So that element gets no end
+            //   tag.
+            // - An open comment in that text gets no end either. A browser reads that comment up to the end of the
+            //   content, with the col tag or without it.
             var endsIgnoredText = function (markup) {
                 var parts = [], until = -1;
                 tinymce.each(scriptsOf(markup).scripts, function (script) {
                     if (script.level === undefined || script.text < until) return;
                     parts.push([script.at, until = script.end ? script.end.index : markup.length]);
                 });
-                for (var p = parts.length - 1; p >= 0; p--) {
-                    var open = scriptsOf('<template>' + markup.slice(parts[p][0], parts[p][1]), true).openText;
-                    if (open && open !== 'script' && open !== 'plaintext') markup = markup.slice(0, parts[p][1]) + '</' + open + '>' + markup.slice(parts[p][1]);
-                }
-                return markup;
+                var out = '', from = 0;
+                tinymce.each(parts, function (part) {
+                    var open = scriptsOf('<template>' + markup.slice(part[0], part[1]), true).openText;
+                    out += markup.slice(from, from = part[1]) + (open && open !== 'script' ? '</' + open + '>' : '');
+                });
+                return out + markup.slice(from);
             };
             // True when TinyMCE reads a tag at that place of the markup. It reads none in a comment or in a CDATA
             // section, and its own rules give the end of those.
