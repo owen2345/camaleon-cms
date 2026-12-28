@@ -2339,11 +2339,11 @@ editor cannot tell that section from a section that the author wrote, so the sec
 content of your site for `<![CDATA[` in an `svg` or `math` element. Where the text must not show, write
 the section as a comment, such as `<!--[CDATA[x]]-->`.
 
-TinyMCE shows the content in a document of its own. In that document, such a comment holds a mark at the
-start of its text. The mark is `cama-comment-`, a random text and `:`. A CDATA section of an `svg` or
-`math` element is also a comment in that document, with the mark `cama-section-`. The editor removes
-each mark at a save. A script of a plugin that reads that document with the `raw` format gets the marks.
-Read the content with `getContent()` instead, with no `format` option.
+For plugin developers: in the document of the editor, such a comment holds a mark at the start of its
+text. The mark is `cama-comment-`, a random text and `:`. A CDATA section of an `svg` or `math` element
+is a comment in that document too, with the mark `cama-section-`. The editor removes each mark at a save.
+A script that reads that document with the `raw` format gets the marks. Read the content with
+`getContent()` and no `format` option.
 
 ### A text editor keeps a line feed at the start of a `pre` element
 
