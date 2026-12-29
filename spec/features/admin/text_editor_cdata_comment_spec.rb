@@ -188,7 +188,8 @@ RSpec.describe 'A comment that starts with "[CDATA[" in a text editor', :js do
   end
 
   # In an element of HTML at the caret, and in a b element of the insert, a browser reads a comment. The rule
-  # for a comment applies there, and the page shows no text of the section.
+  # for a comment applies there, and the page shows no text of the section. In a text element of svg, the b
+  # element becomes a tspan element. There, a browser reads a section as text, so the comment stays a comment.
   it 'keeps a section hidden that goes in at a caret where a browser reads a comment' do
     open_editor_as
 
@@ -197,7 +198,8 @@ RSpec.describe 'A comment that starts with "[CDATA[" in a text editor', :js do
       ['<svg><foreignObject><i>ab</i></foreignObject></svg>', 'i', '<![CDATA[x]]>'] =>
         '<p><svg><foreignobject><i>a<![CDATA[x]]>b</i></foreignobject></svg></p>',
       ['<svg><text>ab</text></svg>', 'text', '<b><![CDATA[x]]></b>'] =>
-        '<p><svg><text>a<strong><![CDATA[x]]></strong>b</text></svg></p>' }.each do |(written, element, markup), stored|
+        '<p><svg><text>a<tspan font-weight="bold"><!--[CDATA[x]]--></tspan>b</text></svg></p>' }
+      .each do |(written, element, markup), stored|
       insert_at_caret(written, element, markup)
       expect(content).to eq(stored)
       expect(shown_text(stored)).to eq('ab')

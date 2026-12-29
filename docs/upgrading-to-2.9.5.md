@@ -2201,11 +2201,9 @@ element. The editor of a trusted role now reads it in the same way, so the rules
 Before, an insert such as `<style>x<!--y</style>z` at such a caret stopped with a `TypeError`. The content
 then kept markers of TinyMCE.
 
-Two limits at such a caret are older, and they stay:
-
-- TinyMCE moves an element that goes in, such as a `p` or a `circle` element, out of the element at the
-  caret. The `svg` element can then lose its tags.
-- The paste dialog box reads a paste with the rules of HTML.
+One limit at such a caret is older, and it stays: the paste dialog box reads a paste with the rules of
+HTML. The place of an element that goes in at such a caret has a section of its own
+([below](#the-text-editor-of-a-trusted-role-keeps-an-element-that-goes-in-at-a-caret-in-an-svg-element)).
 
 An insert can end in an open `template` element, as `<template><b>x` does. For a trusted role, such an
 insert now gets the end tag of that element. Before, that editor stored the character U+200B in the
@@ -2288,6 +2286,74 @@ method.
 For a role that is not trusted, TinyMCE keeps some of these elements as elements of HTML, such as
 `video`. The `RegExp` of such an element stays in the schema. It gives the end of that element also in an
 `svg` or `math` element.
+
+### The text editor of a trusted role keeps an element that goes in at a caret in an `svg` element
+
+A script, a paste or a plugin can put markup into the editor at the caret. That caret can be in an
+element of `svg` or MathML, such as a `g` element. Before, an element that went in there could break the
+`svg` element. For `<circle r="1"/>` at a caret in `<svg><g>ab</g></svg>`, the editor stored the `g`
+element in two parts, and the `svg` tags were lost.
+
+Now an element of `svg` or MathML stays in that element, at the place of the caret. A `/` at the end of
+a start tag ends such an element in that markup, as in content.
+
+A page moves some elements of HTML out of an `svg` or `math` element, such as `p`, `b` and `img`. It
+moves all the content after such an element out too. Before, the editor stored such an element at the
+caret, so the next load changed the content. Now such an element goes after the outer `svg` or `math`
+element, and the caret goes with it. The content after the caret stays in the `svg` element.
+
+The markup can hold more content after such an element. The text and the elements of HTML of that
+content go with it. An element of `svg` or MathML of that content stays at the caret.
+
+At a caret in an element that holds HTML, such as `foreignObject`, an element of HTML stays at the
+caret. A caret in an element of HTML gets no new result. The editor of a role that is not trusted gets
+none either, because TinyMCE removes an `svg` element for that role.
+
+A `text`, `tspan` or `textPath` element of `svg` is different. A page draws no element of HTML there,
+but a `tspan` element can draw the same result. So in such an element, the editor of a trusted role now
+stores these forms:
+
+- `b` and `strong` as `<tspan font-weight="bold">`
+- `i` and `em` as `<tspan font-style="italic">`
+- `u` as `<tspan text-decoration="underline">`
+- `s` and `strike` as `<tspan text-decoration="line-through">`
+- `span` as `<tspan>`
+- `br` as a line: the content after it goes into a `tspan` element with `x` and `dy="1.2em"` attributes
+- `p` and `div` as a line for their content, and a line for the content after them
+
+Each `tspan` element keeps the attributes of its element, such as `class` and `style`. The rules of a
+line are these:
+
+- The `x` value comes from the nearest element around the line that has an `x` attribute, else it is
+  `0`. The line height is always `1.2em`. Change the `x` and `dy` attributes in the source code for
+  another position.
+- A line holds the content from its `br` element to the next `br` element, or to the end of the element
+  that holds them.
+- The editor removes a `br` element with no content after it, because an empty `tspan` element moves no
+  text.
+- The content of a `p` or `div` element gets no new line when no text is before it in the `text`
+  element.
+
+The Bold, Italic, Underline and Strikethrough buttons give a `tspan` element on a selection in such an
+element too. A second press takes the format away, also for a `tspan` element of stored content. The
+Underline and Strikethrough buttons write the format into the `style` attribute.
+
+Some elements of HTML have no such form, such as `img`, `sub` and a table:
+
+- One that holds no text, such as `img`, goes after the `svg` element. The text around it stays in the
+  `text` element, also bold text that held it.
+- One that holds text, such as `sub`, goes after the `svg` element with the formatting element that
+  holds it. So `<b>H<sub>2</sub>O</b>` goes after the `svg` element whole. The content after it in the
+  markup goes with it.
+
+A script or a plugin can also put an element of HTML into such an element in the document of the editor.
+The Shift and Enter keys put a `br` element there. A save now gives each such element its form. At a
+save, an element with no form goes after the `svg` element, and the content after it stays.
+
+Text in a `g` element gets no form, because a page draws no text there.
+
+Stored content needs no change. If a script of your site inserts formatting into a `text` element of
+`svg`, the stored content now has `tspan` elements there.
 
 ### A text editor stores the text of a `plaintext` element in a `pre` element
 

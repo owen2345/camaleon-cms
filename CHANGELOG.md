@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fix:** An element that went in at a caret in an `svg` or `math` element could break that element. The text editor of a trusted role now keeps an element of `svg` or MathML at the caret. In a `text` element of `svg`, it stores a format, a line break and a paragraph as `tspan` elements. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#the-text-editor-of-a-trusted-role-keeps-an-element-that-goes-in-at-a-caret-in-an-svg-element).
+
 - **Fix:** A script can insert markup that ends in an open script of an `svg` or `math` element. Such an insert could stop with an error, so the text editor now adds the missing end. For a trusted role, it also ends an open comment or CDATA section of such an element, and drops a tag with no end there. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).
 
 - **Fix:** A script or a paste can put markup in at a caret in an `svg` or `math` element. Such an insert could stop with an error and leave markers of TinyMCE in the content. The text editor of a trusted role now reads that markup as a browser reads it there. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).

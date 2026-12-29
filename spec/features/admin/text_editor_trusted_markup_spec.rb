@@ -4215,4 +4215,367 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     expect(content).to include('<p>text</p>')
     expect(content).not_to match(/<base|<meta/i)
   end
+
+  describe 'markup that goes in at a caret in an svg or math element' do
+    let(:image) { '<img src="/favicon.ico">' }
+    let(:line) { '<tspan x="5" dy="1.2em">' }
+    let(:with_text) { '<svg><text x="5" y="15">ab</text></svg>' }
+
+    # The content after the markup goes in, and the content after a second save. The caret is in the
+    # first text of the element that the selector finds, after the given count of characters. With
+    # a mark, a "|" goes in at the caret after the markup.
+    def put_in(content, selector, markup, how: 'insert', offset: 1, mark: false)
+      page.evaluate_script(<<~JS, content, selector, markup, how, offset, mark)
+        (function (content, selector, markup, how, offset, mark) {
+          var editor = tinymce.get('post_content');
+          editor.setContent(content);
+          editor.focus();
+          editor.selection.setCursorLocation(editor.getBody().querySelector(selector).firstChild, offset);
+          if (how === 'set') editor.selection.setContent(markup);
+          else if (how === 'paste') editor.execCommand('mceInsertContent', false, { content: markup, paste: true });
+          else editor.insertContent(markup);
+          if (mark) editor.insertContent('|');
+          var first = editor.getContent().replace(/\\n/g, '');
+          editor.setContent(first);
+          return [first, editor.getContent().replace(/\\n/g, '')];
+        })(arguments[0], arguments[1], arguments[2], arguments[3], arguments[4], arguments[5])
+      JS
+    end
+
+    # The content after a script changes the text element in the document of the editor, and the
+    # content after a second save. The script gets the editor and that element.
+    def saved_after(content, script)
+      page.evaluate_script(<<~JS, content)
+        (function (content) {
+          var editor = tinymce.get('post_content');
+          editor.setContent(content);
+          editor.focus();
+          (#{script})(editor, editor.getBody().querySelector('text'));
+          var first = editor.getContent().replace(/\\n/g, '');
+          editor.setContent(first);
+          return [first, editor.getContent().replace(/\\n/g, '')];
+        })(arguments[0])
+      JS
+    end
+
+    # The content after each use of a format command on the text "bc", then after an undo of a third
+    # use. The last value is the text of the selection after the first use.
+    def format_twice(content, command)
+      page.evaluate_script(<<~JS, content, command)
+        (function (content, command) {
+          var editor = tinymce.get('post_content');
+          editor.setContent(content);
+          editor.undoManager.clear();
+          editor.undoManager.add();
+          editor.focus();
+          var walker = editor.getDoc().createTreeWalker(editor.getBody(), NodeFilter.SHOW_TEXT), node;
+          var range = editor.dom.createRng();
+          while ((node = walker.nextNode())) {
+            var at = node.data.indexOf('bc');
+            if (at < 0) continue;
+            range.setStart(node, at);
+            range.setEnd(node, at + 2);
+          }
+          editor.selection.setRng(range);
+          editor.execCommand(command);
+          var first = editor.getContent(), selected = editor.selection.getRng().toString();
+          editor.execCommand(command);
+          var second = editor.getContent();
+          editor.execCommand(command);
+          editor.undoManager.undo();
+          return [first, second, editor.getContent(), selected];
+        })(arguments[0], arguments[1])
+      JS
+    end
+
+    def text_element_of(content)
+      content[%r{<text[^>]*>(.*)</text>}, 1]
+    end
+
+    it 'keeps an element of svg at the caret in a g element, for an insert, a paste and a set' do
+      open_editor_as
+      stored = '<p><svg><g>a<circle r="1"></circle><rect width="1"></rect>b</g></svg></p>'
+
+      %w[insert paste set].each do |how|
+        saves = put_in('<svg><g>ab</g></svg>', 'g', '<circle r="1"/><rect width="1"/>', how: how)
+
+        expect(saves).to eq([stored, stored])
+      end
+    end
+
+    it 'puts an element of HTML after the svg element, which keeps the content after the caret' do
+      open_editor_as
+      stored = '<p><svg><g>a<circle r="2"></circle>b<circle r="1"></circle></g></svg><strong>bold</strong>|</p>'
+
+      %w[insert paste set].each do |how|
+        saves = put_in('<svg><g>ab<circle r="1"/></g></svg>', 'g', '<circle r="2"/><b>bold</b>', how: how, mark: true)
+
+        expect(saves).to eq([stored, stored])
+      end
+    end
+
+    it 'puts a paragraph after the svg element for a caret in a g element' do
+      open_editor_as
+
+      saves = put_in('<svg><g>ab</g></svg>', 'g', '<p>para</p>', mark: true)
+
+      expect(saves).to eq(['<p><svg><g>ab</g></svg></p><p>para|</p>'] * 2)
+    end
+
+    it 'keeps an element of MathML at the caret in an mrow element, with an element of HTML after the math element' do
+      open_editor_as
+
+      saves = put_in('<math><mrow>ab</mrow></math>', 'mrow', '<mn>1</mn><b>x</b>', mark: true)
+
+      expect(saves).to eq(['<p><math><mrow>a<mn>1</mn>b</mrow></math><strong>x</strong>|</p>'] * 2)
+    end
+
+    it 'keeps an element of HTML at a caret in an element that holds HTML' do
+      open_editor_as
+
+      in_svg = put_in('<svg><foreignObject>ab</foreignObject></svg>', 'foreignObject', '<b>bold</b>')
+      in_math = put_in('<math><mi>ab</mi></math>', 'mi', '<b>x</b>')
+
+      expect(in_svg).to eq(['<p><svg><foreignobject>a<strong>bold</strong>b</foreignobject></svg></p>'] * 2)
+      expect(in_math).to eq(['<p><math><mi>a<strong>x</strong>b</mi></math></p>'] * 2)
+    end
+
+    it 'changes no result at a caret in a p element' do
+      open_editor_as
+      stored = '<p>a<strong>x</strong><br />y</p><p>k</p><p><img src="/favicon.ico" />b</p>'
+
+      expect(put_in('<p>ab</p>', 'p', "<b>x</b><br>y<p>k</p>#{image}")).to eq([stored, stored])
+    end
+
+    it 'changes no result for a role without post_content_unfiltered_html' do
+      open_editor_as_writer
+      stored = '<p>a<strong>x</strong><br />y</p><p>k</p><p><img src="/favicon.ico" />b</p>'
+
+      expect(put_in('<p>ab</p>', 'p', "<b>x</b><br>y<p>k</p>#{image}")).to eq([stored, stored])
+      expect(through_the_editor('<p>a</p><svg><text>b<strong>c</strong></text></svg>')).not_to include('<svg', '<tspan')
+    end
+
+    it 'stores a formatting element as a tspan element in a text element, for an insert, a paste and a set' do
+      open_editor_as
+      stored = '<p><svg><text>a<tspan font-weight="bold">x</tspan>b</text></svg></p>'
+
+      %w[insert paste set].each do |how|
+        expect(put_in('<svg><text>ab</text></svg>', 'text', '<b>x</b>', how: how)).to eq([stored, stored])
+      end
+    end
+
+    it 'stores each formatting element with its attributes, also in another formatting element' do
+      open_editor_as
+      markup = '<b>x<i>y</i></b><u>u</u><s>s</s><span class="k" style="fill: red;">t</span><em>e</em><strike>d</strike>'
+      text = 'a<tspan font-weight="bold">x<tspan font-style="italic">y</tspan></tspan>' \
+             '<tspan text-decoration="underline">u</tspan><tspan text-decoration="line-through">s</tspan>' \
+             '<tspan class="k" style="fill: red;">t</tspan><tspan font-style="italic">e</tspan>' \
+             '<tspan text-decoration="line-through">d</tspan>b'
+
+      first, second = put_in('<svg><text>ab</text></svg>', 'text', markup)
+      given = put_in('<svg><text>ab</text></svg>', 'text', '<b font-weight="900">x</b>').first
+
+      expect(text_element_of(first)).to eq(text)
+      expect(second).to eq(first)
+      expect(text_element_of(given)).to eq('a<tspan font-weight="900">x</tspan>b')
+    end
+
+    it 'stores a formatting element in a tspan element at a caret in a tspan element' do
+      open_editor_as
+
+      first, second = put_in('<svg><text>a<tspan dy="2">cd</tspan>b</text></svg>', 'tspan', '<b>x</b>')
+
+      expect(text_element_of(first)).to eq('a<tspan dy="2">c<tspan font-weight="bold">x</tspan>d</tspan>b')
+      expect(second).to eq(first)
+    end
+
+    it 'puts a formatting element that holds text with no form after the svg element' do
+      open_editor_as
+
+      saves = put_in('<svg><text>ab</text></svg>', 'text', '<b>H<sub>2</sub>O</b>')
+
+      expect(saves).to eq(['<p><svg><text>ab</text></svg><strong>H<sub>2</sub>O</strong></p>'] * 2)
+    end
+
+    it 'gives a tspan element for each format button, and takes the format away at a second use' do
+      open_editor_as
+      content = '<p><svg><text>abcd</text></svg></p>'
+      formats = { 'Bold' => 'font-weight="bold"', 'Italic' => 'font-style="italic"',
+                  'Underline' => 'style="text-decoration: underline;"',
+                  'Strikethrough' => 'style="text-decoration: line-through;"' }
+
+      formats.each do |command, attribute|
+        first, second, undone, selected = format_twice(content, command)
+
+        expect(first).to eq("<p><svg><text>a<tspan #{attribute}>bc</tspan>d</text></svg></p>")
+        expect([second, undone, selected]).to eq([content, content, 'bc'])
+      end
+    end
+
+    it 'puts a second format into a tspan element, and stores no formatting element of HTML' do
+      open_editor_as
+
+      content = page.evaluate_script(<<~JS)
+        (function () {
+          var editor = tinymce.get('post_content');
+          editor.setContent('<svg><text>abcd</text></svg>');
+          editor.focus();
+          var text = editor.getBody().querySelector('text').firstChild, range = editor.dom.createRng();
+          range.setStart(text, 1);
+          range.setEnd(text, 3);
+          editor.selection.setRng(range);
+          editor.execCommand('Bold');
+          editor.execCommand('Italic');
+          return editor.getContent();
+        })()
+      JS
+
+      expect(text_element_of(content))
+        .to eq('a<tspan font-weight="bold"><tspan font-style="italic">bc</tspan></tspan>d')
+    end
+
+    it 'takes the format of a stored tspan element away with the Bold command' do
+      open_editor_as
+      content = '<p><svg><text>a<tspan font-weight="bold">bc</tspan>d</text></svg></p>'
+
+      first, second = format_twice(content, 'Bold')
+
+      expect(first).to eq('<p><svg><text>abcd</text></svg></p>')
+      expect(second).to eq(content)
+    end
+
+    it 'stores the content after a br element as a line, for an insert, a paste and a set' do
+      open_editor_as
+      stored = "<p><svg><text x=\"5\" y=\"15\">ak#{line}m</tspan>b</text></svg></p>"
+
+      %w[insert paste set].each do |how|
+        expect(put_in(with_text, 'text', 'k<br>m', how: how)).to eq([stored, stored])
+      end
+    end
+
+    it 'stores a line for each br element, also in a formatting element' do
+      open_editor_as
+
+      two = put_in(with_text, 'text', 'l1<br>l2<br>l3')
+      in_bold = put_in(with_text, 'text', '<b>p<br>q</b>r')
+
+      expect(text_element_of(two.first)).to eq("al1#{line}l2</tspan>#{line}l3</tspan>b")
+      expect(text_element_of(in_bold.first)).to eq("a<tspan font-weight=\"bold\">p#{line}q</tspan></tspan>rb")
+      expect([two.last, in_bold.last]).to eq([two.first, in_bold.first])
+    end
+
+    it 'takes the x value of a line from the nearest svg text element that has one' do
+      open_editor_as
+
+      first, second = put_in('<svg><text x="5" y="15">a<tspan x="40">cd</tspan>b</text></svg>', 'tspan', 'k<br>m')
+
+      expect(text_element_of(first)).to eq('a<tspan x="40">ck<tspan x="40" dy="1.2em">m</tspan>d</tspan>b')
+      expect(second).to eq(first)
+    end
+
+    it 'makes a line of the text after the caret for a last br element, and removes one with no content after it' do
+      open_editor_as
+
+      before_text = put_in(with_text, 'text', 'k<br>')
+      at_the_end = put_in(with_text, 'text', 'k<br>', offset: 2)
+
+      expect(text_element_of(before_text.first)).to eq("ak#{line}b</tspan>")
+      expect(text_element_of(at_the_end.first)).to eq('abk')
+      expect([before_text.last, at_the_end.last]).to eq([before_text.first, at_the_end.first])
+    end
+
+    it 'stores the line break of the Shift and Enter keys as a line at a save' do
+      open_editor_as
+      script = <<~JS
+        function (editor, text) {
+          editor.selection.setCursorLocation(text.firstChild, 2);
+          editor.execCommand('InsertLineBreak');
+        }
+      JS
+
+      first, second = saved_after('<svg><text x="5" y="15">abcd</text></svg>', script)
+
+      expect(text_element_of(first)).to eq("ab#{line}cd</tspan>")
+      expect(second).to eq(first)
+    end
+
+    it 'gives an element that a script puts into a text element its form at a save' do
+      open_editor_as
+      content = '<svg><text x="5" y="15">abcd</text></svg>'
+      appended = "function (editor, text) { var bold = editor.getDoc().createElement('strong'); " \
+                 "bold.textContent = 'X'; text.appendChild(bold); }"
+      written = "function (editor, text) { text.innerHTML = 'a<b>X<i>Y</i></b>c<br>d<br>'; }"
+
+      first, second = saved_after(content, appended)
+      formats = saved_after(content, written)
+
+      expect(text_element_of(first)).to eq('abcd<tspan font-weight="bold">X</tspan>')
+      expect(text_element_of(formats.first))
+        .to eq("a<tspan font-weight=\"bold\">X<tspan font-style=\"italic\">Y</tspan></tspan>c#{line}d</tspan>")
+      expect([second, formats.last]).to eq([first, formats.first])
+    end
+
+    it 'stores a p element as a line, and starts a line for the text after it' do
+      open_editor_as
+
+      between = put_in(with_text, 'text', '<p>k</p>')
+      two = put_in(with_text, 'text', '<p>k</p><p>m</p>')
+      in_div = put_in(with_text, 'text', '<div>k<b>m</b></div>')
+
+      expect(text_element_of(between.first)).to eq("a#{line}k</tspan>#{line}b</tspan>")
+      expect(text_element_of(two.first)).to eq("a#{line}k</tspan>#{line}m</tspan>#{line}b</tspan>")
+      expect(text_element_of(in_div.first))
+        .to eq("a#{line}k<tspan font-weight=\"bold\">m</tspan></tspan>#{line}b</tspan>")
+      expect([between.last, two.last, in_div.last]).to eq([between.first, two.first, in_div.first])
+    end
+
+    it 'gives the content of a p element no new line when no text is before it' do
+      open_editor_as
+
+      first, second = put_in(with_text, 'text', '<p>k</p>', offset: 0)
+
+      expect(text_element_of(first)).to eq("k#{line}ab</tspan>")
+      expect(second).to eq(first)
+    end
+
+    it 'stores a p element that a script puts into a text element as a line at a save' do
+      open_editor_as
+      script = "function (editor, text) { text.innerHTML = 'ab<div><p>X</p><p>Y</p></div>cd'; }"
+
+      first, second = saved_after('<svg><text x="5" y="15">abcd</text></svg>', script)
+
+      expect(text_element_of(first)).to eq("ab#{line}X</tspan>#{line}Y</tspan>#{line}cd</tspan>")
+      expect(second).to eq(first)
+    end
+
+    it 'puts an img element after the svg element, and keeps the bold text that held it' do
+      open_editor_as
+      stored = '<p><svg><text x="5" y="15">a<tspan font-weight="bold">x</tspan>b</text></svg>' \
+               '<img src="/favicon.ico" />|</p>'
+
+      expect(put_in(with_text, 'text', "<b>x#{image}</b>", mark: true)).to eq([stored, stored])
+    end
+
+    it 'puts an img element with no formatting element around it after the svg element, and keeps the text' do
+      open_editor_as
+      stored = '<p><svg><text x="5" y="15">axzb</text></svg><img src="/favicon.ico" /></p>'
+
+      expect(put_in(with_text, 'text', "x#{image}z")).to eq([stored, stored])
+    end
+
+    it 'puts an img element that a script puts into a text element after the svg element at a save' do
+      open_editor_as
+      content = '<svg><text x="5" y="15">abcd</text></svg>'
+      alone = "function (editor, text) { text.appendChild(editor.getDoc().createElement('img')).src = '/favicon.ico'; }"
+      in_bold = "function (editor, text) { text.innerHTML = 'a<strong>X<img src=\"/favicon.ico\"></strong>d'; }"
+
+      first, second = saved_after(content, alone)
+      split = saved_after(content, in_bold)
+
+      expect(first).to eq('<p><svg><text x="5" y="15">abcd</text></svg><img src="/favicon.ico" /></p>')
+      expect(split.first).to eq('<p><svg><text x="5" y="15">a<tspan font-weight="bold">X</tspan>d</text></svg>' \
+                                '<img src="/favicon.ico" /></p>')
+      expect([second, split.last]).to eq([first, split.first])
+    end
+  end
 end
