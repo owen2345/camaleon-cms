@@ -446,8 +446,8 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       .to eq("<p>a</p>\n<form></form>\n<p>x() --&gt;</p>\n<p>c</p>")
   end
 
-  # With an svg element open in the form element, a form end tag ends no p element: the svg element is on top
-  # of that element. So the span end tag ends nothing, the svg element stays open, and the "/" ends the
+  # With an svg element open in the form element, a form end tag ends no p element. The svg element is on
+  # top of that element. So the span end tag ends nothing, the svg element stays open, and the "/" ends the
   # section element.
   it 'ends no p element at a form end tag while an svg element is open in the form element' do
     open_editor_as_writer
@@ -518,9 +518,9 @@ RSpec.describe 'The end of a script element in a text editor', :js do
   end
 
   # A template element after a col start tag also ignores the text and the other tags in it, but it reads a
-  # template element. For TinyMCE, the text of the ignored script element goes on to the end tag of the
-  # template element that ignored it. So no part of that text is content, also with a comment start, a col
-  # tag or a template element in it.
+  # template element. For TinyMCE, the text of the ignored script element goes up to the end tag of the
+  # template element that ignored it. So no part of that text is content. A comment start, a col tag or a
+  # template element in that text does not change this.
   it 'keeps no text of a script element whose start tag a template element ignores' do
     open_editor_as_writer
 
@@ -765,9 +765,10 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(through_the_editor("<p>a</p>#{markup}<p>c</p>")).to eq("<p>a</p>\n<div></div>\n<p>c</p>")
   end
 
-  # In an element that holds HTML, such as desc, a browser opens no element for a body start tag, or for the
-  # start tag of a table part with no table. So the end tag of the desc element ends it, and the script element
-  # after it is an element of svg. With a table in the desc element, the tr start tag opens a row.
+  # In an element that holds HTML, such as desc, a browser opens no element for a body start tag. It opens
+  # none for the start tag of a table part with no table. So the end tag of the desc element ends it, and the
+  # script element after it is an element of svg. With a table in the desc element, the tr start tag opens a
+  # row.
   it 'ends a script element of an svg element as a browser after a start tag that a browser ignores' do
     open_editor_as_writer
     script = '<script>1<!--</script>2--></script>'
@@ -965,7 +966,7 @@ RSpec.describe 'The end of a script element in a text editor', :js do
 
   # TinyMCE reads the content of a role that is not trusted with its own rules. Without an end of the
   # section, TinyMCE removes the script element and the onerror attribute. A style element of svg ends where a
-  # browser ends it. The comment in it has no end, so the element goes up to the end of the content, and the
+  # browser ends it. The comment in it has no end, so the element goes up to the end of the content. The
   # editor removes the paragraph after it with the element. A page does not show that paragraph.
   it 'adds no end to an open comment or CDATA section in the content of a role that is not trusted' do
     open_editor_as_writer
@@ -1078,7 +1079,7 @@ RSpec.describe 'The end of a script element in a text editor', :js do
   end
 
   # TinyMCE reads the content of a noscript element of svg as text. At a save, it wrote each character
-  # reference in that text as its character, so the text of a pre element became markup there: here a script
+  # reference in that text as its character. So the text of a pre element became markup there: here a script
   # element. A save of a trusted role now keeps that text as written, so the text goes into a pre element.
   it 'stores the text after a plaintext start tag in a noscript element of an svg element in a pre element' do
     open_editor_as
@@ -1153,7 +1154,7 @@ RSpec.describe 'The end of a script element in a text editor', :js do
 
   # TinyMCE reads "</style" before a no-break space as an end tag, and a browser reads the text of the style
   # element there. So only TinyMCE reads this plaintext start tag. Before, the document of the editor read
-  # the marker of the insert as text of the plaintext element, and the next insert went to another place.
+  # the marker of the insert as text of the plaintext element. The next insert then went to another place.
   it 'makes a pre element of a plaintext element that only TinyMCE reads in an insert' do
     open_editor_as
 
@@ -1342,9 +1343,10 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
-  # In an element of svg such as video, a browser reads an added end tag as a part of an open comment, CDATA
-  # section or tag. The content of a role that is not trusted gets no end for those. Before, the element
-  # stayed open for TinyMCE. The insert then stored the marker of TinyMCE, or stopped with an error.
+  # In an element of svg such as video, a browser reads an added end tag as a part of an open token. That
+  # token is a comment, a CDATA section or a tag. The content of a role that is not trusted gets no end for
+  # those. Before, the element stayed open for TinyMCE. The insert then stored the marker of TinyMCE, or
+  # stopped with an error.
   it 'stores no marker of TinyMCE for an insert that ends in an open comment in an element with raw text of svg' do
     open_editor_as_writer
 
@@ -1358,8 +1360,8 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
-  # The editor of a trusted role stores what a browser reads of such an insert: no tag that the insert ends
-  # in, the text "</", and each open comment and element with its end. The text of a plaintext element goes
+  # The editor of a trusted role stores what a browser reads of such an insert. That is no tag that the
+  # insert ends in, the text "</", and each open comment and element with its end. The text of a plaintext element goes
   # into a pre element.
   it 'ends an insert in a script element of svg as a browser reads it for a trusted role' do
     open_editor_as
@@ -1402,7 +1404,8 @@ RSpec.describe 'The end of a script element in a text editor', :js do
   end
 
   # The text {$caret} tells TinyMCE where to put its marker. TinyMCE can put no marker in a script element of
-  # svg with no end, or in an open comment or CDATA section of an svg element. So that text leaves the insert.
+  # svg with no end. It can put none in an open comment or CDATA section of an svg element. So that text
+  # leaves the insert.
   it 'stores no marker of TinyMCE for an insert with the caret text in an svg element' do
     open_editor_as
 
@@ -1520,7 +1523,7 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(put_at_caret('<p>ab</p>', 'p', 'x{$caret}y<a b="')).to eq('<p>ax|y&lt;a b="b</p>')
   end
 
-  # TinyMCE ends a tag at a ">" in a value with no second quote, so its tag with no end can start later than
+  # TinyMCE ends a tag at a ">" in a value with no second quote. So its tag with no end can start later than
   # that of a browser. TinyMCE also reads a comment with no end as text, and then a tag after it.
   it 'stores the tag that TinyMCE reads with no end at the end of an insert as text' do
     open_editor_as
@@ -1831,7 +1834,7 @@ RSpec.describe 'The end of a script element in a text editor', :js do
   end
 
   # An insert with a form element that no end tag ends raises no error in the editor of a role that is not
-  # trusted, also with a template element in that form element. That editor removes the script.
+  # trusted. A template element in that form element does not change this. That editor removes the script.
   it 'raises no error for an insert with such a form element in the editor of a role that is not trusted' do
     open_editor_as_writer
 
@@ -2077,7 +2080,7 @@ RSpec.describe 'The end of a script element in a text editor', :js do
   end
 
   # TinyMCE can parse an insert two times. For a role that is not trusted, the second parse has no svg element
-  # around a title element, and ended it at its first end tag. An audio element after that tag then took the
+  # around a title element. It ended that element at its first end tag. An audio element after that tag then took the
   # content after the caret. So such an insert loses the title element first, up to where a browser ends it.
   it 'keeps the content after the caret out of an insert with a title element of svg for a role that is not trusted' do
     open_editor_as_writer

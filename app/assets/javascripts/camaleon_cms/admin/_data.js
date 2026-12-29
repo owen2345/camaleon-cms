@@ -381,56 +381,9 @@ function cama_get_tinymce_settings(settings){
             editor.on('BeforeSetContent', function (e) {
                 if (writesLevel > 0 && e.format === 'raw' && typeof e.content === 'string') e.content = lineFeedForBrowser(e.content);
             });
-            // TinyMCE adds a marker for the caret to the end of an insert. It reads the content of some
-            // elements as text, such as textarea and noscript. When the insert ends in such an element with no
-            // end tag, the marker became text of that element, and a save stored it. So the insert gets the
-            // missing end tag first. A probe tag at the end of the insert finds such an element: TinyMCE then
-            // reads the probe tag as raw text.
-            // - After "<!--" and then "<script" in its text, a script element needs two end tags (scriptEnd), so
-            //   the search runs two times.
-            // - In an svg or math element, a browser reads a comment and a CDATA section, and a tag in them is
-            //   text. TinyMCE writes end tags after the content, also when the content is no insert. So content
-            //   that ends in a comment or a section of such an element gets the missing end first (scriptsOf).
-            //   A comment in an element of HTML in such an element gets that end too, such as in a b element in a
-            //   foreignObject element.
-            // - A browser ignores the end tag of a script element of svg or MathML while an element of HTML is
-            //   open in it. So content that ends in such a script element also gets the end tags of the
-            //   elements that are open in it.
-            // - A browser ignores a form end tag when the form start tag in effect names no open element. With a
-            //   form element open in the script element then, a browser can also ignore each end tag after it.
-            //   So the content gets only the end tags of the elements in that form element, and the caret text goes
-            //   before an insert: TinyMCE then puts no marker in the script.
-            // - For a role that is not trusted, only content that ends in such a script element gets these
-            //   ends. TinyMCE reads the other content of that role with its own rules.
-            // - An editor has no schema before TinyMCE makes its document. It then reads no content.
-            // - The text {$caret} in the markup of an insert tells TinyMCE where to put its marker. TinyMCE can
-            //   put no marker in such a script element with no end, or in such an open comment or section. So
-            //   that text leaves the markup there, and TinyMCE puts its marker after the insert. For a role that
-            //   is not trusted, that text leaves only such a script element: the other content gets no end.
-            //   Before such a part, that text stays, and the content still gets its ends.
-            // - TinyMCE can put no marker in raw text either, such as the text of a textarea or a style element
-            //   (readsRaw). So the caret text leaves the markup there too. For a trusted role, it stays in raw
-            //   text of an svg or math element that goes up to a tag with no end (tagStays).
-            // - The marker is a span element, and a span start tag ends an element of svg or MathML that holds
-            //   no HTML. So the caret text also leaves such an element when the content gets an end.
-            // - A browser drops a tag that the content ends in, and "<?" with no ">" after it. It reads "</" at
-            //   the end as text. In such a script element, a browser reads the added ends as a part of that
-            //   tag. So the tag leaves the content first, and "</" becomes "&lt;/" (tail).
-            // - The text after a plaintext start tag goes into a pre element first (plainAsPre). A plaintext start
-            //   tag can stay when that step leaves the markup as it is. In such a script element, that tag then
-            //   leaves the content with the text after it: no tag ends a plaintext element.
-            // - For a trusted role, a tag with no end also leaves all other content of an svg or math element, and
-            //   "</" becomes "&lt;/" there too. A plaintext start tag stays in that content.
-            // - In an svg or math element, the content can end in the text of an element of HTML, such as
-            //   textarea. That element gets its end tag before the other ends (rawText).
-            // - TinyMCE reads the content of some elements as text, also in an svg element. An example is a style
-            //   element. In an svg or math element, that text ends where a browser ends the element
-            //   (rawTextEndPattern). In an element of HTML, it ends at the first end tag of that name.
-            // - After the end of that text, TinyMCE reads no open comment, and reads an added end as text. So the
-            //   end goes only to a comment whose start TinyMCE reads as markup (readsToEnd). The text of such an
-            //   element counts too, when it goes up to the end of the content.
-            // - A CDATA section of a trusted role gets its end at each place. The editor of that role writes
-            //   the text of the section with character references, so that text holds no end tag.
+            // True when TinyMCE reads the token that starts at that place as markup. After the end of raw
+            // text, TinyMCE reads no open comment, and reads an added end as text. So only such a token gets
+            // its end. A token in raw text counts too, when that text goes up to the end of the markup.
             var readsToEnd = function (markup, at) {
                 var probe = '<wbr data-cama-probe="' + paragraph_mark + '">', tail = probe + markup.slice(at), cut = false;
                 var inToken = function (value) { if (String(value).indexOf(probe) >= 0) cut = true; };
@@ -539,14 +492,14 @@ function cama_get_tinymce_settings(settings){
             // - A paste gets the pre element before the first step of the paste reads it (keepFirstInMarkup).
             // - TinyMCE can read a plaintext start tag where a browser reads none, or in markup that stayed as
             //   it was. The document of the editor then read the marker of an insert as text of that element.
-            //   So the parser of the editor makes a pre element of each plaintext element of HTML that it reads,
-            //   with the content that TinyMCE read (PreInit, below).
+            //   So the parser of the editor makes a pre element of each plaintext element of HTML that it reads.
+            //   That element holds the content that TinyMCE read (PreInit, below).
             var plainStart = /<plaintext(?=[\t\n\f\r \/>])/i, htmlSpace = 'http://www.w3.org/1999/xhtml';
             // The plaintext element of HTML in that tree, or null. A browser reads one such start tag at most: no
             // tag comes after it. A form element gives each of its controls as a property under the name of the
             // control, also under a name such as "content" (domGetter). So the search asks only its own root
-            // and the content of a template element for elements, and reads a property only of those two
-            // kinds of element.
+            // and the content of a template element for elements. It reads a property only of those two kinds
+            // of element.
             var plainElement = function (root) {
                 for (var roots = [root]; roots.length;) {
                     var found = roots.pop().querySelectorAll('plaintext, template');
@@ -559,9 +512,9 @@ function cama_get_tinymce_settings(settings){
                 return null;
             };
             // True when the parser of the inert document needs a long time for that markup. Its time grows with
-            // the square of the number of open elements. It grows faster with formatting elements to open again:
-            // 200 paragraphs that each leave a b element of another class open take 0.2 seconds, and 600 take
-            // 20 seconds.
+            // the square of the number of open elements. It grows faster with formatting elements to open again.
+            // With 200 paragraphs that each leave a b element of another class open, it is 0.2 seconds. With
+            // 600, it is 20 seconds.
             // - The count is not exact. It reads each tag, also in a comment, and it knows no rule that ends
             //   an element with no end tag.
             // - The reading of a trusted role has an exact count for its own parse (opensTooMany). The editor
@@ -631,9 +584,16 @@ function cama_get_tinymce_settings(settings){
                 }
                 return out + markup.slice(from);
             };
+            // TinyMCE adds a marker for the caret to the end of an insert. It reads the content of some
+            // elements as text, such as textarea and noscript. When the insert ends in such an element with no
+            // end tag, the marker became text of that element, and a save stored it. So the insert gets the
+            // missing end tag first. A probe tag at the end of the insert finds such an element: TinyMCE then
+            // reads the probe tag as raw text. Content can also end in a script element, a comment or a CDATA
+            // section of an svg or math element. It then gets the ends that a browser reads (scriptsOf).
             // The listener below gives this function the event. For a trusted role, markup that goes in at the
             // selection gets the elements around the caret (caretContext). An open comment has no letter after
-            // "<", so such markup needs only a "<".
+            // "<", so such markup needs only a "<". An editor has no schema before TinyMCE makes its document,
+            // and it then reads no content.
             var endOpenParts = function (e) {
                 if (typeof e.content !== 'string' || !editor.schema || !(caretContext ? /</ : /<[a-z]/i).test(e.content)) return;
                 // TinyMCE writes content with the raw format into the document as it is.
@@ -644,14 +604,22 @@ function cama_get_tinymce_settings(settings){
                 // Only an insert reads the caret text. TinyMCE also sets content at the selection (set), and the text
                 // "{$caret}" is content there.
                 var scripts = scriptsOf(e.content), caret = e.selection && !e.set ? e.content.indexOf('{$caret}') : -1;
+                // The text "{$caret}" tells TinyMCE where to put its marker. TinyMCE can put no marker in a script
+                // element of svg or MathML with no end. It can put none in an open comment or section, or in raw
+                // text (readsRaw). So that text leaves the markup there (ends), and the marker goes after the insert.
                 var ends = (scripts.inScript && caret >= scripts.scriptText) || ((trusted || scripts.inScript) && scripts.part && caret > scripts.partAt);
-                // The caret text also leaves an element of svg or MathML when the content gets an end.
+                // The marker is a span element, and a span start tag ends an element of svg or MathML that holds
+                // no HTML. So the caret text also leaves such an element when the content gets an end.
                 var gets = scripts.inScript || (trusted && (scripts.part || scripts.rawText));
                 if (caret >= 0 && !ends && gets) ends = scriptsOf(e.content.slice(0, caret)).foreign;
-                // The tail leaves the content of a script element of svg or MathML (above). The search reads the markup
-                // after a tag with an open value as TinyMCE reads it, and a tag there can end the script. So the test is
-                // the script that was open at the tail. For a trusted role, the tail also leaves all other content of an
-                // svg or math element, as a browser drops it. A plaintext start tag stays there: its text is content.
+                // A browser drops a tag that the content ends in, and reads "</" at the end as text (tail). In a script
+                // element of svg or MathML, a browser reads the added ends as a part of that tag. So the tail leaves
+                // the content of such an element first, and "</" becomes "&lt;/". A plaintext start tag leaves it too,
+                // with the text after it: no tag ends a plaintext element. The search reads the markup after a tag
+                // with an open value as TinyMCE reads it, and a tag there can end the script. So the test is the
+                // script that was open at the tail.
+                // For a trusted role, the tail also leaves all other content of an svg or math element, as a browser
+                // drops it. A plaintext start tag stays there: its text is content.
                 var cutsTail = function (found) {
                     if (!found.tail) return false;
                     return (found.tailScript >= 0 && found.tail[0] >= found.tailScript) || (trusted && found.tailIn && !found.tailPlain);
@@ -687,12 +655,21 @@ function cama_get_tinymce_settings(settings){
                     var kept = !trusted && scripts.tail[1] && rawTextAtEnd(e.content.slice(0, scripts.tail[0])) === 'noscript' ? '' : scripts.tail[1];
                     scripts = scriptsOf(e.content = e.content.slice(0, scripts.tail[0]) + kept);
                 }
+                // In an svg or math element, the content can end in the text of an element of HTML, such as textarea
+                // (rawText). That element gets its end tag before the other ends.
                 for (var ended = 0; ended < 2 && scripts.rawText && (trusted || scripts.inScript); ended++) {
                     scripts = scriptsOf(e.content += '</' + scripts.rawText + '>');
                 }
+                // In an svg or math element, a browser reads a comment and a CDATA section, and a tag in them is
+                // text. TinyMCE writes end tags after the content. So a comment or a section with no end gets its
+                // end first (part), where TinyMCE reads its start as markup (readsToEnd). A CDATA section of a
+                // trusted role gets its end at each place. The editor of that role writes the text of the section
+                // with character references, so that text holds no end tag.
                 var part = (trusted && scripts.part === ']]>') || (scripts.part && readsToEnd(e.content, scripts.partAt)) ? scripts.part : '';
-                // TinyMCE can read an element around the script as raw text, such as a textarea element of svg. The
-                // content of a role that is not trusted then gets no end tags: TinyMCE reads them as text.
+                // For a role that is not trusted, only content that ends in such a script element gets end tags.
+                // TinyMCE reads the other content of that role with its own rules. TinyMCE can also read an element
+                // around the script as raw text, such as a textarea element of svg. The content of that role then
+                // gets no end tags: TinyMCE reads them as text.
                 var adds = trusted || (scripts.inScript && !readsRaw(e.content, scripts.scriptAt));
                 if (adds) {
                     // TinyMCE reads a comment with no "--", such as "<!x>" or "</3>", as text. So that comment gets
@@ -703,9 +680,11 @@ function cama_get_tinymce_settings(settings){
                         e.content = e.content.slice(0, scripts.partAt) + '<!--' + e.content.slice(scripts.partAt + 2) + '--';
                     }
                     e.content += part;
-                    // The end tag of a formatting element can end no element: a browser can keep an element of that name
-                    // in its list of formatting elements that is not open. So the search reads the content again after
-                    // each round, and the content gets the ends that are left.
+                    // A browser ignores the end tag of a script element of svg or MathML while an element of HTML is
+                    // open in it. So the content also gets the end tags of the elements that are open in the script
+                    // (ends). The end tag of a formatting element can end no element. A browser can keep an element
+                    // of that name in its list of formatting elements that is not open. So the search reads the
+                    // content again after each round, and the content gets the ends that are left.
                     for (var round = 0; round < 5 && scripts.inScript && scripts.ends; round++) {
                         e.content += scripts.ends;
                         if (scripts.open) break;
@@ -713,9 +692,9 @@ function cama_get_tinymce_settings(settings){
                     }
                 }
                 // A browser can ignore the end tag of a form element in the script, and each end tag after it (scriptsOf,
-                // open). The search then gives only the ends before that one. The script element stays open, and TinyMCE
-                // would put its marker in the text of that element. So the caret text goes before the insert. The same
-                // applies when the search still gives ends after those rounds.
+                // open). The search then gives only the ends before that one. The script element stays open, and the
+                // marker of TinyMCE after the insert goes into the text of that element. So the caret text goes
+                // before the insert. The same applies when the search still gives ends after those rounds.
                 if (adds && scripts.inScript && (scripts.open || scripts.ends)) {
                     // Only an insert reads the caret text. TinyMCE also sets the markup that it made of the insert
                     // at the selection (set), and that markup has the marker.
@@ -744,6 +723,8 @@ function cama_get_tinymce_settings(settings){
                 }
                 if (!e.selection || tagStays) return;
                 given = e.content;
+                // After "<!--" and then "<script" in its text, a script element needs two end tags (scriptEnd). So
+                // the search runs two times.
                 for (var search = 0; search < 2; search++) {
                     unclosed = rawTextAtEnd(e.content);
                     if (unclosed === null) return;
@@ -786,8 +767,8 @@ function cama_get_tinymce_settings(settings){
                 if (readsRaw(bare, caret)) e.content = bare;
                 else if (!readsTag(bare, caret) || (trusted && scriptsOf(bare.slice(0, caret), true).cut)) e.content = given;
             };
-            // TinyMCE puts its marker after the markup of an insert. When that markup ends in a tag with no end,
-            // such as '<a b="', TinyMCE read the marker as attributes of that tag, and a save stored U+200B. A
+            // TinyMCE puts its marker after the markup of an insert. That markup can end in a tag with no end,
+            // such as '<a b="'. TinyMCE then read the marker as attributes of that tag, and a save stored U+200B. A
             // content load stores such a tag as text. So the "<" of that tag becomes "&lt;" in an insert too.
             // - A probe tag after the markup tells if TinyMCE reads a tag there (readsProbeTag). TinyMCE ends a
             //   tag at a ">" in a value with no second quote. So its tag with no end can start later than that
@@ -866,7 +847,7 @@ function cama_get_tinymce_settings(settings){
                     return spaces.foreign();
                 } finally { caretContext = outer; }
             };
-            // A page draws no element of HTML in a text, tspan or textPath element of svg, and it moves such an
+            // A page draws no element of HTML in a text, tspan or textPath element of svg. It moves such an
             // element out of the svg element. So there, the editor of a trusted role stores a form of svg for some
             // elements of HTML:
             // - A formatting element becomes a tspan element with the attribute of its format (tspanAttribute).
@@ -902,8 +883,8 @@ function cama_get_tinymce_settings(settings){
                 }
                 return tspan;
             };
-            // A br element of HTML starts a new line in the text of svg. The content after it, up to the next br
-            // element or the end of its parent, goes into a tspan element with x and dy attributes.
+            // A br element of HTML starts a new line in the text of svg. The content after it goes into a tspan
+            // element with x and dy attributes. That content ends at the next br element or at the end of its parent.
             // - A br element with no content after it goes: an empty tspan element moves no text.
             // - With keepLast, the last br element stays when no content is after it (breaksInDocument).
             // - A br element with a data-mce-bogus attribute is one of TinyMCE, and it stays.
@@ -1819,40 +1800,11 @@ function cama_get_tinymce_settings(settings){
             };
             // The script elements of a source, as a browser reads them. A browser reads the text of a script
             // element of svg or MathML as markup. So an end tag in a comment or in a CDATA section of that text
-            // ends no element.
-            // - Without "all", the search reads only a source that has an svg or math element. The object
-            //   needs each script element (all), to know a start tag that only TinyMCE reads as a script.
-            // - Such an element ends at its end tag, or at a tag that ends an element around it. It also ends at
-            //   a start tag that a browser moves out of an svg element, such as "<p>". Its end holds the place of
-            //   that tag. The length of the end is 0 when the tag is no end tag of the element.
-            // - "part" is the end that the source lacks, such as "-->" or "]]>". The source then ends in a token
-            //   that a browser reads as a comment or as a CDATA section. That token stands in an svg or math
-            //   element, or in an element of HTML in such a script element with no end.
-            // - "tail" is the place of a tag that the source ends in, with the text that takes its place. A
-            //   browser drops that tag, and "<?" with no ">" after it. It reads "</" at the end as text. A
-            //   plaintext start tag is such a place too: no tag ends that element.
-            // - "rawText" is the name of an element of HTML with raw text that the source ends in. Only an
-            //   element in an svg or math element gets that name. The end tag of such an element can have no
-            //   end. A browser drops that tag when a character follows its name, so "tail" holds its place.
-            // - The search knows a script element by its entry in the list of namespaces, and not by a place in
-            //   that list. A form end tag takes one element off the list, and the places after it change.
-            // - "inScript" tells if the source ends in such a script element. "ends" then holds the end tags of
-            //   the elements that are open in it.
-            // - "texts" holds each other element of svg or MathML whose content TinyMCE reads as text, such as
-            //   title or style. A browser reads markup there. Such an element ends as a script element of svg
-            //   ends (rawTextEndPattern). That place is its end tag, or a tag that ends an element around it.
-            // - The search reads the tokens as a browser reads them (browserTokens, namespaces). It skips the
-            //   text of each raw text element of HTML.
-            // - An end tag of an HTML element around an svg element can end the svg element too, as in
-            //   "<div><svg></div>". The list of namespaces has the rules for that, and their limits.
-            // - Past maxOpenElements open elements in one of the two lists of namespaces, the search stops. It
-            //   also stops past the other limit of the list outside (past). A script element with no end in the
-            //   search then ends as an element of HTML (scriptEnd).
-            // - Limit: TinyMCE reads an end tag with white space or an attribute as text. So a "</script >"
-            //   after a script element that another tag ended shows as text for a role that is not trusted.
-            // - Limit: for TinyMCE, a ">" in a value with a first quote can end the tag, also when a later quote
-            //   ends that value for a browser. The marker of an insert brings such a quote. A script element after
-            //   that ">" is then no element for a browser, and it keeps the rule of TinyMCE (scriptEndPattern).
+            // ends no element. The search reads the tokens as a browser reads them (browserTokens, namespaces),
+            // and it skips the text of each raw text element of HTML. The result also tells what the source
+            // ends in. "inScript" is for a script element of svg or MathML, and "part" for a comment or a
+            // section with no end. "tail" is for a tag with no end, and "rawText" for the text of an element of
+            // HTML. The comments in the function give each field.
             var foreignStart = /<(?:svg|math)(?=[\t\n\f\r \/>])/i, foreignRoot = /^(svg|math)$/i;
             var templateStart = /<template(?=[\t\n\f\r \/>])/i, colStart = /<col(?=[\t\n\f\r \/>])/i;
             var scriptSearch = { source: null };
@@ -1879,6 +1831,8 @@ function cama_get_tinymce_settings(settings){
                 if (search.source === source && search.context === context && (search.all || !all)) { search.source = source; return search; }
                 // Only a source with an svg or math element needs the list of the elements outside. So does a source
                 // with a template element and a col start tag: such a template element can ignore a script start tag.
+                // Without "all", the search reads only such a source. The object needs each script element (all),
+                // to know a start tag that only TinyMCE reads as a script.
                 var tracks = !!context || source.search(foreignStart) >= 0 || (templateStart.test(source) && colStart.test(source));
                 search = scriptSearch = { source: source, context: context, all: all || tracks, scripts: [], texts: [], part: '', ends: '', inScript: false, noscripts: [] };
                 if (!search.all) return search;
@@ -1886,6 +1840,7 @@ function cama_get_tinymce_settings(settings){
                 var rawNames = editor.schema ? editor.schema.getSpecialElements() : {}, openTexts = [], rawElement = null;
                 var tinymceTokens = browserTokens(true);
                 var aroundSize = opensAround(spaces);
+                // A tail is the place of a tag that the source ends in, with the text that takes its place.
                 // Keeps the first tail, and the start of the text of the script element that is open at that place.
                 // It also keeps whether that place is in an svg or math element. For a plaintext start tag, it keeps the
                 // place after that tag (tailPlain).
@@ -1910,7 +1865,8 @@ function cama_get_tinymce_settings(settings){
                         if (tokens.lastIndex > source.length) search.cut = true;
                         if (foreign) sectionText(spaces, text, token, tokens.lastIndex, source.length);
                         // The source ends in this comment or section, in an svg or math element. The comment can be in an
-                        // element of HTML there, such as a b element in a title element of svg.
+                        // element of HTML there, such as a b element in a title element of svg. "part" is the end that
+                        // the source lacks, such as "-->" or "]]>".
                         if ((spaces.size() || open.length) && tokens.lastIndex > source.length) {
                             // A "-" at the end of the text of an open comment is a part of the end of that comment.
                             var tail = source.slice(Math.max(token.index + 4, source.length - 3));
@@ -1946,12 +1902,14 @@ function cama_get_tinymce_settings(settings){
                         var closed = tag.slice(-2) === '/>' && !(token[4] && token[4].slice(-1) === '/');
                         // A template element can ignore the start tag (ignores). It also ignores the text and the other
                         // tags after that tag, but it reads a template element. For TinyMCE, the text of the script
-                        // element goes on to the end tag of the template element that ignored its start tag. So a role
-                        // that is not trusted keeps no part of that text, also with a comment, a col tag or a template
-                        // element in it.
+                        // element goes up to the end tag of the template element that ignored its start tag. So a role
+                        // that is not trusted keeps no part of that text. A comment, a col tag or a template element
+                        // in that text does not change this.
                         var ignored = space === 'html' && spaces.ignores(name);
                         if (name === 'script') search.scripts.push(script = { text: tokens.lastIndex, at: token.index, html: space === 'html' && !ignored });
-                        // An element of svg or MathML whose content TinyMCE reads as text (texts).
+                        // An element of svg or MathML whose content TinyMCE reads as text, such as title or style (texts).
+                        // A browser reads markup there. Such an element ends as a script element of svg ends
+                        // (rawTextEndPattern).
                         rawElement = space !== 'html' && name !== 'script' && hasOwn(rawNames, name) ? { text: tokens.lastIndex, at: token.index, name: name } : null;
                         if (rawElement) search.texts.push(rawElement);
                         if (ignored && script) {
@@ -1977,7 +1935,8 @@ function cama_get_tinymce_settings(settings){
                             }
                             // The search reads the end tag of that element here. That tag ends no element of the list.
                             var endOfText = tokens.lastIndex < text.length ? tokens.exec(text) : null;
-                            // Without a whole end tag, the source ends in the text of that element.
+                            // Without a whole end tag, the source ends in the text of that element. Only an element in
+                            // an svg or math element gets the name "rawText".
                             var cut = endOfText && endOfText.index + endOfText[0].length > source.length;
                             if (spaces.size() && (!endOfText || cut)) search.rawText = name;
                             if (!endOfText || cut) search.openText = name;
@@ -1986,6 +1945,9 @@ function cama_get_tinymce_settings(settings){
                             if (cut && endOfText.index + 2 + name.length < source.length) tails(endOfText.index, '');
                         } else if (space === 'html' ? !voidElements.test(name) : !closed) {
                             spaces.open(name, space, tag);
+                            // The search knows a script element by its entry in the list of namespaces, and not by a
+                            // place in that list. A form end tag takes one element off the list, and the places after
+                            // it change.
                             if (script) {
                                 script.element = spaces.at(spaces.size() - 1);
                                 open.push(script);
@@ -2001,7 +1963,9 @@ function cama_get_tinymce_settings(settings){
                             rawElement.end = { index: tokens.lastIndex, length: 0 };
                         }
                     }
-                    // The token ended each script element that is no longer in the list of open elements.
+                    // The token ended each script element that is no longer in the list of open elements. The end of
+                    // the element holds the place of that token. Its length is 0 when the token is no end tag of the
+                    // element. An example is a "<p>" that a browser moves out of an svg element.
                     while (open.length && open[open.length - 1].element.ended) {
                         open.pop().end = { index: token.index, length: token[2] && name === 'script' ? tag.length : 0 };
                     }
@@ -2009,6 +1973,9 @@ function cama_get_tinymce_settings(settings){
                         var endedText = openTexts.pop();
                         endedText.end = { index: token.index, length: token[2] && name === endedText.name ? tag.length : 0 };
                     }
+                    // Past maxOpenElements open elements in one of the two lists of namespaces, the search stops. It
+                    // also stops past the other limit of the list outside (past). A script element with no end in
+                    // the search then ends as an element of HTML (scriptEnd).
                     if (spaces.size() > maxOpenElements || spaces.past()) {
                         search.stopped = true;
                         break;
@@ -2018,9 +1985,9 @@ function cama_get_tinymce_settings(settings){
                 if (!search.stopped && !search.tail) spaces.between(text, read, source.length);
                 search.inScript = !search.stopped && open.length > 0;
                 search.ignored = !search.stopped && skipped.length > 0;
-                // The end tags that end the first script whose start tag a template element ignored. They end an open
-                // element with raw text, such as a script element in a template element in it, and then each template
-                // element down to the one that ignored the start tag.
+                // The end tags that end the first script whose start tag a template element ignored. The first one
+                // ends an open element with raw text, such as a script element in a template element in that text.
+                // The others end each template element, down to the one that ignored the start tag.
                 search.ignoredEnds = search.ignored && search.openText ? '</' + search.openText + '>' : '';
                 for (var depth = spaces.templates(); search.ignored && depth >= skipped[0].level; depth--) search.ignoredEnds += '</template>';
                 search.scriptText = search.inScript ? open[0].text : -1;
@@ -2033,7 +2000,7 @@ function cama_get_tinymce_settings(settings){
                 // A browser ignores a form end tag when the form start tag in effect names no open element (formAt).
                 // The form element then stays open, and a browser can also ignore each end tag after it. The search
                 // then gives only the end tags of the elements in it (open). While a template element is open, a form
-                // end tag is as each other end tag. The end tags come from the top of the list, so the loop counts the
+                // end tag is as each other end tag. The end tags come from the top of the list. So the loop counts the
                 // template and the form elements that are open at each one.
                 // Chrome also ends a form element around the first one at that tag, when no special element is between
                 // the two (endIn). That element then gets no end tag (around).
@@ -2079,6 +2046,8 @@ function cama_get_tinymce_settings(settings){
                 lastIndex: 0,
                 exec: function (markup) {
                     var from = this.lastIndex, search = scriptsOf(markup, true), script = scriptAt(search.scripts, from);
+                    // Limit: TinyMCE reads an end tag with white space or an attribute as text. So a "</script >"
+                    // after a script element that another tag ended shows as text for a role that is not trusted.
                     if (script && !script.html && (script.end || !search.stopped)) {
                         if (!script.end) return null;
                         var found = [markup.slice(script.end.index, script.end.index + script.end.length)];
@@ -2136,7 +2105,7 @@ function cama_get_tinymce_settings(settings){
             // sets a RegExp for iframe, video, audio and object in its own PreInit listener, after the listener
             // below. So the schema puts an object in the place of each RegExp when a caller asks for the patterns.
             // An object that a plugin sets stays as it is.
-            // For a role that is not trusted, TinyMCE removes an svg or math element and keeps some elements in
+            // For a role that is not trusted, TinyMCE removes an svg or math element. It keeps some elements of
             // it as elements of HTML, such as video, audio, iframe and textarea. A later load ends such an element
             // at its first end tag. So such an element keeps the RegExp of TinyMCE. With an object, the first
             // save put the content after the element into it, and the second save moved that content out.
@@ -6108,7 +6077,7 @@ function cama_get_tinymce_settings(settings){
                     //   moves it out later. So the next start tag does not end these two elements here.
                     // - The parser stops with an error for some markup, such as a tag with the name
                     //   "constructor". The result is then null.
-                    // - For markup that goes in at a caret in an element of svg or MathML, the list of namespaces
+                    // - Markup can go in at a caret in an element of svg or MathML. The list of namespaces then
                     //   starts with the elements around the caret (caretContext). A section is then text there too.
                     var tagsForTinymce = function (markup) {
                         var tags = [], spaces = namespaces(foreignName.test(markup) || !!caretContext);
@@ -6914,8 +6883,8 @@ function cama_get_tinymce_settings(settings){
                             return '<' + contents[number][0] + attributes + '>' + contents[number][1];
                         });
                         // The search of withoutNoscript has only the rules of a browser that the list of namespaces
-                        // has. Past the limits of that list, it has no rule that needs the list, such as the end of a
-                        // p element at a div start tag. So the noembed element for a noscript element can be in the
+                        // has. Past the limits of that list, it has no rule that needs the list. One such rule is the
+                        // end of a p element at a div start tag. So the noembed element for a noscript element can be in the
                         // text of a CDATA section of an svg element. The noscript element cannot come back from that
                         // text. TinyMCE then reads the markup alone.
                         if (restored !== contents.length) return markup;

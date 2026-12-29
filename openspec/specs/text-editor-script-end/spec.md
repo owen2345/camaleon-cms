@@ -29,11 +29,6 @@ no element.
 - **WHEN** the editor of a role that is not trusted gets that script between two paragraphs
 - **THEN** the editor returns the two paragraphs only
 
-#### Scenario: A script with no comment
-
-- **WHEN** the editor of an administrator gets `<script>a("<script>")</script><p>c</p>`
-- **THEN** the script ends at the first `</script>`, and the paragraph stays content
-
 #### Scenario: A CDATA section of a script in an svg element
 
 - **WHEN** the editor of a role that is not trusted gets

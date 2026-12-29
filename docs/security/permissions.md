@@ -212,8 +212,8 @@ The pieces that implement the rule:
     `tinymce_global_settings.paste_keep` to `true`. With neither of them, the dialog box has no
     keep button.
 - **The text editor of a trusted role keeps all markup.** For the same roles and fields, the
-  editor keeps each element, each attribute and each script URL of its content, with the exceptions
-  of the spec `text-editor-trusted-markup`. Before, TinyMCE removed such markup at each save, for example
+  editor keeps each element, attribute and script URL of its content, with the exceptions of the
+  spec `text-editor-trusted-markup`. Before, TinyMCE removed such markup at each save, for example
   the `onerror` attribute of an `img` element and a `script` element. A handler that needs no
   action, such as that `onerror` attribute, now runs in the editor when a trusted role opens the
   content. The editor also keeps a `base` element and a `meta` refresh, and they act in its own

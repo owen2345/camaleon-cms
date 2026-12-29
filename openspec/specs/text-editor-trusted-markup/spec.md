@@ -31,26 +31,6 @@ and a `plaintext` element of HTML.
 - **WHEN** the editor of an administrator gets that content
 - **THEN** the editor returns each of them
 
-#### Scenario: A font element in an svg element
-
-- **GIVEN** TinyMCE writes a `font` element as a `span` element, and a browser moves a `span`
-  element out of an `svg` element
-- **AND** an `svg` element with a `font` element that has no `color`, `face` or `size` attribute, and
-  then a `g` element
-- **WHEN** the editor of an administrator gets that `svg` element
-- **THEN** the editor returns the `font` element and the `g` element in the `svg` element
-- **AND** a `font` element outside an `svg` or `math` element still becomes a `span` element
-- **AND** a `font` element with two `style` attributes in an `svg` element keeps the first one
-
-#### Scenario: The text data-mce-type in a start tag
-
-- **GIVEN** TinyMCE removes the URL attributes and the `on*` attributes of an element whose
-  start tag holds the text `data-mce-type`
-- **WHEN** the editor of an administrator gets an `a` element with an `href` attribute, an
-  `onclick` attribute and `title="the data-mce-type attribute"`
-- **THEN** the editor returns each attribute, also after a second save
-- **AND** a paste of that element shows the `onclick` attribute in the dialog box
-
 #### Scenario: An element with a data-mce-type attribute
 
 - **GIVEN** TinyMCE gives its own elements a `data-mce-type` attribute with the value `bookmark`
@@ -60,21 +40,6 @@ and a `plaintext` element of HTML.
 - **THEN** the editor returns the element with its `href` and `onclick` attributes, and without
   the `data-mce-type` attribute
 - **AND** an element with `data-mce-type="bookmark"` is an element of TinyMCE, as before
-
-#### Scenario: An href or src attribute with an empty value
-
-- **GIVEN** TinyMCE removes an `href` or `src` attribute with an empty value at each save
-- **WHEN** the editor of an administrator gets an `a` element with `href=""` and an `onclick`
-  attribute, and an `img` element with `src=""`
-- **THEN** the editor returns each element with its empty attribute, also after a second save
-
-#### Scenario: An empty named anchor with an empty href attribute
-
-- **GIVEN** the anchor plugin of TinyMCE gives an empty named anchor a `contenteditable` attribute
-  in the document of the editor
-- **WHEN** the editor of an administrator gets an `a` element with an `id` attribute, `href=""`
-  and no content
-- **THEN** the editor returns that element as written, with no `contenteditable` attribute
 
 #### Scenario: An attribute of the author with the name of an editor mark
 
@@ -92,18 +57,6 @@ and a `plaintext` element of HTML.
 - **WHEN** the editor of an administrator gets a `p` element with `style=""`, and one with a
   `style` value that holds no declaration
 - **THEN** the editor returns each `p` element with no `style` attribute
-
-#### Scenario: An empty class attribute of a table or of an a element with no href
-
-- **GIVEN** TinyMCE keeps a class of its own on a `table` element, and on an `a` element with no
-  `href` value, in its document
-- **AND** TinyMCE removes an empty `class` attribute from a `table` element, and from an `a`
-  element with no `href` value
-- **WHEN** the editor of an administrator gets a `table` element with `class=""`, and an `a`
-  element with `class=""` and no `href` attribute
-- **THEN** the editor returns each of the two elements with `class=""`, in the same place
-- **AND** the editor returns a `p` element with `class=""` as written
-- **AND** the editor of another role returns the `table` element with `class=""` too
 
 #### Scenario: A custom element that a plugin adds to the schema
 
@@ -149,19 +102,6 @@ and a `plaintext` element of HTML.
   into the editor of an administrator
 - **THEN** the editor returns both
 
-#### Scenario: The last block of the markup that a script inserts
-
-- **GIVEN** markup with two `p` elements, where the last one holds only an `i` element with a
-  `class` attribute and no content
-- **WHEN** a script inserts that markup into the editor of an administrator
-- **THEN** the editor returns both `p` elements, and the last one holds the `i` element
-
-#### Scenario: An insert into a form with a control that has the name of a method
-
-- **GIVEN** a `form` element that holds text and a control with the name `getElementsByTagName`
-- **WHEN** a script inserts markup into that text, in the editor of an administrator
-- **THEN** the editor returns the `form` element with the markup in its text
-
 #### Scenario: A page that turns the filter of the media plugin on
 
 - **GIVEN** a page that gives `media_filter_html: true` to `cama_get_tinymce_settings`
@@ -198,197 +138,6 @@ and a `plaintext` element of HTML.
   `invalid_elements`
 - **WHEN** the editor of an administrator gets a `span` element with a `class` attribute
 - **THEN** the editor returns the text of the `span` element, and no `span` element
-
-#### Scenario: A start tag with a ">" in a quoted value
-
-- **GIVEN** a start tag whose last quoted value holds a `>`, with one white-space character before
-  its end
-- **WHEN** the editor of an administrator gets an element with that start tag and an `@click`
-  attribute
-- **THEN** the editor returns each attribute with its name and its whole value
-- **AND** the editor returns each attribute whole also when another character directly follows a
-  quoted value that holds a `>`
-
-#### Scenario: A start tag with a ">" in a quoted value and a quote outside a quoted value
-
-- **GIVEN** the start tag `<div a"b title="x>y" >`, in which the name `a"b` holds a quote
-- **WHEN** the editor of an administrator gets an element with that start tag
-- **THEN** the editor returns the attribute `a"b`, and the `title` attribute with its whole value
-- **AND** the editor also returns each attribute whole for a tag with a quote in a value with no
-  quotes, such as `x=a"b`
-
-#### Scenario: A start tag with a quote in a name and no ">" in a value
-
-- **WHEN** the editor of an administrator gets `<i "q" @b>x</i>`, which TinyMCE read as text
-- **THEN** the editor returns an `i` element with the attributes `"q"` and `@b`, as a browser
-  reads it
-- **AND** the editor returns 5,000 such elements in a few seconds
-
-#### Scenario: A start tag with a quote in a value with no quotes
-
-- **GIVEN** the content `<div x=a"b>t</div><p>u "v" w</p>`, in which TinyMCE reads a quoted value
-  from the first quote to the second
-- **WHEN** the editor of an administrator gets that content
-- **THEN** the editor returns the `div` element with the attribute `x="a&quot;b"`, and the `p`
-  element after it
-
-#### Scenario: A start tag with a quote in a name and a quote in a value with no quotes
-
-- **GIVEN** the content `<div a'b n=x"y>z" w>text</div>`, in which TinyMCE read the two quotes as
-  one quoted value after the name got its new name
-- **WHEN** the editor of an administrator gets that content
-- **THEN** the editor returns the `div` element with the attributes `a'b` and `n="x&quot;y"`
-- **AND** the text `z" w>text` stays the text of that element
-
-#### Scenario: A start tag with a "/" directly after the name of its element
-
-- **GIVEN** a browser reads a `/` directly after the name of the element as white space, unless
-  the tag ends there
-- **WHEN** the editor of an administrator gets `<div/class="k">t</div>`, which TinyMCE read as
-  text
-- **THEN** the editor returns a `div` element with the `class` attribute and the text `t`
-- **AND** the editor of a role with no keep button returns the same markup
-
-#### Scenario: A start tag with a "/" directly before its end
-
-- **GIVEN** a browser ignores a `/` before the end of the start tag of an element that is not
-  void, and keeps the element open
-- **WHEN** the editor of an administrator gets `<p><i class="fa fa-check" /> Done</p>`
-- **THEN** the editor returns `<p><i class="fa fa-check"> Done</i></p>`, as a browser reads it
-- **AND** a `br` element, and a `path` element in an `svg` element, end at that `/` as before
-- **AND** the editor of a role with no keep button returns the same markup
-
-#### Scenario: Thousands of start tags with that "/"
-
-- **GIVEN** Chrome keeps 512 open elements at most
-- **WHEN** the editor of an administrator gets a paragraph with 6,000 `i` start tags with that
-  `/`, each with a text after it
-- **THEN** the editor returns the content with no error
-- **AND** past 512 open elements, the editor returns the elements that a browser makes, which
-  puts each later element into the element at that limit
-- **AND** the editor of a role with no keep button returns the content with no error too
-- **AND** in that editor, past 512 open elements, such a tag keeps the rule of TinyMCE
-- **AND** there, an element that the next start tag ends, such as a `p` element with no end tag,
-  does not count for that number
-
-#### Scenario: A "/" in an HTML element that is in an svg or math element
-
-- **GIVEN** a part of an `svg` or `math` element can hold HTML, such as a `foreignObject` or an
-  `mtext` element
-- **WHEN** the editor of an administrator gets a `foreignObject` element with
-  `<div class="a" />`, a text and `</div>`
-- **THEN** the editor returns the `div` element with that text in it, as a browser reads it
-- **AND** a `path` element after the `foreignObject` element ends at the `/` of its start tag
-- **AND** text in the value of another attribute gives an `annotation-xml` element no `encoding`
-  attribute
-
-#### Scenario: An SVG element with a "/" in a value
-
-- **GIVEN** TinyMCE ends an element at the first `/` in the attributes of its start tag, and
-  only when that `/` is their last character
-- **WHEN** the editor of an administrator gets an `svg` element with
-  `<use xlink:href="/s.svg#a"/>` and then `<use xlink:href="/s.svg#b"/>`
-- **THEN** the editor returns the two `use` elements one after the other, as a browser reads
-  them
-- **AND** an SVG element stays open when its last value has no quotes and ends with a `/`, as
-  for a browser
-
-#### Scenario: An SVG element with a raw text name that ends at a "/"
-
-- **GIVEN** TinyMCE reads the content of a `title` element as raw text
-- **WHEN** the editor of an administrator gets an `svg` element with `<title/>` and a `path`
-  element, and then a paragraph
-- **THEN** the editor returns an empty `title` element, the `path` element and the paragraph, as
-  a browser reads them
-
-#### Scenario: A character after the value that is white space only for TinyMCE
-
-- **GIVEN** a start tag in which U+00A0 follows a quoted value that holds a `>`
-- **AND** an attribute after that character
-- **WHEN** the editor of an administrator gets an element with that start tag
-- **THEN** the editor returns each attribute with its whole value
-- **AND** the name of the second attribute starts with U+00A0, as a browser reads it
-
-#### Scenario: A value with no quotes that holds such a character
-
-- **GIVEN** a browser ends a value with no quotes only at a white-space character of HTML
-- **WHEN** the editor of an administrator gets an `a` element whose `href` value has no quotes
-  and holds U+00A0
-- **THEN** the editor returns the `href` attribute with the whole value
-
-#### Scenario: An element name that holds a character such as U+00A0
-
-- **GIVEN** a browser ends the name of an element only at a white-space character of HTML
-- **AND** TinyMCE also ended it at a character such as U+00A0, and read the rest as attributes
-- **WHEN** the editor of an administrator gets a start tag whose name holds U+00A0 and then the
-  text `onerror=x(1)`
-- **THEN** the editor returns one element with that whole name, and with no `onerror` attribute
-- **AND** the document of the editor holds no element with a handler
-
-#### Scenario: A paste of an element whose name also holds the text data-mce-type
-
-- **GIVEN** a start tag whose name holds U+00A0, the text `data-mce-type` and then the text
-  `onmouseover=x`
-- **WHEN** an administrator pastes an element with that start tag and takes the default choice
-- **THEN** the content holds one element with that whole name, and no `onmouseover` attribute
-
-#### Scenario: A start tag with a ">" in a quoted value and a data-mce-type attribute
-
-- **GIVEN** the editor removes a `data-mce-type` attribute of the content
-- **WHEN** the editor of an administrator gets `<span title="a>b" data-mce-type="c">`
-- **THEN** the editor returns the `span` element with the whole `title` value
-- **AND** a `>` or a quote in the value of the `data-mce-type` attribute makes no attribute
-- **AND** a character such as U+00A0 in a value of that attribute with no quotes makes no
-  attribute
-- **AND** a `/` before that attribute at the end of the tag does not end the element
-
-#### Scenario: A start tag with a ">" in a quoted value in the text of a token
-
-- **GIVEN** a comment, a CDATA section, a doctype or a processing instruction whose text holds a
-  start tag with a `>` in a quoted value
-- **WHEN** the editor of an administrator gets that token
-- **THEN** the editor returns the text of a comment as the editor of another role returns it
-- **AND** a browser ends a CDATA section, a doctype and a processing instruction at their first `>`
-- **AND** the editor returns the elements that the browser makes after that `>`
-- **AND** the text of a comment that lacks only its last `>` stays as written
-- **AND** the text of a CDATA section that lacks only its last `>` stays as written when it holds no `>`
-
-#### Scenario: A start tag with a ">" in a quoted value for another role
-
-- **WHEN** the editor of a role with no keep button gets an `a` element with the start tag
-  `<a href="/x" title="a > b" >`
-- **THEN** the editor cuts the value at the `>`, as before
-
-#### Scenario: An insert that ends with a noscript element
-
-- **GIVEN** TinyMCE puts a marker after an insert, and can move that marker into a last block
-- **WHEN** a script inserts a `p` element and then a `noscript` element at the caret
-- **THEN** the editor returns the `noscript` element with its text, and no marker of TinyMCE
-- **AND** the editor of a role without `post_content_unfiltered_html` does the same
-
-#### Scenario: An insert that ends with a script element when a plugin makes it a block
-
-- **GIVEN** a plugin that adds `script` to the block elements of the schema
-- **WHEN** a command inserts a `p` element and then a `script` element at the caret, in the editor of
-  an administrator
-- **THEN** the editor returns the `script` element with its own text, and no marker of TinyMCE in it
-
-#### Scenario: A script element when a plugin gives its own object for the end of the text
-
-- **GIVEN** a plugin that gives `schema.getSpecialElements().script` an object with an `exec` method,
-  which is no `RegExp`
-- **WHEN** the editor of an administrator gets a `script` element whose text holds
-  `"<pre><code>x</code></pre>"`
-- **THEN** the editor returns the text of the script as written
-
-#### Scenario: A script element at the top level
-
-- **GIVEN** TinyMCE puts a `p` element around a top-level element that is no block for it
-- **WHEN** the editor of an administrator gets two `script` elements and then a `p` element,
-  and the author selects all
-- **THEN** the editor returns the content as written, with no `p` element around the `script`
-  elements
-- **AND** a `p` element of the author that holds only a `script` element stays
 
 ### Requirement: The text editor of a trusted role keeps each attribute name
 
@@ -1708,15 +1457,6 @@ are the rule for a change of a list, and the rules that other specs give each ed
 - **AND** the editor returns the `a` element with its URL, as each text editor does
   (`text-editor-repeated-attributes`)
 
-#### Scenario: A mark of another editor in the content of that role
-
-- **GIVEN** the editor of a trusted role marks some elements of its document with a `data-cama-block`
-  or a `data-cama-root` attribute
-- **AND** a copy can bring that attribute to another editor
-- **WHEN** the editor of a role that is not trusted gets a `div` element with such an attribute
-- **THEN** the editor returns the `div` element without that attribute
-- **AND** a `data-cama-block` attribute with another value stays
-
 #### Scenario: A base element and a meta refresh for that role
 
 - **GIVEN** a user whose role does not have `post_content_unfiltered_html` for the post type
@@ -1983,12 +1723,6 @@ such as markup above 10,000 open elements, SHALL keep the reading of TinyMCE.
   insert or as a paste
 - **THEN** the editor returns `three` in an `i` element, as a page shows it
 - **AND** a second save returns the same markup
-
-#### Scenario: Text that a browser moves out of a table
-
-- **WHEN** the editor of an administrator gets
-  `<b>s<table><tbody><tr><td>x</td></tr></tbody></b>tail`
-- **THEN** the editor returns `tail` in the `strong` element, before the table, as a page shows it
 
 #### Scenario: Markup that TinyMCE reads with the same elements
 
