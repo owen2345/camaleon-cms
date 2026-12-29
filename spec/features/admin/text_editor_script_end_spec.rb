@@ -51,6 +51,26 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     JS
   end
 
+  # Puts the markup in after the first character of that element, and then the text "|" at the caret. The
+  # markup goes in as an insert, as a paste, or as a script sets it at the selection.
+  def put_at_caret(content, selector, markup, how = 'insert')
+    page.evaluate_script(<<~JS, content, selector, markup, how)
+      (function (content, selector, markup, how) {
+        var editor = tinymce.get('post_content');
+        editor.setContent(content);
+        editor.focus();
+        editor.selection.setCursorLocation(editor.getBody().querySelector(selector).firstChild, 1);
+        try {
+          if (how === 'set') editor.selection.setContent(markup);
+          else if (how === 'paste') editor.execCommand('mceInsertContent', false, { content: markup, paste: true });
+          else editor.insertContent(markup);
+          editor.insertContent('|');
+        } catch (error) { return 'error: ' + error.message; }
+        return editor.getContent();
+      })(arguments[0], arguments[1], arguments[2], arguments[3])
+    JS
+  end
+
   it 'keeps the whole script element for a trusted role, also at a second save' do
     open_editor_as
 
@@ -1418,6 +1438,70 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     insert_markup('<svg><!--ab{$caret}cd')
     page.execute_script("tinymce.get('post_content').insertContent('X')")
     expect(content).to eq('<p>w&lt;!--abXcd</p>')
+  end
+
+  # A browser reads markup that goes in at the caret with the rules of the element at the caret. In a g
+  # element of svg, it reads a comment in a style element, and an end tag in that comment ends no element.
+  # Before, the editor read such markup with the rules of HTML. The comment then took the marker of TinyMCE,
+  # and the insert stopped with a TypeError.
+  it 'ends a comment of an insert at a caret in an svg element where a browser ends it' do
+    open_editor_as
+    style = '<p><svg><g>a<style>x<!--y</style>z--></style>|b</g></svg></p>'
+    textarea = '<p><svg><g>a<textarea><!--</textarea>--></textarea>|b</g></svg></p>'
+
+    %w[insert paste set].each do |how|
+      expect(put_at_caret('<svg><g>ab</g></svg>', 'g', '<style>x<!--y</style>z', how)).to eq(style)
+      expect(put_at_caret('<svg><g>ab</g></svg>', 'g', '<style>x<!--y</style>z--></style>', how)).to eq(style)
+      expect(put_at_caret('<svg><g>ab</g></svg>', 'g', '<textarea><!--</textarea>', how)).to eq(textarea)
+    end
+    expect(put_at_caret('<svg><text>ab</text></svg>', 'text', '<style>x<!--y</style>z'))
+      .to eq('<p><svg><text>a<style>x<!--y</style>z--></style>|b</text></svg></p>')
+  end
+
+  # At such a caret, a browser drops a tag with no end and "<?". It reads an open comment or CDATA section
+  # up to the end of the insert. Before, a tag with no end took the marker of TinyMCE, and the editor stored
+  # U+200B.
+  it 'stores no marker of TinyMCE for an insert with no end at a caret in an svg or math element' do
+    open_editor_as
+
+    { ['<svg><g>ab</g></svg>', 'g'] => '<p><svg><g>a%sb</g></svg></p>',
+      ['<svg><text>ab</text></svg>', 'text'] => '<p><svg><text>a%sb</text></svg></p>',
+      ['<p><math><mi>ab</mi></math></p>', 'mi'] => '<p><math><mi>a%sb</mi></math></p>' }.each do |caret, stored|
+      expect(put_at_caret(*caret, '<a b="')).to eq(format(stored, '|'))
+      expect(put_at_caret(*caret, '<?pi')).to eq(format(stored, '|'))
+      expect(put_at_caret(*caret, '<!--open')).to eq(format(stored, '<!--open-->|'))
+      expect(put_at_caret(*caret, '<![CDATA[open')).to eq(format(stored, '<![CDATA[open]]>|'))
+    end
+  end
+
+  # A browser reads an insert as a part of a document. There, an end tag ends no element around the caret,
+  # so the style element after "</svg>" is still an element of svg.
+  it 'ends no element around the caret at an end tag of an insert' do
+    open_editor_as
+
+    %w[insert paste set].each do |how|
+      expect(put_at_caret('<svg><g>ab</g></svg>', 'g', '</svg><style>x<!--y</style>z', how))
+        .to eq('<p><svg><g>a<style>x<!--y</style>z--></style>|b</g></svg></p>')
+      expect(put_at_caret('<svg><g>ab</g></svg>', 'g', '</g><title><!--t</title>', how))
+        .to eq('<p><svg><g>a<title><!--t</title>--></title>|b</g></svg></p>')
+    end
+  end
+
+  # A caret in an element of HTML keeps the rules of HTML, also in an element of MathML that holds HTML.
+  it 'reads an insert at a caret in an element of HTML with the rules of HTML' do
+    open_editor_as
+
+    expect(put_at_caret('<p>ab</p>', 'p', '<style>x<!--y</style>z')).to eq('<p>a<style>x<!--y</style>z|b</p>')
+    expect(put_at_caret('<p><math><mi>ab</mi></math></p>', 'mi', '<style>x<!--y</style>z'))
+      .to eq('<p><math><mi>a<style>x<!--y</style>z|b</mi></math></p>')
+  end
+
+  # The editor of a role that is not trusted removes an svg element, so it has no such caret.
+  it 'keeps the rules of TinyMCE for an insert at a caret of a role that is not trusted' do
+    open_editor_as_writer
+
+    expect(put_at_caret('<p>ab</p>', 'p', '<style>x<!--y</style>z')).to eq('<p>az|b</p>')
+    expect(put_at_caret('<p>ab</p>', 'p', '<!--open')).to eq('<p>a&lt;!--open|b</p>')
   end
 
   # A template element that ignores a script start tag also ignores a script end tag. So such an insert gets

@@ -631,8 +631,11 @@ function cama_get_tinymce_settings(settings){
                 }
                 return out + markup.slice(from);
             };
-            editor.on('BeforeSetContent', function (e) {
-                if (typeof e.content !== 'string' || !editor.schema || !/<[a-z]/i.test(e.content)) return;
+            // The listener below gives this function the event. For a trusted role, markup that goes in at the
+            // selection gets the elements around the caret (caretContext). An open comment has no letter after
+            // "<", so such markup needs only a "<".
+            var endOpenParts = function (e) {
+                if (typeof e.content !== 'string' || !editor.schema || !(caretContext ? /</ : /<[a-z]/i).test(e.content)) return;
                 // TinyMCE writes content with the raw format into the document as it is.
                 if (!e.selection && e.format === 'raw') return;
                 e.content = plainAsPre(e.content);
@@ -782,6 +785,11 @@ function cama_get_tinymce_settings(settings){
                 var bare = e.content.replace('{$caret}', '');
                 if (readsRaw(bare, caret)) e.content = bare;
                 else if (!readsTag(bare, caret) || (trusted && scriptsOf(bare.slice(0, caret), true).cut)) e.content = given;
+            };
+            editor.on('BeforeSetContent', function (e) {
+                var outer = caretContext;
+                caretContext = trusted && e.selection ? sidesOfCaret().context : null;
+                try { endOpenParts(e); } finally { caretContext = outer; }
             });
             // TinyMCE also compares two levels as a browser reads them, and a browser ignores a line feed at
             // the start of a pre element. So the delete of an empty first line was no change for TinyMCE. The
@@ -1490,18 +1498,36 @@ function cama_get_tinymce_settings(settings){
             var foreignStart = /<(?:svg|math)(?=[\t\n\f\r \/>])/i, foreignRoot = /^(svg|math)$/i;
             var templateStart = /<template(?=[\t\n\f\r \/>])/i, colStart = /<col(?=[\t\n\f\r \/>])/i;
             var scriptSearch = { source: null };
+            // Markup can go in at a caret in an element of svg or MathML, such as a g element. A browser reads that
+            // markup with the rules of that element. So the search then starts with the elements of svg and MathML
+            // around the caret, from the outer one (caretContext). The value holds their start tags, and it is
+            // null for other markup.
+            // - The BeforeSetContent listener and the parse of a trusted role set the value for the time of their
+            //   work. The places in the result of the search stay those of the source.
+            // - A browser reads such markup as a part of a document. There, no tag of the markup ends an element
+            //   around the caret. So those elements stay open in the list of namespaces (keep).
+            var caretContext = null;
+            var opensAround = function (spaces) {
+                tinymce.each(caretContext || [], function (start) {
+                    var around = lowerCase(/^<([^ >]+)/.exec(start)[1]);
+                    spaces.open(around, spaces.of(around, start), start);
+                });
+                spaces.keep();
+                return spaces.size();
+            };
             var scriptsOf = function (source, all) {
-                var search = scriptSearch, token;
+                var search = scriptSearch, token, context = caretContext ? caretContext.join('') : '';
                 // The same text can come as another String. The search keeps the last one, which makes the next test fast.
-                if (search.source === source && (search.all || !all)) { search.source = source; return search; }
+                if (search.source === source && search.context === context && (search.all || !all)) { search.source = source; return search; }
                 // Only a source with an svg or math element needs the list of the elements outside. So does a source
                 // with a template element and a col start tag: such a template element can ignore a script start tag.
-                var tracks = source.search(foreignStart) >= 0 || (templateStart.test(source) && colStart.test(source));
-                search = scriptSearch = { source: source, all: all || tracks, scripts: [], texts: [], part: '', ends: '', inScript: false, noscripts: [] };
+                var tracks = !!context || source.search(foreignStart) >= 0 || (templateStart.test(source) && colStart.test(source));
+                search = scriptSearch = { source: source, context: context, all: all || tracks, scripts: [], texts: [], part: '', ends: '', inScript: false, noscripts: [] };
                 if (!search.all) return search;
                 var text = search.text = source + '>', tokens = browserTokens(), spaces = namespaces(tracks), open = [], read, skipped = [];
                 var rawNames = editor.schema ? editor.schema.getSpecialElements() : {}, openTexts = [], rawElement = null;
                 var tinymceTokens = browserTokens(true);
+                var aroundSize = opensAround(spaces);
                 // Keeps the first tail, and the start of the text of the script element that is open at that place.
                 // It also keeps whether that place is in an svg or math element. For a plaintext start tag, it keeps the
                 // place after that tag (tailPlain).
@@ -1643,8 +1669,9 @@ function cama_get_tinymce_settings(settings){
                 search.scriptAt = search.inScript ? open[0].at : -1;
                 search.foreign = spaces.foreign();
                 // The elements that are open in the svg or math element at the end of the source, from the outer one.
+                // The elements around the caret are not in that list: the source gets no end tag for them.
                 search.entries = [];
-                for (var depth = 0; depth < spaces.size(); depth++) search.entries.push({ name: spaces.at(depth).name, html: spaces.at(depth).space === 'html' });
+                for (var depth = aroundSize; depth < spaces.size(); depth++) search.entries.push({ name: spaces.at(depth).name, html: spaces.at(depth).space === 'html' });
                 // A browser ignores a form end tag when the form start tag in effect names no open element (formAt).
                 // The form element then stays open, and a browser can also ignore each end tag after it. The search
                 // then gives only the end tags of the elements in it (open). While a template element is open, a form
@@ -2567,6 +2594,8 @@ function cama_get_tinymce_settings(settings){
                 // count: the number of open elements of each name. An end tag with no open element
                 // of its name then needs no search of the list.
                 var open = [], count = Object.create(null), stops = 0, outside = tracks ? openElements() : null, past = false, work = 0;
+                // The number of the first open elements that no tag of the source ends (keep).
+                var floor = 0;
                 // The list "names" holds the name of each element of HTML in "open", and holderName or
                 // foreignEntry for each other one. The object "htmlCount" holds the number of open elements of
                 // HTML of each name.
@@ -2635,7 +2664,7 @@ function cama_get_tinymce_settings(settings){
                     names.push(html ? entry.name : entry.stop ? holderName : foreignEntry);
                 };
                 // Ends each element, as an end tag of an HTML element around the svg or math element does.
-                var leave = function () { while (open.length) drop(); };
+                var leave = function () { while (open.length > floor) drop(); };
                 // The list of the svg or math element, with the methods of the list outside (openElements). It
                 // finds and adds only elements of HTML.
                 var within = {
@@ -3062,13 +3091,16 @@ function cama_get_tinymce_settings(settings){
                     foreign: function () { return open.length > 0 && !holdsHtml(open[open.length - 1], 'span'); },
                     // The number of the open elements, and the open element at a place of the list.
                     size: function () { return open.length; },
+                    // The open elements are those around the caret of an insert. A browser reads the markup of an
+                    // insert with the element at the caret, and a tag of that markup ends no element around it.
+                    keep: function () { floor = open.length; },
                     at: function (index) { return open[index]; },
                     // True when the list of the elements outside passed one of its two limits. The object then keeps no list.
                     past: function () { return past; },
                     of: function (element, tag) {
                         var top = open[open.length - 1], html = !top || holdsHtml(top, element);
                         if (!html && (breaksOut.test(element) || (element === 'font' && attributeOfStartTag(tag, fontBreaksOut) !== null))) {
-                            while (open.length && !holdsHtml(open[open.length - 1], '')) drop();
+                            while (open.length > floor && !holdsHtml(open[open.length - 1], '')) drop();
                             html = true;
                         }
                         if (!html) return top.space;
@@ -3109,7 +3141,7 @@ function cama_get_tinymce_settings(settings){
                         // start tag of breaksOut (of). Such a tag ends each element up to a part
                         // that holds HTML.
                         if ((name === 'p' || name === 'br') && open.length && !holdsHtml(open[open.length - 1], '')) {
-                            while (open.length && !holdsHtml(open[open.length - 1], '')) drop();
+                            while (open.length > floor && !holdsHtml(open[open.length - 1], '')) drop();
                         }
                         // A browser reads a br end tag as a br start tag. That tag opens the formatting elements
                         // again. A template element with no start tag in it ignores that end tag.
@@ -3134,7 +3166,7 @@ function cama_get_tinymce_settings(settings){
                         // a tag, as "</foreignObject>", ends no element of svg there. In an svg element, Chrome gives
                         // the tag that name, and the tag ends no element of MathML.
                         var capital = svgNameWithCapital.test(name), apart = !capital ? '' : space === 'math' ? 'svg' : space === 'svg' ? 'math' : '';
-                        for (; outside && i >= 0 && open[i].space !== 'html'; i--) {
+                        for (; outside && i >= floor && open[i].space !== 'html'; i--) {
                             if (open[i].name !== name || open[i].space === apart) continue;
                             while (open.length > i) drop();
                             return;
@@ -4998,6 +5030,7 @@ function cama_get_tinymce_settings(settings){
                                 var name = lowerCase(/^<([^ >]+)/.exec(tag)[1]);
                                 around.open(name, around.of(name, tag), tag);
                             });
+                            around.keep();
                         }
                         // The white-space elements of the schema, and the number of them that are
                         // open. An outer one starts a group of white-space texts, and the group
@@ -5579,8 +5612,11 @@ function cama_get_tinymce_settings(settings){
                     //   moves it out later. So the next start tag does not end these two elements here.
                     // - The parser stops with an error for some markup, such as a tag with the name
                     //   "constructor". The result is then null.
+                    // - For markup that goes in at a caret in an element of svg or MathML, the list of namespaces
+                    //   starts with the elements around the caret (caretContext). A section is then text there too.
                     var tagsForTinymce = function (markup) {
-                        var tags = [], spaces = namespaces(foreignName.test(markup));
+                        var tags = [], spaces = namespaces(foreignName.test(markup) || !!caretContext);
+                        opensAround(spaces);
                         var endedByNext = tinymce.extend({}, editor.schema.getSelfClosingElements());
                         var text = function (value) {
                             if (/[^\t\n\f\r ]/.test(value) && tags[tags.length - 1] !== '#') tags.push('#');
@@ -6237,7 +6273,15 @@ function cama_get_tinymce_settings(settings){
                     // An insert and a paste are a part of content: they can be table cells for the cell of
                     // the caret. A browser drops a td tag in a body, and in a td element. In a template element,
                     // it reads each such part as written. TinyMCE then puts the part into its place.
-                    var holderFor = function (inert, part) { return part ? inert.createElement('template') : inert.body; };
+                    // - At a caret in an element of svg or MathML, a browser reads an insert with the rules of that
+                    //   element. So the holder is then a copy of the elements around the caret (caretContext).
+                    var holderFor = function (inert, part) {
+                        var holder = part ? inert.createElement('template') : inert.body;
+                        if (!part || !caretContext) return holder;
+                        holder.innerHTML = caretContext.join('');
+                        for (var inner = holder.content; inner.lastChild; inner = inner.lastChild);
+                        return inner;
+                    };
                     // Chrome reads simple markup with a second, fast parser. That parser reads some character
                     // references in another way than a page: "&ltp; a" in a value becomes "<p; a". A comment
                     // at the end of the markup makes Chrome use the parser of a page. The comment goes after
@@ -6308,8 +6352,9 @@ function cama_get_tinymce_settings(settings){
                     var withoutNoscript = function (markup, contents) {
                         if (!/<noscript/i.test(markup)) return markup;
                         var tracks = foreignName.test(markup) || (templateStart.test(markup) && colStart.test(markup));
-                        var source = markup + '>', out = '', index = 0, token, spaces = namespaces(tracks), tags = browserTokens();
+                        var source = markup + '>', out = '', index = 0, token, spaces = namespaces(tracks || !!caretContext), tags = browserTokens();
                         var read;
+                        opensAround(spaces);
                         while ((token = (read = tags.lastIndex, tags.exec(source)))) {
                             spaces.between(source, read, token.index);
                             if (token[1]) {
@@ -6386,7 +6431,14 @@ function cama_get_tinymce_settings(settings){
                         var closedTags = tagsForTinymce(withoutOpenTag(source));
                         return readTags === closedTags && tagsWithNoText(tags) === tagsWithNoText(closedTags) ? markup : read + marker;
                     };
+                    // TinyMCE parses markup that goes in at the caret with the name of the element at the caret. For
+                    // that parse, the search gets the elements of svg and MathML around the caret (caretContext).
                     editor.parser.parse = function (markup, args) {
+                        var outer = caretContext;
+                        caretContext = args && (args.context || args.selection) ? sidesOfCaret().context : null;
+                        try { return parseAsBrowser.apply(this, arguments); } finally { caretContext = outer; }
+                    };
+                    var parseAsBrowser = function (markup, args) {
                         // TinyMCE reads only a String. It stops with an error for each other value.
                         if (typeof markup !== 'string') return parseAsTinymce.apply(this, arguments);
                         var parser = this, given = [].slice.call(arguments), strictNames = null;

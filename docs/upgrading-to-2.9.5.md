@@ -2190,6 +2190,19 @@ Such content can also end in `</` or `<?`. The editor of a trusted role now stor
 drops `<?`. Before, that editor stored a comment start with no end in their place in some elements of
 `svg`. These are the elements whose content TinyMCE reads as text, such as `title` or `style`.
 
+A script, a paste or a plugin can put markup into the editor at the caret. That caret can be in an
+element of `svg` or MathML, such as a `g` element. A browser reads that markup with the rules of that
+element. The editor of a trusted role now reads it in the same way, so the rules above apply there too.
+Before, an insert such as `<style>x<!--y</style>z` at such a caret stopped with a `TypeError`. The content
+then kept markers of TinyMCE.
+
+Three limits at such a caret are older, and they stay:
+
+- TinyMCE moves a block, such as a `p` element, out of the element at the caret. The `svg` element can
+  then lose its tags.
+- An insert that ends in an open `template` element can store the character U+200B.
+- The paste dialog box reads a paste with the rules of HTML.
+
 TinyMCE reads the content of some elements as text, up to the first end tag with the name of the element.
 These are `title`, `style`, `textarea`, `noscript`, `xmp`, `noembed`, `noframes`, `iframe`, `video`,
 `audio` and `object`. In an `svg` or `math` element, a browser reads the content of such an element as
