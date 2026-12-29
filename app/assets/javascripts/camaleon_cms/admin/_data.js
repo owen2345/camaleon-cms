@@ -802,12 +802,43 @@ function cama_get_tinymce_settings(settings){
                 if (at < 0 || (caret >= 0 && caret < at) || !/^<\/?[a-z]/i.test(markup.slice(at, at + 3)) || markup.indexOf('>', at) >= 0) return markup;
                 return markup.slice(0, at) + '&lt;' + markup.slice(at + 1);
             };
+            // TinyMCE puts its marker into a template element that is open at the end of an insert. The content
+            // of a template element is no part of the document, so TinyMCE found no marker there, and a save
+            // stored U+200B. So an insert that ends in an open template element gets the end tag of that element.
+            // - The inert document reads the markup with a probe element at its end. The probe is in the content
+            //   of a template element when a browser leaves that element open.
+            // - Markup that the inert document reads slowly stays as it is (slowToRead).
+            // - TinyMCE removes a template element for a role that is not trusted, so only a trusted role gets
+            //   that end tag.
+            var probeName = 'data-cama-probe-' + paragraph_mark;
+            var endsInTemplate = function (markup) {
+                var holder = inertDocument.createElement('template');
+                holder.innerHTML = markup + '<wbr ' + probeName + '>';
+                if (holder.content.querySelector('[' + probeName + ']')) return false;
+                var holds = function (root) {
+                    var found = root.querySelectorAll('template');
+                    for (var t = 0; t < found.length; t++) {
+                        if (found[t].namespaceURI !== htmlSpace) continue;
+                        if (found[t].content.querySelector('[' + probeName + ']') || holds(found[t].content)) return true;
+                    }
+                    return false;
+                };
+                return holds(holder.content);
+            };
+            var withTemplateEnds = function (markup) {
+                if (!/<template/i.test(markup) || markup.indexOf('{$caret}') >= 0 || slowToRead(markup)) return markup;
+                for (var added = 0; added < 8 && endsInTemplate(markup); added++) markup += '</template>';
+                return markup;
+            };
             editor.on('BeforeSetContent', function (e) {
                 var outer = caretContext;
                 caretContext = trusted && e.selection ? sidesOfCaret().context : null;
                 try {
                     endOpenParts(e);
-                    if (e.selection && !e.set && typeof e.content === 'string' && editor.schema) e.content = tagWithNoEndAsText(e.content);
+                    if (e.selection && !e.set && typeof e.content === 'string' && editor.schema) {
+                        e.content = tagWithNoEndAsText(e.content);
+                        if (trusted) e.content = withTemplateEnds(e.content);
+                    }
                 } finally { caretContext = outer; }
             });
             // TinyMCE also compares two levels as a browser reads them, and a browser ignores a line feed at

@@ -2201,12 +2201,15 @@ element. The editor of a trusted role now reads it in the same way, so the rules
 Before, an insert such as `<style>x<!--y</style>z` at such a caret stopped with a `TypeError`. The content
 then kept markers of TinyMCE.
 
-Three limits at such a caret are older, and they stay:
+Two limits at such a caret are older, and they stay:
 
-- TinyMCE moves a block, such as a `p` element, out of the element at the caret. The `svg` element can
-  then lose its tags.
-- An insert that ends in an open `template` element can store the character U+200B.
+- TinyMCE moves an element that goes in, such as a `p` or a `circle` element, out of the element at the
+  caret. The `svg` element can then lose its tags.
 - The paste dialog box reads a paste with the rules of HTML.
+
+An insert can end in an open `template` element, as `<template><b>x` does. For a trusted role, such an
+insert now gets the end tag of that element. Before, that editor stored the character U+200B in the
+element.
 
 TinyMCE reads the content of some elements as text, up to the first end tag with the name of the element.
 These are `title`, `style`, `textarea`, `noscript`, `xmp`, `noembed`, `noframes`, `iframe`, `video`,

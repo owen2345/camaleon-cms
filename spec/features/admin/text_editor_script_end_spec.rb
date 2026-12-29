@@ -1530,6 +1530,23 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # TinyMCE puts its marker into a template element that is open at the end of an insert. The content of a
+  # template element is no part of the document, so TinyMCE found no marker there, and a save stored U+200B.
+  # Such an insert now gets the end tag of the template element.
+  it 'stores no marker of TinyMCE in a template element that is open at the end of an insert' do
+    open_editor_as
+
+    %w[insert paste].each do |how|
+      { '<template>' => '<p>a<template></template>|b</p>',
+        '<template><b>x' => '<p>a<template><strong>x</strong></template>|b</p>',
+        '<template><template>y' => '<p>a<template><template>y</template></template>|b</p>',
+        '<b><template>x' => '<p>a<strong><template>x</template>|</strong>b</p>' }.each do |markup, stored|
+        expect(put_at_caret('<p>ab</p>', 'p', markup, how)).to eq(stored)
+      end
+    end
+    expect(put_at_caret('<p>ab</p>', 'p', '<template>x</template>')).to eq('<p>a<template>x</template>|b</p>')
+  end
+
   # A template element that ignores a script start tag also ignores a script end tag. So such an insert gets
   # the template end tag, and TinyMCE puts its marker after the insert. The next insert goes to that place.
   it 'keeps the caret after an insert that ends in a script element that a template element ignores' do
