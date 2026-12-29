@@ -85,7 +85,7 @@ RSpec.describe 'Empty paragraphs in the text editor of a post', :js do
   it 'keeps empty paragraph markup in a noframes element, and reads a CDATA section as a browser reads it' do
     open_editor_that_keeps_scripts
 
-    expect(round_trip('<![CDATA[<p></p>]]>')).to eq("<![CDATA[<p]]>\n<br />\n<p>]]&gt;</p>")
+    expect(round_trip('<![CDATA[<p></p>]]>')).to eq("<!--[CDATA[<p-->\n<br />\n<p>]]&gt;</p>")
     expect(round_trip('<p>a</p><noframes><p></p><P></P></noframes>'))
       .to eq("<p>a</p>\n<p><noframes><p></p><P></P></noframes></p>")
   end

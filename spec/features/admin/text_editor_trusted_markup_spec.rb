@@ -826,9 +826,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       open_editor_as
 
       expect(through_the_editor('<p>t</p><![CDATA[ <i>x</i> <b title="a>b" > ]]>').delete("\n"))
-        .to eq('<p>t</p><![CDATA[ <i]]><p>x <strong title="a&gt;b"> ]]&gt;</strong></p>')
+        .to eq('<p>t</p><!--[CDATA[ <i--><p>x <strong title="a&gt;b"> ]]&gt;</strong></p>')
       expect(through_the_editor('<p>t</p><![CDATA[ <b title="a>b" > ]]').delete("\n"))
-        .to eq('<p>t</p><![CDATA[ <b title="a]]><p>b" &gt; ]]</p>')
+        .to eq('<p>t</p><!--[CDATA[ <b title="a--><p>b" &gt; ]]</p>')
     end
 
     # TinyMCE reads the markup with a ">" after it. So a comment or a CDATA section that lacks only

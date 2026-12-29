@@ -815,7 +815,7 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     table = "<table>\n<tbody>\n<tr>\n<td><svg><desc></desc></svg></td>\n</tr>\n</tbody>\n</table>"
 
     expect(through_the_editor('<p>a</p><table><tr><td><svg><desc></td></tr></table><![CDATA[x>b'))
-      .to eq("<p>a</p>\n#{table}\n<![CDATA[x]]>\n<p>b</p>")
+      .to eq("<p>a</p>\n#{table}\n<!--[CDATA[x-->\n<p>b</p>")
   end
 
   # The end tag of a template element ends each element in it, also behind a foreignObject element. The start
@@ -823,7 +823,7 @@ RSpec.describe 'The end of a script element in a text editor', :js do
   # them starts no CDATA section, and the content gets no end of a section.
   it 'adds no end of a CDATA section after a tag that ends an svg element with an element that holds HTML' do
     open_editor_as
-    cells = "<td><svg><desc></desc></svg></td>\n<td>x</td>\n<![CDATA[y]]></tr>"
+    cells = "<td><svg><desc></desc></svg></td>\n<td>x</td>\n<!--[CDATA[y--></tr>"
 
     expect(through_the_editor('<p>a</p><template><svg><foreignObject></template><![CDATA[y>b'))
       .to eq("<p>a</p>\n<p><template><svg><foreignobject></foreignobject></svg></template>&lt;![CDATA[y&gt;b</p>")

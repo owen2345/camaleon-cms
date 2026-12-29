@@ -2317,9 +2317,12 @@ could show hidden text on the page:
   section at the first `>`, so the page showed `b]]>`.
 
 The text editor of a trusted role now stores such a comment as a CDATA section only in an element of
-HTML. It does so only when the text of the comment holds no `>`. A browser reads that section as a comment
-too. When the text has no `]]` at its end, the section adds it, as before. In each other place, the editor
-stores a comment, such as `<!--[CDATA[x]]-->`. An insert and a paste follow the same rule.
+HTML. It does so only when the text of the comment ends with `]]` and holds no `>`. A browser then reads
+that section as the same comment. In each other case, the editor stores a comment, such as
+`<!--[CDATA[x]]-->` or `<!--[CDATA[x-->`. An insert and a paste follow the same rule.
+
+A browser ends a CDATA section in an element of HTML at the first `>`. So it reads `<![CDATA[<p></p>]]>`
+as the comment `[CDATA[<p` and then markup. The editor stores that comment as `<!--[CDATA[<p-->`.
 
 These parts do not change:
 

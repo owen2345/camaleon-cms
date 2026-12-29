@@ -159,7 +159,7 @@ RSpec.describe 'The text editor of a trusted role reads markup as a browser', :j
     { '<p>a</p><!---><noscript><b>x</noscript>--><p>c</p>' =>
         "<p>a</p>\n<noscript><b>x</noscript>\n<p>--&gt;</p>\n<p>c</p>",
       '<p>a</p><![CDATA[ y > <noscript><b>x</noscript> ]]><p>c</p>' =>
-        "<p>a</p>\n<![CDATA[ y ]]><noscript><b>x</noscript>\n<p>]]&gt;</p>\n<p>c</p>",
+        "<p>a</p>\n<!--[CDATA[ y --><noscript><b>x</noscript>\n<p>]]&gt;</p>\n<p>c</p>",
       '<p><svg><![CDATA[ y > <noscript>b</noscript> ]]></svg></p><p>c</p>' =>
         "<p><svg><![CDATA[ y > <noscript>b</noscript> ]]></svg></p>\n<p>c</p>",
       '<p>one <i>two</p><svg><foreignObject><![CDATA[ y > <noscript>b</noscript> ]]></foreignObject></svg>' =>

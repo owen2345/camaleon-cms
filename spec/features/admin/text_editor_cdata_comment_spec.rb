@@ -4,7 +4,7 @@
 # element of SVG or MathML, a browser reads the same markup as a CDATA section, and a page shows its text.
 # TinyMCE wrote each comment that starts with "[CDATA[" as a CDATA section. So the text editor of a trusted
 # role stored hidden text in a form that a page shows. That editor now stores such a comment as a section
-# only where a browser reads the section as a comment.
+# only where a browser reads the section as the same comment.
 #
 # The editor runs in the browser, so a request spec cannot show this.
 RSpec.describe 'A comment that starts with "[CDATA[" in a text editor', :js do
@@ -92,10 +92,12 @@ RSpec.describe 'A comment that starts with "[CDATA[" in a text editor', :js do
     end
   end
 
-  # The first save gives the section its end. The second save removed the strong element then.
+  # In an element of HTML, a browser reads a section with no end as a comment up to the end of the content.
+  # The editor stores that comment with its end. Before, the first save stored a section, and the second
+  # save removed the strong element.
   it 'keeps a formatting element that holds only a CDATA section with no end' do
     open_editor_as
-    stored = '<p><svg><foreignobject><strong><![CDATA[secret]]></strong></foreignobject></svg></p>'
+    stored = '<p><svg><foreignobject><strong><!--[CDATA[secret--></strong></foreignobject></svg></p>'
 
     expect(through_the_editor('<svg><foreignObject><b><![CDATA[secret')).to eq(stored)
     expect(through_the_editor(stored)).to eq(stored)
@@ -124,6 +126,18 @@ RSpec.describe 'A comment that starts with "[CDATA[" in a text editor', :js do
       expect(through_the_editor(markup)).to eq(markup)
       expect(shown_text(markup)).to eq('')
     end
+  end
+
+  # A section of HTML ends with "]]>", so a browser reads "]]" at the end of its comment. A comment with no
+  # "]]" at its end thus stays a comment. Before, the editor stored a section, and the comment got "]]".
+  it 'stores a comment with no "]]" at its end as a comment' do
+    open_editor_as
+
+    ['<p>a<!--[CDATA[x-->b</p>', '<p>a<!--[CDATA[x]]y-->b</p>',
+     '<p><strong><!--[CDATA[x--></strong></p>'].each do |markup|
+      expect(through_the_editor(markup)).to eq(markup)
+    end
+    expect(through_the_editor('<p>a<!--[CDATA[x]]]]-->b</p>')).to eq('<p>a<![CDATA[x]]]]>b</p>')
   end
 
   # A browser reads these sections as the author wrote them. It reads text in an element of SVG, and a comment
