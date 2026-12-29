@@ -789,18 +789,42 @@ function cama_get_tinymce_settings(settings){
             // TinyMCE puts its marker after the markup of an insert. When that markup ends in a tag with no end,
             // such as '<a b="', TinyMCE read the marker as attributes of that tag, and a save stored U+200B. A
             // content load stores such a tag as text. So the "<" of that tag becomes "&lt;" in an insert too.
-            // - With the caret text before that tag, TinyMCE adds no marker after the insert, so the insert stays
-            //   as it is.
-            // - TinyMCE ends a tag at a ">" in a value with no second quote. The insert then has no such tag
-            //   for TinyMCE, and it stays as it is.
+            // - A probe tag after the markup tells if TinyMCE reads a tag there (readsProbeTag). TinyMCE ends a
+            //   tag at a ">" in a value with no second quote. So its tag with no end can start later than that
+            //   of a browser. The step goes back from the last "<" until TinyMCE reads the probe tag.
+            // - A browser must read that tag with no end too, or read it in a comment with no end (scriptsOf,
+            //   tail and cut). TinyMCE reads such a comment as text, and then the tag. Raw text stays as it is.
+            // - TinyMCE puts its marker in the place of the caret text, when the insert has that text. The probe
+            //   tag then stands there, and only a tag before that place changes.
+            // - In raw text of TinyMCE, such as the text of a script element, the insert stays as it is (readsRaw).
+            var caretProbe = '<wbr data-cama-probe="' + paragraph_mark + '">';
+            var readsProbeTag = function (markup) {
+                var read = false;
+                try {
+                    new tinymce.html.SaxParser({
+                        validate: false,
+                        start: function (name, attributes) {
+                            if (name === 'wbr' && attributes.map && attributes.map['data-cama-probe'] === paragraph_mark) read = true;
+                        }
+                    }, editor.schema).parse(markup);
+                } catch (error) { return true; }
+                return read;
+            };
             var tagWithNoEndAsText = function (markup) {
                 if (markup.indexOf('<') < 0) return markup;
-                var kept = scriptSearch, found = scriptsOf(markup, true);
+                var caret = markup.indexOf('{$caret}'), bare = markup.replace('{$caret}', ''), place = caret < 0 ? bare.length : caret;
+                var kept = scriptSearch, found = scriptsOf(bare, true);
                 scriptSearch = kept;
-                var at = found.tail && !found.tailPlain && !found.tail[1] ? found.tail[0] : -1;
-                var caret = markup.indexOf('{$caret}');
-                if (at < 0 || (caret >= 0 && caret < at) || !/^<\/?[a-z]/i.test(markup.slice(at, at + 3)) || markup.indexOf('>', at) >= 0) return markup;
-                return markup.slice(0, at) + '&lt;' + markup.slice(at + 1);
+                var first = found.tail && !found.tailPlain && !found.tail[1] ? found.tail[0] : found.cut && !found.tail ? 0 : -1;
+                if (first < 0 || first >= place || readsRaw(bare, place)) return markup;
+                for (var at = place, tries = 0; tries < 8 && !readsProbeTag(bare.slice(0, place) + caretProbe + bare.slice(place)); tries++) {
+                    at = bare.lastIndexOf('<', at - 1);
+                    if (at < first) break;
+                    if (!/^<\/?[a-z]/i.test(bare.slice(at, at + 3))) continue;
+                    bare = bare.slice(0, at) + '&lt;' + bare.slice(at + 1);
+                    place += 3;
+                }
+                return caret < 0 ? bare : bare.slice(0, place) + '{$caret}' + bare.slice(place);
             };
             // TinyMCE puts its marker into a template element that is open at the end of an insert. The content
             // of a template element is no part of the document, so TinyMCE found no marker there, and a save

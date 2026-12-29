@@ -1520,12 +1520,25 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(put_at_caret('<p>ab</p>', 'p', 'x{$caret}y<a b="')).to eq('<p>ax|y&lt;a b="b</p>')
   end
 
+  # TinyMCE ends a tag at a ">" in a value with no second quote, so its tag with no end can start later than
+  # that of a browser. TinyMCE also reads a comment with no end as text, and then a tag after it.
+  it 'stores the tag that TinyMCE reads with no end at the end of an insert as text' do
+    open_editor_as
+
+    { '<a b="x<y' => '<p>a&lt;a b="x&lt;y|b</p>', '<!--x<a b="' => '<p>a&lt;!--x&lt;a b="|b</p>',
+      '<a b="x"><i c="' => '<p>a<a b="x">&lt;i c="|</a>b</p>',
+      '<textarea><a b="' => '<p>a<textarea>&lt;a b="</textarea>|b</p>' }.each do |markup, stored|
+      expect(put_at_caret('<p>ab</p>', 'p', markup)).to eq(stored)
+    end
+  end
+
   # Before, such an insert stopped with an error in the editor of a role that is not trusted.
   it 'stores such a tag as text for a role that is not trusted' do
     open_editor_as_writer
 
     { '<a b="' => '<p>a&lt;a b="|b</p>', '<a b="x" c' => '<p>a&lt;a b="x" c|b</p>',
-      "<a b='" => "<p>a&lt;a b='|b</p>" }.each do |markup, stored|
+      "<a b='" => "<p>a&lt;a b='|b</p>", '<!--x<a b="' => '<p>a&lt;!--x&lt;a b="|b</p>',
+      "<a b=\"<template><a b='" => "<p>a<a b=\"&quot;&lt;template\">&lt;a b='|</a>b</p>" }.each do |markup, stored|
       expect(put_at_caret('<p>ab</p>', 'p', markup)).to eq(stored)
     end
   end
