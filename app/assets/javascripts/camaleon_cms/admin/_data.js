@@ -4774,7 +4774,21 @@ function cama_get_tinymce_settings(settings){
                     //   (the init listener below, withoutComments). In that raw text, it writes the comment of a
                     //   section as a section again.
                     // - Limit: a script that reads the editor document with the "raw" format gets the marks.
+                    // - TinyMCE can read a start tag where the step that adds the marks reads none, as in
+                    //   "<g<textarea>". A mark then goes into the text of an element of HTML such as textarea. So the
+                    //   parser removes the marks from each raw text that it reads (dropMarks). The comment of a
+                    //   section has a second mark there (sectionOrigin), and that text gets the section back.
+                    // - A browser writes the text of a textarea element with character references. So the marks
+                    //   leave that form of a comment too (textWithoutMarks).
                     var commentMark = 'cama-comment-' + paragraph_mark + ':', sectionMark = 'cama-section-' + paragraph_mark + ':';
+                    var sectionOrigin = 'of-section:';
+                    var markedSection = new RegExp('<!--' + sectionMark + '\\[CDATA\\[([\\s\\S]*?)\\]\\]-->', 'g');
+                    var madeOfSection = new RegExp('(<|&lt;)!--' + commentMark + sectionOrigin + '\\[CDATA\\[([\\s\\S]*?)\\]\\]--(>|&gt;)', 'g');
+                    var textWithoutMarks = function (value) {
+                        return value.replace(madeOfSection, function (all, start, inner, end) { return start + '![CDATA[' + inner + ']]' + end; })
+                            .replace(markedSection, function (all, inner) { return '<![CDATA[' + inner + ']]>'; })
+                            .split('!--' + commentMark).join('!--');
+                    };
                     editor.parser.addNodeFilter('#cdata', function (nodes) {
                         for (var i = 0; i < nodes.length; i++) {
                             if (nodes[i].type === 8 && nodes[i].value.indexOf('[CDATA[') === 0) nodes[i].value = sectionMark + nodes[i].value;
@@ -4786,6 +4800,7 @@ function cama_get_tinymce_settings(settings){
                         var ofSection = node.value.indexOf(sectionMark) === 0;
                         if (!ofSection && node.value.indexOf(commentMark) !== 0) return null;
                         var text = node.value.slice((ofSection ? sectionMark : commentMark).length);
+                        if (!ofSection && text.indexOf(sectionOrigin) === 0) text = text.slice(sectionOrigin.length);
                         var section = ofSection || (/\]\]$/.test(text) && text.indexOf('>') < 0 && !(node.parent && node.parent.type === 1 && notHtml(node.parent)));
                         return [section, section ? text.replace(/^\[CDATA\[|\]\]$/g, '') : text];
                     };
@@ -4803,13 +4818,13 @@ function cama_get_tinymce_settings(settings){
                     // A plugin can give the schema more elements with raw text in a later PreInit listener. So this
                     // filter gets its names at the init event.
                     editor.on('init', function () {
-                        var names = [], markedSection = new RegExp('<!--' + sectionMark + '\\[CDATA\\[([\\s\\S]*?)\\]\\]-->', 'g');
+                        var names = [];
                         tinymce.each(editor.schema.getSpecialElements(), function (pattern, name) { names.push(name); });
                         editor.serializer.addNodeFilter(names.join(','), function (nodes) {
                             for (var n = 0; n < nodes.length; n++) {
                                 var text = nodes[n].firstChild;
-                                if (!text || text.type !== 3 || text.value.indexOf('<!--cama-') < 0) continue;
-                                text.value = text.value.replace(markedSection, function (all, inner) { return '<![CDATA[' + inner + ']]>'; }).split('<!--' + commentMark).join('<!--');
+                                if (!text || text.type !== 3 || text.value.indexOf('!--cama-') < 0) continue;
+                                text.value = textWithoutMarks(text.value);
                             }
                         });
                     });
@@ -4880,7 +4895,7 @@ function cama_get_tinymce_settings(settings){
                     parseForFilter = function (parse, markup, special) { return parse(carryNames(markup, special, true, false, sidesOfCaret())); };
                     editorComment = function (value) { return value === spaceMark || value === breakComment; };
                     withoutComments = function (markup) {
-                        return unshield(String(markup).split(spaceComment).join('').split('<!--' + breakComment + '-->').join('').split('<!--' + commentMark).join('<!--'));
+                        return textWithoutMarks(unshield(String(markup).split(spaceComment).join('').split('<!--' + breakComment + '-->').join('')));
                     };
                     var dropMarks = function (root) {
                         var marks = [], node, m;
@@ -4888,6 +4903,7 @@ function cama_get_tinymce_settings(settings){
                             if (node.type === 8 && (node.value === spaceMark || node.value === breakComment)) marks.push(node);
                             // TinyMCE can read the markup after an instruction such as <?php ?> into it.
                             if (node.type === 7 && node.value) node.value = withoutComments(node.value);
+                            if (node.type === 3 && node.raw && node.value.indexOf('!--cama-') >= 0) node.value = textWithoutMarks(node.value);
                         }
                         for (m = 0; m < marks.length; m++) {
                             // The white space before an element that shows nothing stays (showsNoContent).
@@ -5169,7 +5185,7 @@ function cama_get_tinymce_settings(settings){
                                 if (comments && kind === 1 && tokenEnd > at && text.substr(at, 7) === '[CDATA[') {
                                     tagEdits.push([at, at, commentMark]);
                                 } else if (comments && kind === 2 && openComment < 0 && (around || tracker).current() === 'html' && text.substr(tokenEnd - 3, 3) === ']]>' && text.slice(at, tokenEnd - 3).indexOf('>') < 0) {
-                                    tagEdits.push([match.index, at, '<!--' + commentMark + '[CDATA[']);
+                                    tagEdits.push([match.index, at, '<!--' + commentMark + sectionOrigin + '[CDATA[']);
                                     tagEdits.push([tokenEnd - 1, tokenEnd - 1, '--']);
                                 }
                                 gapFrom = tagStart.lastIndex;

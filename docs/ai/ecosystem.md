@@ -550,8 +550,8 @@ Changes that look free from inside this repository and are not:
     starts with `cama-br-` stands after a `br` element with an attribute, before an end tag or a
     block.
   - The editor of a trusted role has two more comment marks. A comment whose text starts with `[CDATA[`
-    has the mark `cama-comment-` before that text. So does a CDATA section in an element of HTML, which a
-    browser reads as a comment. A CDATA section of an `svg` or `math` element is a comment with the mark
+    has the mark `cama-comment-` before that text. A CDATA section in an element of HTML, which a browser
+    reads as a comment, has that mark and then `of-section:`. A CDATA section of an `svg` or `math` element is a comment with the mark
     `cama-section-`. A `#comment` filter of `editor.parser` gets the first mark. The `PreProcess` event and
     a read with the `raw` format give both, and the stored content holds neither.
   - For a role that is not trusted, a text stands for the white space beside a `script`, `style` or

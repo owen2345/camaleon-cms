@@ -283,6 +283,30 @@ RSpec.describe 'A comment that starts with "[CDATA[" in a text editor', :js do
 
     expect(through_the_editor('<p>a <?=$x?><!--[CDATA[y]]--><?=$z?> b</p>'))
       .to eq('<p>a <!--?=$x? &gt;&lt;!--[CDATA[y]]--&gt;&lt;?=$z?--> b</p>')
+    expect(through_the_editor('<p>a <?=$x?><![CDATA[y]]><?=$z?> b</p>'))
+      .to eq('<p>a <!--?=$x? &gt;&lt;![CDATA[y]]&gt;&lt;?=$z?--> b</p>')
+  end
+
+  # TinyMCE reads "<g<textarea>" as the text "<g" and a textarea start tag. The step that adds the marks
+  # reads one tag there. So a mark went into the text of the textarea element, and a save stored it. A
+  # section in that text also became a comment.
+  it 'stores no mark of the editor in the text of a textarea element' do
+    open_editor_as
+
+    { '<g<textarea><![CDATA[x]]>' => '<p>a&lt;g<textarea>&lt;![CDATA[x]]&gt;</textarea>b</p>',
+      '<g<textarea><!--[CDATA[x]]-->' => '<p>a&lt;g<textarea>&lt;!--[CDATA[x]]--&gt;</textarea>b</p>',
+      '<g<style><![CDATA[x]]>' => '<p>a&lt;g<style><![CDATA[x]]></style>b</p>' }.each do |markup, stored|
+      insert_at_caret('<p>ab</p>', 'p', markup)
+      expect(content).to eq(stored)
+
+      page.execute_script(<<~JS, markup)
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>ab</p>');
+        editor.selection.setCursorLocation(editor.getBody().querySelector('p').firstChild, 1);
+        editor.selection.setContent(arguments[0]);
+      JS
+      expect(content).to eq(stored)
+    end
   end
 
   # TinyMCE removes the svg element of that role, and writes each such comment as a section.
