@@ -29,9 +29,10 @@ no element.
 
 ### Requirement: An element that TinyMCE keeps for a role that is not trusted ends at its first end tag
 
-For a role that is not trusted, TinyMCE removes an `svg` or `math` element. It keeps some elements with
-raw text of that element as elements of HTML, such as `video`, `audio`, `iframe` and `textarea`. Such an
-element SHALL end at the first end tag with its name, as an element of HTML ends at the next load.
+For a role that is not trusted, TinyMCE removes an `svg` or `math` element. It keeps some elements in it
+whose content it reads as text, such as `video`, `audio`, `iframe` and `textarea`. They are then elements
+of HTML. Such an element SHALL end at the first end tag with its name, as the next load ends it. A
+`RegExp` that a plugin sets for such an element SHALL give that end, also in an `svg` or `math` element.
 
 #### Scenario: A video element with a comment start
 
@@ -45,7 +46,7 @@ TinyMCE reads the content of a `noscript` element as text. At a save, it writes 
 in that text as its character. In an `svg` or `math` element, a browser reads markup in a `noscript`
 element. There, each text editor SHALL store that text as the author wrote it.
 
-#### Scenario: A character reference in a comment, in a text and in a value
+#### Scenario: A character reference in a comment, in text and in an attribute value
 
 - **WHEN** the editor of an administrator gets `<svg><noscript><!--&lt;b&gt;-->&lt;i&gt;</noscript></svg>`
 - **OR** it gets `<svg><noscript><a title="&quot;&gt;&lt;b&gt;">t</a></noscript></svg>`
@@ -57,8 +58,7 @@ element. There, each text editor SHALL store that text as the author wrote it.
 A plugin sets the rule in `editor.schema.getSpecialElements()`, under the name of the element. An object
 with an `exec` method SHALL take the place of the rule of Camaleon. A `RegExp` SHALL give the end of the
 element outside an `svg` or `math` element. In such an element, the rule of Camaleon SHALL stay. The media
-plugin of TinyMCE sets a `RegExp` for `iframe`, `video`, `audio` and `object`. The requirement above gives
-one exception, for a role that is not trusted.
+plugin of TinyMCE sets a `RegExp` for `iframe`, `video`, `audio` and `object`.
 
 #### Scenario: The RegExp of the media plugin of TinyMCE
 

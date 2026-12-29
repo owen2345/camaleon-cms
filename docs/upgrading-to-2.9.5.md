@@ -2204,7 +2204,7 @@ start, end the comment in the source code.
 
 At a save, TinyMCE writes each character reference in the text of a `noscript` element as its character.
 In an `svg` or `math` element, a browser reads markup in a `noscript` element. A save then made a tag of
-text such as `&lt;img&gt;` in a comment, in a text or in a value there. Each text editor now keeps the text
+text such as `&lt;img&gt;` in a comment, in text or in an attribute value there. Each text editor now keeps the text
 of such a `noscript` element as written. Check content with such an element that an earlier save changed.
 
 Outside an `svg` or `math` element, such an element still ends at the first end tag with its name. So
@@ -2264,8 +2264,9 @@ In such an element, the rule of Camaleon applies. The media plugin of TinyMCE se
 `iframe`, `video`, `audio` and `object`. To use your own rule in each place, set an object with an `exec`
 method.
 
-For a role that is not trusted, the `RegExp` of an element that TinyMCE keeps stays in the schema. It
-gives the end of that element in each place.
+For a role that is not trusted, TinyMCE keeps some of these elements as elements of HTML, such as
+`video`. The `RegExp` of such an element stays in the schema. It gives the end of that element also in an
+`svg` or `math` element.
 
 ### A text editor stores the text of a `plaintext` element in a `pre` element
 

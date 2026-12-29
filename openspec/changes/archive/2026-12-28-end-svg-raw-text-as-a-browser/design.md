@@ -71,7 +71,8 @@ One case keeps the rule of TinyMCE. For a role that is not trusted, TinyMCE remo
 keeps some of these elements as elements of HTML, such as `video` and `textarea`. The next load ends such
 an element at its first end tag. So the first load ends it there too, and a save is stable.
 
-An insert of that role also loses each element that TinyMCE removes, up to where a browser ends it.
+An insert of that role also loses each element with raw text that TinyMCE removes, such as `title`. It
+loses the element up to where a browser ends it.
 TinyMCE can parse an insert two times, and its second parse has no `svg` element around that element.
 
 Options that lost:
@@ -117,12 +118,13 @@ Option that lost:
 
 At a save, TinyMCE writes each character reference in the text of a `noscript` element as its character.
 In an `svg` or `math` element, a browser reads markup there, so that step made a tag of `&lt;img&gt;`. The
-serializer now gets a copy of the document in which each such `noscript` element holds one more level of
-character references. The step of TinyMCE then gives the text as written.
+serializer now gets a copy of the document. In that copy, each `&` in such a `noscript` element is
+written as `&amp;`, so `&lt;` is `&amp;lt;`. The step of TinyMCE then gives the text as written.
 
 Options that lost:
 
-- **The end rule of TinyMCE for such a `noscript` element:** a comment start with no end comes back.
+- **The end rule of TinyMCE for such a `noscript` element:** the editor then stores a comment start with
+  no end again.
 - **No change:** the first save of a trusted role makes markup of hidden text.
 
 ## Risks / Trade-offs
