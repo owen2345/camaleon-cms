@@ -22,7 +22,7 @@
 
 - **Fix:** After a save of a trusted role, a page could show the text of a hidden comment that starts with `[CDATA[`. That editor now stores such a comment as a CDATA section only where a page does not show it. Check content that an earlier save changed. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#the-text-editor-of-a-trusted-role-keeps-a-comment-that-starts-with-cdata-hidden).
 
-- **Fix:** After `<div><svg></div>`, a save in a text editor moved the text after a tag such as `<section/>` out of the `section` element. Each text editor now keeps that text in the element. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
+- **Fix:** After the markup `<div><svg></div>`, a save in a text editor moved the text after a tag such as `<section/>` out of the `section` element. Each text editor now keeps that text in the element. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
 
 - **Fix:** In an `svg` element, a `foreignObject` element can hold a `p` element and then a block such as `<div>`. After such an element, the text editor of a role that is not trusted kept a part of a script text. That editor now removes the whole script. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
 
