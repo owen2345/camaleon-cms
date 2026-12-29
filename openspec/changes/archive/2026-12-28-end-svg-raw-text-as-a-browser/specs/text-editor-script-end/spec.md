@@ -27,12 +27,25 @@ no element.
 - **WHEN** the editor of an administrator gets `<svg><desc><textarea>x<!y</textarea></desc></svg>`
 - **THEN** the editor returns `x<!y` as the text of the `textarea` element, as TinyMCE reads it
 
+### Requirement: An element that TinyMCE keeps for a role that is not trusted ends at its first end tag
+
+For a role that is not trusted, TinyMCE removes an `svg` or `math` element. It keeps some elements with
+raw text of that element as elements of HTML, such as `video`, `audio`, `iframe` and `textarea`. Such an
+element SHALL end at the first end tag with its name, as an element of HTML ends at the next load.
+
+#### Scenario: A video element with a comment start
+
+- **WHEN** the editor of a role that is not trusted gets `<svg><video><!--x</video></svg><p>c</p>`
+- **THEN** the editor returns the `video` element with the text `<!--x`, and the paragraph after it
+- **AND** a second save returns the same markup
+
 ### Requirement: A plugin can set its own rule for the end of an element with raw text
 
 A plugin sets the rule in `editor.schema.getSpecialElements()`, under the name of the element. An object
 with an `exec` method SHALL take the place of the rule of Camaleon. A `RegExp` SHALL give the end of the
 element outside an `svg` or `math` element. In such an element, the rule of Camaleon SHALL stay. The media
-plugin of TinyMCE sets a `RegExp` for `iframe`, `video`, `audio` and `object`.
+plugin of TinyMCE sets a `RegExp` for `iframe`, `video`, `audio` and `object`. The requirement above gives
+one exception, for a role that is not trusted.
 
 #### Scenario: The RegExp of the media plugin of TinyMCE
 

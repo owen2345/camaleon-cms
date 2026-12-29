@@ -2196,7 +2196,7 @@ TinyMCE reads the content of some elements as text, up to the first end tag with
 These are `title`, `style`, `textarea`, `noscript`, `xmp`, `noembed`, `noframes`, `iframe`, `video`,
 `audio` and `object`. In an `svg` or `math` element, a browser reads the content of such an element as
 markup. There, an end tag in a comment, in a CDATA section or in a value ends no element. Each text editor
-now ends such an element of `svg` or MathML where a browser ends it, for each role.
+now ends such an element of `svg` or MathML where a browser ends it.
 
 For example, a browser reads `y</title` in `<svg><title>x<!y</title></svg>` as a comment. The editor of a
 trusted role now stores `<svg><title>x<!--y</title--></title></svg>`. Before, it stored a comment start
@@ -2214,6 +2214,10 @@ its text. The text after an end tag in a comment or in a value no longer stays i
 now removes that content with the element. The paste dialog box now lists an element with an `on*`
 attribute that a browser reads after a start tag such as `<svg><style>`. Before, it listed the `style`
 element as one item.
+
+For that role, TinyMCE keeps some of these elements as elements of HTML, with no `svg` element around
+them. These are `video`, `audio`, `object`, `iframe`, `textarea`, `noscript` and `noframes`. Such an
+element still ends at the first end tag with its name, because the next load ends it there.
 
 A page can give its own `setup` to `cama_get_tinymce_settings`, or start TinyMCE without that function.
 The editor of such a page still ends a script at the first `</script>`, unless a plugin gives that editor
@@ -2256,6 +2260,9 @@ the end of that element outside an `svg` or `math` element.
 In such an element, the rule of Camaleon applies. The media plugin of TinyMCE sets such a `RegExp` for
 `iframe`, `video`, `audio` and `object`. To use your own rule in each place, set an object with an `exec`
 method.
+
+For a role that is not trusted, the `RegExp` of an element that TinyMCE keeps stays in the schema. It
+gives the end of that element in each place.
 
 ### A text editor stores the text of a `plaintext` element in a `pre` element
 

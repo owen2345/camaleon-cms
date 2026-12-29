@@ -67,10 +67,20 @@ The schema of an editor is the same for each role, as for the `script` rule. For
 trusted, TinyMCE then removes the content that a browser reads in such an element. `proposal.md` names the
 effects.
 
-Option that lost:
+One case keeps the rule of TinyMCE. For a role that is not trusted, TinyMCE removes the `svg` element. It
+keeps some of these elements as elements of HTML, such as `video` and `textarea`. The next load ends such
+an element at its first end tag. So the first load ends it there too, and a save is stable.
+
+An insert of that role also loses each element that TinyMCE removes, up to where a browser ends it.
+TinyMCE can parse an insert two times, and its second parse has no `svg` element around that element.
+
+Options that lost:
 
 - **The rule only for a trusted role:** each other role then keeps the text after an end tag in a comment,
   such as `-->`.
+- **The rule of a browser also for an element that TinyMCE keeps:** the first save then puts the content
+  after the element into it. The second save moves that content out.
+- **The editor cuts the content after the first end tag:** content that a page shows is then lost.
 
 ### D5: The content of such an element is stored as the editor document writes it
 

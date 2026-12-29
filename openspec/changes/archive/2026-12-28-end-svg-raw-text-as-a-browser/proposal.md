@@ -23,6 +23,8 @@ The `text-editor-script-end` spec has this rule for a `script` element only.
 - Outside an `svg` or `math` element, such an element keeps the rule of TinyMCE. So does an element of
   HTML in an element that holds HTML, such as `foreignObject`.
 - The rule applies to each role, as the rule for a script does. The paste filter uses it too.
+- For a role that is not trusted, an element that TinyMCE keeps as an element of HTML keeps the rule of
+  TinyMCE and its `RegExp`. An example is a `video` element.
 - `editor.schema.getSpecialElements()` now gives an object for each of these names, and no `RegExp`. A
   plugin can still set its own rule.
 

@@ -1886,6 +1886,39 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # For a role that is not trusted, TinyMCE removes the svg element and keeps a video element as an element
+  # of HTML. The next load ends that element at its first end tag, so the first save ends it there too.
+  # Before, the first save put the paragraph into the element, and the second save moved it out.
+  it 'ends an element of svg that TinyMCE keeps at its first end tag for a role that is not trusted' do
+    open_editor_as_writer
+
+    { '<svg><video><!--x</video></svg><p>c</p>' => "<p><video width=\"300\" height=\"150\"><!--x</video></p>\n<p>c</p>",
+      '<svg><textarea><!--x</textarea></svg><p>c</p>' => "<p><textarea>&lt;!--x</textarea></p>\n<p>c</p>",
+      '<math><iframe><![CDATA[x</iframe></math><p>c</p>' => "<p><iframe><![CDATA[x</iframe></p>\n<p>c</p>",
+      '<svg><noscript></audio></svg>' => '<noscript></audio></svg></noscript>' }.each do |markup, stored|
+      expect(through_the_editor(markup)).to eq(stored)
+      expect(through_the_editor(stored)).to eq(stored)
+    end
+  end
+
+  # TinyMCE can parse an insert two times. For a role that is not trusted, the second parse has no svg element
+  # around a title element, and ended it at its first end tag. An audio element after that tag then took the
+  # content after the caret. So such an insert loses the title element first, up to where a browser ends it.
+  it 'keeps the content after the caret out of an insert with a title element of svg for a role that is not trusted' do
+    open_editor_as_writer
+
+    { '<svg> <title><?x</title><audio>' => '<p>A B</p>', '<svg><title>x<!--y</title>z' => '<p>AB</p>',
+      '<svg><title>x</title><audio>' => '<p>A<audio></audio>B</p>' }.each do |markup, stored|
+      page.execute_script(<<~JS, markup)
+        var editor = tinymce.get('post_content');
+        editor.setContent('<p>AB</p>');
+        editor.selection.setCursorLocation(editor.getBody().firstChild.firstChild, 1);
+        editor.insertContent(arguments[0]);
+      JS
+      expect(content).to eq(stored)
+    end
+  end
+
   # A browser reads a comment in each element of an svg or math element, also in an element of HTML there.
   # TinyMCE reads the content of a title element as text, so the b element gets its end tag too.
   it 'ends an open comment in an element of HTML in an svg or math element for a trusted role' do

@@ -610,12 +610,34 @@ function cama_get_tinymce_settings(settings){
                 text = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                 return markup.slice(0, found.tail[0]) + start + '>' + (text.charAt(0) === '\n' ? '\n' : '') + text + '</pre>';
             };
+            // TinyMCE can parse an insert two times. The first parse keeps an element in a wrong place with its
+            // text, such as a title or style element. For a role that is not trusted, the second parse reads that
+            // result with no svg element around it. It then ended such an element at its first end tag, and read
+            // the text after that tag as markup. An audio element with no end tag there took the content after
+            // the caret. TinyMCE keeps no such element for that role. So an insert of that role loses each such
+            // element of svg or MathML first, up to where a browser ends it.
+            // - An element that TinyMCE keeps for that role stays (keepsAsHtml).
+            // - In the raw text of an element that TinyMCE keeps, the markup stays as it is (readsRaw).
+            // - The search can stop before the end of such an element. TinyMCE then ends it with its own RegExp
+            //   (rawTextEndPattern), so the element stays.
+            var withoutDropped = function (markup) {
+                var search = scriptsOf(markup), texts = search.texts, out = '', from = 0;
+                for (var t = 0; t < texts.length; t++) {
+                    var raw = texts[t];
+                    if (raw.at < from || (!raw.end && (search.stopped || search.plainAt))) continue;
+                    if (keepsAsHtml(editor.schema, raw.name) || readsRaw(markup, raw.at)) continue;
+                    out += markup.slice(from, raw.at);
+                    from = raw.end ? raw.end.index + raw.end.length : markup.length;
+                }
+                return out + markup.slice(from);
+            };
             editor.on('BeforeSetContent', function (e) {
                 if (typeof e.content !== 'string' || !editor.schema || !/<[a-z]/i.test(e.content)) return;
                 // TinyMCE writes content with the raw format into the document as it is.
                 if (!e.selection && e.format === 'raw') return;
                 e.content = plainAsPre(e.content);
                 if (trusted) e.content = endsIgnoredText(e.content);
+                else if (e.selection && !e.set) e.content = withoutDropped(e.content);
                 // Only an insert reads the caret text. TinyMCE also sets content at the selection (set), and the text
                 // "{$caret}" is content there.
                 var scripts = scriptsOf(e.content), caret = e.selection && !e.set ? e.content.indexOf('{$caret}') : -1;
@@ -1728,12 +1750,20 @@ function cama_get_tinymce_settings(settings){
             // sets a RegExp for iframe, video, audio and object in its own PreInit listener, after the listener
             // below. So the schema puts an object in the place of each RegExp when a caller asks for the patterns.
             // An object that a plugin sets stays as it is.
+            // For a role that is not trusted, TinyMCE removes an svg or math element and keeps some elements in
+            // it as elements of HTML, such as video, audio, iframe and textarea. A later load ends such an element
+            // at its first end tag. So such an element keeps the RegExp of TinyMCE. With an object, the first
+            // save put the content after the element into it, and the second save moved that content out.
+            var keepsAsHtml = function (schema, name) {
+                return !trusted && schema.isValid(name) && schema.isValidChild('body', name);
+            };
             var endScriptsAsBrowser = function (schema) {
                 var specialOf = schema.getSpecialElements;
                 schema.getSpecialElements = function () {
                     var specialElements = specialOf.call(schema);
                     tinymce.each(specialElements, function (pattern, name) {
-                        if (name !== 'script' && pattern instanceof RegExp) specialElements[name] = rawTextEndPattern(pattern);
+                        if (name === 'script' || !(pattern instanceof RegExp) || keepsAsHtml(schema, name)) return;
+                        specialElements[name] = rawTextEndPattern(pattern);
                     });
                     return specialElements;
                 };
