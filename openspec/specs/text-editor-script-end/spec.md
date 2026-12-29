@@ -134,6 +134,19 @@ element SHALL end at the first end tag with its name, as an element of HTML ends
 - **THEN** the editor returns the `video` element with the text `<!--x`, and the paragraph after it
 - **AND** a second save returns the same markup
 
+### Requirement: A save keeps the text of a noscript element of an svg or math element as written
+
+TinyMCE reads the content of a `noscript` element as text. At a save, it writes each character reference
+in that text as its character. In an `svg` or `math` element, a browser reads markup in a `noscript`
+element. There, each text editor SHALL store that text as the author wrote it.
+
+#### Scenario: A character reference in a comment, in a text and in a value
+
+- **WHEN** the editor of an administrator gets `<svg><noscript><!--&lt;b&gt;-->&lt;i&gt;</noscript></svg>`
+- **OR** it gets `<svg><noscript><a title="&quot;&gt;&lt;b&gt;">t</a></noscript></svg>`
+- **THEN** the editor returns the `svg` element as written, also at a second save
+- **AND** a read with the `no_events` option returns it as written too
+
 ### Requirement: A plugin can set its own rule for the end of an element with raw text
 
 A plugin sets the rule in `editor.schema.getSpecialElements()`, under the name of the element. An object

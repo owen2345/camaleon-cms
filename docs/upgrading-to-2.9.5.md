@@ -2188,9 +2188,7 @@ such a tag as text.
 
 Such content can also end in `</` or `<?`. The editor of a trusted role now stores `</` as text, and
 drops `<?`. Before, that editor stored a comment start with no end in their place in some elements of
-`svg`. These are the elements whose content TinyMCE reads as text, such as `title` or `style`. In a
-`noscript` element of `svg` or MathML, `</` leaves the content too, because TinyMCE writes `&lt;` as `<`
-there at a save.
+`svg`. These are the elements whose content TinyMCE reads as text, such as `title` or `style`.
 
 TinyMCE reads the content of some elements as text, up to the first end tag with the name of the element.
 These are `title`, `style`, `textarea`, `noscript`, `xmp`, `noembed`, `noframes`, `iframe`, `video`,
@@ -2203,6 +2201,11 @@ trusted role now stores `<svg><title>x<!--y</title--></title></svg>`. Before, it
 with no end. A page then hid the content after it, and each later save added a paragraph with `-->`. A
 save of `<svg><style>x<!-- y</style>z` had the same result. If an earlier save stored such a comment
 start, end the comment in the source code.
+
+At a save, TinyMCE writes each character reference in the text of a `noscript` element as its character.
+In an `svg` or `math` element, a browser reads markup in a `noscript` element. A save then made a tag of
+text such as `&lt;img&gt;` in a comment, in a text or in a value there. Each text editor now keeps the text
+of such a `noscript` element as written. Check content with such an element that an earlier save changed.
 
 Outside an `svg` or `math` element, such an element still ends at the first end tag with its name. So
 does an element of HTML in an element of `svg` that holds HTML, such as a `textarea` element in a
@@ -2284,7 +2287,7 @@ it copies. For a paste, the text of the element ends before that tag.
 
 Some content keeps its markup:
 
-- A `plaintext` tag in a `noscript` element of `svg` or MathML.
+- For a role that is not trusted, a `plaintext` tag in a `noscript` element of `svg` or MathML.
 - A `plaintext` tag after markup that passes a limit of the editor. TinyMCE then reads the text after the
   tag as markup, as before. For a trusted role, the editor stores a `pre` element in the place of that
   `plaintext` element. In an `svg` or `math` element, that element stays a `plaintext` element.

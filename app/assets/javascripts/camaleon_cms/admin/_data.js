@@ -528,10 +528,10 @@ function cama_get_tinymce_settings(settings){
             // - A page reads the content of a noscript element as text, and the inert document reads it as markup.
             //   So that document gets each noscript element before the plaintext start tag with no content
             //   (scriptsOf, noscripts).
-            // - TinyMCE reads the content of a noscript element of svg or MathML as text, and a browser reads
-            //   markup there. At a save, TinyMCE writes each character reference in that text as its character.
-            //   The text of the pre element then became markup. So in such a noscript element, the markup stays
-            //   as it is.
+            // - For a role that is not trusted, TinyMCE keeps a noscript element of svg or MathML as an element
+            //   of HTML. At a save, TinyMCE can write each character reference in its text as its character. The
+            //   text of the pre element then became markup. So for that role, the markup in such a noscript
+            //   element stays as it is. A save of a trusted role keeps that text as written (noscriptAsWritten).
             // - The parser of the inert document is slow for some markup (slowToRead). That markup stays as it
             //   is too.
             // - A browser ignores a line feed directly after a pre start tag. So a text that starts with a line
@@ -585,7 +585,7 @@ function cama_get_tinymce_settings(settings){
                 var kept = scriptSearch, found = scriptsOf(markup, true);
                 scriptSearch = kept;
                 if (!found.tail || !found.tailPlain) return markup;
-                if (rawTextAtEnd(markup.slice(0, found.tail[0])) === 'noscript') return markup;
+                if (!trusted && rawTextAtEnd(markup.slice(0, found.tail[0])) === 'noscript') return markup;
                 // A browser reads a carriage return as a line feed, and a NUL character in that text as U+FFFD.
                 var text = markup.slice(found.tailPlain).replace(/\r\n?/g, '\n').replace(/\0/g, '\uFFFD');
                 var reader = inertDocument.createElement('div'), start = '<pre', read = '', from = 0;
@@ -677,10 +677,11 @@ function cama_get_tinymce_settings(settings){
                 if (cutsTail(scripts) || (left && !!scripts.tail && !scripts.tailPlain)) {
                     // The caret text in that tail leaves with it.
                     if (caret >= scripts.tail[0]) caret = -1;
-                    // At a save, TinyMCE writes each character reference in the text of a noscript element as its
-                    // character. A browser then reads "</" before a tag as the start of a comment. So "</" leaves the
-                    // text of a noscript element.
-                    var kept = scripts.tail[1] && rawTextAtEnd(e.content.slice(0, scripts.tail[0])) === 'noscript' ? '' : scripts.tail[1];
+                    // For a role that is not trusted, TinyMCE keeps a noscript element of svg as an element of HTML. At
+                    // a save, TinyMCE can write each character reference in its text as its character. A browser then
+                    // reads "</" before a tag as the start of a comment. So for that role, "</" leaves the text of a
+                    // noscript element. A save of a trusted role keeps that text as written (noscriptAsWritten).
+                    var kept = !trusted && scripts.tail[1] && rawTextAtEnd(e.content.slice(0, scripts.tail[0])) === 'noscript' ? '' : scripts.tail[1];
                     scripts = scriptsOf(e.content = e.content.slice(0, scripts.tail[0]) + kept);
                 }
                 for (var ended = 0; ended < 2 && scripts.rawText && (trusted || scripts.inScript); ended++) {
@@ -1777,8 +1778,75 @@ function cama_get_tinymce_settings(settings){
             // TinyMCE runs this setup function before it fires the AddEditor event for the new editor. So a PreInit
             // listener that a plugin adds at that event runs after this one. An object that the plugin sets there
             // takes the place of this one.
+            // TinyMCE reads the content of a noscript element as text. At a save, it writes each character
+            // reference in that text as its character. In an svg or math element, a browser reads markup in a
+            // noscript element. A save then made a tag of "&lt;img&gt;" in a comment, in a text or in a value
+            // there, and a page read that tag. So the serializer gets a copy of the document in which that step
+            // of TinyMCE gives the text as the author wrote it.
+            // - In the copy, each "&" in such a noscript element becomes "&amp;". A text and a value there also
+            //   get the character references that a browser writes for them.
+            // - The copy is in a document that runs no script, as the copy of TinyMCE is. Such a document
+            //   writes the text of a noscript element of HTML with character references. So that text stays as
+            //   it is, and TinyMCE writes its characters.
+            // - A document with no such noscript element gets no copy.
+            var nbsp = String.fromCharCode(160), rawInHtml = /^(style|script|xmp|iframe|noembed|noframes|plaintext)$/;
+            var attributesIn = elementGetter('attributes');
+            var asReference = function (text, kind) {
+                text = text.replace(/&/g, '&amp;');
+                if (!kind) return text;
+                if (kind === 'value') text = text.replace(/"/g, '&quot;');
+                return text.replace(/</g, '&lt;').replace(/>/g, '&gt;').split(nbsp).join('&nbsp;');
+            };
+            // True when the element holds a noscript element of svg or MathML, also in a template element.
+            var holdsForeignNoscript = function (root) {
+                var search = nodeTypeOf(root) === 11 ? DocumentFragment.prototype.querySelectorAll : Element.prototype.querySelectorAll;
+                var found = search.call(root, 'noscript, template');
+                for (var f = 0; f < found.length; f++) {
+                    var html = spaceOfElement(found[f]) === htmlSpace, name = localNameOf(found[f]);
+                    if (!html && name === 'noscript') return true;
+                    if (html && name === 'template' && found[f].content && holdsForeignNoscript(found[f].content)) return true;
+                }
+                return false;
+            };
+            var writeAsReferences = function (parent, inside) {
+                var nodes = childrenOf(parent), raw = false, kept = false;
+                if (inside && nodeTypeOf(parent) === 1 && spaceOfElement(parent) === htmlSpace) {
+                    raw = rawInHtml.test(localNameOf(parent));
+                    kept = localNameOf(parent) === 'noscript';
+                }
+                for (var c = 0; c < nodes.length; c++) {
+                    var node = nodes[c], type = nodeTypeOf(node);
+                    if (inside && type === 8) node.data = asReference(node.data, '');
+                    if (inside && type === 3 && !kept) node.data = asReference(node.data, raw ? '' : 'text');
+                    if (type !== 1) continue;
+                    var html = spaceOfElement(node) === htmlSpace, name = localNameOf(node);
+                    if (inside) {
+                        var attributes = attributesIn(node);
+                        for (var a = 0; a < attributes.length; a++) attributes[a].value = asReference(attributes[a].value, 'value');
+                    }
+                    var within = inside || (!html && name === 'noscript');
+                    writeAsReferences(node, within);
+                    if (html && name === 'template' && node.content) writeAsReferences(node.content, within);
+                }
+            };
+            var noscriptAsWritten = function (node) {
+                if (!node || nodeTypeOf(node) !== 1 || !holdsForeignNoscript(node)) return node;
+                var copy = document.implementation.createHTMLDocument('').importNode(node, true);
+                writeAsReferences(copy, false);
+                return copy;
+            };
+            // True while the serializer of TinyMCE reads a node of a document that runs no script.
+            var readsCopy = false;
             editor.on('PreInit', function () {
                 endScriptsAsBrowser(editor.schema);
+                var serializeGiven = editor.serializer.serialize;
+                editor.serializer.serialize = function (node) {
+                    var given = [].slice.call(arguments), was = readsCopy;
+                    given[0] = copyForSerializer(node, noscriptAsWritten);
+                    var owner = given[0] && given[0].ownerDocument;
+                    readsCopy = was || !!(owner && !owner.defaultView);
+                    try { return serializeGiven.apply(this, given); } finally { readsCopy = was; }
+                };
                 // TinyMCE serializes a copy of its document that runs no script. That copy writes the text of a
                 // noscript element of HTML with character references. TinyMCE writes them as their characters for
                 // each noscript element that it parses. In the text of an element of svg such as title, TinyMCE
@@ -1791,12 +1859,12 @@ function cama_get_tinymce_settings(settings){
                 // - TinyMCE serializes that copy only when the editor has a PreProcess listener, and not for a
                 //   read with the no_events option. The template plugin, a default plugin of Camaleon, adds such
                 //   a listener. Without the copy, the text has no added character reference, so the filter
-                //   leaves it.
+                //   leaves it. The serializer can also get a copy from this file (readsCopy).
                 editor.on('init', function () {
                     var rawNames = [];
                     tinymce.each(editor.schema.getSpecialElements(), function (pattern, name) { if (name !== 'noscript') rawNames.push(name); });
                     editor.serializer.addNodeFilter(rawNames.join(','), function (nodes, name, args) {
-                        if ((args && args.no_events) || !editor.hasEventListeners('PreProcess')) return;
+                        if (!readsCopy && ((args && args.no_events) || !editor.hasEventListeners('PreProcess'))) return;
                         for (var n = 0; n < nodes.length; n++) {
                             var text = nodes[n].firstChild, prefix = '', out = '', from = 0;
                             if (!text || text.type !== 3 || !/<noscript/i.test(text.value) || !notHtml(nodes[n])) continue;

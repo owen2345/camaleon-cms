@@ -113,6 +113,18 @@ Option that lost:
 - **No rule for these cases:** the text of the `plaintext` element then grows at each save. So does the
   text of the `noscript` element.
 
+### D7: The serializer gets a copy for a noscript element of svg or MathML
+
+At a save, TinyMCE writes each character reference in the text of a `noscript` element as its character.
+In an `svg` or `math` element, a browser reads markup there, so that step made a tag of `&lt;img&gt;`. The
+serializer now gets a copy of the document in which each such `noscript` element holds one more level of
+character references. The step of TinyMCE then gives the text as written.
+
+Options that lost:
+
+- **The end rule of TinyMCE for such a `noscript` element:** a comment start with no end comes back.
+- **No change:** the first save of a trusted role makes markup of hidden text.
+
 ## Risks / Trade-offs
 
 - [A plugin expects the rule of its `RegExp` in an `svg` element] → The upgrade guide tells the plugin

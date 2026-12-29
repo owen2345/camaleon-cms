@@ -1057,16 +1057,16 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       .to eq("<p>a</p>\n<pre title=\"t\">y</pre>")
   end
 
-  # TinyMCE reads the content of a noscript element of svg as text, and writes each character reference in it
-  # as its character at a save. So the text of a pre element became markup there: here a script element. The
-  # markup thus stays as it is, and TinyMCE writes the end tags after it.
-  it 'leaves a plaintext element in a noscript element of an svg element as it is' do
+  # TinyMCE reads the content of a noscript element of svg as text. At a save, it wrote each character
+  # reference in that text as its character, so the text of a pre element became markup there: here a script
+  # element. A save of a trusted role now keeps that text as written, so the text goes into a pre element.
+  it 'stores the text after a plaintext start tag in a noscript element of an svg element in a pre element' do
     open_editor_as
-    markup = '<svg><noscript><foreignObject><plaintext><b>t</b><script>x()</script>'
+    pre = '<pre>&lt;b&gt;t&lt;/b&gt;&lt;script&gt;x()&lt;/script&gt;</pre>'
 
-    first = through_the_editor("<p>a</p>#{markup}")
+    first = through_the_editor('<p>a</p><svg><noscript><foreignObject><plaintext><b>t</b><script>x()</script>')
 
-    expect(first).to eq("<p>a</p>\n<p>#{markup}</foreignobject></noscript></svg></p>")
+    expect(first).to eq("<p>a</p>\n<p><svg><noscript><foreignObject>#{pre}</foreignObject></noscript></svg></p>")
     expect(through_the_editor(first)).to eq(first)
   end
 
@@ -1804,13 +1804,12 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
-  # No tag ends a plaintext element, so a noscript element of svg around it has no end for a browser. TinyMCE
-  # writes its end tags into the text of the plaintext element. The editor ends the noscript element at the
-  # first of those end tags. An end tag in a comment before the plaintext start tag ends no element.
+  # The text after a plaintext start tag in a noscript element of svg goes into a pre element. An end tag in
+  # a comment before that start tag ends no element.
   it 'reads no end tag in a comment before a plaintext start tag in a noscript element of an svg element' do
     open_editor_as
-    markup = '<svg><noscript>x<!--y</noscript--><foreignObject><plaintext>z<b>k'
-    stored = "<p>a</p>\n<p>#{markup}</foreignobject></noscript></svg></p>"
+    markup = '<svg><noscript>x<!--y</noscript--><foreignObject><pre>z&lt;b&gt;k</pre></foreignObject></noscript></svg>'
+    stored = "<p>a</p>\n<p>#{markup}</p>"
 
     expect(through_the_editor('<p>a</p><svg><noscript>x<!y</noscript><foreignObject><plaintext>z<b>k')).to eq(stored)
     expect(through_the_editor(stored)).to eq(stored)
@@ -1841,6 +1840,42 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       expect(through_the_editor(markup)).to eq("<p>#{markup}</p>")
       expect(through_the_editor("<p>#{markup}</p>")).to eq("<p>#{markup}</p>")
     end
+  end
+
+  # TinyMCE reads the content of a noscript element as text, and at a save it writes each character reference
+  # in that text as its character. In an svg or math element, a browser reads markup in a noscript element.
+  # Before, a save made an img element of "&lt;img&gt;" in a comment, in a text or in a value there.
+  it 'keeps the text of a noscript element of an svg or math element as written at a save' do
+    open_editor_as
+    in_html = '<style>a&lt;b{}</style><noscript>a<b &amp;lt;</noscript>'
+    in_template = '<template>&lt;b&gt;<!--&gt;--><i title="&lt;">k</i></template>'
+
+    ['<svg><noscript><!--</noscript> --&gt;&lt;img src=x onerror=a()&gt; --></noscript></svg>',
+     '<svg><noscript>&lt;img src=x onerror=a()&gt; &amp;amp; a&nbsp;b</noscript></svg>',
+     '<svg><noscript><a title="&quot;&gt;&lt;img src=x onerror=a()&gt;">t</a></noscript></svg>',
+     '<math><noscript><mi>&lt;b&gt;</mi><!--&amp;--></noscript></math>',
+     "<svg><noscript><foreignObject>#{in_html}</foreignObject></noscript></svg>",
+     "<svg><noscript><foreignObject>#{in_template}</foreignObject></noscript></svg>"].each do |markup|
+      expect(through_the_editor(markup)).to eq("<p>#{markup}</p>")
+      expect(through_the_editor("<p>#{markup}</p>")).to eq("<p>#{markup}</p>")
+    end
+  end
+
+  # A read with the no_events option gets no copy of TinyMCE, so the editor gives the serializer its own copy.
+  # That copy writes the text of a noscript element of HTML with character references too (above).
+  it 'keeps the text of a noscript element of an svg element at a read with the no_events option' do
+    open_editor_as
+    title = '<title><foreignobject><noscript>&lt;/noscript&gt;&lt;b&gt;x</noscript></foreignobject></title>'
+    markup = "<svg><noscript>&lt;img src=x onerror=a()&gt;</noscript>#{title}</svg>"
+
+    stored = page.evaluate_script(<<~JS, markup)
+      (function (markup) {
+        var editor = tinymce.get('post_content');
+        editor.setContent(markup);
+        return editor.getContent({ no_events: true });
+      })(arguments[0])
+    JS
+    expect(stored).to eq("<p>#{markup}</p>")
   end
 
   # TinyMCE serializes that copy only for a read with events. A read with the no_events option gets the text
@@ -1983,13 +2018,13 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(through_the_editor('<p>a</p><svg><g><a b="')).to eq("<p>a</p>\n<p>&lt;a b=\"</p>")
   end
 
-  # At a save, TinyMCE writes "&lt;/" in the text of a noscript element as "</". A browser then reads a
-  # comment start in it. So "</" leaves the text of that element.
-  it 'drops the text "</" at the end of content in a noscript element of an svg element' do
+  # A save keeps the text of a noscript element of svg as written. So "</" stays there as text, as in each
+  # other element of svg. Before, that text left the content: TinyMCE wrote "&lt;/" as "</" at a save.
+  it 'stores the text "</" at the end of content in a noscript element of an svg element as text' do
     open_editor_as
     first = through_the_editor('<p>a</p><svg><noscript>x</')
 
-    expect(first).to eq("<p>a</p>\n<p><svg><noscript>x</noscript></svg></p>")
+    expect(first).to eq("<p>a</p>\n<p><svg><noscript>x&lt;/</noscript></svg></p>")
     expect(through_the_editor(first)).to eq(first)
   end
 
