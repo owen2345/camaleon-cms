@@ -786,10 +786,29 @@ function cama_get_tinymce_settings(settings){
                 if (readsRaw(bare, caret)) e.content = bare;
                 else if (!readsTag(bare, caret) || (trusted && scriptsOf(bare.slice(0, caret), true).cut)) e.content = given;
             };
+            // TinyMCE puts its marker after the markup of an insert. When that markup ends in a tag with no end,
+            // such as '<a b="', TinyMCE read the marker as attributes of that tag, and a save stored U+200B. A
+            // content load stores such a tag as text. So the "<" of that tag becomes "&lt;" in an insert too.
+            // - With the caret text before that tag, TinyMCE adds no marker after the insert, so the insert stays
+            //   as it is.
+            // - TinyMCE ends a tag at a ">" in a value with no second quote. The insert then has no such tag
+            //   for TinyMCE, and it stays as it is.
+            var tagWithNoEndAsText = function (markup) {
+                if (markup.indexOf('<') < 0) return markup;
+                var kept = scriptSearch, found = scriptsOf(markup, true);
+                scriptSearch = kept;
+                var at = found.tail && !found.tailPlain && !found.tail[1] ? found.tail[0] : -1;
+                var caret = markup.indexOf('{$caret}');
+                if (at < 0 || (caret >= 0 && caret < at) || !/^<\/?[a-z]/i.test(markup.slice(at, at + 3)) || markup.indexOf('>', at) >= 0) return markup;
+                return markup.slice(0, at) + '&lt;' + markup.slice(at + 1);
+            };
             editor.on('BeforeSetContent', function (e) {
                 var outer = caretContext;
                 caretContext = trusted && e.selection ? sidesOfCaret().context : null;
-                try { endOpenParts(e); } finally { caretContext = outer; }
+                try {
+                    endOpenParts(e);
+                    if (e.selection && !e.set && typeof e.content === 'string' && editor.schema) e.content = tagWithNoEndAsText(e.content);
+                } finally { caretContext = outer; }
             });
             // TinyMCE also compares two levels as a browser reads them, and a browser ignores a line feed at
             // the start of a pre element. So the delete of an empty first line was no change for TinyMCE. The

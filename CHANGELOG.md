@@ -6,6 +6,8 @@
 
 - **Fix:** A script or a paste can put markup in at a caret in an `svg` or `math` element. Such an insert could stop with an error and leave markers of TinyMCE in the content. The text editor of a trusted role now reads that markup as a browser reads it there. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).
 
+- **Fix:** An insert that ends in a tag with no end, such as `<a b="`, stored the character U+200B or stopped with an error. Each text editor now stores that tag as text. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).
+
 - **Fix:** A text editor cut a script at the first `</script>` after `<!--` and `<script`, or at a tag such as `</scripts>`. The page then hid or changed the content after it. Each text editor with no rule of a plugin now ends a script where a browser ends it, also in an `svg` or `math` element. Correct a script that an earlier save cut. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).
 
 - **Fix:** In an `svg` or `math` element, a text editor ended a `title`, `style` or `textarea` element at an end tag in a comment. A save could then store a comment start with no end, and a page hid the content after it. Each text editor now ends such an element where a browser ends it. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).

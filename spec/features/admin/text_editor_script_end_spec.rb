@@ -1504,6 +1504,32 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(put_at_caret('<p>ab</p>', 'p', '<!--open')).to eq('<p>a&lt;!--open|b</p>')
   end
 
+  # TinyMCE puts its marker after the markup of an insert. When that markup ends in a tag with no end,
+  # TinyMCE read the marker as attributes of that tag, and a save stored U+200B. A content load stores such a
+  # tag as text, so an insert now does the same.
+  it 'stores a tag with no end at the end of an insert as text' do
+    open_editor_as
+
+    %w[insert paste].each do |how|
+      { '<a b="' => '<p>a&lt;a b="|b</p>', '<a b="x" c' => '<p>a&lt;a b="x" c|b</p>',
+        '<i>t</i><img src="x" alt="' => '<p>a<i>t</i>&lt;img src="x" alt="|b</p>',
+        '<a b="{$caret}' => '<p>a&lt;a b="|b</p>' }.each do |markup, stored|
+        expect(put_at_caret('<p>ab</p>', 'p', markup, how)).to eq(stored)
+      end
+    end
+    expect(put_at_caret('<p>ab</p>', 'p', 'x{$caret}y<a b="')).to eq('<p>ax|y&lt;a b="b</p>')
+  end
+
+  # Before, such an insert stopped with an error in the editor of a role that is not trusted.
+  it 'stores such a tag as text for a role that is not trusted' do
+    open_editor_as_writer
+
+    { '<a b="' => '<p>a&lt;a b="|b</p>', '<a b="x" c' => '<p>a&lt;a b="x" c|b</p>',
+      "<a b='" => "<p>a&lt;a b='|b</p>" }.each do |markup, stored|
+      expect(put_at_caret('<p>ab</p>', 'p', markup)).to eq(stored)
+    end
+  end
+
   # A template element that ignores a script start tag also ignores a script end tag. So such an insert gets
   # the template end tag, and TinyMCE puts its marker after the insert. The next insert goes to that place.
   it 'keeps the caret after an insert that ends in a script element that a template element ignores' do

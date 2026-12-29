@@ -2186,6 +2186,11 @@ Content can also end in a tag with no end in an `svg` or `math` element, as `<sv
 browser drops that tag, and the editor of a trusted role now drops it too. Before, that editor stored
 such a tag as text.
 
+A script or a paste can also insert markup that ends in a tag with no end outside such an element, as
+`<a b="` does. Each text editor now stores that tag as text, as it does for content. Before, the editor
+stored the character U+200B there. The editor of a role that is not trusted could also stop with an
+error.
+
 Such content can also end in `</` or `<?`. The editor of a trusted role now stores `</` as text, and
 drops `<?`. Before, that editor stored a comment start with no end in their place in some elements of
 `svg`. These are the elements whose content TinyMCE reads as text, such as `title` or `style`.
