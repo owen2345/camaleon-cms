@@ -2191,6 +2191,10 @@ A script or a paste can also insert markup that ends in a tag with no end outsid
 stored the character U+200B there. The editor of a role that is not trusted could also stop with an
 error.
 
+One such tag is different: the end tag of an element whose content TinyMCE reads as text, as in
+`<textarea>x</textarea `. A browser drops that tag and ends the element there, and the editor now does
+the same.
+
 Such content can also end in `</` or `<?`. The editor of a trusted role now stores `</` as text, and
 drops `<?`. Before, that editor stored a comment start with no end in their place in some elements of
 `svg`. These are the elements whose content TinyMCE reads as text, such as `title` or `style`.
@@ -2207,7 +2211,7 @@ HTML. The place of an element that goes in at such a caret has a section of its 
 
 An insert can end in an open `template` element, as `<template><b>x` does. For a trusted role, such an
 insert now gets the end tag of that element. Before, that editor stored the character U+200B in the
-element.
+element. An insert whose open `template` element is in a part of a table stays as it is.
 
 TinyMCE reads the content of some elements as text, up to the first end tag with the name of the element.
 These are `title`, `style`, `textarea`, `noscript`, `xmp`, `noembed`, `noframes`, `iframe`, `video`,

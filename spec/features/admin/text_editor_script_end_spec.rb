@@ -1546,6 +1546,62 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # A "<" that starts no tag also counted as a try, and the step stopped after eight tries.
+  it 'stores a tag with no end as text, also after many "<" characters in its value' do
+    open_editor_as
+
+    { '<a title="1<2<3<4<5<6<7<8<9' => '<p>a&lt;a title="1&lt;2&lt;3&lt;4&lt;5&lt;6&lt;7&lt;8&lt;9|b</p>',
+      "<a b=\"#{'<y' * 9}" => "<p>a&lt;a b=\"#{'&lt;y' * 9}|b</p>" }.each do |markup, stored|
+      expect(put_at_caret('<p>ab</p>', 'p', markup)).to eq(stored)
+    end
+  end
+
+  # A browser reads a tag where "/" follows the name, and TinyMCE reads text there. The step that reads the
+  # tags of an insert follows the browser, so that tag took the marker of TinyMCE.
+  describe 'a tag with no end and a "/" after its name' do
+    let(:rows) do
+      { '<a/b="' => '<p>a&lt;a/b="|b</p>', 'x<img/src="y' => '<p>ax&lt;img/src="y|b</p>',
+        '<b>k</b><a/href="' => '<p>a<strong>k</strong>&lt;a/href="|b</p>', '<a/b' => '<p>a&lt;a/b|b</p>' }
+    end
+
+    it 'is stored as text at the end of an insert of a trusted role' do
+      open_editor_as
+
+      rows.each { |markup, stored| expect(put_at_caret('<p>ab</p>', 'p', markup)).to eq(stored) }
+    end
+
+    it 'is stored as text at the end of an insert of a role that is not trusted' do
+      open_editor_as_writer
+
+      rows.each { |markup, stored| expect(put_at_caret('<p>ab</p>', 'p', markup)).to eq(stored) }
+    end
+  end
+
+  # A browser drops an end tag with no end, and ends the element there. As text, that tag left the element
+  # open for TinyMCE, which put its marker into the element.
+  it 'ends an element whose end tag has no end at the end of an insert' do
+    open_editor_as
+
+    %w[insert paste].each do |how|
+      { '<textarea>abc</textarea ' => '<p>a<textarea>abc</textarea>|b</p>',
+        '<textarea>abc</textarea x="' => '<p>a<textarea>abc</textarea>|b</p>',
+        '<title>t</title x' => '<p>a<title>t</title>|b</p>', '<style>a{}</style x' => '<p>a<style>a{}</style>|b</p>',
+        '<script>a()</script ' => '<p>a<script>a()</script>|b</p>' }.each do |markup, stored|
+        expect(put_at_caret('<p>ab</p>', 'p', markup, how)).to eq(stored)
+      end
+    end
+  end
+
+  # Before, such an insert of a script or xmp element stopped with an error for that role.
+  it 'ends such an element for a role that is not trusted, and removes one that TinyMCE does not keep' do
+    open_editor_as_writer
+
+    { '<textarea>abc</textarea ' => '<p>a<textarea>abc</textarea>|b</p>', '<script>a()</script ' => '<p>a|b</p>',
+      '<xmp>x</xmp ' => '<p>a|b</p>', '<iframe>i</iframe ' => '<p>a<iframe>i</iframe>|b</p>' }.each do |markup, stored|
+      expect(put_at_caret('<p>ab</p>', 'p', markup)).to eq(stored)
+    end
+  end
+
   # TinyMCE puts its marker into a template element that is open at the end of an insert. The content of a
   # template element is no part of the document, so TinyMCE found no marker there, and a save stored U+200B.
   # Such an insert now gets the end tag of the template element.
@@ -1561,6 +1617,33 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       end
     end
     expect(put_at_caret('<p>ab</p>', 'p', '<template>x</template>')).to eq('<p>a<template>x</template>|b</p>')
+  end
+
+  # After a col start tag, a template element ignores most start tags, but it keeps a comment. The inert document
+  # reads the content of a noscript element as markup, so that element stays aside during the read.
+  it 'ends an open template element after a col start tag, with a noscript element, and in nine such elements' do
+    open_editor_as
+    nine = "<p>a#{'<template>' * 9}x#{'</template>' * 9}|b</p>"
+
+    { '<template><col>' => '<p>a<template></template>|b</p>',
+      '<template><col><template>z' => '<p>a<template><template>z</template></template>|b</p>',
+      '<template><noscript><!--</noscript>' => '<p>a<template><noscript><!--</noscript></template>|b</p>',
+      "#{'<template>' * 9}x" => nine }.each do |markup, stored|
+      expect(put_at_caret('<p>ab</p>', 'p', markup)).to eq(stored)
+    end
+  end
+
+  # TinyMCE puts no marker into a part of a table. With the end tag of the template element there, it stored
+  # U+200B. A caption element holds the marker.
+  it 'keeps an insert whose open template element is in a part of a table as it is' do
+    open_editor_as
+
+    in_table = put_at_caret('<p>ab</p>', 'p', '<table><template>x')
+    in_caption = put_at_caret('<p>ab</p>', 'p', '<table><caption><template>x')
+
+    expect(in_table.delete("\n")).to eq('<p>a</p><p>x|</p><p>b</p>')
+    expect(in_caption.delete("\n"))
+      .to eq('<p>a</p><table><caption><template>x</template>|</caption></table><p>b</p>')
   end
 
   # A template element that ignores a script start tag also ignores a script end tag. So such an insert gets

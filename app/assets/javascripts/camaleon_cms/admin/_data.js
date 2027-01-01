@@ -791,18 +791,76 @@ function cama_get_tinymce_settings(settings){
                 } catch (error) { return true; }
                 return read;
             };
+            // The names of the tags that TinyMCE reads in that markup, in their sequence.
+            var tagNames = function (markup) {
+                var names = [];
+                try {
+                    new tinymce.html.SaxParser({
+                        validate: false,
+                        start: function (name) { names.push('<' + name); },
+                        end: function (name) { names.push('>' + name); }
+                    }, editor.schema).parse(markup);
+                } catch (error) { return null; }
+                return names.join(' ');
+            };
             var tagWithNoEndAsText = function (markup) {
                 if (markup.indexOf('<') < 0) return markup;
                 var caret = markup.indexOf('{$caret}'), bare = markup.replace('{$caret}', ''), place = caret < 0 ? bare.length : caret;
-                var kept = scriptSearch, found = scriptsOf(bare, true);
-                scriptSearch = kept;
-                var first = found.tail && !found.tailPlain && !found.tail[1] ? found.tail[0] : found.cut && !found.tail ? 0 : -1;
+                // The place of the tag with no end that a browser reads in that markup, or -1.
+                var tailOf = function (text) {
+                    var kept = scriptSearch, found = scriptsOf(text, true);
+                    scriptSearch = kept;
+                    return found.tail && !found.tailPlain && !found.tail[1] ? found.tail[0] : found.cut && !found.tail ? 0 : -1;
+                };
+                var first = tailOf(bare);
                 if (first < 0 || first >= place || readsRaw(bare, place)) return markup;
-                for (var at = place, tries = 0; tries < 8 && !readsProbeTag(bare.slice(0, place) + caretProbe + bare.slice(place)); tries++) {
+                // That tag can be the end tag of the element whose raw text TinyMCE reads there, as in
+                // "<textarea>x</textarea ". A browser drops that tag and ends the element. As text, the tag left
+                // the element open for TinyMCE, which put its marker into it. So the element gets its end tag.
+                var endName = /^<\/([a-z][^\t\n\f\r \/>]*)/i.exec(bare.slice(first, place));
+                if (endName && rawTextAtEnd(bare.slice(0, first)) === lowerCase(endName[1])) {
+                    bare = bare.slice(0, first) + '</' + lowerCase(endName[1]) + '>';
+                    return caret < 0 ? bare : bare + '{$caret}';
+                }
+                var read = function (text, at) { return readsProbeTag(text.slice(0, at) + caretProbe + text.slice(at)); };
+                for (var at = place, tries = 0; tries < 8 && !read(bare, place); tries++) {
                     at = bare.lastIndexOf('<', at - 1);
                     if (at < first) break;
                     if (!/^<\/?[a-z]/i.test(bare.slice(at, at + 3))) continue;
                     bare = bare.slice(0, at) + '&lt;' + bare.slice(at + 1);
+                    place += 3;
+                }
+                // A value can hold many "<" characters, and a try for each one took too long. So after the
+                // tries above, a search in two halves finds the tag. The "<" of each tag from a place on
+                // becomes text. The search takes the last such place where TinyMCE reads the probe tag.
+                if (!read(bare, place)) {
+                    var starts = [], tagStart = /<(?=\/?[a-z])/gi, open;
+                    tagStart.lastIndex = first;
+                    while ((open = tagStart.exec(bare)) && open.index < place) starts.push(open.index);
+                    var asText = function (from) {
+                        return bare.replace(/<(?=\/?[a-z])/gi, function (lt, index) { return index >= starts[from] && index < place ? '&lt;' : lt; });
+                    };
+                    var low = 0, high = starts.length;
+                    while (high - low > 1) {
+                        var middle = (low + high) >> 1;
+                        if (read(asText(middle), place + 3 * (starts.length - middle))) low = middle;
+                        else high = middle;
+                    }
+                    if (starts.length) {
+                        bare = asText(low);
+                        place += 3 * (starts.length - low);
+                    }
+                }
+                // A browser also reads a tag where "/" follows the name, as in '<a/b="', and TinyMCE reads text
+                // there. The step that reads the tags of an insert follows the browser (carryNames), and that
+                // tag took the marker. So the "<" of such a tag becomes text too. The tags that TinyMCE reads
+                // must stay the same (tagNames), and raw text of TinyMCE stays as it is.
+                for (var more = 0; more < 8 && read(bare, place); more++) {
+                    var next = tailOf(bare);
+                    if (next < 0 || next >= place || bare.charAt(next) !== '<' || readsRaw(bare, next)) break;
+                    var without = bare.slice(0, next) + '&lt;' + bare.slice(next + 1);
+                    if (tagNames(without) !== tagNames(bare)) break;
+                    bare = without;
                     place += 3;
                 }
                 return caret < 0 ? bare : bare.slice(0, place) + '{$caret}' + bare.slice(place);
@@ -810,29 +868,45 @@ function cama_get_tinymce_settings(settings){
             // TinyMCE puts its marker into a template element that is open at the end of an insert. The content
             // of a template element is no part of the document, so TinyMCE found no marker there, and a save
             // stored U+200B. So an insert that ends in an open template element gets the end tag of that element.
-            // - The inert document reads the markup with a probe element at its end. The probe is in the content
-            //   of a template element when a browser leaves that element open.
+            // - The inert document reads the markup with a comment at its end. The comment is in the content of
+            //   each template element that a browser leaves open (openAtEnd). A template element keeps a
+            //   comment after each start tag, also after a col start tag.
+            // - That document reads the content of a noscript element as markup. So each noscript element
+            //   stays aside during the read (noscriptAside).
+            // - TinyMCE puts its marker after the added end tags. In a table, it found no marker there. So an
+            //   insert whose outer open template element is in a part of a table stays as it is.
             // - Markup that the inert document reads slowly stays as it is (slowToRead).
             // - TinyMCE removes a template element for a role that is not trusted, so only a trusted role gets
             //   that end tag.
-            var probeName = 'data-cama-probe-' + paragraph_mark;
-            var endsInTemplate = function (markup) {
+            var probeComment = 'cama-probe-' + paragraph_mark, tablePart = /^(table|tbody|thead|tfoot|tr|colgroup)$/;
+            var openAtEnd = function (markup) {
                 var holder = inertDocument.createElement('template');
-                holder.innerHTML = markup + '<wbr ' + probeName + '>';
-                if (holder.content.querySelector('[' + probeName + ']')) return false;
-                var holds = function (root) {
-                    var found = root.querySelectorAll('template');
-                    for (var t = 0; t < found.length; t++) {
-                        if (found[t].namespaceURI !== htmlSpace) continue;
-                        if (found[t].content.querySelector('[' + probeName + ']') || holds(found[t].content)) return true;
-                    }
-                    return false;
+                holder.innerHTML = noscriptAside(markup, [], caretContext) + '<!--' + probeComment + '-->';
+                var nameOf = function (node, root) {
+                    var parent = node.parentNode;
+                    return parent && parent !== root && parent.nodeType === 1 ? parent.localName : '';
                 };
-                return holds(holder.content);
+                // The count of the template elements around the comment, and the name of the element that holds
+                // the outer one.
+                var find = function (root, count, outer) {
+                    var comments = root.ownerDocument.createTreeWalker(root, 128, null, false), comment;
+                    while ((comment = comments.nextNode())) {
+                        if (comment.data === probeComment) return { templates: count, holder: outer };
+                    }
+                    for (var found = root.querySelectorAll('template'), t = 0; t < found.length; t++) {
+                        if (found[t].namespaceURI !== htmlSpace) continue;
+                        var inside = find(found[t].content, count + 1, count ? outer : nameOf(found[t], root));
+                        if (inside) return inside;
+                    }
+                    return null;
+                };
+                return find(holder.content, 0, '');
             };
             var withTemplateEnds = function (markup) {
                 if (!/<template/i.test(markup) || markup.indexOf('{$caret}') >= 0 || slowToRead(markup)) return markup;
-                for (var added = 0; added < 8 && endsInTemplate(markup); added++) markup += '</template>';
+                var open = openAtEnd(markup);
+                if (!open || tablePart.test(open.holder)) return markup;
+                for (var added = 0; added < open.templates; added++) markup += '</template>';
                 return markup;
             };
             // True when the caret is in an element of svg or MathML that holds no HTML. The list has the start
