@@ -605,8 +605,8 @@ Changes that look free from inside this repository and are not:
     element with raw text, such as `title`, `style` and `textarea`. In an `svg` or `math` element, the object
     ends such an element where a browser ends it. `getSpecialElements` puts that object in the place of each
     `RegExp` that it finds, also one that a plugin sets later. The media plugin of TinyMCE sets one for `iframe`, `video`, `audio` and
-    `object`. An object that a plugin sets stays as it is. For a role that is not trusted, the `RegExp` of an
-    element that TinyMCE keeps as an element of HTML stays too, such as the one for `video`.
+    `object`. An object that a plugin sets stays as it is. For a role that is not trusted, TinyMCE keeps some
+    of these elements, such as `video`, and their `RegExp` stays too.
   - For a paste that holds the text `<script`, the paste listener of `camaleon_editor` writes the
     markup again with a parser of TinyMCE. That parser removes a last `br` element, also when it
     has an attribute.

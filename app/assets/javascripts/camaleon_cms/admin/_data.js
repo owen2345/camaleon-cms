@@ -567,8 +567,10 @@ function cama_get_tinymce_settings(settings){
             // text, such as a title or style element. For a role that is not trusted, the second parse reads that
             // result with no svg element around it. It then ended such an element at its first end tag, and read
             // the text after that tag as markup. An audio element with no end tag there took the content after
-            // the caret. TinyMCE keeps no such element for that role. So an insert of that role loses each such
-            // element of svg or MathML first, up to where a browser ends it.
+            // the caret.
+            //
+            // TinyMCE keeps no such element for that role. So an insert of that role loses each such element of
+            // svg or MathML first, up to where a browser ends it.
             // - An element that TinyMCE keeps for that role stays (keepsAsHtml).
             // - The settings of a page can permit an svg or math element for that role. An element in it stays
             //   when a browser ends it at its first end tag, because TinyMCE ends it there too (keptInForeign).
@@ -627,8 +629,11 @@ function cama_get_tinymce_settings(settings){
             // elements as text, such as textarea and noscript. When the insert ends in such an element with no
             // end tag, the marker became text of that element, and a save stored it. So the insert gets the
             // missing end tag first. A probe tag at the end of the insert finds such an element: TinyMCE then
-            // reads the probe tag as raw text. Content can also end in a script element, a comment or a CDATA
-            // section of an svg or math element. It then gets the ends that a browser reads (scriptsOf).
+            // reads the probe tag as raw text.
+            //
+            // Content can also end in a script element, a comment or a CDATA section of an svg or math element.
+            // It then gets the ends that a browser reads (scriptsOf).
+            //
             // The listener below gives this function the event. For a trusted role, markup that goes in at the
             // selection gets the elements around the caret (caretContext). An open comment has no letter after
             // "<", so such markup needs only a "<". An editor has no schema before TinyMCE makes its document,
@@ -657,6 +662,7 @@ function cama_get_tinymce_settings(settings){
                 // with the text after it: no tag ends a plaintext element. The search reads the markup after a tag
                 // with an open value as TinyMCE reads it, and a tag there can end the script. So the test is the
                 // script that was open at the tail.
+                //
                 // For a trusted role, the tail also leaves all other content of an svg or math element, as a browser
                 // drops it. A plaintext start tag stays there: its text is content.
                 var cutsTail = function (found) {
@@ -1055,8 +1061,8 @@ function cama_get_tinymce_settings(settings){
                     }
                 }
             };
-            // The x value of a new line: that of the nearest text, tspan or textPath element around that node that
-            // has an x attribute, else 0. An element around the text element gives no value: the first line
+            // The x value of a new line. It is that of the nearest text, tspan or textPath element around that node
+            // that has an x attribute, else 0. An element around the text element gives no value: the first line
             // does not start at the x of an svg or g element. An element of HTML in the text gives none either.
             var lineStart = function (node) {
                 if (nodeTypeOf(node) !== 1) node = parentOf(node);
@@ -1339,8 +1345,8 @@ function cama_get_tinymce_settings(settings){
                     }
                     linesIn(inner, lineStart(editor.selection.getRng().startContainer), true);
                 }
-                // The inert document writes a pre or textarea element with no line feed after its start tag, and
-                // a browser drops the first line feed there. So the markup gets that line feed again
+                // The inert document writes a pre or textarea element with no line feed after its start tag. A
+                // browser drops the first line feed there. So the markup gets that line feed again
                 // (lineFeedForBrowser), with the start tags of the elements around the caret before it.
                 var around = context.join('');
                 var written = function (markup, inContext) {
@@ -2069,10 +2075,11 @@ function cama_get_tinymce_settings(settings){
             // The script elements of a source, as a browser reads them. A browser reads the text of a script
             // element of svg or MathML as markup. So an end tag in a comment or in a CDATA section of that text
             // ends no element. The search reads the tokens as a browser reads them (browserTokens, namespaces),
-            // and it skips the text of each raw text element of HTML. The result also tells what the source
-            // ends in. "inScript" is for a script element of svg or MathML, and "part" for a comment or a
-            // section with no end. "tail" is for a tag with no end, and "rawText" for the text of an element of
-            // HTML. The comments in the function give each field.
+            // and it skips the text of each raw text element of HTML.
+            //
+            // The result also tells what the source ends in. "inScript" is for a script element of svg or
+            // MathML, and "part" for a comment or a section with no end. "tail" is for a tag with no end, and
+            // "rawText" for the text of an element of HTML. The comments in the function give each field.
             var foreignStart = /<(?:svg|math)(?=[\t\n\f\r \/>])/i, foreignRoot = /^(svg|math)$/i;
             var templateStart = /<template(?=[\t\n\f\r \/>])/i, colStart = /<col(?=[\t\n\f\r \/>])/i;
             var scriptSearch = { source: null };
@@ -2270,6 +2277,7 @@ function cama_get_tinymce_settings(settings){
                 // then gives only the end tags of the elements in it (open). While a template element is open, a form
                 // end tag is as each other end tag. The end tags come from the top of the list. So the loop counts the
                 // template and the form elements that are open at each one.
+                //
                 // Chrome also ends a form element around the first one at that tag, when no special element is between
                 // the two (endIn). That element then gets no end tag (around).
                 var formAt = spaces.formAt(), forms = spaces.forms(), templates = spaces.templates(), around = false;
@@ -2373,6 +2381,7 @@ function cama_get_tinymce_settings(settings){
             // sets a RegExp for iframe, video, audio and object in its own PreInit listener, after the listener
             // below. So the schema puts an object in the place of each RegExp when a caller asks for the patterns.
             // An object that a plugin sets stays as it is.
+            //
             // For a role that is not trusted, TinyMCE removes an svg or math element. It keeps some elements of
             // it as elements of HTML, such as video, audio, iframe and textarea. A later load ends such an element
             // at its first end tag. So such an element keeps the RegExp of TinyMCE. With an object, the first
@@ -2400,6 +2409,7 @@ function cama_get_tinymce_settings(settings){
             // TinyMCE runs this setup function before it fires the AddEditor event for the new editor. So a PreInit
             // listener that a plugin adds at that event runs after this one. An object that the plugin sets there
             // takes the place of this one.
+            //
             // TinyMCE reads the content of a noscript element as text. At a save, it writes each character
             // reference in that text as its character. In an svg or math element, a browser reads markup in a
             // noscript element. A save then made a tag of "&lt;img&gt;" in a comment, in a text or in a value
@@ -4635,7 +4645,7 @@ function cama_get_tinymce_settings(settings){
             //   node there is no markup, and holdsBlock finds a block among the nodes. So only the text of a raw
             //   text element counts.
             var mediaForBrowser = function (markup) { return markup; };
-            // The step for markup that goes in at a caret in an svg or math element sets each noscript element
+            // Markup can go in at a caret in an svg or math element. The step for it sets each noscript element
             // aside for its own read in the inert document (htmlAfterForeign). The editor of a trusted role gives
             // these three functions a body (withoutNoscript, below).
             var noscriptAside = function (markup) { return markup; }, noscriptTexts = function () {}, noscriptBack = function (markup) { return markup; };
@@ -5566,13 +5576,12 @@ function cama_get_tinymce_settings(settings){
                     //   (the init listener below, withoutComments). In that raw text, it writes the comment of a
                     //   section as a section again.
                     // - Limit: a script that reads the editor document with the "raw" format gets the marks.
-                    // - TinyMCE can read a start tag where the step that adds the marks reads none, as in
-                    //   "<g<textarea>". A mark then goes into the text of an element of HTML such as textarea. So the
-                    //   parser removes the marks from each raw text that it reads (dropMarks). The comment of a
-                    //   section has a second mark there (sectionOrigin), and that text gets the section back.
-                    // - A browser writes the text of a textarea element with character references. So the marks
-                    //   leave that form of a comment too (textWithoutMarks).
                     var commentMark = 'cama-comment-' + paragraph_mark + ':', sectionMark = 'cama-section-' + paragraph_mark + ':';
+                    // TinyMCE can read a start tag that the step for the marks does not read. A mark can then go
+                    // into the text of an element of HTML such as textarea. So the parser removes the marks from
+                    // each raw text that it reads (dropMarks). There, the comment of a section has a second mark
+                    // (sectionOrigin), and that text gets the section back. A browser writes the text of a
+                    // textarea element with character references, so the marks leave that form too.
                     var sectionOrigin = 'of-section:';
                     var markedSection = new RegExp('<!--' + sectionMark + '\\[CDATA\\[([\\s\\S]*?)\\]\\]-->', 'g');
                     var madeOfSection = new RegExp('(<|&lt;)!--' + commentMark + sectionOrigin + '\\[CDATA\\[([\\s\\S]*?)\\]\\]--(>|&gt;)', 'g');

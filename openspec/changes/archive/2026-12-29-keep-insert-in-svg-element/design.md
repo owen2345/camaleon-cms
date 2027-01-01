@@ -86,10 +86,10 @@ it is. The option that lost leaves a set as it is: a script then still breaks th
 A `tspan` element with an attribute such as `font-weight` draws the format of an element of HTML. So in
 an svg text element, the editor stores:
 
-- `b` and `strong` as `<tspan font-weight="bold">`;
-- `i` and `em` as `<tspan font-style="italic">`;
-- `u` as `<tspan text-decoration="underline">`, and `s` and `strike` with `line-through`;
-- `span` as `<tspan>`.
+- `b` and `strong` as `<tspan font-weight="bold">`
+- `i` and `em` as `<tspan font-style="italic">`
+- `u` as `<tspan text-decoration="underline">`, and `s` and `strike` with `line-through`
+- `span` as `<tspan>`
 
 The `tspan` element keeps each attribute of the element, such as `class` and `style`. When the element
 already has the attribute of its format, that value stays. The option that lost adds more elements, such
