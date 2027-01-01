@@ -1167,10 +1167,41 @@ function cama_get_tinymce_settings(settings){
                 if (typeof e.content !== 'string' || e.content.indexOf('<') < 0 || e.content.indexOf('id="mce_marker"') >= 0) return;
                 var context = sidesOfCaret().context;
                 if (!caretInForeign(context) || slowToRead(e.content)) return;
-                var holder = inertDocument.createElement('template'), n;
+                // TinyMCE deletes a selection after this event, and the caret can then be in another element. So
+                // for an insert, the selection goes first, and the elements around the new caret count.
+                // - The Delete command of a browser changes nothing in some elements of svg, and it can leave
+                //   a selection that is not collapsed. The range then deletes its contents.
+                // - After its own delete, TinyMCE makes a space of a no-break space beside the caret. This
+                //   step does the same.
+                if (!e.set && !editor.selection.isCollapsed()) {
+                    var cut = editor.selection.getRng();
+                    if (!editor.getDoc().execCommand('Delete', false, null) || !editor.selection.isCollapsed()) {
+                        cut = editor.selection.getRng();
+                        cut.deleteContents();
+                        cut.collapse(true);
+                        editor.selection.setRng(cut);
+                    }
+                    cut = editor.selection.getRng();
+                    var beside = cut.startContainer, offset = cut.startOffset;
+                    if (nodeTypeOf(beside) === 3 && cut.collapsed) {
+                        var spot = beside.data.charAt(offset) === '\u00a0' ? offset : beside.data.charAt(offset - 1) === '\u00a0' ? offset - 1 : -1;
+                        if (spot >= 0) {
+                            beside.replaceData(spot, 1, ' ');
+                            cut.setStart(beside, offset);
+                            cut.collapse(true);
+                            editor.selection.setRng(cut);
+                        }
+                    }
+                    context = sidesOfCaret().context;
+                    if (!caretInForeign(context)) return;
+                }
+                // The inert document reads the content of a noscript element as markup, and a page reads text
+                // there. So each noscript element of HTML stays aside during the read (noscriptAside).
+                var holder = inertDocument.createElement('template'), contents = [], given = noscriptAside(e.content, contents, context), n;
                 holder.innerHTML = context.join('');
                 for (var inner = holder.content; inner.lastChild; inner = inner.lastChild);
-                inner.innerHTML = e.content;
+                inner.innerHTML = given;
+                noscriptTexts(holder.content, contents);
                 var inText = inSvgText(inner);
                 var nodes = [].slice.call(childrenOf(inner)), first = -1, after = inertDocument.createElement('div'), leaves = [];
                 // In an svg text element, an element of HTML with a form stays. An element with no form and no
@@ -1195,21 +1226,28 @@ function cama_get_tinymce_settings(settings){
                     }
                     linesIn(inner, lineStart(editor.selection.getRng().startContainer), true);
                 }
+                // The inert document writes a pre or textarea element with no line feed after its start tag, and
+                // a browser drops the first line feed there. So the markup gets that line feed again
+                // (lineFeedForBrowser), with the start tags of the elements around the caret before it.
+                var around = context.join('');
+                var written = function (markup, inContext) {
+                    var read = lineFeedForBrowser(inContext ? around + markup : markup);
+                    return noscriptBack(inContext ? read.slice(around.length) : read, contents);
+                };
                 if (!after.firstChild) {
-                    if (inner.innerHTML !== e.content && /<(b|strong|i|em|u|s|strike|span|br|p|div)[\s\/>]/i.test(e.content)) e.content = inner.innerHTML;
+                    if (inner.innerHTML !== given && /<(b|strong|i|em|u|s|strike|span|br|p|div)[\s\/>]/i.test(e.content)) e.content = written(inner.innerHTML, true);
                     return;
                 }
-                var stays = inner.innerHTML.replace('{$caret}', ''), goes = after.innerHTML;
-                if (!editor.selection.isCollapsed()) {
-                    if (e.set) editor.selection.getRng().deleteContents();
-                    else editor.getDoc().execCommand('Delete', false, null);
-                }
+                var stays = written(inner.innerHTML.replace('{$caret}', ''), true), goes = written(after.innerHTML, false);
+                if (e.set && !editor.selection.isCollapsed()) editor.selection.getRng().deleteContents();
                 var start = editor.selection.getRng().startContainer, up = nodeTypeOf(start) === 3 ? parentOf(start) : start, outerElement = null;
                 for (; up && nodeTypeOf(up) === 1 && spaceOfElement(up) !== htmlSpace; up = parentOf(up)) outerElement = up;
                 if (!outerElement) return;
+                // The two parts are one change for the author. So the insert of the first part makes no undo
+                // level of its own.
                 if (stays) {
                     if (e.set) editor.selection.setContent(stays);
-                    else editor.execCommand('mceInsertContent', false, e.paste ? { content: stays, paste: true } : stays);
+                    else editor.undoManager.ignore(function () { editor.execCommand('mceInsertContent', false, e.paste ? { content: stays, paste: true } : stays); });
                 }
                 var moved = editor.dom.createRng();
                 moved.setStartAfter(outerElement);
@@ -1227,6 +1265,15 @@ function cama_get_tinymce_settings(settings){
             };
             editor.on('SetContent', function (e) { if (trusted && e.selection && editor.schema) breaksInDocument(); });
             editor.on('BeforeSetContent', function (e) {
+                // At a caret in an element of svg or MathML, the step below writes the markup again, with an end
+                // tag for each element. So the text after a plaintext start tag gets its pre element first.
+                if (trusted && e.selection && editor.schema && typeof e.content === 'string' && e.content.indexOf('id="mce_marker"') < 0) {
+                    var given = caretContext;
+                    caretContext = sidesOfCaret().context;
+                    try {
+                        if (caretInForeign(caretContext)) e.content = plainAsPre(e.content);
+                    } finally { caretContext = given; }
+                }
                 if (trusted && e.selection && editor.schema && htmlAfterForeign(e)) return;
                 var outer = caretContext;
                 caretContext = trusted && e.selection ? sidesOfCaret().context : null;
@@ -2518,11 +2565,14 @@ function cama_get_tinymce_settings(settings){
                     });
                 });
                 // In an svg or math element, a plaintext element can be an element of svg or MathML, which an end
-                // tag ends. Such an element stays (plainAsPre).
+                // tag ends. Such an element stays (plainAsPre). The svg or math element can be around the caret,
+                // with no element that holds HTML between it and the plaintext element.
                 editor.parser.addNodeFilter('plaintext', function (nodes) {
                     for (var n = 0; n < nodes.length; n++) {
-                        for (var around = nodes[n].parent; around && !foreignRoot.test(around.name); around = around.parent);
-                        if (!around) nodes[n].name = 'pre';
+                        for (var html = false, around = nodes[n].parent; around && !foreignRoot.test(around.name); around = around.parent) {
+                            html = html || (!!around.parent && (svgHoldsHtml.test(around.name) || mathHoldsHtml.test(around.name)));
+                        }
+                        if (!around && (html || !caretInForeign(caretContext))) nodes[n].name = 'pre';
                     }
                 });
             });
@@ -4458,6 +4508,10 @@ function cama_get_tinymce_settings(settings){
             //   node there is no markup, and holdsBlock finds a block among the nodes. So only the text of a raw
             //   text element counts.
             var mediaForBrowser = function (markup) { return markup; };
+            // The step for markup that goes in at a caret in an svg or math element sets each noscript element
+            // aside for its own read in the inert document (htmlAfterForeign). The editor of a trusted role gives
+            // these three functions a body (withoutNoscript, below).
+            var noscriptAside = function (markup) { return markup; }, noscriptTexts = function () {}, noscriptBack = function (markup) { return markup; };
             var mediaReader = null;
             var mediaHoldsBlock = function (node) {
                 var name = node.attr('data-mce-object') || node.name, first = node.firstChild;
@@ -7035,6 +7089,25 @@ function cama_get_tinymce_settings(settings){
                         var read = withoutNoscript(markup, []);
                         return opensTooMany(read) ? null : read;
                     };
+                    // The same step for markup that goes in at a caret, with the elements around that caret.
+                    // - Each noembed element then gets the text of its noscript element with no tag, so a test
+                    //   for text in the markup reads that text.
+                    // - The noscript element comes back in the place of its noembed element, also with that text.
+                    var heldNoscript = new RegExp('<noembed ' + noscriptMark + '(\\d+)=""([^>]*)>[^<]*</noembed>', 'g');
+                    noscriptAside = function (markup, contents, context) {
+                        var outer = caretContext;
+                        caretContext = context;
+                        try { return withoutNoscript(markup, contents); } finally { caretContext = outer; }
+                    };
+                    noscriptTexts = function (root, contents) {
+                        for (var c = 0; c < contents.length; c++) {
+                            var held = DocumentFragment.prototype.querySelector.call(root, 'noembed[' + noscriptMark + c + ']');
+                            if (held) held.textContent = contents[c][1].replace(/<[^>]*>/g, '');
+                        }
+                    };
+                    noscriptBack = function (markup, contents) {
+                        return markup.replace(heldNoscript, function (all, number, attributes) { return '<' + contents[number][0] + attributes + '>' + contents[number][1]; });
+                    };
                     // TinyMCE puts a marker for the caret at the end of the markup of an insert. A browser puts
                     // that marker into an element with no end tag, and opens the element again for it. So
                     // the browser does not read the marker. Before a no-break space, TinyMCE adds a space after the
@@ -7122,7 +7195,10 @@ function cama_get_tinymce_settings(settings){
                         }
                         if (given[0].indexOf(spaceMark) >= 0 || given[0].indexOf(breakComment) >= 0 || given[0].indexOf(commentMark) >= 0) dropMarks(root);
                         if (given[0].indexOf(nameStart) >= 0 || given[0].indexOf(typeMask) >= 0 || given[0].indexOf(shieldStart) >= 0 || given[0].indexOf(tagStartText) >= 0) restoreTree(root);
-                        if (insert && insert.inParagraph && args && args.context && !args.invalid && holdsBlock(root)) args.invalid = true;
+                        // At a caret in an element of svg or MathML that holds no HTML, the markup goes in as it is.
+                        // TinyMCE writes the paragraph again for an insert that is not valid, and the content
+                        // after the caret then left the svg element.
+                        if (insert && insert.inParagraph && args && args.context && !args.invalid && !caretInForeign(caretContext) && holdsBlock(root)) args.invalid = true;
                         return root;
                     };
                     // The serializer of TinyMCE writes a line feed before and after some elements,

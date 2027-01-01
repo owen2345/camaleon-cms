@@ -4223,14 +4223,18 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
     # The content after the markup goes in, and the content after a second save. The caret is in the
     # first text of the element that the selector finds, after the given count of characters. With
-    # a mark, a "|" goes in at the caret after the markup.
-    def put_in(content, selector, markup, how: 'insert', offset: 1, mark: false)
-      page.evaluate_script(<<~JS, content, selector, markup, how, offset, mark)
-        (function (content, selector, markup, how, offset, mark) {
+    # a length, the selection holds that count of characters after the caret. With a mark, a "|" goes
+    # in at the caret after the markup.
+    def put_in(content, selector, markup, how: 'insert', offset: 1, mark: false, length: 0)
+      page.evaluate_script(<<~JS, content, selector, markup, how, offset, mark, length)
+        (function (content, selector, markup, how, offset, mark, length) {
           var editor = tinymce.get('post_content');
           editor.setContent(content);
           editor.focus();
-          editor.selection.setCursorLocation(editor.getBody().querySelector(selector).firstChild, offset);
+          var text = editor.getBody().querySelector(selector).firstChild, range = editor.dom.createRng();
+          range.setStart(text, offset);
+          range.setEnd(text, offset + length);
+          editor.selection.setRng(range);
           if (how === 'set') editor.selection.setContent(markup);
           else if (how === 'paste') editor.execCommand('mceInsertContent', false, { content: markup, paste: true });
           else editor.insertContent(markup);
@@ -4238,7 +4242,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
           var first = editor.getContent().replace(/\\n/g, '');
           editor.setContent(first);
           return [first, editor.getContent().replace(/\\n/g, '')];
-        })(arguments[0], arguments[1], arguments[2], arguments[3], arguments[4], arguments[5])
+        })(arguments[0], arguments[1], arguments[2], arguments[3], arguments[4], arguments[5], arguments[6])
       JS
     end
 
@@ -4320,6 +4324,130 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       saves = put_in('<svg><g>ab</g></svg>', 'g', '<p>para</p>', mark: true)
 
       expect(saves).to eq(['<p><svg><g>ab</g></svg></p><p>para|</p>'] * 2)
+    end
+
+    # The Delete command of a browser changes nothing in a g element.
+    it 'replaces selected text in a g element when an element of HTML goes in' do
+      open_editor_as
+      stored = '<p><svg><g>ad</g></svg><strong>x</strong></p>'
+
+      %w[insert paste set].each do |how|
+        expect(put_in('<svg><g>abcd</g></svg>', 'g', '<b>x</b>', how: how, length: 2)).to eq([stored, stored])
+      end
+    end
+
+    # TinyMCE deletes the selection before it puts the markup in. The caret can then be in an element of HTML.
+    it 'gives markup that replaces a whole svg label no form of svg' do
+      open_editor_as
+      content = '<svg><text x="5" y="15">label</text></svg><p>z</p>'
+      empty = '<p><svg><text x="5" y="15"></text></svg></p>'
+
+      bold = put_in(content, 'text', '<b>new</b>', offset: 0, length: 5)
+      lines = put_in(content, 'text', 'new<br>label', offset: 0, length: 5)
+      part = put_in(content, 'text', '<b>new</b>', length: 2)
+
+      expect(bold).to eq(["#{empty}<p><strong>new</strong>z</p>"] * 2)
+      expect(lines).to eq(["#{empty}<p>new<br />labelz</p>"] * 2)
+      expect(text_element_of(part.first)).to eq('l<tspan font-weight="bold">new</tspan>el')
+    end
+
+    it 'deletes only the selection from an svg label into a paragraph, and adds no comment end' do
+      open_editor_as
+      script = <<~JS
+        (function (markup, paste) {
+          var editor = tinymce.get('post_content');
+          editor.setContent('<svg><text x="5" y="15">abcd</text></svg><p>second</p>');
+          editor.focus();
+          var range = editor.dom.createRng();
+          range.setStart(editor.getBody().querySelector('text').firstChild, 2);
+          range.setEnd(editor.getBody().querySelectorAll('p')[1].firstChild, 3);
+          editor.selection.setRng(range);
+          editor.execCommand('mceInsertContent', false, paste ? { content: markup, paste: true } : markup);
+          return editor.getContent().replace(/\\n/g, '');
+        })(arguments[0], arguments[1])
+      JS
+      label = '<p><svg><text x="5" y="15">ab</text></svg></p>'
+
+      pasted = page.evaluate_script(script, "k#{image}m", true)
+      styled = page.evaluate_script(script, '<style>a<!--b</style>c', false)
+
+      expect(pasted).to eq("#{label}<p>k<img src=\"/favicon.ico\" />m</p>")
+      expect(styled).to eq("#{label}<style>a<!--b</style><p>c</p>")
+    end
+
+    it 'keeps the first empty line of a pre element and the text of a noscript element that go after the svg element' do
+      open_editor_as
+
+      lines = page.evaluate_script(<<~JS)
+        (function () {
+          var editor = tinymce.get('post_content');
+          editor.setContent('<svg><g>ab</g></svg>');
+          editor.focus();
+          editor.selection.setCursorLocation(editor.getBody().querySelector('g').firstChild, 1);
+          editor.insertContent('<pre>\\n\\nx</pre>');
+          var first = editor.getContent();
+          editor.setContent(first);
+          return [first, editor.getContent()];
+        })()
+      JS
+      hidden = put_in('<svg><g>ab</g></svg>', 'g', '<div><noscript><b>a</noscript></div>')
+
+      expect(lines).to eq(["<p><svg><g>ab</g></svg></p>\n<pre>\n\nx</pre>"] * 2)
+      expect(hidden).to eq(['<p><svg><g>ab</g></svg></p><div><noscript><b>a</noscript></div>'] * 2)
+    end
+
+    it 'makes one undo level and one change event of markup that goes in as two parts' do
+      open_editor_as
+
+      after, undone, changes = page.evaluate_script(<<~JS)
+        (function () {
+          var editor = tinymce.get('post_content'), changes = 0, count = function () { changes++; };
+          editor.setContent('<svg><g>ab</g></svg>');
+          editor.undoManager.clear();
+          editor.undoManager.add();
+          editor.focus();
+          editor.selection.setCursorLocation(editor.getBody().querySelector('g').firstChild, 1);
+          editor.on('change', count);
+          editor.insertContent('<circle r="2"/><b>bold</b>');
+          editor.off('change', count);
+          var after = editor.getContent();
+          editor.undoManager.undo();
+          return [after, editor.getContent(), changes];
+        })()
+      JS
+
+      expect(after).to eq('<p><svg><g>a<circle r="2"></circle>b</g></svg><strong>bold</strong></p>')
+      expect([undone, changes]).to eq(['<p><svg><g>ab</g></svg></p>', 1])
+    end
+
+    # TinyMCE writes the paragraph again for an insert with a block. The content after the caret then left
+    # the svg or math element.
+    it 'keeps the content after the caret in the svg or math element when the markup holds a block' do
+      open_editor_as
+      content = '<svg><g>ab<circle r="1"/></g></svg>'
+      rest = 'b<circle r="1"></circle></g></svg></p>'
+
+      in_svg = put_in(content, 'g', '<foreignObject><div>x</div></foreignObject>')
+      section = put_in(content, 'g', '<section>x</section>')
+      in_math = put_in('<math><mrow>ab</mrow></math>', 'mrow', '<mtext><div>x</div></mtext>')
+
+      expect(in_svg).to eq(["<p><svg><g>a<foreignobject><div>x</div></foreignobject>#{rest}"] * 2)
+      expect(section).to eq(["<p><svg><g>a<section>x</section>#{rest}"] * 2)
+      expect(in_math).to eq(['<p><math><mrow>a<mtext><div>x</div></mtext>b</mrow></math></p>'] * 2)
+    end
+
+    # At a caret in a g element, a plaintext element is an element of svg, which an end tag ends. In an element of
+    # HTML that goes after the svg element, no tag ends it.
+    it 'keeps a plaintext element of svg at a caret in a g element, and stores one of HTML in a pre element' do
+      open_editor_as
+      content = '<svg><g>ab<circle r="1"/></g></svg>'
+      drawing = '<p><svg><g>ab<circle r="1"></circle></g></svg></p>'
+
+      of_svg = put_in(content, 'g', '<plaintext>abc</plaintext>')
+      of_html = put_in(content, 'g', '<div><plaintext>abc')
+
+      expect(of_svg).to eq(['<p><svg><g>a<plaintext>abc</plaintext>b<circle r="1"></circle></g></svg></p>'] * 2)
+      expect(of_html).to eq(["#{drawing}<div><pre>abc</pre></div>"] * 2)
     end
 
     it 'keeps an element of MathML at the caret in an mrow element, with an element of HTML after the math element' do

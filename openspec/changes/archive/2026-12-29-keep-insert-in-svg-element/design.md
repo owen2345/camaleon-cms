@@ -146,5 +146,5 @@ gives each element with no form the rule of an `img` element: `H<sub>2</sub>O` t
   The upgrade guide lists the forms.
 - [The line height and the `x` value of a line are a convention] → the author can change both
   attributes in the source code.
-- [Markup with both kinds of element goes in as two inserts] → an undo takes two steps for it.
+- [Markup with both kinds of element goes in as two inserts] → the first one makes no undo level.
 - [An insert at such a caret gets another result than before] → the upgrade guide names the change.
