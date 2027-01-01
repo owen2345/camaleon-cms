@@ -8290,7 +8290,14 @@ function cama_get_tinymce_settings(settings){
                     // the value that a kept paste holds.
                     // For a trusted role, the filter and the paste plugin get the elements that a browser
                     // makes of the paste (asBrowserReads). The list then shows these elements.
-                    var asItCame = e.content, asBrowser = asBrowserReads(sameReferences(asItCame), true);
+                    //
+                    // At a caret in an element of svg or MathML, a browser reads markup with the rules of that
+                    // element. So for a trusted role, the browser reads the paste in the elements around the caret
+                    // (caretContext), as it reads an insert. A "/" at the end of a start tag then ends an element
+                    // of svg there.
+                    var asItCame = e.content, asBrowser, outer = caretContext;
+                    caretContext = trusted ? sidesOfCaret().context : null;
+                    try { asBrowser = asBrowserReads(sameReferences(asItCame), true); } finally { caretContext = outer; }
                     if (!preOfSelection()) asBrowser = firstLinesOfPaste(asBrowser);
                     var without = filterPaste(asBrowser);
                     // The paste plugin parses the paste after this listener (carryNames).

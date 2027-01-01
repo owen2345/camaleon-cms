@@ -4220,6 +4220,9 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
     let(:image) { '<img src="/favicon.ico">' }
     let(:line) { '<tspan x="5" dy="1.2em">' }
     let(:with_text) { '<svg><text x="5" y="15">ab</text></svg>' }
+    # The ways of put_in. The paste plugin reads a paste in its paste listeners, then it inserts the result.
+    # The way "clipboard" is the paste command, which does both. The way "paste" is that insert alone.
+    let(:ways) { %w[insert paste clipboard set] }
 
     # The content after the markup goes in, and the content after a second save. The caret is in the
     # first text of the element that the selector finds, after the given count of characters. With
@@ -4237,6 +4240,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
           editor.selection.setRng(range);
           if (how === 'set') editor.selection.setContent(markup);
           else if (how === 'paste') editor.execCommand('mceInsertContent', false, { content: markup, paste: true });
+          else if (how === 'clipboard') editor.execCommand('mceInsertClipboardContent', false, { content: markup });
           else editor.insertContent(markup);
           if (mark) editor.insertContent('|');
           var first = editor.getContent().replace(/\\n/g, '');
@@ -4300,10 +4304,23 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       open_editor_as
       stored = '<p><svg><g>a<circle r="1"></circle><rect width="1"></rect>b</g></svg></p>'
 
-      %w[insert paste set].each do |how|
+      ways.each do |how|
         saves = put_in('<svg><g>ab</g></svg>', 'g', '<circle r="1"/><rect width="1"/>', how: how)
 
         expect(saves).to eq([stored, stored])
+      end
+    end
+
+    # A browser reads a paste before the paste filter. At such a caret, it reads the paste with the rules
+    # of the element at the caret, as it reads an insert.
+    it 'ends an element at a "/" in a paste at a caret in a text or mrow element, as in an insert' do
+      open_editor_as
+      in_text = '<p><svg><text>a<tspan x="1"></tspan>yzb</text></svg></p>'
+      in_row = '<p><math><mrow>a<mi></mi><mo>+</mo>b</mrow></math></p>'
+
+      ways.each do |how|
+        expect(put_in('<svg><text>ab</text></svg>', 'text', '<tspan x="1"/>yz', how: how)).to eq([in_text] * 2)
+        expect(put_in('<math><mrow>ab</mrow></math>', 'mrow', '<mi/><mo>+</mo>', how: how)).to eq([in_row] * 2)
       end
     end
 
@@ -4311,7 +4328,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       open_editor_as
       stored = '<p><svg><g>a<circle r="2"></circle>b<circle r="1"></circle></g></svg><strong>bold</strong>|</p>'
 
-      %w[insert paste set].each do |how|
+      ways.each do |how|
         saves = put_in('<svg><g>ab<circle r="1"/></g></svg>', 'g', '<circle r="2"/><b>bold</b>', how: how, mark: true)
 
         expect(saves).to eq([stored, stored])
@@ -4331,7 +4348,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       open_editor_as
       stored = '<p><svg><g>ad</g></svg><strong>x</strong></p>'
 
-      %w[insert paste set].each do |how|
+      ways.each do |how|
         expect(put_in('<svg><g>abcd</g></svg>', 'g', '<b>x</b>', how: how, length: 2)).to eq([stored, stored])
       end
     end
@@ -4502,7 +4519,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       open_editor_as
       stored = '<p><svg><text>a<tspan font-weight="bold">x</tspan>b</text></svg></p>'
 
-      %w[insert paste set].each do |how|
+      ways.each do |how|
         expect(put_in('<svg><text>ab</text></svg>', 'text', '<b>x</b>', how: how)).to eq([stored, stored])
       end
     end
@@ -4724,7 +4741,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       open_editor_as
       stored = "<p><svg><text x=\"5\" y=\"15\">ak#{line}m</tspan>b</text></svg></p>"
 
-      %w[insert paste set].each do |how|
+      ways.each do |how|
         expect(put_in(with_text, 'text', 'k<br>m', how: how)).to eq([stored, stored])
       end
     end
@@ -4773,7 +4790,7 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
         }
       JS
 
-      %w[insert paste set].each do |how|
+      ways.each do |how|
         expect(put_in(with_text, 'text', '<b>one<br></b>two', how: how)).to eq([stored, stored])
       end
       in_bold = put_in(with_text, 'text', '<b><p>k</p></b>')

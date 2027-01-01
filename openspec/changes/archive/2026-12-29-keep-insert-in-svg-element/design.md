@@ -31,7 +31,7 @@ element of `svg`. The form of an element of HTML is the markup of `svg` that a p
 - The child rules of TinyMCE outside an insert. The commands of the editor keep them.
 - A form for an element such as `img`, `sub` or a table. A page draws no such element in svg text.
 - Text in a `g` element. A page draws no text there, and the editor does not know its position.
-- The paste filter and the paste dialog box. They read a paste before the insert, with no caret.
+- The rules of the paste filter and of the paste dialog box. Both get the paste as D2 reads it.
 - A content load. It reads the content as a page reads it.
 - The editor of a role that is not trusted. TinyMCE removes an `svg` element for that role.
 - An Undo after a line break in svg text and a paste of text that is copied there. Each gets its own change.
@@ -48,7 +48,8 @@ element of `svg`: a custom element in an `svg` element still fails.
 ### D2: The step that reads the tags starts with the elements around the caret
 
 A `/` at the end of a start tag then ends an element of `svg` or MathML in the insert, as in content.
-The option that lost is an end tag after each such element: the step must then know those elements too.
+The paste listener reads a paste in the same way, before the paste filter. The option that lost is an
+end tag after each such element: the step must then know those elements too.
 
 ### D3: An element of HTML with no form goes after the outer svg or math element
 
@@ -142,8 +143,7 @@ gives each element with no form the rule of an `img` element: `H<sub>2</sub>O` t
 
 ## Risks / Trade-offs
 
-- [The editor changes markup of the author in an svg text element] → no page keeps that markup there.
-  The upgrade guide lists the forms.
+- [The editor changes markup of the author in svg text] → no page keeps it, and the guide lists the forms.
 - [The line height and the `x` value of a line are a convention] → the author can change both
   attributes in the source code.
 - [Markup with both kinds of element goes in as two inserts] → the first one makes no undo level.

@@ -16,6 +16,7 @@ That outer element SHALL keep its content. The requirements below give the excep
   `<svg><g>ab</g></svg>`
 - **THEN** the `svg` element of the content is
   `<svg><g>a<circle r="1"></circle><rect width="1"></rect>b</g></svg>`
+- **AND** a paste of that markup gives the same content
 
 #### Scenario: An element that a page moves out of an svg element
 

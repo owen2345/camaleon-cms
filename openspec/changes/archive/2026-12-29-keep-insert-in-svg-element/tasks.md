@@ -7,8 +7,8 @@
   Verify: the examples fail before the fix
 - [x] 1.2 Leave each element of `svg` and MathML out of the names that keep the rules of TinyMCE
   (`design.md` D1). Verify: the examples with an element of `svg` pass
-- [x] 1.3 Give the step that reads the tags the elements around the caret (D2). Verify: the example with
-  `<circle r="1"/><rect width="1"/>` passes
+- [x] 1.3 Give the step that reads the tags the elements around the caret (D2). Give them to the reading
+  of a paste too. Verify: the example with `<circle r="1"/><rect width="1"/>` passes for each way
 - [x] 1.4 Put each element that a page moves out after the outer `svg` or `math` element (D3, D4). Do
   the same for a set at the selection (D5). Verify: the examples with `<b>bold</b>` pass. The `circle`
   element after the caret stays in the `g` element. A second save returns the same markup
