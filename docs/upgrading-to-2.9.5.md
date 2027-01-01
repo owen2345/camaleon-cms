@@ -2264,10 +2264,10 @@ result with the place of the end tag in `index` and that tag in `[0]`. The tag i
 another tag ends the script, as `<p>` does in `<svg><script>a<p>b</p>`.
 
 To use your own rule, set an object of that form in a `PreInit` listener. Add that listener at the
-`AddEditor` event of TinyMCE. TinyMCE then uses your object to read content. The paste filter keeps the
-rule of Camaleon, and so do the other steps of the editor script of Camaleon that read a script.
+`AddEditor` event of TinyMCE. TinyMCE then uses your object to read content, and so do some steps of the
+editor script of Camaleon. Other steps keep the rule of Camaleon, such as the parser of the paste filter.
 
-Make your object end a script where a browser ends it. TinyMCE and those steps then read the same script.
+Make your object end a script where a browser ends it. TinyMCE and each step then read the same script.
 
 `editor.schema.getSpecialElements()` now also gives an object with a `lastIndex` property and an `exec`
 method for each other element with raw text, and no `RegExp`. `getSpecialElements` puts that object in the
