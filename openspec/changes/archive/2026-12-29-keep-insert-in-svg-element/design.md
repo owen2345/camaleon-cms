@@ -20,8 +20,7 @@ element of `svg`. The form of an element of HTML is the markup of `svg` that a p
 
 **Goals:**
 
-- An element of `svg` or MathML that goes in at a caret in an `svg` or `math` element stays at that
-  place.
+- An element of `svg` or MathML that goes in at a caret in an `svg` or `math` element stays there.
 - An insert at such a caret never takes content out of the `svg` or `math` element.
 - A format, a line break and a paragraph in an svg text element are stored in a form that a page draws.
 - The first save stores the same content as the second save.
@@ -35,6 +34,7 @@ element of `svg`. The form of an element of HTML is the markup of `svg` that a p
 - The paste filter and the paste dialog box. They read a paste before the insert, with no caret.
 - A content load. It reads the content as a page reads it.
 - The editor of a role that is not trusted. TinyMCE removes an `svg` element for that role.
+- An Undo after a line break in svg text and a paste of text that is copied there. Each gets its own change.
 
 ## Decisions
 
