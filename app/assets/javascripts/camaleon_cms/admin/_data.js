@@ -896,19 +896,41 @@ function cama_get_tinymce_settings(settings){
             };
             // A br element of HTML starts a new line in the text of svg. The content after it goes into a tspan
             // element with x and dy attributes. That content ends at the next br element or at the end of its parent.
+            // - A br element at the end of an element in the text starts its line after that element (breaksAfter).
+            // - The tspan element of a line keeps the attributes of its br element.
             // - A br element with no content after it goes: an empty tspan element moves no text.
             // - With keepLast, the last br element stays when no content is after it (breaksInDocument).
             // - A br element with a data-mce-bogus attribute is one of TinyMCE, and it stays.
             var isBreak = function (node) { return nodeTypeOf(node) === 1 && spaceOfElement(node) === htmlSpace && localNameOf(node) === 'br' && !node.getAttribute('data-mce-bogus'); };
-            var linesIn = function (parent, x, keepLast) {
+            // The attributes of an element of content. A mark of the editor is no part of them.
+            var editorMarkName = /^data-cama-(paragraph|block|root|rest|lf)$|^data-mce-/;
+            var contentAttributes = function (element) {
+                for (var given = attributesIn(element), kept = [], g = 0; g < given.length; g++) if (!editorMarkName.test(given[g].name)) kept.push(given[g]);
+                return kept;
+            };
+            // The first value of the x attribute of a text, tspan or textPath element, else the given value.
+            var xOf = function (element, x) {
+                var own = holdsSvgText.test(localNameOf(element)) ? (element.getAttribute('x') || '').replace(/^[\s,]+/, '') : '';
+                return own ? own.split(/[\s,]+/)[0] : x;
+            };
+            var breaksAfter = function (parent) {
+                for (var kids = [].slice.call(childrenOf(parent)), k = 0; k < kids.length; k++) {
+                    if (nodeTypeOf(kids[k]) !== 1 || spaceOfElement(kids[k]) !== svgSpace || !svgTextPart.test(localNameOf(kids[k]))) continue;
+                    breaksAfter(kids[k]);
+                    while (kids[k].lastChild && isBreak(kids[k].lastChild)) Node.prototype.insertBefore.call(parent, kids[k].lastChild, nextOf(kids[k]));
+                }
+            };
+            var linesIn = function (parent, x, keepLast, nested) {
+                if (!nested) breaksAfter(parent);
                 var kids = [].slice.call(childrenOf(parent)), k;
                 for (k = 0; k < kids.length; k++) {
                     if (nodeTypeOf(kids[k]) !== 1 || spaceOfElement(kids[k]) !== svgSpace || !svgTextPart.test(localNameOf(kids[k]))) continue;
-                    linesIn(kids[k], (kids[k].getAttribute('x') || x).replace(/^[\s,]+/, '').split(/[\s,]+/)[0] || x);
+                    linesIn(kids[k], xOf(kids[k], x), false, true);
                 }
                 for (k = 0; k < kids.length; k++) {
                     if (!isBreak(kids[k]) || parentOf(kids[k]) !== parent) continue;
-                    var line = parent.ownerDocument.createElementNS(svgSpace, 'tspan'), next;
+                    var line = parent.ownerDocument.createElementNS(svgSpace, 'tspan'), given = contentAttributes(kids[k]), next;
+                    for (var g = 0; g < given.length; g++) line.setAttributeNode(given[g].cloneNode());
                     line.setAttribute('x', x);
                     line.setAttribute('dy', '1.2em');
                     while ((next = nextOf(kids[k])) && !isBreak(next)) Node.prototype.appendChild.call(line, next);
@@ -920,11 +942,16 @@ function cama_get_tinymce_settings(settings){
                     }
                 }
             };
-            // The first value of the x attribute of that node or of the nearest element of svg around it, else 0.
+            // The x value of a new line: that of the nearest text, tspan or textPath element around that node that
+            // has an x attribute, else 0. An element around the text element gives no value: the first line
+            // does not start at the x of an svg or g element. An element of HTML in the text gives none either.
             var lineStart = function (node) {
-                for (; node && node !== editor.getBody(); node = parentOf(node)) {
-                    var x = nodeTypeOf(node) === 1 && spaceOfElement(node) === svgSpace ? node.getAttribute('x') : null;
-                    if (x && x.replace(/^[\s,]+/, '')) return x.replace(/^[\s,]+/, '').split(/[\s,]+/)[0];
+                if (nodeTypeOf(node) !== 1) node = parentOf(node);
+                for (; node && nodeTypeOf(node) === 1 && node !== editor.getBody(); node = parentOf(node)) {
+                    if (spaceOfElement(node) !== svgSpace) continue;
+                    if (!svgTextPart.test(localNameOf(node))) break;
+                    var x = xOf(node, null);
+                    if (x !== null) return x;
                 }
                 return '0';
             };
@@ -953,26 +980,32 @@ function cama_get_tinymce_settings(settings){
                     else { Node.prototype.removeChild.call(element, kids[k]); out.push(kids[k]); }
                 }
             };
-            // True when text is before that node in the element at the top. Else the answer for the caret (before).
-            var shownBefore = function (node, top, before) {
-                for (; node && node !== top; node = parentOf(node)) {
-                    for (var s = previousOf(node); s; s = previousOf(s)) if (showsText.test(s.textContent)) return true;
-                }
-                return before;
-            };
             // A br element goes in the place of the start tag and of the end tag of a p or div element. The start
-            // tag gets none when no text is before it: the first line needs no break.
-            var blocksAsBreaks = function (parent, top, before) {
+            // tag gets none when no text is before it: the first line needs no break. The value "shown" tells
+            // if text is before the next child, and it starts with the answer for the caret.
+            // The content of a p or div element with attributes goes into a span element with those attributes.
+            // That element becomes a tspan element, so the attributes stay.
+            var blocksAsBreaks = function (parent, shown) {
                 for (var kid = parent.firstChild, next; kid; kid = next) {
                     next = nextOf(kid);
-                    if (!ofHtml(kid)) continue;
-                    if (blockInSvgText.test(localNameOf(kid))) {
-                        var made = parent.ownerDocument, end = made.createElement('br'), first = kid.firstChild;
-                        if (shownBefore(kid, top, before)) Node.prototype.insertBefore.call(parent, made.createElement('br'), kid);
+                    var name = ofHtml(kid) ? localNameOf(kid) : '';
+                    if (blockInSvgText.test(name)) {
+                        var made = parent.ownerDocument, end = made.createElement('br'), own = contentAttributes(kid);
+                        if (own.length) {
+                            var wrap = made.createElement('span');
+                            for (var a = 0; a < own.length; a++) wrap.setAttributeNode(own[a].cloneNode());
+                            while (kid.firstChild) Node.prototype.appendChild.call(wrap, kid.firstChild);
+                            Node.prototype.appendChild.call(kid, wrap);
+                        }
+                        var first = kid.firstChild;
+                        if (shown) Node.prototype.insertBefore.call(parent, made.createElement('br'), kid);
                         while (kid.firstChild) Node.prototype.insertBefore.call(parent, kid.firstChild, kid);
                         Node.prototype.replaceChild.call(parent, end, kid);
                         next = first || end;
-                    } else if (hasOwn(tspanAttribute, localNameOf(kid))) blocksAsBreaks(kid, top, before);
+                        continue;
+                    }
+                    if (hasOwn(tspanAttribute, name)) blocksAsBreaks(kid, shown);
+                    if (!shown) shown = showsText.test(kid.textContent);
                 }
             };
             // True when text is before the caret in the outer svg text element around it.
@@ -992,7 +1025,10 @@ function cama_get_tinymce_settings(settings){
                 for (n = 0; n < found.length; n++) {
                     var holder = parentOf(found[n]);
                     if (!isBreak(found[n]) || !holder || nodeTypeOf(holder) !== 1 || spaceOfElement(holder) !== svgSpace) continue;
-                    if (inSvgText(holder) && holders.indexOf(holder) < 0) holders.push(holder);
+                    // A br element at the end of an element starts its line after that element. So the outer
+                    // svg text element gets the lines.
+                    holder = outerSvgText(holder);
+                    if (holder && holders.indexOf(holder) < 0) holders.push(holder);
                 }
                 if (!holders.length) return;
                 var rng = editor.selection.getRng(), node = rng.startContainer, offset = rng.startOffset;
@@ -1152,7 +1188,7 @@ function cama_get_tinymce_settings(settings){
                     if (nodeTypeOf(nodes[n]) !== 1 || spaceOfElement(nodes[n]) === htmlSpace) Node.prototype.appendChild.call(after, nodes[n]);
                 }
                 if (inText) {
-                    blocksAsBreaks(inner, inner, shownBeforeCaret());
+                    blocksAsBreaks(inner, shownBeforeCaret());
                     var formats = [].slice.call(childrenOf(inner));
                     for (n = 0; n < formats.length; n++) {
                         if (ofHtml(formats[n]) && hasOwn(tspanAttribute, localNameOf(formats[n]))) toTspan(formats[n], null);
@@ -2268,7 +2304,7 @@ function cama_get_tinymce_settings(settings){
             // - Those nodes have no namespace. So the name tells which element a page moves out (movesOut).
             // - An element with no form goes after the outer svg or math element. The content after it stays,
             //   because it is no part of an insert.
-            // - The functions below follow those of an insert (keepsForm, leavesOf, shownBefore).
+            // - The functions below follow those of an insert (keepsForm, leavesOf, breaksAfter, blocksAsBreaks).
             var ofEditor = function (node) { return !!(node.attr('data-mce-type') || node.attr('data-mce-bogus')); };
             var formNode = function (node) { return node.type === 1 && (hasOwn(tspanAttribute, node.name) || /^(p|div)$/.test(node.name)) && !ofEditor(node); };
             // True for an element that a page moves out of the text of svg, and that is no br element. A page
@@ -2322,21 +2358,56 @@ function cama_get_tinymce_settings(settings){
                 node.replace(tspan);
                 return tspan;
             };
+            // The attributes of a node of content. A mark of the editor is no part of them.
+            var nodeAttributes = function (node) {
+                return [].filter.call(node.attributes || [], function (attribute) { return !editorMarkName.test(attribute.name); });
+            };
+            var breakMark = function (node) { return node.name === 'wbr' && node.attr('data-cama-br') === paragraph_mark; };
+            // Moves each br node at the end of an element of the text to the place after that element.
+            var breakNodesAfter = function (holder) {
+                for (var child = holder.firstChild, next; child; child = next) {
+                    next = child.next;
+                    if (child.type !== 1 || !(formNode(child) || /^(tspan|textpath|a)$/.test(child.name))) continue;
+                    breakNodesAfter(child);
+                    while (child.lastChild && child.lastChild.type === 1 && child.lastChild.name === 'br' && !child.lastChild.attr('data-mce-bogus')) holder.insert(child.lastChild.remove(), child);
+                }
+            };
+            // Gives each node in that node a number, in the order of the content.
+            var numberNodes = function (holder) {
+                for (var node = holder.firstChild, count = 0; node;) {
+                    node.camaOrder = count++;
+                    if (node.firstChild) { node = node.firstChild; continue; }
+                    while (node !== holder && !node.next) node = node.parent;
+                    node = node === holder ? null : node.next;
+                }
+            };
             // Gives each child of that svg text element its form. The list gets each element with no form. The
             // steps are those of an insert: the elements that go, the p and div elements, the formats, then the lines.
             var formsInSvgText = function (holder, x, moved) {
-                var child, next, own = holder.attr('x');
-                if (own && own.replace(/^[\s,]+/, '')) x = own.replace(/^[\s,]+/, '').split(/[\s,]+/)[0];
+                var child, next, own = /^(text|tspan|textpath)$/.test(holder.name) ? (holder.attr('x') || '').replace(/^[\s,]+/, '') : '';
+                // The value "shown" tells if text is before the next child in the holder. The test of the
+                // elements around the holder runs one time (before).
+                var shown = false, before = null, a;
+                if (own) x = own.split(/[\s,]+/)[0];
                 for (child = holder.firstChild; child; child = next) {
                     next = child.next;
-                    if (!movesOut(child)) continue;
+                    if (!movesOut(child)) { shown = shown || nodeShows(child); continue; }
                     withoutLineFeedMarks(child);
                     next = child.next;
                     if (!formNode(child) || !nodeKeepsForm(child)) { moved.push(child.remove()); continue; }
                     nodeLeaves(child, moved);
-                    if (!/^(p|div)$/.test(child.name)) continue;
-                    var first = child.firstChild, end = breakNode();
-                    if (nodeShownBefore(child)) holder.insert(breakNode(), child, true);
+                    if (!/^(p|div)$/.test(child.name)) { shown = shown || nodeShows(child); continue; }
+                    // The content of a p or div element with attributes goes into a span node with them.
+                    var given = nodeAttributes(child), end = breakNode();
+                    if (given.length) {
+                        var wrap = new tinymce.html.Node('span', 1);
+                        for (a = 0; a < given.length; a++) wrap.attr(given[a].name, given[a].value);
+                        while (child.firstChild) wrap.append(child.firstChild);
+                        child.append(wrap);
+                    }
+                    var first = child.firstChild;
+                    if (!shown && before === null) before = nodeShownBefore(holder);
+                    if (shown || before) holder.insert(breakNode(), child, true);
                     holder.insert(end, child);
                     child.unwrap();
                     next = first || end;
@@ -2357,11 +2428,13 @@ function cama_get_tinymce_settings(settings){
                 for (child = holder.firstChild; child; child = next) {
                     next = child.next;
                     if (child.type !== 1 || child.name !== 'br' || child.attr('data-mce-bogus')) continue;
-                    var line = new tinymce.html.Node('tspan', 1), shows = false, after;
+                    var line = new tinymce.html.Node('tspan', 1), kept = nodeAttributes(child), shows = false, after;
+                    for (a = 0; a < kept.length; a++) line.attr(kept[a].name, kept[a].value);
                     line.attr('x', x);
                     line.attr('dy', '1.2em');
+                    // A mark of the editor and a comment are no content of a line.
                     while ((after = child.next) && !(after.type === 1 && after.name === 'br')) {
-                        if (after.type === 1 ? !lineFeedMark(after) : /[^\t\n\f\r ]/.test(after.value || '')) shows = true;
+                        if (after.type === 1 ? !lineFeedMark(after) && !breakMark(after) : after.type === 3 && /[^\t\n\f\r ]/.test(after.value || '')) shows = true;
                         line.append(after);
                     }
                     next = child.next;
@@ -2375,17 +2448,25 @@ function cama_get_tinymce_settings(settings){
                 if (trusted) {
                     editor.serializer.addNodeFilter('text,tspan,textpath', function (nodes) {
                         for (var n = 0, tails = []; n < nodes.length; n++) {
-                            var holder = nodes[n], x = '0';
+                            var holder = nodes[n], x = '0', up;
                             if (!holder.parent || !notHtml(holder)) continue;
-                            for (var up = holder.parent; up && up.type === 1; up = up.parent) {
-                                var given = up.attr('x');
-                                if (given && given.replace(/^[\s,]+/, '')) { x = given.replace(/^[\s,]+/, '').split(/[\s,]+/)[0]; break; }
+                            // The pass of a text element reads each tspan and textPath element in it.
+                            for (up = holder.parent; up && up.type === 1 && (/^(tspan|textpath|a)$/.test(up.name) || formNode(up) || up.attr('data-mce-type') === 'format-caret'); up = up.parent);
+                            if (holder.name !== 'text' && up && up.type === 1 && up.name === 'text') continue;
+                            // The x value of a line comes from the nearest text, tspan or textPath element that
+                            // has one. An element around the text element gives none (lineStart).
+                            for (up = holder.parent; holder.name !== 'text' && up && up.type === 1 && /^(tspan|textpath|a)$/.test(up.name); up = up.parent) {
+                                var given = up.name === 'a' ? '' : (up.attr('x') || '').replace(/^[\s,]+/, '');
+                                if (given) { x = given.split(/[\s,]+/)[0]; break; }
                             }
                             var moved = [], outer = holder, last = null, t;
+                            breakNodesAfter(holder);
+                            numberNodes(holder);
                             formsInSvgText(holder, x, moved);
                             if (!moved.length) continue;
                             // An element with no form goes after the outer svg or math element, in the order of
                             // the content.
+                            moved.sort(function (a, b) { return (a.camaOrder || 0) - (b.camaOrder || 0); });
                             while (outer.parent && outer.parent.type === 1 && notHtml(outer.parent)) outer = outer.parent;
                             for (t = 0; t < tails.length; t++) if (tails[t][0] === outer) last = tails[t];
                             if (!last) tails.push(last = [outer, outer]);

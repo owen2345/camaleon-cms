@@ -4606,6 +4606,73 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(second).to eq(first)
     end
 
+    # The first line of a text element with no x attribute starts at 0, also in an element with an x attribute.
+    it 'takes no x value of a line from an element around the text element' do
+      open_editor_as
+      script = "function (editor, text) { text.innerHTML = 'a<br>b'; }"
+
+      inserted = put_in('<svg><svg x="40"><text>ab</text></svg></svg>', 'text', 'k<br>m')
+      saved = saved_after('<svg><g x="40"><text>ab</text></g></svg>', script)
+
+      expect(text_element_of(inserted.first)).to eq('ak<tspan x="0" dy="1.2em">m</tspan>b')
+      expect(text_element_of(saved.first)).to eq('a<tspan x="0" dy="1.2em">b</tspan>')
+      expect([inserted.last, saved.last]).to eq([inserted.first, saved.first])
+    end
+
+    it 'starts the line of a br element at the end of a formatting element after that element' do
+      open_editor_as
+      bold = '<tspan font-weight="bold">'
+      stored = "<p><svg><text x=\"5\" y=\"15\">a#{bold}one</tspan>#{line}two</tspan>b</text></svg></p>"
+      script = <<~JS
+        function (editor, text) {
+          editor.selection.setCursorLocation(text.querySelector('tspan').firstChild, 3);
+          editor.execCommand('InsertLineBreak');
+        }
+      JS
+
+      %w[insert paste set].each do |how|
+        expect(put_in(with_text, 'text', '<b>one<br></b>two', how: how)).to eq([stored, stored])
+      end
+      in_bold = put_in(with_text, 'text', '<b><p>k</p></b>')
+      key = saved_after('<svg><text x="5" y="15"><tspan font-weight="bold">one</tspan> two</text></svg>', script)
+
+      expect(text_element_of(in_bold.first)).to eq("a#{bold}#{line}k</tspan></tspan>#{line}b</tspan>")
+      expect(text_element_of(key.first)).to eq("#{bold}one</tspan>#{line} two</tspan>")
+      expect([in_bold.last, key.last]).to eq([in_bold.first, key.first])
+    end
+
+    it 'keeps the attributes of a p, div or br element on the tspan element of its line' do
+      open_editor_as
+      script = "function (editor, text) { text.innerHTML = 'ab<div id=\"d1\">c</div>d<br class=\"z\">e'; }"
+
+      between = put_in(with_text, 'text', '<p class="k" style="fill: red;">k</p>')
+      before_all = put_in(with_text, 'text', '<p class="k">k</p>', offset: 0)
+      broken = put_in(with_text, 'text', 'k<br class="z">m')
+      saved = saved_after('<svg><text x="5" y="15">abcd</text></svg>', script)
+
+      expect(text_element_of(between.first))
+        .to eq("a#{line}<tspan class=\"k\" style=\"fill: red;\">k</tspan></tspan>#{line}b</tspan>")
+      expect(text_element_of(before_all.first)).to eq("<tspan class=\"k\">k</tspan>#{line}ab</tspan>")
+      expect(text_element_of(broken.first)).to eq('ak<tspan class="z" x="5" dy="1.2em">m</tspan>b')
+      expect(text_element_of(saved.first))
+        .to eq("ab#{line}<tspan id=\"d1\">c</tspan></tspan>#{line}d</tspan>" \
+               '<tspan class="z" x="5" dy="1.2em">e</tspan>')
+      expect([between.last, before_all.last, broken.last, saved.last])
+        .to eq([between.first, before_all.first, broken.first, saved.first])
+    end
+
+    # The editor puts a mark after a br element with an attribute. That mark and a comment are no content.
+    it 'stores no empty tspan element for a last br element with an attribute, or with a comment after it' do
+      open_editor_as
+      content = '<svg><text x="5" y="15">abcd</text></svg>'
+
+      with_attribute = saved_after(content, "function (editor, text) { text.innerHTML = 'abc<br class=\"x\">'; }")
+      with_comment = saved_after(content, "function (editor, text) { text.innerHTML = 'abc<br><!--note-->'; }")
+
+      expect(with_attribute).to eq(['<p><svg><text x="5" y="15">abc</text></svg></p>'] * 2)
+      expect(with_comment).to eq(['<p><svg><text x="5" y="15">abc<!--note--></text></svg></p>'] * 2)
+    end
+
     it 'makes a line of the text after the caret for a last br element, and removes one with no content after it' do
       open_editor_as
 
@@ -4673,12 +4740,15 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
     it 'stores a p element that a script puts into a text element as a line at a save' do
       open_editor_as
+      content = '<svg><text x="5" y="15">abcd</text></svg>'
       script = "function (editor, text) { text.innerHTML = 'ab<div><p>X</p><p>Y</p></div>cd'; }"
 
-      first, second = saved_after('<svg><text x="5" y="15">abcd</text></svg>', script)
+      first, second = saved_after(content, script)
+      before_all = saved_after(content, "function (editor, text) { text.innerHTML = '<p>X</p>cd'; }")
 
       expect(text_element_of(first)).to eq("ab#{line}X</tspan>#{line}Y</tspan>#{line}cd</tspan>")
-      expect(second).to eq(first)
+      expect(text_element_of(before_all.first)).to eq("X#{line}cd</tspan>")
+      expect([second, before_all.last]).to eq([first, before_all.first])
     end
 
     it 'puts an img element after the svg element, and keeps the bold text that held it' do
@@ -4709,6 +4779,25 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(split.first).to eq('<p><svg><text x="5" y="15">a<tspan font-weight="bold">X</tspan>d</text></svg>' \
                                 '<img src="/favicon.ico" /></p>')
       expect([second, split.last]).to eq([first, split.first])
+    end
+
+    it 'puts the elements with no form after the svg element in the order of the content at a save' do
+      open_editor_as
+      script = <<~JS
+        function (editor, text) {
+          var sub = function (content) {
+            var made = editor.getDoc().createElement('sub');
+            made.textContent = content;
+            return made;
+          };
+          text.querySelector('tspan').appendChild(sub('1'));
+          text.appendChild(sub('2'));
+        }
+      JS
+
+      saves = saved_after('<svg><text><tspan>a</tspan>b</text></svg>', script)
+
+      expect(saves).to eq(['<p><svg><text><tspan>a</tspan>b</text></svg><sub>1</sub><sub>2</sub></p>'] * 2)
     end
   end
 end

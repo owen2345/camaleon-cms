@@ -2315,11 +2315,11 @@ the same forms:
 Each `tspan` element keeps the attributes of its element, such as `class` and `style`. The rules of a
 line are these:
 
-- The `x` value comes from the nearest element around the line that has an `x` attribute, else it is
-  `0`. The line height is always `1.2em`. Change the `x` and `dy` attributes in the source code for
-  another position.
+- The `x` value comes from the nearest `text`, `tspan` or `textPath` element around the line that has an
+  `x` attribute, else it is `0`. The line height is always `1.2em`. Change the `x` and `dy` attributes in
+  the source code for another position.
 - A line holds the content from its `br` element to the next `br` element, or to the end of the element
-  that holds them.
+  that holds them. A `br` element at the end of a formatting element starts its line after that element.
 - The editor removes a `br` element with no content after it, because an empty `tspan` element moves no
   text.
 - The content of a `p` or `div` element gets no new line when no text is before it in the `text`

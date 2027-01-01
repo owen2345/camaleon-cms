@@ -61,8 +61,9 @@ Strikethrough commands, and to each save.
 
 A page draws no `br` element in an svg text element. There, the editor of a trusted role SHALL store the
 content after a `br` element in a `tspan` element with `x` and `dy` attributes. That content ends at the
-next `br` element or at the end of its parent. The editor SHALL remove a `br` element with no content
-after it. This SHALL apply to markup that goes in at the caret, and to each save.
+next `br` element or at the end of its parent. A `br` element at the end of a formatting element SHALL
+start its line after that element. The editor SHALL remove a `br` element with no content after it. This
+SHALL apply to markup that goes in at the caret, and to each save.
 
 #### Scenario: A br element in markup that goes in at a caret in a text element
 
