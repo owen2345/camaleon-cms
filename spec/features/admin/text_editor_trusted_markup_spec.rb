@@ -4351,28 +4351,43 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(text_element_of(part.first)).to eq('l<tspan font-weight="bold">new</tspan>el')
     end
 
-    it 'deletes only the selection from an svg label into a paragraph, and adds no comment end' do
+    # For such a selection, the Delete command of Chrome removes the paragraph. It leaves a caret in the text
+    # element, or a selection with no content that starts there. Both states give the result of that caret.
+    it 'puts markup at the start of a selection from an svg label into a paragraph' do
       open_editor_as
       script = <<~JS
-        (function (markup, paste) {
-          var editor = tinymce.get('post_content');
+        (function (markup, paste, collapsed) {
+          var editor = tinymce.get('post_content'), doc = editor.getDoc(), command = doc.execCommand;
           editor.setContent('<svg><text x="5" y="15">abcd</text></svg><p>second</p>');
           editor.focus();
           var range = editor.dom.createRng();
           range.setStart(editor.getBody().querySelector('text').firstChild, 2);
           range.setEnd(editor.getBody().querySelectorAll('p')[1].firstChild, 3);
           editor.selection.setRng(range);
-          editor.execCommand('mceInsertContent', false, paste ? { content: markup, paste: true } : markup);
+          // Gives the Delete command the second state: a caret at the start of the selection that it leaves.
+          doc.execCommand = function (name) {
+            var result = command.apply(doc, arguments), left = editor.selection.getRng();
+            if (collapsed && name === 'Delete') {
+              left.collapse(true);
+              editor.selection.setRng(left);
+            }
+            return result;
+          };
+          try {
+            editor.execCommand('mceInsertContent', false, paste ? { content: markup, paste: true } : markup);
+          } finally { delete doc.execCommand; }
           return editor.getContent().replace(/\\n/g, '');
-        })(arguments[0], arguments[1])
+        })(arguments[0], arguments[1], arguments[2])
       JS
-      label = '<p><svg><text x="5" y="15">ab</text></svg></p>'
+      text = '<p><svg><text x="5" y="15">ab%s</text></svg>%s</p>'
 
-      pasted = page.evaluate_script(script, "k#{image}m", true)
-      styled = page.evaluate_script(script, '<style>a<!--b</style>c', false)
+      [false, true].each do |collapsed|
+        pasted = page.evaluate_script(script, "k#{image}m", true, collapsed)
+        styled = page.evaluate_script(script, '<style>a<!--b</style>c', false, collapsed)
 
-      expect(pasted).to eq("#{label}<p>k<img src=\"/favicon.ico\" />m</p>")
-      expect(styled).to eq("#{label}<style>a<!--b</style><p>c</p>")
+        expect(pasted).to eq(format(text, 'km', '<img src="/favicon.ico" />'))
+        expect(styled).to eq(format(text, '<style>a<!--b</style>c--></style>', ''))
+      end
     end
 
     it 'keeps the first empty line of a pre element and the text of a noscript element that go after the svg element' do

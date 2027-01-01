@@ -1288,15 +1288,17 @@ function cama_get_tinymce_settings(settings){
                 if (!caretInForeign(context) || slowToRead(e.content)) return;
                 // TinyMCE deletes a selection after this event, and the caret can then be in another element. So
                 // for an insert, the selection goes first, and the elements around the new caret count.
-                // - The Delete command of a browser changes nothing in some elements of svg, and it can leave
-                //   a selection that is not collapsed. The range then deletes its contents.
+                // - The Delete command of a browser changes nothing in some elements of svg. The range then
+                //   deletes its contents.
+                // - A selection can go from an svg text element into a paragraph. Chrome then leaves a caret
+                //   in that text element, or a selection with no content that starts there. So the caret goes
+                //   to the start of such a selection, and both states give one result.
                 // - After its own delete, TinyMCE makes a space of a no-break space beside the caret. This
                 //   step does the same.
                 if (!e.set && !editor.selection.isCollapsed()) {
+                    if (!editor.getDoc().execCommand('Delete', false, null)) editor.selection.getRng().deleteContents();
                     var cut = editor.selection.getRng();
-                    if (!editor.getDoc().execCommand('Delete', false, null) || !editor.selection.isCollapsed()) {
-                        cut = editor.selection.getRng();
-                        cut.deleteContents();
+                    if (!cut.collapsed) {
                         cut.collapse(true);
                         editor.selection.setRng(cut);
                     }
