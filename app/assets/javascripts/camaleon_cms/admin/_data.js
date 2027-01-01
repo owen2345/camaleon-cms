@@ -859,6 +859,16 @@ function cama_get_tinymce_settings(settings){
             var svgSpace = 'http://www.w3.org/2000/svg', holdsSvgText = /^(text|tspan|textPath)$/;
             var tspanAttribute = { b: ['font-weight', 'bold'], strong: ['font-weight', 'bold'], i: ['font-style', 'italic'], em: ['font-style', 'italic'],
                 u: ['text-decoration', 'underline'], s: ['text-decoration', 'line-through'], strike: ['text-decoration', 'line-through'], span: null };
+            // The outer text, tspan or textPath element of svg around that element, or null. An a element of svg
+            // in such an element is a part of its text: a page draws the text of that link there.
+            var svgTextPart = /^(text|tspan|textPath|a)$/;
+            var outerSvgText = function (node) {
+                for (var outer = null; node && nodeTypeOf(node) === 1 && spaceOfElement(node) === svgSpace && svgTextPart.test(localNameOf(node)); node = parentOf(node)) {
+                    if (holdsSvgText.test(localNameOf(node))) outer = node;
+                }
+                return outer;
+            };
+            var inSvgText = function (node) { return !!outerSvgText(node); };
             // True when a formatting element of HTML has a form in the text of svg, with each element in it. The
             // format commands use this rule (formatsAsTspan).
             var hasTspanForm = function (element) {
@@ -870,10 +880,11 @@ function cama_get_tinymce_settings(settings){
                 return true;
             };
             // Puts a tspan element of svg in the place of that element, with its attributes and its child nodes.
-            // The list gets each pair of an element and its tspan element.
+            // The list gets each pair of an element and its tspan element. A browser reads an attribute name that
+            // setAttribute refuses, such as "=x". So the attribute nodes move to the tspan element.
             var toTspan = function (element, pairs) {
-                var name = localNameOf(element), tspan = element.ownerDocument.createElementNS(svgSpace, 'tspan'), given = attributesIn(element), k;
-                for (k = 0; k < given.length; k++) tspan.setAttribute(given[k].name, given[k].value);
+                var name = localNameOf(element), tspan = element.ownerDocument.createElementNS(svgSpace, 'tspan'), given = [].slice.call(attributesIn(element)), k;
+                for (k = 0; k < given.length; k++) tspan.setAttributeNode(Element.prototype.removeAttributeNode.call(element, given[k]));
                 if (tspanAttribute[name] && !tspan.hasAttribute(tspanAttribute[name][0])) tspan.setAttribute(tspanAttribute[name][0], tspanAttribute[name][1]);
                 while (element.firstChild) Node.prototype.appendChild.call(tspan, element.firstChild);
                 Node.prototype.replaceChild.call(parentOf(element), tspan, element);
@@ -892,7 +903,7 @@ function cama_get_tinymce_settings(settings){
             var linesIn = function (parent, x, keepLast) {
                 var kids = [].slice.call(childrenOf(parent)), k;
                 for (k = 0; k < kids.length; k++) {
-                    if (nodeTypeOf(kids[k]) !== 1 || spaceOfElement(kids[k]) !== svgSpace || !holdsSvgText.test(localNameOf(kids[k]))) continue;
+                    if (nodeTypeOf(kids[k]) !== 1 || spaceOfElement(kids[k]) !== svgSpace || !svgTextPart.test(localNameOf(kids[k]))) continue;
                     linesIn(kids[k], (kids[k].getAttribute('x') || x).replace(/^[\s,]+/, '').split(/[\s,]+/)[0] || x);
                 }
                 for (k = 0; k < kids.length; k++) {
@@ -966,8 +977,7 @@ function cama_get_tinymce_settings(settings){
             };
             // True when text is before the caret in the outer svg text element around it.
             var shownBeforeCaret = function () {
-                var rng = editor.selection.getRng(), top = null, up = nodeTypeOf(rng.startContainer) === 3 ? parentOf(rng.startContainer) : rng.startContainer;
-                for (; up && nodeTypeOf(up) === 1 && spaceOfElement(up) === svgSpace && holdsSvgText.test(localNameOf(up)); up = parentOf(up)) top = up;
+                var rng = editor.selection.getRng(), top = outerSvgText(nodeTypeOf(rng.startContainer) === 3 ? parentOf(rng.startContainer) : rng.startContainer);
                 if (!top) return false;
                 var before = editor.getDoc().createRange();
                 before.setStart(top, 0);
@@ -982,7 +992,7 @@ function cama_get_tinymce_settings(settings){
                 for (n = 0; n < found.length; n++) {
                     var holder = parentOf(found[n]);
                     if (!isBreak(found[n]) || !holder || nodeTypeOf(holder) !== 1 || spaceOfElement(holder) !== svgSpace) continue;
-                    if (holdsSvgText.test(localNameOf(holder)) && holders.indexOf(holder) < 0) holders.push(holder);
+                    if (inSvgText(holder) && holders.indexOf(holder) < 0) holders.push(holder);
                 }
                 if (!holders.length) return;
                 var rng = editor.selection.getRng(), node = rng.startContainer, offset = rng.startOffset;
@@ -1004,8 +1014,7 @@ function cama_get_tinymce_settings(settings){
                 var body = editor.getBody(), found = body ? Element.prototype.querySelectorAll.call(body, 'b, strong, i, em, u, s, strike, span') : [], todo = [], n;
                 for (n = 0; n < found.length; n++) {
                     var holder = parentOf(found[n]);
-                    if (spaceOfElement(found[n]) !== htmlSpace || !holder || nodeTypeOf(holder) !== 1) continue;
-                    if (spaceOfElement(holder) !== svgSpace || !holdsSvgText.test(localNameOf(holder))) continue;
+                    if (spaceOfElement(found[n]) !== htmlSpace || !holder || nodeTypeOf(holder) !== 1 || !inSvgText(holder)) continue;
                     if (found[n].getAttribute('data-mce-type') || found[n].getAttribute('data-mce-bogus') || !hasTspanForm(found[n])) continue;
                     todo.push(found[n]);
                 }
@@ -1028,23 +1037,86 @@ function cama_get_tinymce_settings(settings){
                 // TinyMCE puts a format only into an element whose child rule permits it. The schema has no
                 // child rule for a tspan element before the editor parses one.
                 if (!editor.schema.children.tspan) editor.schema.children.tspan = tinymce.extend({}, editor.schema.children.span);
-                // With these formats, a button shows the format of a tspan element, and takes it away.
+                // With these formats, a button shows the format of a tspan element, and takes it away. A tspan
+                // element can hold its format in an attribute or in its style attribute.
                 var add = function (name, format) { var list = editor.formatter.get(name); if (list) list.push(format); };
                 add('bold', { inline: 'tspan', attributes: { 'font-weight': 'bold' } });
+                add('bold', { inline: 'tspan', styles: { fontWeight: 'bold' } });
                 add('italic', { inline: 'tspan', attributes: { 'font-style': 'italic' } });
+                add('italic', { inline: 'tspan', styles: { fontStyle: 'italic' } });
                 add('underline', { inline: 'tspan', attributes: { 'text-decoration': 'underline' } });
                 add('underline', { inline: 'tspan', styles: { textDecoration: 'underline' } });
                 add('strikethrough', { inline: 'tspan', attributes: { 'text-decoration': 'line-through' } });
                 add('strikethrough', { inline: 'tspan', styles: { textDecoration: 'line-through' } });
-                tinymce.each(['apply', 'toggle'], function (method) {
+                // The colour buttons and the Clear formatting command name the span element, so a tspan element
+                // gets an entry too. TinyMCE gives an entry that a plugin adds no default value, so each entry
+                // sets its own. The entry for Clear formatting stands before the entry for each element ("*"),
+                // which splits no element.
+                add('forecolor', { inline: 'tspan', styles: { color: '%value' }, links: true, remove_similar: true });
+                add('hilitecolor', { inline: 'tspan', styles: { backgroundColor: '%value' }, links: true, remove_similar: true });
+                var clear = editor.formatter.get('removeformat') || [], star = clear.length;
+                tinymce.each(clear, function (entry, index) { if (entry.selector === '*' && index < star) star = index; });
+                clear.splice(star, 0, { selector: 'tspan', attributes: ['font-weight', 'font-style', 'text-decoration', 'style', 'class'], remove: 'empty', split: true, expand: false, deep: true });
+                tinymce.each(['apply', 'toggle', 'remove'], function (method) {
                     var original = editor.formatter[method];
                     editor.formatter[method] = function () {
-                        var result = original.apply(this, arguments);
+                        var marked = markPositions(), result;
+                        try { result = original.apply(this, arguments); } finally { if (marked) onePosition(); }
                         formatsAsTspan();
                         return result;
                     };
                 });
             });
+            // TinyMCE splits a tspan element when a format leaves a part of it, and each part gets a copy of its
+            // attributes. A page draws each part at the position of its x, y, dx and dy attributes. So the parts
+            // after the first one lose the attributes of the position.
+            // - Before a format command, each tspan element with such an attribute gets a number in a mark.
+            //   The parts of one element have the same number.
+            // - A part with no attribute left goes, and its content stays.
+            // - A command that runs during another command reads the marks of the outer command.
+            var positionNames = ['x', 'y', 'dx', 'dy', 'rotate', 'textLength'], positionMark = 'data-cama-position-' + paragraph_mark, positionsMarked = false;
+            var markPositions = function () {
+                var body = editor.getBody(), found = body && !positionsMarked ? Element.prototype.querySelectorAll.call(body, 'tspan') : [], count = 0;
+                for (var n = 0; n < found.length; n++) {
+                    if (spaceOfElement(found[n]) !== svgSpace) continue;
+                    for (var p = 0; p < positionNames.length; p++) {
+                        if (!found[n].hasAttribute(positionNames[p])) continue;
+                        found[n].setAttribute(positionMark, String(count++));
+                        break;
+                    }
+                }
+                if (count) positionsMarked = true;
+                return count > 0;
+            };
+            var onePosition = function () {
+                var body = editor.getBody(), found = body ? Element.prototype.querySelectorAll.call(body, '[' + positionMark + ']') : [], seen = {}, bare = [], n;
+                positionsMarked = false;
+                for (n = 0; n < found.length; n++) {
+                    var number = found[n].getAttribute(positionMark);
+                    found[n].removeAttribute(positionMark);
+                    if (!hasOwn(seen, number)) { seen[number] = true; continue; }
+                    for (var p = 0; p < positionNames.length; p++) found[n].removeAttribute(positionNames[p]);
+                    if (!attributesIn(found[n]).length && parentOf(found[n])) bare.push(found[n]);
+                }
+                if (!bare.length) return;
+                // The selection stays on the content of a part that goes.
+                var rng = editor.selection.getRng(), ends = [rng.startContainer, rng.startOffset, rng.endContainer, rng.endOffset];
+                for (n = 0; n < bare.length; n++) {
+                    var holder = parentOf(bare[n]), at = [].indexOf.call(childrenOf(holder), bare[n]), count = childrenOf(bare[n]).length;
+                    for (var e = 0; e < 4; e += 2) {
+                        if (ends[e] === bare[n]) { ends[e] = holder; ends[e + 1] += at; }
+                        else if (ends[e] === holder && ends[e + 1] > at) ends[e + 1] += count - 1;
+                    }
+                    while (bare[n].firstChild) Node.prototype.insertBefore.call(holder, bare[n].firstChild, bare[n]);
+                    Node.prototype.removeChild.call(holder, bare[n]);
+                }
+                var kept = editor.dom.createRng();
+                try {
+                    kept.setStart(ends[0], ends[1]);
+                    kept.setEnd(ends[2], ends[3]);
+                    editor.selection.setRng(kept);
+                } catch (error) { /* The range of TinyMCE stays. */ }
+            };
             // Markup that goes in at a caret in an element of svg or MathML that holds no HTML. A page moves some
             // elements of HTML out of such an element, with the content after them. So such an element goes after
             // the outer svg or math element, and the caret goes with it.
@@ -1063,7 +1135,7 @@ function cama_get_tinymce_settings(settings){
                 holder.innerHTML = context.join('');
                 for (var inner = holder.content; inner.lastChild; inner = inner.lastChild);
                 inner.innerHTML = e.content;
-                var inText = holdsSvgText.test(localNameOf(inner)) && spaceOfElement(inner) === svgSpace;
+                var inText = inSvgText(inner);
                 var nodes = [].slice.call(childrenOf(inner)), first = -1, after = inertDocument.createElement('div'), leaves = [];
                 // In an svg text element, an element of HTML with a form stays. An element with no form and no
                 // text goes, and the content around it stays. Another element with no form goes with the content
@@ -2199,8 +2271,13 @@ function cama_get_tinymce_settings(settings){
             // - The functions below follow those of an insert (keepsForm, leavesOf, shownBefore).
             var ofEditor = function (node) { return !!(node.attr('data-mce-type') || node.attr('data-mce-bogus')); };
             var formNode = function (node) { return node.type === 1 && (hasOwn(tspanAttribute, node.name) || /^(p|div)$/.test(node.name)) && !ofEditor(node); };
-            // True for an element that a page moves out of the text of svg, and that is no br element.
-            var movesOut = function (node) { return node.type === 1 && node.name !== 'br' && breaksOut.test(node.name) && !ofEditor(node); };
+            // True for an element that a page moves out of the text of svg, and that is no br element. A page
+            // moves a font element out only when it has a color, face or size attribute.
+            var movesOut = function (node) {
+                if (node.type !== 1 || node.name === 'br' || ofEditor(node)) return false;
+                if (node.name !== 'font') return breaksOut.test(node.name);
+                return node.attr('color') !== undefined || node.attr('face') !== undefined || node.attr('size') !== undefined;
+            };
             var nodeShows = function (node) {
                 if (node.type === 3) return /[^\t\n\f\r \u200B\uFEFF]/.test(node.value || '');
                 for (var child = node.firstChild; child; child = child.next) if (nodeShows(child)) return true;
@@ -2225,7 +2302,7 @@ function cama_get_tinymce_settings(settings){
             var nodeShownBefore = function (node) {
                 for (; node && node.name !== 'text'; node = node.parent) {
                     for (var s = node.prev; s; s = s.prev) if (nodeShows(s)) return true;
-                    if (!node.parent || !/^(text|tspan|textpath)$/.test(node.parent.name)) break;
+                    if (!node.parent || !/^(text|tspan|textpath|a)$/.test(node.parent.name)) break;
                 }
                 return false;
             };
@@ -2237,6 +2314,14 @@ function cama_get_tinymce_settings(settings){
                 if (lineFeedMark(node.next)) node.next.remove();
             };
             var breakNode = function () { var br = new tinymce.html.Node('br', 1); br.shortEnded = true; return br; };
+            // A new tspan node in the place of that node, with its attributes and its child nodes.
+            var tspanFor = function (node) {
+                var tspan = new tinymce.html.Node('tspan', 1), given = node.attributes || [];
+                for (var a = 0; a < given.length; a++) tspan.attr(given[a].name, given[a].value);
+                while (node.firstChild) tspan.append(node.firstChild);
+                node.replace(tspan);
+                return tspan;
+            };
             // Gives each child of that svg text element its form. The list gets each element with no form. The
             // steps are those of an insert: the elements that go, the p and div elements, the formats, then the lines.
             var formsInSvgText = function (holder, x, moved) {
@@ -2259,10 +2344,15 @@ function cama_get_tinymce_settings(settings){
                 for (child = holder.firstChild; child; child = child.next) {
                     if (formNode(child)) {
                         var form = tspanAttribute[child.name];
+                        // TinyMCE makes a span element of each strike node after this filter. So a new node
+                        // takes the place of such a node.
+                        if (child.name === 'strike') child = tspanFor(child);
                         child.name = 'tspan';
                         if (form && !child.attr(form[0])) child.attr(form[0], form[1]);
                     }
-                    if (child.type === 1 && /^(tspan|textpath)$/.test(child.name)) formsInSvgText(child, x, moved);
+                    // An a element of svg is a part of the text. TinyMCE holds the format of a collapsed caret
+                    // in an element of its own, and an insert puts its content there.
+                    if (child.type === 1 && (/^(tspan|textpath|a)$/.test(child.name) || child.attr('data-mce-type') === 'format-caret')) formsInSvgText(child, x, moved);
                 }
                 for (child = holder.firstChild; child; child = next) {
                     next = child.next;

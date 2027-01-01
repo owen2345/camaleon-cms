@@ -2301,7 +2301,8 @@ none either, because TinyMCE removes an `svg` element for that role.
 
 A `text`, `tspan` or `textPath` element of `svg` is different. A page draws no element of HTML there,
 but a `tspan` element can draw the same result. So in such an element, the editor of a trusted role now
-stores these forms:
+stores these forms. An `a` element of `svg` in such an element is a part of its text, so its content gets
+the same forms:
 
 - `b` and `strong` as `<tspan font-weight="bold">`
 - `i` and `em` as `<tspan font-style="italic">`
@@ -2326,7 +2327,11 @@ line are these:
 
 The Bold, Italic, Underline and Strikethrough buttons give a `tspan` element on a selection in such an
 element too. A second press takes the format away, also for a `tspan` element of stored content. The
-Underline and Strikethrough buttons write the format into the `style` attribute.
+Underline and Strikethrough buttons write the format into the `style` attribute. The Clear formatting
+command takes these formats away too.
+
+A format command can split a `tspan` element that has an `x`, `y`, `dx` or `dy` attribute. Only the first
+part then keeps those attributes, so the other parts stay on the same line.
 
 Some elements of HTML have no such form, such as `img`, `sub` and a table:
 

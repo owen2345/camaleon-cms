@@ -4444,6 +4444,139 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(second).to eq(content)
     end
 
+    it 'takes a format in the style attribute of a tspan element away with the Bold and Italic commands' do
+      open_editor_as
+
+      { 'Bold' => %w[font-weight bold], 'Italic' => %w[font-style italic] }.each do |command, (name, value)|
+        content = "<p><svg><text>a<tspan style=\"#{name}: #{value};\">bc</tspan>d</text></svg></p>"
+
+        first, second = format_twice(content, command)
+
+        expect(first).to eq('<p><svg><text>abcd</text></svg></p>')
+        expect(second).to eq("<p><svg><text>a<tspan #{name}=\"#{value}\">bc</tspan>d</text></svg></p>")
+      end
+    end
+
+    # TinyMCE splits the tspan element, and each part gets a copy of its attributes. A page draws each part at
+    # the position of its x and dy attributes.
+    it 'keeps the position of a tspan element only on its first part when a format command splits it' do
+      open_editor_as
+      content = '<p><svg><text x="5" y="15">a<tspan x="5" dy="1.2em" font-weight="bold">xbcy</tspan></text></svg></p>'
+      first_part = '<tspan x="5" dy="1.2em" font-weight="bold">x</tspan>'
+      last_part = '<tspan font-weight="bold">y</tspan>'
+
+      first, second, _undone, selected = format_twice(content, 'Bold')
+
+      expect(text_element_of(first)).to eq("a#{first_part}bc#{last_part}")
+      expect(text_element_of(second)).to eq("a#{first_part}<tspan font-weight=\"bold\">bc</tspan>#{last_part}")
+      expect(selected).to eq('bc')
+    end
+
+    it 'takes each format of a tspan element away with the Clear formatting command' do
+      open_editor_as
+
+      %w[Bold Italic Underline Strikethrough].each do |command|
+        made, cleared = page.evaluate_script(<<~JS, command)
+          (function (command) {
+            var editor = tinymce.get('post_content');
+            editor.setContent('<svg><text>abcd</text></svg>');
+            editor.focus();
+            var text = editor.getBody().querySelector('text'), range = editor.dom.createRng();
+            range.setStart(text.firstChild, 1);
+            range.setEnd(text.firstChild, 3);
+            editor.selection.setRng(range);
+            editor.execCommand(command);
+            var made = editor.getContent();
+            editor.selection.select(text, true);
+            editor.execCommand('RemoveFormat');
+            return [made, editor.getContent()];
+          })(arguments[0])
+        JS
+
+        expect(made).to include('<tspan ')
+        expect(cleared).to eq('<p><svg><text>abcd</text></svg></p>')
+      end
+    end
+
+    it 'takes the text colour of a tspan element away when the formatter removes the colour' do
+      open_editor_as
+
+      coloured, plain = page.evaluate_script(<<~JS)
+        (function () {
+          var editor = tinymce.get('post_content');
+          editor.setContent('<svg><text>abcd</text></svg>');
+          editor.focus();
+          var text = editor.getBody().querySelector('text').firstChild, range = editor.dom.createRng();
+          range.setStart(text, 1);
+          range.setEnd(text, 3);
+          editor.selection.setRng(range);
+          editor.formatter.apply('forecolor', { value: '#ff0000' });
+          var coloured = editor.getContent();
+          editor.formatter.remove('forecolor', { value: null }, null, true);
+          return [coloured, editor.getContent()];
+        })()
+      JS
+
+      expect(text_element_of(coloured)).to eq('a<tspan style="color: #ff0000;">bc</tspan>d')
+      expect(plain).to eq('<p><svg><text>abcd</text></svg></p>')
+    end
+
+    # TinyMCE holds the format of a collapsed caret in an element of its own. Markup that goes in at that
+    # caret goes into that element.
+    it 'stores a tspan element for text that goes in after a format command at a collapsed caret' do
+      open_editor_as
+      script = <<~JS
+        function (editor, text) {
+          editor.selection.setCursorLocation(text.firstChild, 2);
+          editor.execCommand('Bold');
+          editor.insertContent('kk');
+        }
+      JS
+
+      first, second = saved_after('<svg><text x="5" y="15">ab</text></svg>', script)
+
+      expect(text_element_of(first)).to eq('ab<tspan font-weight="bold">kk</tspan>')
+      expect(second).to eq(first)
+    end
+
+    it 'gives the text of an svg link in a text element the forms of svg' do
+      open_editor_as
+      link = '<svg><text x="5" y="15"><a href="/x">link</a> more</text></svg>'
+
+      bold = put_in(link, 'a', '<b>new</b>')
+      broken = put_in(link, 'a', 'k<br>m')
+      first, second = format_twice('<p><svg><text><a href="/x">abcd</a></text></svg></p>', 'Bold')
+
+      expect(text_element_of(bold.first)).to eq('<a href="/x">l<tspan font-weight="bold">new</tspan>ink</a> more')
+      expect(text_element_of(broken.first)).to eq("<a href=\"/x\">lk#{line}m</tspan>ink</a> more")
+      expect([bold.last, broken.last]).to eq([bold.first, broken.first])
+      expect(text_element_of(first)).to eq('<a href="/x">a<tspan font-weight="bold">bc</tspan>d</a>')
+      expect(second).to eq('<p><svg><text><a href="/x">abcd</a></text></svg></p>')
+    end
+
+    # A browser reads an attribute whose name starts with "=". setAttribute refuses such a name.
+    it 'stores a formatting element whose attribute name starts with "="' do
+      open_editor_as
+
+      first, second = put_in('<svg><text>ab</text></svg>', 'text', '<b =x>bold</b>')
+
+      expect(text_element_of(first)).to eq('a<tspan =x="" font-weight="bold">bold</tspan>b')
+      expect(second).to eq(first)
+    end
+
+    # TinyMCE makes a span element of a strike element and of a font element, after the save step of Camaleon.
+    # A page moves a font element with a color attribute out of an svg element.
+    it 'gives a strike element its form at a save, and puts a font element with a colour after the svg element' do
+      open_editor_as
+      script = "function (editor, text) { text.innerHTML = 'a<strike>b</strike>c<font color=\"#ff0000\">d</font>e'; }"
+
+      first, second = saved_after('<svg><text x="5" y="15">abcd</text></svg>', script)
+
+      expect(first).to eq('<p><svg><text x="5" y="15">a<tspan text-decoration="line-through">b</tspan>ce</text></svg>' \
+                          '<span style="color: #ff0000;">d</span></p>')
+      expect(second).to eq(first)
+    end
+
     it 'stores the content after a br element as a line, for an insert, a paste and a set' do
       open_editor_as
       stored = "<p><svg><text x=\"5\" y=\"15\">ak#{line}m</tspan>b</text></svg></p>"
