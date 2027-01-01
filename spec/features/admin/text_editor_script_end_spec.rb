@@ -2087,6 +2087,20 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # TinyMCE reads the content of an element such as style as text, also in an svg element, and writes that
+  # text as it is. Before, the text of a noscript element of svg in such an element grew at each save.
+  it 'keeps the text of a noscript element of svg in an element with raw text as written at a save' do
+    open_editor_as
+
+    ['<svg><style><noscript>&lt;b&gt;</noscript></style></svg>',
+     '<svg><textarea><noscript>x &lt; y</noscript></textarea></svg>',
+     '<svg><iframe><noscript>&lt;i&gt;</noscript></iframe></svg>',
+     '<math><style><noscript><!-- a&b --></noscript></style></math>'].each do |markup|
+      expect(through_the_editor(markup)).to eq("<p>#{markup}</p>")
+      expect(through_the_editor("<p>#{markup}</p>")).to eq("<p>#{markup}</p>")
+    end
+  end
+
   # A read with the no_events option gets no copy of TinyMCE, so the editor gives the serializer its own copy.
   # That copy writes the text of a noscript element of HTML with character references too (above).
   it 'keeps the text of a noscript element of an svg element at a read with the no_events option' do

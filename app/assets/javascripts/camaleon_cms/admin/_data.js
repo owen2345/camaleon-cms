@@ -2411,6 +2411,9 @@ function cama_get_tinymce_settings(settings){
             //   writes the text of a noscript element of HTML with character references. So that text stays as
             //   it is, and TinyMCE writes its characters.
             // - A document with no such noscript element gets no copy.
+            // - TinyMCE reads the content of some elements as text, such as style, and writes that text as it
+            //   is. A noscript element in such an element stays as it is too (special). With the character
+            //   references, its text grew at each save.
             var nbsp = String.fromCharCode(160), rawInHtml = /^(style|script|xmp|iframe|noembed|noframes|plaintext)$/;
             var attributesIn = elementGetter('attributes');
             var asReference = function (text, kind) {
@@ -2430,7 +2433,7 @@ function cama_get_tinymce_settings(settings){
                 }
                 return false;
             };
-            var writeAsReferences = function (parent, inside) {
+            var writeAsReferences = function (parent, inside, special, held) {
                 var nodes = childrenOf(parent), raw = false, kept = false;
                 if (inside && nodeTypeOf(parent) === 1 && spaceOfElement(parent) === htmlSpace) {
                     raw = rawInHtml.test(localNameOf(parent));
@@ -2446,15 +2449,15 @@ function cama_get_tinymce_settings(settings){
                         var attributes = attributesIn(node);
                         for (var a = 0; a < attributes.length; a++) attributes[a].value = asReference(attributes[a].value, 'value');
                     }
-                    var within = inside || (!html && name === 'noscript');
-                    writeAsReferences(node, within);
-                    if (html && name === 'template' && node.content) writeAsReferences(node.content, within);
+                    var within = inside || (!html && name === 'noscript' && !held), holds = held || hasOwn(special, lowerCase(name));
+                    writeAsReferences(node, within, special, holds);
+                    if (html && name === 'template' && node.content) writeAsReferences(node.content, within, special, holds);
                 }
             };
             var noscriptAsWritten = function (node) {
                 if (!node || nodeTypeOf(node) !== 1 || !holdsForeignNoscript(node)) return node;
                 var copy = document.implementation.createHTMLDocument('').importNode(node, true);
-                writeAsReferences(copy, false);
+                writeAsReferences(copy, false, editor.schema.getSpecialElements(), false);
                 return copy;
             };
             // True while the serializer of TinyMCE reads a node of a document that runs no script.
