@@ -93,8 +93,9 @@ an svg text element, the editor stores:
 - `span` as `<tspan>`
 
 The `tspan` element keeps each attribute of the element, such as `class` and `style`. When the element
-already has the attribute of its format, that value stays. The option that lost adds more elements, such
-as `sub` and `font`: each needs a decision on its attributes.
+already has the attribute of its format, that value stays. The Text color button writes the `fill`
+property in place of `color`, because svg draws the fill. A background colour has no form. The option
+that lost adds more elements, such as `sub` and `font`: each needs a decision on its attributes.
 
 ### D7: A line break in an svg text element is a tspan element with x and dy attributes
 
@@ -144,7 +145,6 @@ gives each element with no form the rule of an `img` element: `H<sub>2</sub>O` t
 ## Risks / Trade-offs
 
 - [The editor changes markup of the author in svg text] → no page keeps it, and the guide lists the forms.
-- [The line height and the `x` value of a line are a convention] → the author can change both
-  attributes in the source code.
+- [The line height and the `x` value of a line are a convention] → the author can change both attributes.
 - [Markup with both kinds of element goes in as two inserts] → the first one makes no undo level.
 - [An insert at such a caret gets another result than before] → the upgrade guide names the change.

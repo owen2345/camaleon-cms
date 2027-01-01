@@ -58,6 +58,19 @@ Strikethrough commands, and to each save.
 - **WHEN** a script inserts `<b>H<sub>2</sub>O</b>` at a caret in that `text` element
 - **THEN** the `strong` element stands after the `svg` element, with the `sub` element in it
 
+### Requirement: The text editor of a trusted role stores a text colour in an svg text element as the fill
+
+A page draws the fill of an svg text element, and not its CSS colour. There, the editor of a trusted role
+SHALL store the colour of the Text color command in the `fill` property of a `tspan` element. A second use
+of the command with that colour SHALL take the colour away.
+
+#### Scenario: The Text color command on a selection in a text element
+
+- **WHEN** an administrator selects `bc` in `<svg><text>abcd</text></svg>` and uses the Text color command
+  with `#ff0000`
+- **THEN** the `text` element holds `a<tspan style="fill: #ff0000;">bc</tspan>d`
+- **AND** a second use of the command with that colour returns `<svg><text>abcd</text></svg>`
+
 ### Requirement: The text editor of a trusted role stores a line break in an svg text element as a tspan element
 
 A page draws no `br` element in an svg text element. There, the editor of a trusted role SHALL store the

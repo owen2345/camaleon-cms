@@ -2335,6 +2335,9 @@ element too. A second press takes the format away, also for a `tspan` element of
 Underline and Strikethrough buttons write the format into the `style` attribute. The Clear formatting
 command takes these formats away too.
 
+The Text color button stores its colour in the `fill` property of a `tspan` element, because `svg` draws
+the fill of text. The Background color button shows no colour there: `svg` draws no background for text.
+
 A format command can split a `tspan` element that has an `x`, `y`, `dx` or `dy` attribute. Only the first
 part then keeps those attributes, so the other parts stay on the same line.
 

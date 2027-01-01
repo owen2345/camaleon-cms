@@ -4658,26 +4658,104 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       end
     end
 
-    it 'takes the text colour of a tspan element away when the formatter removes the colour' do
-      open_editor_as
-
-      coloured, plain = page.evaluate_script(<<~JS)
-        (function () {
+    # The content after each step of a script, with the text "bc" selected in the first text that holds it.
+    # Each step gets the editor.
+    def after_steps(content, steps)
+      page.evaluate_script(<<~JS, content)
+        (function (content) {
           var editor = tinymce.get('post_content');
-          editor.setContent('<svg><text>abcd</text></svg>');
+          editor.setContent(content);
           editor.focus();
-          var text = editor.getBody().querySelector('text').firstChild, range = editor.dom.createRng();
-          range.setStart(text, 1);
-          range.setEnd(text, 3);
+          var walker = editor.getDoc().createTreeWalker(editor.getBody(), NodeFilter.SHOW_TEXT), node;
+          var range = editor.dom.createRng();
+          while ((node = walker.nextNode())) {
+            var at = node.data.indexOf('bc');
+            if (at < 0) continue;
+            range.setStart(node, at);
+            range.setEnd(node, at + 2);
+            break;
+          }
           editor.selection.setRng(range);
-          editor.formatter.apply('forecolor', { value: '#ff0000' });
-          var coloured = editor.getContent();
-          editor.formatter.remove('forecolor', { value: null }, null, true);
-          return [coloured, editor.getContent()];
-        })()
+          return [#{steps.join(', ')}].map(function (step) {
+            step(editor);
+            return editor.getContent();
+          });
+        })(arguments[0])
+      JS
+    end
+
+    # svg draws the fill of a text, and not its CSS colour.
+    it 'stores the colour of the Text color command as the fill of a tspan element, which a page draws' do
+      open_editor_as
+      content = '<p><svg><text>abcd</text></svg></p>'
+      command = "function (editor) { editor.execCommand('ForeColor', false, '#FF0000'); }"
+
+      first, second = after_steps(content, [command, command])
+      drawn = page.evaluate_script(<<~JS, first)
+        (function (content) {
+          var editor = tinymce.get('post_content');
+          editor.setContent(content);
+          return editor.getWin().getComputedStyle(editor.getBody().querySelector('tspan')).fill;
+        })(arguments[0])
       JS
 
-      expect(text_element_of(coloured)).to eq('a<tspan style="color: #ff0000;">bc</tspan>d')
+      expect(text_element_of(first)).to eq('a<tspan style="fill: #ff0000;">bc</tspan>d')
+      expect([second, drawn]).to eq([content, 'rgb(255, 0, 0)'])
+    end
+
+    it 'adds no element for a second use of one text colour, and takes the colour away with no colour' do
+      open_editor_as
+      apply = "function (editor) { editor.formatter.apply('forecolor', { value: '#ff0000' }); }"
+      remove = "function (editor) { editor.formatter.remove('forecolor', { value: null }, null, true); }"
+
+      coloured, again, plain = after_steps('<svg><text>abcd</text></svg>', [apply, apply, remove])
+
+      expect(text_element_of(coloured)).to eq('a<tspan style="fill: #ff0000;">bc</tspan>d')
+      expect([again, plain]).to eq([coloured, '<p><svg><text>abcd</text></svg></p>'])
+    end
+
+    it 'changes the text colour of a part of a stored tspan element only' do
+      open_editor_as
+      red = '<tspan style="fill: #ff0000;">'
+      content = "<svg><text>a#{red}bcde</tspan>f</text></svg>"
+      blue = "function (editor) { editor.formatter.apply('forecolor', { value: '#0000ff' }); }"
+      remove = "function (editor) { editor.formatter.remove('forecolor', { value: null }, null, true); }"
+
+      other = after_steps(content, [blue]).first
+      plain = after_steps(content, [remove]).first
+
+      expect(text_element_of(other)).to eq("a#{red}<tspan style=\"fill: #0000ff;\">bc</tspan>de</tspan>f")
+      expect(text_element_of(plain)).to eq("abc#{red}de</tspan>f")
+    end
+
+    # A script can put a span element with a colour into the text. The editor stores its attributes as written.
+    it 'keeps the colour of a span element of a script as written after a Text color command' do
+      open_editor_as
+      script = <<~JS
+        function (editor) {
+          var span = editor.getDoc().createElement('span');
+          span.setAttribute('style', 'color: green');
+          span.textContent = 'old';
+          editor.getBody().querySelector('text').appendChild(span);
+          editor.formatter.apply('forecolor', { value: '#ff0000' });
+        }
+      JS
+
+      content = after_steps('<svg><text>abcd</text></svg>', [script]).first
+
+      expect(text_element_of(content))
+        .to eq('a<tspan style="fill: #ff0000;">bc</tspan>d<tspan style="color: green;">old</tspan>')
+    end
+
+    # svg has no form for the background colour of a text.
+    it 'stores the colour of the Background color command as written, and takes it away with no colour' do
+      open_editor_as
+      command = "function (editor) { editor.execCommand('HiliteColor', false, '#ffff00'); }"
+      remove = "function (editor) { editor.formatter.remove('hilitecolor', { value: null }, null, true); }"
+
+      coloured, plain = after_steps('<svg><text>abcd</text></svg>', [command, remove])
+
+      expect(text_element_of(coloured)).to eq('a<tspan style="background-color: #ffff00;">bc</tspan>d')
       expect(plain).to eq('<p><svg><text>abcd</text></svg></p>')
     end
 

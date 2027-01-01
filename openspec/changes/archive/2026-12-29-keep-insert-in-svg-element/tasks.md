@@ -39,6 +39,9 @@
 - [x] 1.13 Describe the change in the 2.9.5 upgrade guide and in `CHANGELOG.md`. Remove the limit for an
   element that goes in at such a caret from the guide. Verify: the guide tells where an element of HTML
   goes. It lists the `tspan` forms of the formats, of a line break and of a `p` or `div` element
+- [x] 1.14 Store the colour of the Text color command in the `fill` property of its `tspan` element
+  (D6). Verify: the examples pass for the command and for a second use. They also pass for no colour, for
+  a part of a stored `tspan` element and for a `span` element of a script
 
 ## 2. Archive
 

@@ -1163,9 +1163,8 @@ function cama_get_tinymce_settings(settings){
                     editor.selection.setRng(kept);
                 } catch (error) { /* The range of TinyMCE stays. */ }
             };
-            // A format command of TinyMCE puts a formatting element of HTML into an svg text element. This step
-            // puts a tspan element in its place, and keeps the selection.
-            var formatsAsTspan = function () {
+            // The formatting elements of HTML in the svg text elements of the document, which have a tspan form.
+            var htmlFormats = function () {
                 var body = editor.getBody(), found = body ? Element.prototype.querySelectorAll.call(body, 'b, strong, i, em, u, s, strike, span') : [], todo = [], n;
                 for (n = 0; n < found.length; n++) {
                     var holder = parentOf(found[n]);
@@ -1173,9 +1172,37 @@ function cama_get_tinymce_settings(settings){
                     if (found[n].getAttribute('data-mce-type') || found[n].getAttribute('data-mce-bogus') || !hasTspanForm(found[n])) continue;
                     todo.push(found[n]);
                 }
+                return todo;
+            };
+            // svg draws the fill of a text, and not its CSS colour. So the colour of the Text color command
+            // goes into the fill property of its tspan element.
+            // - TinyMCE compares the colour of the command with the style of an element as text. A browser
+            //   reads each colour of a style in one form, such as rgb(255, 0, 0). So the format entry gives
+            //   the colour in that form (fillAsRead).
+            // - An element that had its colour before the command keeps it as written (coloursOf).
+            var fillAsRead = function (value) {
+                var probe = document.createElement('span');
+                probe.style.fill = value || '';
+                return probe.style.fill;
+            };
+            var coloursOf = function (elements) {
+                return tinymce.map(elements, function (element) { return [element, element.style.color]; });
+            };
+            // A format command of TinyMCE puts a formatting element of HTML into an svg text element. This step
+            // puts a tspan element in its place, and keeps the selection. After a Text color command, it gets
+            // the colours before the command.
+            var formatsAsTspan = function (colours) {
+                var todo = htmlFormats(), n;
                 if (!todo.length) return;
                 var rng = editor.selection.getRng(), ends = [rng.startContainer, rng.startOffset, rng.endContainer, rng.endOffset], pairs = [];
                 for (n = 0; n < todo.length; n++) toTspan(todo[n], pairs);
+                for (n = 0; colours && n < pairs.length; n++) {
+                    var colour = pairs[n][1].style.color, old = null;
+                    for (var c = 0; c < colours.length; c++) if (colours[c][0] === pairs[n][0]) old = colours[c][1];
+                    if (!colour || old === colour) continue;
+                    editor.dom.setStyle(pairs[n][1], 'fill', colour);
+                    editor.dom.setStyle(pairs[n][1], 'color', '');
+                }
                 for (n = 0; n < pairs.length; n++) {
                     if (ends[0] === pairs[n][0]) ends[0] = pairs[n][1];
                     if (ends[2] === pairs[n][0]) ends[2] = pairs[n][1];
@@ -1206,18 +1233,19 @@ function cama_get_tinymce_settings(settings){
                 // The colour buttons and the Clear formatting command name the span element, so a tspan element
                 // gets an entry too. TinyMCE gives an entry that a plugin adds no default value, so each entry
                 // sets its own. The entry for Clear formatting stands before the entry for each element ("*"),
-                // which splits no element.
-                add('forecolor', { inline: 'tspan', styles: { color: '%value' }, links: true, remove_similar: true });
+                // which splits no element. The entry of the text colour names the fill property, which the step
+                // after the command writes (formatsAsTspan).
+                add('forecolor', { inline: 'tspan', styles: { fill: function (vars) { return fillAsRead(vars && vars.value); } }, links: true, remove_similar: true });
                 add('hilitecolor', { inline: 'tspan', styles: { backgroundColor: '%value' }, links: true, remove_similar: true });
                 var clear = editor.formatter.get('removeformat') || [], star = clear.length;
                 tinymce.each(clear, function (entry, index) { if (entry.selector === '*' && index < star) star = index; });
                 clear.splice(star, 0, { selector: 'tspan', attributes: ['font-weight', 'font-style', 'text-decoration', 'style', 'class'], remove: 'empty', split: true, expand: false, deep: true });
                 tinymce.each(['apply', 'toggle', 'remove'], function (method) {
                     var original = editor.formatter[method];
-                    editor.formatter[method] = function () {
-                        var marked = markPositions(), result;
+                    editor.formatter[method] = function (name) {
+                        var marked = markPositions(), result, colours = name === 'forecolor' ? coloursOf(htmlFormats()) : null;
                         try { result = original.apply(this, arguments); } finally { if (marked) onePosition(); }
-                        formatsAsTspan();
+                        formatsAsTspan(colours);
                         return result;
                     };
                 });
