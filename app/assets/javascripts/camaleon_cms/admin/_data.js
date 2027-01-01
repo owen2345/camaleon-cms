@@ -3085,12 +3085,23 @@ function cama_get_tinymce_settings(settings){
             // clipboard. The paste plugin removes that comment only after this step. Before, the pre element
             // got all of them as text. So for a paste, the text ends before the last plaintext end tag that only
             // such tags and that comment follow. They stay after the pre element.
-            var endOfCopy = /^([\s\S]*)<\/plaintext[\t\n\f\r ]*>((?:[\t\n\f\r ]*(?:<\/[a-z][^<>]*>|<!--EndFragment-->))*[\t\n\f\r ]*)$/i;
+            //
+            // The search takes the last plaintext end tag first, and then tests only the markup after it. One
+            // pattern for both steps took time with the square of the number of such end tags.
+            var plaintextEnd = /<\/plaintext[\t\n\f\r ]*>/ig, copyTail = /^(?:[\t\n\f\r ]*(?:<\/[a-z][^<>]*>|<!--EndFragment-->))*[\t\n\f\r ]*$/i;
+            var endOfCopy = function (markup) {
+                var end, last = null;
+                plaintextEnd.lastIndex = 0;
+                while ((end = plaintextEnd.exec(markup))) last = end;
+                if (!last) return null;
+                var tail = markup.slice(last.index + last[0].length);
+                return copyTail.test(tail) ? [markup.slice(0, last.index), tail] : null;
+            };
             var plainOfPaste = function (markup) {
-                var copied = typeof markup === 'string' && plainStart.test(markup) ? endOfCopy.exec(markup) : null;
+                var copied = typeof markup === 'string' && plainStart.test(markup) ? endOfCopy(markup) : null;
                 if (!copied) return plainAsPre(markup);
-                var stored = plainAsPre(copied[1]);
-                return stored === copied[1] ? markup : stored + copied[2];
+                var stored = plainAsPre(copied[0]);
+                return stored === copied[0] ? markup : stored + copied[1];
             };
             editor.on('paste', function (e) {
                 var data = e.clipboardData;
