@@ -2289,6 +2289,40 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(through_the_editor(markup, editor: 'no_script')).to eq("<p>a</p>\n<p>c</p>")
   end
 
+  # The settings of a page can permit an svg element for a role that is not trusted. TinyMCE then keeps the
+  # title element of that svg element. Before, an insert removed that element, and a content load kept it.
+  it 'keeps the title element of an svg element at an insert when the settings of the page permit svg' do
+    open_editor_as_writer
+    page.execute_script(<<~JS)
+      $('body').append('<textarea id="with_svg"></textarea>');
+      tinymce.init(cama_get_tinymce_settings({
+        selector: '#with_svg',
+        extended_valid_elements: 'i[*],div[*],p[*],li[*],a[*],ol[*],ul[*],span[*],svg[*],title,path[*]',
+        valid_children: '+body[svg],+p[svg],svg[title|path|#text],title[#text]'
+      }));
+    JS
+    wait_for_editor('with_svg')
+    markup = '<svg viewBox="0 0 1 1"><title>Download</title><path d="M0"></path></svg>'
+
+    inserted, pasted = page.evaluate_script(<<~JS, markup)
+      (function (markup) {
+        var editor = tinymce.get('with_svg'), stored = [];
+        [markup, { content: markup, paste: true }].forEach(function (value) {
+          editor.setContent('<p>ab</p>');
+          editor.focus();
+          editor.selection.setCursorLocation(editor.getBody().querySelector('p').firstChild, 1);
+          editor.execCommand('mceInsertContent', false, value);
+          stored.push(editor.getContent().replace(/\\n/g, ''));
+        });
+        return stored;
+      })(arguments[0])
+    JS
+    loaded = through_the_editor("<p>a#{markup}b</p>", editor: 'with_svg').delete("\n")
+
+    expect(loaded).to eq('<p>a<svg viewbox="0 0 1 1"><title>Download</title><path d="M0"></path></svg>b</p>')
+    expect([inserted, pasted]).to eq([loaded, loaded])
+  end
+
   # camaleon_editor gives the schema an object of its own for the end of a script element. The object of this
   # example ends the element only at "</script>END".
   it 'reads content with the object of a plugin, and the list of the paste filter with the object of Camaleon' do

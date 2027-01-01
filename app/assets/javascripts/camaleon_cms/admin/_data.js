@@ -570,15 +570,54 @@ function cama_get_tinymce_settings(settings){
             // the caret. TinyMCE keeps no such element for that role. So an insert of that role loses each such
             // element of svg or MathML first, up to where a browser ends it.
             // - An element that TinyMCE keeps for that role stays (keepsAsHtml).
-            // - In the raw text of an element that TinyMCE keeps, the markup stays as it is (readsRaw).
+            // - The settings of a page can permit an svg or math element for that role. An element in it stays
+            //   when a browser ends it at its first end tag, because TinyMCE ends it there too (keptInForeign).
+            // - In the raw text of an element that TinyMCE keeps, the markup stays as it is (placesInRaw).
             // - The search can stop before the end of such an element. TinyMCE then ends it with its own RegExp
             //   (rawTextEndPattern), so the element stays.
+            //
+            // One parse of TinyMCE tells which of those places it reads as raw text. A parse for each place took
+            // time with the square of the number of elements. A token of letters and digits marks each place,
+            // so no token changes how TinyMCE reads the markup.
+            var placesInRaw = function (markup, places) {
+                var mark = 'camaplace' + paragraph_mark + 'x', found = {}, marked = '', last = 0;
+                if (!places.length) return found;
+                for (var p = 0; p < places.length; p++) {
+                    marked += markup.slice(last, places[p].at) + mark + p + 'x';
+                    last = places[p].at;
+                }
+                marked += markup.slice(last);
+                var tokens = new RegExp(mark + '([0-9]+)x', 'g');
+                try {
+                    new tinymce.html.SaxParser({
+                        validate: false,
+                        text: function (value, isRaw) {
+                            var token;
+                            if (!isRaw) return;
+                            tokens.lastIndex = 0;
+                            while ((token = tokens.exec(value))) found[token[1]] = true;
+                        }
+                    }, editor.schema).parse(marked);
+                } catch (error) { return {}; }
+                return found;
+            };
+            var keptInForeign = function (markup, raw) {
+                if (!raw.root || !editor.schema.isValid(raw.root) || !raw.end || !raw.end.length) return false;
+                var first = new RegExp('</' + raw.name + '[^>]*>', 'ig');
+                first.lastIndex = raw.text;
+                var found = first.exec(markup);
+                return !!found && found.index === raw.end.index;
+            };
             var withoutDropped = function (markup) {
-                var search = scriptsOf(markup), texts = search.texts, out = '', from = 0;
-                for (var t = 0; t < texts.length; t++) {
-                    var raw = texts[t];
-                    if (raw.at < from || (!raw.end && (search.stopped || search.plainAt))) continue;
-                    if (keepsAsHtml(editor.schema, raw.name) || readsRaw(markup, raw.at)) continue;
+                var search = scriptsOf(markup), texts = search.texts, out = '', from = 0, places = [], t;
+                for (t = 0; t < texts.length; t++) {
+                    if (!texts[t].end && (search.stopped || search.plainAt)) continue;
+                    if (!keepsAsHtml(editor.schema, texts[t].name) && !keptInForeign(markup, texts[t])) places.push(texts[t]);
+                }
+                var inRaw = placesInRaw(markup, places);
+                for (t = 0; t < places.length; t++) {
+                    var raw = places[t];
+                    if (raw.at < from || inRaw[t]) continue;
                     out += markup.slice(from, raw.at);
                     from = raw.end ? raw.end.index + raw.end.length : markup.length;
                 }
@@ -2139,7 +2178,7 @@ function cama_get_tinymce_settings(settings){
                         // An element of svg or MathML whose content TinyMCE reads as text, such as title or style (texts).
                         // A browser reads markup there. Such an element ends as a script element of svg ends
                         // (rawTextEndPattern).
-                        rawElement = space !== 'html' && name !== 'script' && hasOwn(rawNames, name) ? { text: tokens.lastIndex, at: token.index, name: name } : null;
+                        rawElement = space !== 'html' && name !== 'script' && hasOwn(rawNames, name) ? { text: tokens.lastIndex, at: token.index, name: name, root: spaces.size() ? spaces.at(0).name : '' } : null;
                         if (rawElement) search.texts.push(rawElement);
                         if (ignored && script) {
                             script.level = spaces.templates();
