@@ -1323,6 +1323,24 @@ function cama_get_tinymce_settings(settings){
                     editor.selection.setRng(kept);
                 } catch (error) { /* The range of TinyMCE stays. */ }
             };
+            // Deletes the selection with its range, and puts the caret at the start of the selection.
+            // - The Delete command of a browser can remove more than the selection, such as the next paragraph
+            //   or the space beside a double-clicked word. In some elements of svg, it removes nothing.
+            // - The delete can leave the block at the end of the selection with no content. Such a block goes
+            //   too, but a table cell stays.
+            var deleteToStart = function () {
+                var cut = editor.selection.getRng(), from = cut.startContainer, at = cut.startOffset;
+                var end = editor.dom.getParent(cut.endContainer, editor.dom.isBlock), held = !!end && !editor.dom.isEmpty(end);
+                cut.deleteContents();
+                cut.setStart(from, at);
+                cut.collapse(true);
+                editor.selection.setRng(cut);
+                while (held && end !== editor.getBody() && editor.dom.isBlock(end) && !/^t[dh]$/i.test(end.nodeName) && !end.contains(from) && editor.dom.isEmpty(end)) {
+                    var up = end.parentNode;
+                    editor.dom.remove(end);
+                    end = up;
+                }
+            };
             // Markup that goes in at a caret in an element of svg or MathML that holds no HTML. A page moves some
             // elements of HTML out of such an element, with the content after them. So such an element goes after
             // the outer svg or math element, and the caret goes with it.
@@ -1334,39 +1352,17 @@ function cama_get_tinymce_settings(settings){
             // - During an insert, TinyMCE sets its own marker at the selection. That markup stays as it is.
             // The function returns true when it did the set itself.
             var htmlAfterForeign = function (e) {
-                if (typeof e.content !== 'string' || e.content.indexOf('<') < 0 || e.content.indexOf('id="mce_marker"') >= 0) return;
+                if (typeof e.content !== 'string' || e.content.indexOf('id="mce_marker"') >= 0) return;
                 var context = sidesOfCaret().context;
-                if (!caretInForeign(context) || slowToRead(e.content)) return;
+                if (!caretInForeign(context)) return;
                 // TinyMCE deletes a selection after this event, and the caret can then be in another element. So
-                // for an insert, the selection goes first, and the elements around the new caret count.
-                // - The Delete command of a browser changes nothing in some elements of svg. The range then
-                //   deletes its contents.
-                // - A selection can go from an svg text element into a paragraph. Chrome then leaves a caret
-                //   in that text element, or a selection with no content that starts there. So the caret goes
-                //   to the start of such a selection, and both states give one result.
-                // - After its own delete, TinyMCE makes a space of a no-break space beside the caret. This
-                //   step does the same.
-                if (!e.set && !editor.selection.isCollapsed()) {
-                    if (!editor.getDoc().execCommand('Delete', false, null)) editor.selection.getRng().deleteContents();
-                    var cut = editor.selection.getRng();
-                    if (!cut.collapsed) {
-                        cut.collapse(true);
-                        editor.selection.setRng(cut);
-                    }
-                    cut = editor.selection.getRng();
-                    var beside = cut.startContainer, offset = cut.startOffset;
-                    if (nodeTypeOf(beside) === 3 && cut.collapsed) {
-                        var spot = beside.data.charAt(offset) === '\u00a0' ? offset : beside.data.charAt(offset - 1) === '\u00a0' ? offset - 1 : -1;
-                        if (spot >= 0) {
-                            beside.replaceData(spot, 1, ' ');
-                            cut.setStart(beside, offset);
-                            cut.collapse(true);
-                            editor.selection.setRng(cut);
-                        }
-                    }
-                    context = sidesOfCaret().context;
-                    if (!caretInForeign(context)) return;
-                }
+                // the selection goes first, with its range (deleteToStart).
+                // - The start of the selection stays in its elements, so the elements around the caret stay
+                //   the same.
+                // - A set at the selection uses that range, so its markup goes in at that start too.
+                // - Text with no tag gets this step too, else the Delete command of TinyMCE runs for it.
+                if (!editor.selection.isCollapsed()) deleteToStart();
+                if (e.content.indexOf('<') < 0 || slowToRead(e.content)) return;
                 // The inert document reads the content of a noscript element as markup, and a page reads text
                 // there. So each noscript element of HTML stays aside during the read (noscriptAside).
                 var holder = inertDocument.createElement('template'), contents = [], given = noscriptAside(e.content, contents, context), n;
@@ -1411,7 +1407,6 @@ function cama_get_tinymce_settings(settings){
                     return;
                 }
                 var stays = written(inner.innerHTML.replace('{$caret}', ''), true), goes = written(after.innerHTML, false);
-                if (e.set && !editor.selection.isCollapsed()) editor.selection.getRng().deleteContents();
                 var start = editor.selection.getRng().startContainer, up = nodeTypeOf(start) === 3 ? parentOf(start) : start, outerElement = null;
                 for (; up && nodeTypeOf(up) === 1 && spaceOfElement(up) !== htmlSpace; up = parentOf(up)) outerElement = up;
                 if (!outerElement) return;

@@ -4343,68 +4343,100 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(saves).to eq(['<p><svg><g>ab</g></svg></p><p>para|</p>'] * 2)
     end
 
-    # The Delete command of a browser changes nothing in a g element.
+    # The Delete command of a browser changes nothing in a g element. With content after the svg element, it
+    # also reports no failure.
     it 'replaces selected text in a g element when an element of HTML goes in' do
       open_editor_as
       stored = '<p><svg><g>ad</g></svg><strong>x</strong></p>'
+      followed = '<p><svg><g>abcd</g></svg></p><p>ij</p>'
 
       ways.each do |how|
         expect(put_in('<svg><g>abcd</g></svg>', 'g', '<b>x</b>', how: how, length: 2)).to eq([stored, stored])
+        expect(put_in(followed, 'g', '<b>x</b>', how: how, length: 2)).to eq(["#{stored}<p>ij</p>"] * 2)
+        expect(put_in(followed, 'g', '<circle r="2"/>', how: how, length: 2))
+          .to eq(['<p><svg><g>a<circle r="2"></circle>d</g></svg></p><p>ij</p>'] * 2)
       end
     end
 
-    # TinyMCE deletes the selection before it puts the markup in. The caret can then be in an element of HTML.
-    it 'gives markup that replaces a whole svg label no form of svg' do
+    # The selection goes with its range, so the caret stays in the text element. The Delete command of a
+    # browser put the caret into the next paragraph.
+    it 'puts markup that replaces the whole text of an svg label into that label' do
       open_editor_as
       content = '<svg><text x="5" y="15">label</text></svg><p>z</p>'
-      empty = '<p><svg><text x="5" y="15"></text></svg></p>'
+      label = '<p><svg><text x="5" y="15">%s</text></svg></p><p>z</p>'
 
       bold = put_in(content, 'text', '<b>new</b>', offset: 0, length: 5)
       lines = put_in(content, 'text', 'new<br>label', offset: 0, length: 5)
+      plain = put_in(content, 'text', 'new', offset: 0, length: 5)
       part = put_in(content, 'text', '<b>new</b>', length: 2)
 
-      expect(bold).to eq(["#{empty}<p><strong>new</strong>z</p>"] * 2)
-      expect(lines).to eq(["#{empty}<p>new<br />labelz</p>"] * 2)
+      expect(bold).to eq([format(label, '<tspan font-weight="bold">new</tspan>')] * 2)
+      expect(lines).to eq([format(label, "new#{line}label</tspan>")] * 2)
+      expect(plain).to eq([format(label, 'new')] * 2)
       expect(text_element_of(part.first)).to eq('l<tspan font-weight="bold">new</tspan>el')
     end
 
-    # For such a selection, the Delete command of Chrome removes the paragraph. It leaves a caret in the text
-    # element, or a selection with no content that starts there. Both states give the result of that caret.
-    it 'puts markup at the start of a selection from an svg label into a paragraph' do
-      open_editor_as
-      script = <<~JS
-        (function (markup, paste, collapsed) {
-          var editor = tinymce.get('post_content'), doc = editor.getDoc(), command = doc.execCommand;
-          editor.setContent('<svg><text x="5" y="15">abcd</text></svg><p>second</p>');
+    # The content after it is the content of the editor. The selection goes from the text of an svg label to
+    # the given place in the paragraph after it.
+    def over_selection(markup, how, offset, end_offset)
+      page.evaluate_script(<<~JS, markup, how, offset, end_offset)
+        (function (markup, how, offset, endOffset) {
+          var editor = tinymce.get('post_content');
+          editor.setContent('<svg><text x="5" y="15">abcd</text></svg><p>second</p><p>third</p>');
           editor.focus();
           var range = editor.dom.createRng();
-          range.setStart(editor.getBody().querySelector('text').firstChild, 2);
-          range.setEnd(editor.getBody().querySelectorAll('p')[1].firstChild, 3);
+          range.setStart(editor.getBody().querySelector('text').firstChild, offset);
+          range.setEnd(editor.getBody().querySelectorAll('p')[1].firstChild, endOffset);
           editor.selection.setRng(range);
-          // Gives the Delete command the second state: a caret at the start of the selection that it leaves.
-          doc.execCommand = function (name) {
-            var result = command.apply(doc, arguments), left = editor.selection.getRng();
-            if (collapsed && name === 'Delete') {
-              left.collapse(true);
-              editor.selection.setRng(left);
-            }
-            return result;
-          };
-          try {
-            editor.execCommand('mceInsertContent', false, paste ? { content: markup, paste: true } : markup);
-          } finally { delete doc.execCommand; }
+          if (how === 'set') editor.selection.setContent(markup);
+          else editor.execCommand('mceInsertContent', false, how === 'paste' ? { content: markup, paste: true } : markup);
           return editor.getContent().replace(/\\n/g, '');
-        })(arguments[0], arguments[1], arguments[2])
+        })(arguments[0], arguments[1], arguments[2], arguments[3])
       JS
-      text = '<p><svg><text x="5" y="15">ab%s</text></svg>%s</p>'
+    end
 
-      [false, true].each do |collapsed|
-        pasted = page.evaluate_script(script, "k#{image}m", true, collapsed)
-        styled = page.evaluate_script(script, '<style>a<!--b</style>c', false, collapsed)
+    # The Delete command of a browser removed the rest of that paragraph too.
+    it 'puts markup at the start of a selection from an svg label into a paragraph, and keeps the text after it' do
+      open_editor_as
+      text = '<p><svg><text x="5" y="15">ab%s</text></svg>%s</p><p>ond</p><p>third</p>'
 
-        expect(pasted).to eq(format(text, 'km', '<img src="/favicon.ico" />'))
-        expect(styled).to eq(format(text, '<style>a<!--b</style>c--></style>', ''))
+      pasted = over_selection("k#{image}m", 'paste', 2, 3)
+      styled = over_selection('<style>a<!--b</style>c', 'insert', 2, 3)
+
+      expect(pasted).to eq(format(text, 'km', '<img src="/favicon.ico" />'))
+      expect(styled).to eq(format(text, '<style>a<!--b</style>c--></style>', ''))
+    end
+
+    # The Delete command of a browser removed that whole paragraph. A set put a tspan element into a paragraph.
+    it 'keeps the next paragraph when the selection ends at its start, for an insert, a paste and a set' do
+      open_editor_as
+      stored = '<p><svg><text x="5" y="15">a<tspan font-weight="bold">X</tspan></text></svg></p>' \
+               '<p>second</p><p>third</p>'
+
+      %w[insert paste set].each { |how| expect(over_selection('<b>X</b>', how, 1, 0)).to eq(stored) }
+    end
+
+    # A double click selects a word. The Delete command of a browser then also removes a space beside that word.
+    it 'keeps the spaces beside a double-clicked word of an svg label that markup replaces' do
+      open_editor_as
+      page.execute_script(<<~JS)
+        tinymce.get('post_content').setContent('<svg width="300" height="60"><text x="10" y="30">one two one</text></svg>');
+      JS
+
+      # The first click gives the frame of the editor the focus.
+      within_frame('post_content_ifr') do
+        find('text').click
+        find('text').double_click
       end
+      stored = page.evaluate_script(<<~JS)
+        (function () {
+          var editor = tinymce.get('post_content');
+          editor.insertContent('<b>X</b>');
+          return editor.getContent();
+        })()
+      JS
+
+      expect(text_element_of(stored)).to eq('one <tspan font-weight="bold">X</tspan> one')
     end
 
     it 'keeps the first empty line of a pre element and the text of a noscript element that go after the svg element' do
