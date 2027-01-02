@@ -28,7 +28,7 @@ element of `svg`. The form of an element of HTML is the markup of `svg` that a p
 
 **Non-Goals:**
 
-- The child rules of TinyMCE outside an insert. The commands keep them, but for the formats (D8).
+- The child rules of TinyMCE outside an insert. The commands keep them, except the format commands (D8).
 - A form for an element such as `img`, `sub` or a table. A page draws no such element in svg text.
 - Text in a `g` element. A page draws no text there, and the editor does not know its position.
 - The rules of the paste filter and of the paste dialog box. Both read a paste with the rules of HTML.
