@@ -93,9 +93,9 @@ an svg text element, the editor stores:
 - `span` as `<tspan>`
 
 The `tspan` element keeps each attribute of the element, such as `class` and `style`. When the element
-already has the attribute of its format, that value stays. The Text color button writes the `fill`
-property in place of `color`, because svg draws the fill. A background colour has no form. The option
-that lost adds more elements, such as `sub` and `font`: each needs a decision on its attributes.
+already has the attribute of its format, that value stays. On a selection, the Text color button writes
+the `fill` property in place of `color`, because svg draws the fill. A background colour has no form. The
+option that lost adds more elements, such as `sub` and `font`: each needs a decision on its attributes.
 
 ### D7: A line break in an svg text element is a tspan element with x and dy attributes
 

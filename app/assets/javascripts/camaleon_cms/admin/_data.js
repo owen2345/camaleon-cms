@@ -1244,6 +1244,36 @@ function cama_get_tinymce_settings(settings){
                     if (ends[0] === pairs[n][0]) ends[0] = pairs[n][1];
                     if (ends[2] === pairs[n][0]) ends[2] = pairs[n][1];
                 }
+                // TinyMCE merges its span element with a span element around it, but not with a tspan element.
+                // So each new colour, size or font put one more tspan element around the text.
+                // - A tspan element that holds only the new one loses the styles that the new one sets.
+                // - Such an element with no attribute left goes, and the new element takes its place.
+                var holdsOnly = function (holder, child) {
+                    for (var kids = childrenOf(holder), k = 0; k < kids.length; k++) {
+                        if (kids[k] !== child && !(nodeTypeOf(kids[k]) === 3 && !kids[k].data.replace(/\uFEFF/g, ''))) return false;
+                    }
+                    return true;
+                };
+                var oneStyle = function (name) { return /^(fill|color|background-color|font-size|font-family)$/.test(name); };
+                for (n = 0; n < pairs.length; n++) {
+                    var inner = pairs[n][1], up = parentOf(inner), styles = [].slice.call(inner.style).filter(oneStyle), above;
+                    while (styles.length && up && spaceOfElement(up) === svgSpace && localNameOf(up) === 'tspan' && holdsOnly(up, inner)) {
+                        for (var q = 0; q < styles.length; q++) editor.dom.setStyle(up, styles[q], '');
+                        if (!up.getAttribute('style')) {
+                            up.removeAttribute('style');
+                            up.removeAttribute('data-mce-style');
+                        }
+                        above = parentOf(up);
+                        if (contentAttributes(up).length) inner = up;
+                        else {
+                            if (ends[0] === up) { ends[0] = inner; ends[1] = 0; }
+                            if (ends[2] === up) { ends[2] = inner; ends[3] = childrenOf(inner).length; }
+                            while (up.firstChild) Node.prototype.insertBefore.call(above, up.firstChild, up);
+                            Node.prototype.removeChild.call(above, up);
+                        }
+                        up = above;
+                    }
+                }
                 var kept = editor.dom.createRng();
                 try {
                     kept.setStart(ends[0], ends[1]);
@@ -1282,6 +1312,16 @@ function cama_get_tinymce_settings(settings){
                     editor.formatter[method] = function (name) {
                         var marked = markPositions(), result, colours = name === 'forecolor' ? coloursOf(htmlFormats()) : null;
                         try { result = original.apply(this, arguments); } finally { if (marked) onePosition(); }
+                        // At a collapsed caret, TinyMCE holds the format in its caret element, and markup that
+                        // goes in there takes the style of that element. So its colour becomes a fill too.
+                        var caretBox = name === 'forecolor' && editor.getBody().querySelector('#_mce_caret');
+                        if (caretBox && inSvgText(parentOf(caretBox))) {
+                            tinymce.each([].slice.call(caretBox.querySelectorAll('span')), function (element) {
+                                if (!element.style.color) return;
+                                editor.dom.setStyle(element, 'fill', element.style.color);
+                                editor.dom.setStyle(element, 'color', '');
+                            });
+                        }
                         formatsAsTspan(colours);
                         return result;
                     };
@@ -1294,13 +1334,17 @@ function cama_get_tinymce_settings(settings){
             //   The parts of one element have the same number.
             // - A part with no attribute left goes, and its content stays.
             // - A command that runs during another command reads the marks of the outer command.
-            var positionNames = ['x', 'y', 'dx', 'dy', 'rotate', 'textLength'], positionMark = 'data-cama-position-' + paragraph_mark, positionsMarked = false;
+            // - The rotate attribute turns each character, so each part keeps it.
+            // - A page gives the text of an element the length of its textLength attribute. No part of a split
+            //   element holds that text, so each part loses that attribute and the lengthAdjust attribute.
+            var positionNames = ['x', 'y', 'dx', 'dy'], lengthNames = ['textLength', 'lengthAdjust'];
+            var positionMark = 'data-cama-position-' + paragraph_mark, positionsMarked = false;
             var markPositions = function () {
                 var body = editor.getBody(), found = body && !positionsMarked ? Element.prototype.querySelectorAll.call(body, 'tspan') : [], count = 0;
-                for (var n = 0; n < found.length; n++) {
+                for (var n = 0, names = positionNames.concat(lengthNames); n < found.length; n++) {
                     if (spaceOfElement(found[n]) !== svgSpace) continue;
-                    for (var p = 0; p < positionNames.length; p++) {
-                        if (!found[n].hasAttribute(positionNames[p])) continue;
+                    for (var p = 0; p < names.length; p++) {
+                        if (!found[n].hasAttribute(names[p])) continue;
                         found[n].setAttribute(positionMark, String(count++));
                         break;
                     }
@@ -1309,14 +1353,21 @@ function cama_get_tinymce_settings(settings){
                 return count > 0;
             };
             var onePosition = function () {
-                var body = editor.getBody(), found = body ? Element.prototype.querySelectorAll.call(body, '[' + positionMark + ']') : [], seen = {}, bare = [], n;
+                var body = editor.getBody(), found = body ? Element.prototype.querySelectorAll.call(body, '[' + positionMark + ']') : [], seen = {}, bare = [], n, p;
                 positionsMarked = false;
                 for (n = 0; n < found.length; n++) {
                     var number = found[n].getAttribute(positionMark);
                     found[n].removeAttribute(positionMark);
-                    if (!hasOwn(seen, number)) { seen[number] = true; continue; }
-                    for (var p = 0; p < positionNames.length; p++) found[n].removeAttribute(positionNames[p]);
-                    if (!attributesIn(found[n]).length && parentOf(found[n])) bare.push(found[n]);
+                    if (!hasOwn(seen, number)) { seen[number] = [found[n]]; continue; }
+                    seen[number].push(found[n]);
+                    for (p = 0; p < positionNames.length; p++) found[n].removeAttribute(positionNames[p]);
+                }
+                for (var key in seen) {
+                    if (!hasOwn(seen, key) || seen[key].length < 2) continue;
+                    for (n = 0; n < seen[key].length; n++) {
+                        for (p = 0; p < lengthNames.length; p++) seen[key][n].removeAttribute(lengthNames[p]);
+                        if (!attributesIn(seen[key][n]).length && parentOf(seen[key][n])) bare.push(seen[key][n]);
+                    }
                 }
                 if (!bare.length) return;
                 // The selection stays on the content of a part that goes.

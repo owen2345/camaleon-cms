@@ -4664,6 +4664,19 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(selected).to eq('bc')
     end
 
+    # The rotate attribute turns each character. A page gives the whole text of an element its textLength.
+    it 'keeps the rotate attribute on each part of a split tspan element, and the textLength attribute on none' do
+      open_editor_as
+      turned = '<p><svg><text><tspan x="0" y="20" font-weight="bold" rotate="30">abcd</tspan></text></svg></p>'
+      long = '<p><svg><text x="0" y="20"><tspan textLength="300" font-weight="bold">abcdef</tspan></text></svg></p>'
+
+      expect(text_element_of(format_twice(turned, 'Bold').first))
+        .to eq('<tspan x="0" y="20" font-weight="bold" rotate="30">a</tspan><tspan rotate="30">bc</tspan>' \
+               '<tspan font-weight="bold" rotate="30">d</tspan>')
+      expect(text_element_of(format_twice(long, 'Bold').first))
+        .to eq('<tspan font-weight="bold">a</tspan>bc<tspan font-weight="bold">def</tspan>')
+    end
+
     it 'takes each format of a tspan element away with the Clear formatting command' do
       open_editor_as
 
@@ -4758,6 +4771,47 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
 
       expect(text_element_of(other)).to eq("a#{red}<tspan style=\"fill: #0000ff;\">bc</tspan>de</tspan>f")
       expect(text_element_of(plain)).to eq("abc#{red}de</tspan>f")
+    end
+
+    # The content after two uses of a format with a value, on the text "bc".
+    def after_two_values(content, name, first, second)
+      steps = [first, second].map do |value|
+        "function (editor) { editor.formatter.apply('#{name}', { value: '#{value}' }); }"
+      end
+      text_element_of(after_steps(content, steps).last)
+    end
+
+    # TinyMCE merges a second span element with the first one, but it cannot merge one with a tspan element.
+    it 'keeps one tspan element when a second colour or size goes on the same words' do
+      open_editor_as
+      content = '<svg><text>abcd</text></svg>'
+      in_bold = '<svg><text>a<tspan font-weight="bold">bc</tspan>d</text></svg>'
+
+      { 'forecolor' => ['#ff0000', '#0000ff', 'fill: #0000ff;'], 'fontsize' => ['12pt', '18pt', 'font-size: 18pt;'],
+        'hilitecolor' => ['#ffff00', '#00ff00', 'background-color: #00ff00;'] }.each do |name, (first, second, style)|
+        expect(after_two_values(content, name, first, second)).to eq("a<tspan style=\"#{style}\">bc</tspan>d")
+      end
+      expect(after_two_values(in_bold, 'forecolor', '#ff0000', '#0000ff'))
+        .to eq('a<tspan font-weight="bold"><tspan style="fill: #0000ff;">bc</tspan></tspan>d')
+    end
+
+    # At a collapsed caret, TinyMCE holds the colour in its caret element, and an insert takes it from there.
+    it 'stores the colour of markup that goes in at a caret after the Text color command as a fill' do
+      open_editor_as
+
+      stored = page.evaluate_script(<<~JS)
+        (function () {
+          var editor = tinymce.get('post_content');
+          editor.setContent('<svg><text>abcd</text></svg>');
+          editor.focus();
+          editor.selection.setCursorLocation(editor.getBody().querySelector('text').firstChild, 4);
+          editor.execCommand('ForeColor', false, '#ff0000');
+          editor.insertContent('X');
+          return editor.getContent();
+        })()
+      JS
+
+      expect(text_element_of(stored)).to eq('abcd<tspan style="fill: #ff0000;">X</tspan>')
     end
 
     # A script can put a span element with a colour into the text. The editor stores its attributes as written.

@@ -60,9 +60,9 @@ Strikethrough commands, and to each save.
 
 ### Requirement: The text editor of a trusted role stores a text colour in an svg text element as the fill
 
-A page draws the fill of an svg text element, and not its CSS colour. There, the editor of a trusted role
-SHALL store the colour of the Text color command in the `fill` property of a `tspan` element. A second use
-of the command with that colour SHALL take the colour away.
+A page draws the fill of an svg text element, and not its CSS colour. There, the Text color command on a
+selection SHALL store its colour in the `fill` property of a `tspan` element. A second use of the command
+with that colour SHALL take the colour away.
 
 #### Scenario: The Text color command on a selection in a text element
 
