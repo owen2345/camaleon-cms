@@ -2353,7 +2353,7 @@ button stores its colour in the `fill` property of a `tspan` element. Markup tha
 after that button gets the same fill. The Background color button shows no colour there: `svg` draws no
 background for text.
 
-The link button puts an `a` element of HTML into such an element, and a browser draws no such element
+The link button puts an `a` element of HTML into such an element, and a browser does not draw it
 there. The editor of a trusted role now puts an `a` element of `svg` in its place, with the same
 attributes. So the editor shows the linked words, and a colour or a format on them gets its form.
 

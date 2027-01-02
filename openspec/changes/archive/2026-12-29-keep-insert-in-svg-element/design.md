@@ -94,8 +94,8 @@ an svg text element, the editor stores:
 
 The `tspan` element keeps each attribute of the element, such as `class` and `style`. When the element
 already has the attribute of its format, that value stays. On a selection, the Text color button writes
-`fill` in place of `color`, because svg draws the fill. A background colour has no form. A link of HTML
-becomes an `a` element of svg. The option that lost adds elements such as `sub`: each needs a decision.
+`fill` in place of `color`, because svg draws the fill. A background colour has no form. An `a` element of
+HTML becomes an `a` element of svg. The option that lost adds elements such as `sub`: each needs a decision.
 
 ### D7: A line break in an svg text element is a tspan element with x and dy attributes
 
@@ -110,12 +110,12 @@ element stays a `br` element until the `SetContent` event after the insert, wher
 
 ### D8: A format command puts the tspan element into the document of the editor
 
-After the `apply` and `toggle` functions of the formatter, the editor reads each svg text element. It
-puts a `tspan` element of `svg` in the place of each formatting element of HTML there. In each other
-element of `svg` or MathML with no HTML, it takes that element away: a page ends the `svg` element at its
-tag. The four formats each get a `tspan` form in the format list, so a button shows and removes such a
-format. The schema gets a child rule for a `tspan` element, else it gets no second format. The option
-that lost changes the element only at a save: the selection then shows no format in the editor.
+After the `apply`, `toggle` and `remove` functions of the formatter, the editor reads each svg text element.
+It puts a `tspan` element in the place of each formatting element of HTML there. In each other element of
+`svg` or MathML that holds no HTML, it removes the formatting element, because a page ends the `svg` element
+there. The bold, italic, underline and strikethrough formats get a `tspan` form in the format list, so a
+button shows and removes them. The schema gets a child rule for a `tspan` element, which a second format in
+it needs. The option that lost changes the element only at a save: the editor then shows no format.
 
 ### D9: A save gives the same forms, for each path
 
