@@ -14,7 +14,8 @@ This requirement applies to each TinyMCE text editor with the settings of
 `cama_get_tinymce_settings`. With the `media_filter_html: false` default, the editor SHALL return
 the content of a `video`, `audio`, `iframe` or `object` element as written. This includes scripts,
 `on*` attributes and `style` values. This requirement does not apply after a resize or an edit in
-the media dialog, or when an ancestor has a `data-ephox-embed-iri` attribute.
+the media dialog, or when an ancestor has a `data-ephox-embed-iri` attribute. The text after a
+`plaintext` tag is an exception.
 
 #### Scenario: A script and an on* attribute in a video element
 

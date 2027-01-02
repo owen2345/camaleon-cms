@@ -381,22 +381,1319 @@ function cama_get_tinymce_settings(settings){
             editor.on('BeforeSetContent', function (e) {
                 if (writesLevel > 0 && e.format === 'raw' && typeof e.content === 'string') e.content = lineFeedForBrowser(e.content);
             });
-            // TinyMCE adds a marker for the caret to the end of an insert. It reads the content of some
-            // elements as text, such as textarea and noscript. When the insert ends in such an element with no
-            // end tag, the marker became text of that element, and a save stored it. So the insert gets the
-            // missing end tag first. A probe tag at the end of the insert finds such an element: TinyMCE then
-            // reads the probe tag as raw text.
-            editor.on('BeforeSetContent', function (e) {
-                if (!e.selection || typeof e.content !== 'string' || !/<[a-z]/i.test(e.content) || e.content.indexOf('{$caret}') >= 0) return;
+            // True when TinyMCE reads the token that starts at that place as markup. After the end of raw
+            // text, TinyMCE reads no open comment, and reads an added end as text. So only such a token gets
+            // its end. A token in raw text counts too, when that text goes up to the end of the markup.
+            var readsToEnd = function (markup, at) {
+                var probe = '<wbr data-cama-probe="' + paragraph_mark + '">', tail = probe + markup.slice(at), cut = false;
+                var inToken = function (value) { if (String(value).indexOf(probe) >= 0) cut = true; };
+                try {
+                    new tinymce.html.SaxParser({
+                        validate: false, comment: inToken, cdata: inToken, pi: function (name, value) { inToken(value); }, doctype: inToken,
+                        text: function (value, raw) { if (raw && value.indexOf(probe) >= 0 && value.slice(-tail.length) !== tail) cut = true; }
+                    }, editor.schema).parse(markup.slice(0, at) + tail);
+                } catch (error) { return false; }
+                return !cut;
+            };
+            // The name of the element whose content TinyMCE reads as raw text at the end of that markup, such as
+            // textarea. Else an empty String. The result is null when the parser of TinyMCE stops with an error.
+            var rawTextAtEnd = function (markup) {
                 var probe = '<wbr data-cama-probe="' + paragraph_mark + '">', last = '', unclosed = '';
                 try {
                     new tinymce.html.SaxParser({
                         validate: false,
                         start: function (name) { last = name; },
                         text: function (value, raw) { if (raw && value.slice(-probe.length) === probe) unclosed = last; }
-                    }, editor.schema).parse(e.content + probe);
-                } catch (error) { return; }
-                if (unclosed) e.content += '</' + unclosed + '>';
+                    }, editor.schema).parse(markup + probe);
+                } catch (error) { return null; }
+                return unclosed;
+            };
+            // True when TinyMCE reads that place of the markup as raw text, such as the text of a textarea element.
+            // With "toEnd", that raw text must also go up to the end of the markup.
+            var readsRaw = function (markup, at, toEnd) {
+                var probe = '<wbr data-cama-probe="' + paragraph_mark + '">', raw = false, rest = probe + markup.slice(at);
+                try {
+                    new tinymce.html.SaxParser({
+                        validate: false,
+                        text: function (value, isRaw) {
+                            if (isRaw && value.indexOf(probe) >= 0 && (!toEnd || value.slice(-rest.length) === rest)) raw = true;
+                        }
+                    }, editor.schema).parse(markup.slice(0, at) + probe + markup.slice(at));
+                } catch (error) { return false; }
+                return raw;
+            };
+            // True when two conditions hold. That place is in an element of svg or MathML whose content TinyMCE
+            // reads as text. No end tag of its own ends that element: another tag ends it, such as the end tag of
+            // the svg element (scriptsOf, texts). TinyMCE reads the first such element around that place.
+            var endsWithNoEndTag = function (markup, at) {
+                var texts = scriptsOf(markup).texts;
+                for (var t = 0; t < texts.length && texts[t].text <= at; t++) {
+                    if (!texts[t].end || at <= texts[t].end.index) return !texts[t].end || !texts[t].end.length;
+                }
+                return false;
+            };
+            // A template element can ignore a script start tag (scriptsOf). For TinyMCE, the text of that script
+            // goes up to the end tag of the template element. TinyMCE drops the col tag of that template element
+            // at a save, and a browser then reads that text as markup. An element with raw text and no end tag
+            // in it, such as noscript, then takes the content after it. So that element gets its end tag at the
+            // end of that text.
+            // - The second search reads the text as a browser reads it then: in a template element with no col tag.
+            // - The editor of a role that is not trusted removes the script with its text, so it needs no end.
+            // - No tag ends a plaintext element, and the search gives no name for it. So that element gets no end
+            //   tag.
+            // - An open comment in that text gets no end either. A browser reads that comment up to the end of the
+            //   content, with the col tag or without it.
+            // - The browser reading of a trusted role drops the text that such a template element ignores
+            //   (withoutNoscript). So this step changes only markup that this reading leaves as it is.
+            var endsIgnoredText = function (markup) {
+                var parts = [], until = -1;
+                tinymce.each(scriptsOf(markup).scripts, function (script) {
+                    if (script.level === undefined || script.text < until) return;
+                    parts.push([script.at, until = script.end ? script.end.index : markup.length]);
+                });
+                var out = '', from = 0;
+                tinymce.each(parts, function (part) {
+                    var open = scriptsOf('<template>' + markup.slice(part[0], part[1]), true).openText;
+                    out += markup.slice(from, from = part[1]) + (open && open !== 'script' ? '</' + open + '>' : '');
+                });
+                return out + markup.slice(from);
+            };
+            // True when TinyMCE reads a tag at that place of the markup. It reads none in a comment or in a CDATA
+            // section, and its own rules give the end of those.
+            var readsTag = function (markup, at) {
+                var read = false;
+                try {
+                    new tinymce.html.SaxParser({
+                        validate: false,
+                        start: function (name, attrs) { if (name === 'wbr' && attrs.map['data-cama-probe'] === paragraph_mark) read = true; }
+                    }, editor.schema).parse(markup.slice(0, at) + '<wbr data-cama-probe="' + paragraph_mark + '">' + markup.slice(at));
+                } catch (error) { return false; }
+                return read;
+            };
+            // A browser reads each character after a plaintext start tag as text, up to the end of the page. No
+            // tag ends that element. TinyMCE reads that text as markup, and writes a plaintext end tag after it.
+            // A page then showed that end tag as text, and the tags that TinyMCE wrote again. So the text goes into
+            // a pre element, with the attributes of the plaintext tag. A browser gives both elements the same
+            // default style, and shows the same text.
+            // - The search finds the plaintext start tag that a browser reads (scriptsOf, tailPlain). An inert
+            //   document reads the markup too. Its plaintext element must hold the same text, else the markup stays
+            //   as it is.
+            // - A page reads the content of a noscript element as text, and the inert document reads it as markup.
+            //   So that document gets each noscript element before the plaintext start tag with no content
+            //   (scriptsOf, noscripts).
+            // - For a role that is not trusted, TinyMCE keeps a noscript element of svg or MathML as an element
+            //   of HTML. At a save, TinyMCE can write each character reference in its text as its character. The
+            //   text of the pre element then became markup. So for that role, the markup in such a noscript
+            //   element stays as it is. A save of a trusted role keeps that text as written (noscriptAsWritten).
+            // - The parser of the inert document is slow for some markup (slowToRead). That markup stays as it
+            //   is too.
+            // - A browser ignores a line feed directly after a pre start tag. So a text that starts with a line
+            //   feed gets one more.
+            // - A paste gets the pre element before the first step of the paste reads it (keepFirstInMarkup).
+            // - TinyMCE can read a plaintext start tag where a browser reads none, or in markup that stayed as
+            //   it was. The document of the editor then read the marker of an insert as text of that element.
+            //   So the parser of the editor makes a pre element of each plaintext element of HTML that it reads.
+            //   That element holds the content that TinyMCE read (PreInit, below).
+            var plainStart = /<plaintext(?=[\t\n\f\r \/>])/i, htmlSpace = 'http://www.w3.org/1999/xhtml';
+            // The plaintext element of HTML in that tree, or null. A browser reads one such start tag at most: no
+            // tag comes after it. A form element gives each of its controls as a property under the name of the
+            // control, also under a name such as "content" (domGetter). So the search asks only its own root
+            // and the content of a template element for elements. It reads a property only of those two kinds
+            // of element.
+            var plainElement = function (root) {
+                for (var roots = [root]; roots.length;) {
+                    var found = roots.pop().querySelectorAll('plaintext, template');
+                    for (var n = 0; n < found.length; n++) {
+                        if (found[n].namespaceURI !== htmlSpace) continue;
+                        if (found[n].localName === 'plaintext') return found[n];
+                        roots.push(found[n].content);
+                    }
+                }
+                return null;
+            };
+            // True when the parser of the inert document needs a long time for that markup. Its time grows with
+            // the square of the number of open elements. It grows faster with formatting elements to open again.
+            // With 200 paragraphs that each leave a b element of another class open, it is 0.2 seconds. With
+            // 600, it is 20 seconds.
+            // - The count is not exact. It reads each tag, also in a comment, and it knows no rule that ends
+            //   an element with no end tag.
+            // - The reading of a trusted role has an exact count for its own parse (opensTooMany). The editor
+            //   of another role does not have that count.
+            var formattingName = /^(a|b|big|code|em|font|i|nobr|s|small|strike|strong|tt|u)$/;
+            var slowToRead = function (markup) {
+                var tags = /<(\/?)([a-z][^\t\n\f\r \/>]*)/gi, open = 0, most = 0, again = 0, count = 0, tag;
+                while ((tag = tags.exec(markup))) {
+                    var name = lowerCase(tag[2]), step = tag[1] ? -1 : 1;
+                    if (voidElements.test(name)) continue;
+                    count++;
+                    most = Math.max(most, open = Math.max(0, open + step));
+                    if (formattingName.test(name) && (again = Math.max(0, again + step)) > 100) return true;
+                }
+                return most > 10000 || count * most > 100000000;
+            };
+            var plainAsPre = function (markup) {
+                if (!plainStart.test(markup)) return markup;
+                // At a caret in an element of svg or MathML, a page can read the tag after that element
+                // (inTwoParts).
+                return inTwoParts(markup, caretContext, function (part, context) {
+                    var outer = caretContext;
+                    caretContext = context;
+                    try { return preOfPlain(part); } finally { caretContext = outer; }
+                });
+            };
+            var preOfPlain = function (markup) {
+                if (!plainStart.test(markup)) return markup;
+                // The search keeps its last result (scriptSearch). This step asks for a search of all the markup, and
+                // the listener asks for a search that can stop early. So the kept result stays as it was.
+                var kept = scriptSearch, found = scriptsOf(markup, true);
+                scriptSearch = kept;
+                if (!found.tail || !found.tailPlain) return markup;
+                if (!trusted && rawTextAtEnd(markup.slice(0, found.tail[0])) === 'noscript') return markup;
+                // A browser reads a carriage return as a line feed, and a NUL character in that text as U+FFFD.
+                var text = markup.slice(found.tailPlain).replace(/\r\n?/g, '\n').replace(/\0/g, '\uFFFD');
+                var reader = inertDocument.createElement('div'), start = '<pre', read = '', from = 0;
+                // At a caret in an element of svg or MathML, a browser reads the markup in that element. There, a
+                // plaintext tag can start an element of svg, or the text of a title element. So the reader is
+                // then a copy of the elements around the caret (caretContext).
+                if (caretContext) {
+                    reader.innerHTML = caretContext.join('');
+                    while (reader.lastChild) reader = reader.lastChild;
+                }
+                tinymce.each(found.noscripts, function (content) {
+                    read += markup.slice(from, content[0]);
+                    from = content[1];
+                });
+                read += markup.slice(from, found.tail[0]);
+                if (slowToRead(read)) return markup;
+                reader.innerHTML = read + markup.slice(found.tail[0]);
+                var element = plainElement(reader);
+                if (!element || element.textContent !== text) return markup;
+                // TinyMCE writes a no-break space into an empty pre element. A plaintext element with no text shows
+                // nothing, so its tag leaves the markup.
+                if (!text) return markup.slice(0, found.tail[0]);
+                // A browser can read a quote or "<" in a name. TinyMCE reads another attribute from such a name, and
+                // the reading of a trusted role keeps the name. So only that role gets such a name.
+                for (var a = 0; a < element.attributes.length; a++) {
+                    var attribute = element.attributes[a];
+                    if (trusted || /^[^\s"'<>\/=]+$/.test(attribute.name)) start += ' ' + attribute.name + '="' + attribute.value.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"';
+                }
+                text = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                return markup.slice(0, found.tail[0]) + start + '>' + (text.charAt(0) === '\n' ? '\n' : '') + text + '</pre>';
+            };
+            // TinyMCE can parse an insert two times. The first parse keeps an element in a wrong place with its
+            // text, such as a title or style element. For a role that is not trusted, the second parse reads that
+            // result with no svg element around it. It then ended such an element at its first end tag, and read
+            // the text after that tag as markup. An audio element with no end tag there took the content after
+            // the caret.
+            //
+            // TinyMCE keeps no such element for that role. So an insert of that role loses each such element of
+            // svg or MathML first, up to where a browser ends it.
+            // - An element that TinyMCE keeps for that role stays (keepsAsHtml).
+            // - The settings of a page can permit an svg or math element for that role. An element in it stays
+            //   when a browser ends it at its first end tag, because TinyMCE ends it there too (keptInForeign).
+            // - In the raw text of an element that TinyMCE keeps, the markup stays as it is (placesInRaw).
+            // - The search can stop before the end of such an element. TinyMCE then ends it with its own RegExp
+            //   (rawTextEndPattern), so the element stays.
+            //
+            // One parse of TinyMCE tells which of those places it reads as raw text. A parse for each place took
+            // time with the square of the number of elements. A token of letters and digits marks each place,
+            // so no token changes how TinyMCE reads the markup.
+            var placesInRaw = function (markup, places) {
+                var mark = 'camaplace' + paragraph_mark + 'x', found = {}, marked = '', last = 0;
+                if (!places.length) return found;
+                for (var p = 0; p < places.length; p++) {
+                    marked += markup.slice(last, places[p].at) + mark + p + 'x';
+                    last = places[p].at;
+                }
+                marked += markup.slice(last);
+                var tokens = new RegExp(mark + '([0-9]+)x', 'g');
+                try {
+                    new tinymce.html.SaxParser({
+                        validate: false,
+                        text: function (value, isRaw) {
+                            var token;
+                            if (!isRaw) return;
+                            tokens.lastIndex = 0;
+                            while ((token = tokens.exec(value))) found[token[1]] = true;
+                        }
+                    }, editor.schema).parse(marked);
+                } catch (error) { return {}; }
+                return found;
+            };
+            var keptInForeign = function (markup, raw) {
+                if (!raw.root || !editor.schema.isValid(raw.root) || !raw.end || !raw.end.length) return false;
+                var first = new RegExp('</' + raw.name + '[^>]*>', 'ig');
+                first.lastIndex = raw.text;
+                var found = first.exec(markup);
+                return !!found && found.index === raw.end.index;
+            };
+            var withoutDropped = function (markup) {
+                var search = scriptsOf(markup), texts = search.texts, out = '', from = 0, places = [], t;
+                for (t = 0; t < texts.length; t++) {
+                    if (!texts[t].end && (search.stopped || search.plainAt)) continue;
+                    if (!keepsAsHtml(editor.schema, texts[t].name) && !keptInForeign(markup, texts[t])) places.push(texts[t]);
+                }
+                var inRaw = placesInRaw(markup, places);
+                for (t = 0; t < places.length; t++) {
+                    var raw = places[t];
+                    if (raw.at < from || inRaw[t]) continue;
+                    out += markup.slice(from, raw.at);
+                    from = raw.end ? raw.end.index + raw.end.length : markup.length;
+                }
+                return out + markup.slice(from);
+            };
+            // TinyMCE adds a marker for the caret to the end of an insert. It reads the content of some
+            // elements as text, such as textarea and noscript. When the insert ends in such an element with no
+            // end tag, the marker became text of that element, and a save stored it. So the insert gets the
+            // missing end tag first. A probe tag at the end of the insert finds such an element: TinyMCE then
+            // reads the probe tag as raw text.
+            //
+            // Content can also end in a script element, a comment or a CDATA section of an svg or math element.
+            // It then gets the ends that a browser reads (scriptsOf).
+            //
+            // The listener below gives this function the event. For a trusted role, markup that goes in at the
+            // selection gets the elements around the caret (caretContext). An open comment has no letter after
+            // "<", so such markup needs only a "<". An editor has no schema before TinyMCE makes its document,
+            // and it then reads no content.
+            var endOpenParts = function (e) {
+                if (typeof e.content !== 'string' || !editor.schema || !(caretContext ? /</ : /<[a-z]/i).test(e.content)) return;
+                // TinyMCE writes content with the raw format into the document as it is.
+                if (!e.selection && e.format === 'raw') return;
+                e.content = plainAsPre(e.content);
+                if (trusted) e.content = endsIgnoredText(e.content);
+                else if (e.selection && !e.set) e.content = withoutDropped(e.content);
+                // Only an insert reads the caret text. TinyMCE also sets content at the selection (set), and the text
+                // "{$caret}" is content there.
+                var scripts = scriptsOf(e.content), caret = e.selection && !e.set ? e.content.indexOf('{$caret}') : -1;
+                // The text "{$caret}" tells TinyMCE where to put its marker. TinyMCE can put no marker in a script
+                // element of svg or MathML with no end. It can put none in an open comment or section, or in raw
+                // text (readsRaw). So that text leaves the markup there (ends), and the marker goes after the insert.
+                var ends = (scripts.inScript && caret >= scripts.scriptText) || ((trusted || scripts.inScript) && scripts.part && caret > scripts.partAt);
+                // The marker is a span element, and a span start tag ends an element of svg or MathML that holds
+                // no HTML. So the caret text also leaves such an element when the content gets an end.
+                var gets = scripts.inScript || (trusted && (scripts.part || scripts.rawText));
+                if (caret >= 0 && !ends && gets) ends = scriptsOf(e.content.slice(0, caret)).foreign;
+                // A browser drops a tag that the content ends in, and reads "</" at the end as text (tail). In a script
+                // element of svg or MathML, a browser reads the added ends as a part of that tag. So the tail leaves
+                // the content of such an element first, and "</" becomes "&lt;/". A plaintext start tag leaves it too,
+                // with the text after it: no tag ends a plaintext element. The search reads the markup after a tag
+                // with an open value as TinyMCE reads it, and a tag there can end the script. So the test is the
+                // script that was open at the tail.
+                //
+                // For a trusted role, the tail also leaves all other content of an svg or math element, as a browser
+                // drops it. A plaintext start tag stays there: its text is content.
+                var cutsTail = function (found) {
+                    if (!found.tail) return false;
+                    return (found.tailScript >= 0 && found.tail[0] >= found.tailScript) || (trusted && found.tailIn && !found.tailPlain);
+                };
+                // A tag with no end can stay in the content of a trusted role. One example is a plaintext start tag.
+                // Another is a tag after an svg or math element that a tag such as "<b>" ended.
+                // - For a browser, the marker of TinyMCE can go into that tag. A browser reads the markup of a trusted
+                //   role first. So for that role, the caret text then stays in raw text of TinyMCE that holds that tag,
+                //   and the insert gets no end tag. That raw text goes up to the end, or no end tag of its own ends
+                //   its element (endsWithNoEndTag). It is markup of svg or MathML for a browser.
+                // - In the text of a script that a template element ignored, the caret text leaves: the insert gets
+                //   that text before it.
+                var bared = e.content.replace('{$caret}', ''), left = false;
+                var tagStays = trusted && caret >= 0 && !!scripts.tail && caret < scripts.tail[0] && !scripts.ignored && !cutsTail(scripts);
+                tagStays = tagStays && (readsRaw(bared, caret, true) || (readsRaw(bared, caret) && endsWithNoEndTag(bared, caret)));
+                tagStays = tagStays && !!scriptsOf(bared.slice(0, caret)).foreign;
+                if (caret >= 0 && (ends || (!tagStays && readsRaw(bared, caret)))) {
+                    scripts = scriptsOf(e.content = e.content.replace('{$caret}', ''));
+                    caret = -1;
+                    left = trusted && !scripts.ignored;
+                }
+                // With no caret text, TinyMCE puts its marker after the insert. A tag with no end there took that
+                // marker, and the editor of a trusted role stored U+200B or the text of that tag. A browser drops
+                // such a tag. So it leaves the insert of that role when the caret text left (left). In the text of
+                // a script that a template element ignored, the caret text goes before the insert (below).
+                if (cutsTail(scripts) || (left && !!scripts.tail && !scripts.tailPlain)) {
+                    // The caret text in that tail leaves with it.
+                    if (caret >= scripts.tail[0]) caret = -1;
+                    // For a role that is not trusted, TinyMCE keeps a noscript element of svg as an element of HTML. At
+                    // a save, TinyMCE can write each character reference in its text as its character. A browser then
+                    // reads "</" before a tag as the start of a comment. So for that role, "</" leaves the text of a
+                    // noscript element. A save of a trusted role keeps that text as written (noscriptAsWritten).
+                    var kept = !trusted && scripts.tail[1] && rawTextAtEnd(e.content.slice(0, scripts.tail[0])) === 'noscript' ? '' : scripts.tail[1];
+                    scripts = scriptsOf(e.content = e.content.slice(0, scripts.tail[0]) + kept);
+                }
+                // In an svg or math element, the content can end in the text of an element of HTML, such as textarea
+                // (rawText). That element gets its end tag before the other ends.
+                for (var ended = 0; ended < 2 && scripts.rawText && (trusted || scripts.inScript); ended++) {
+                    scripts = scriptsOf(e.content += '</' + scripts.rawText + '>');
+                }
+                // In an svg or math element, a browser reads a comment and a CDATA section, and a tag in them is
+                // text. TinyMCE writes end tags after the content. So a comment or a section with no end gets its
+                // end first (part), where TinyMCE reads its start as markup (readsToEnd). A CDATA section of a
+                // trusted role gets its end at each place. The editor of that role writes the text of the section
+                // with character references, so that text holds no end tag.
+                var part = (trusted && scripts.part === ']]>') || (scripts.part && readsToEnd(e.content, scripts.partAt)) ? scripts.part : '';
+                // For a role that is not trusted, only content that ends in such a script element gets end tags.
+                // TinyMCE reads the other content of that role with its own rules. TinyMCE can also read an element
+                // around the script as raw text, such as a textarea element of svg. The content of that role then
+                // gets no end tags: TinyMCE reads them as text.
+                var adds = trusted || (scripts.inScript && !readsRaw(e.content, scripts.scriptAt));
+                if (adds) {
+                    // TinyMCE reads a comment with no "--", such as "<!x>" or "</3>", as text. So that comment gets
+                    // "<!--" and "-->" in the place of its start and of the added ">". A browser reads the same text
+                    // in both comments. A browser reads "<!doctype" as no comment, so that text keeps its form.
+                    var open = part === '>' ? e.content.slice(scripts.partAt, scripts.partAt + 9) : '';
+                    if (open && open.slice(0, 4) !== '<!--' && !/^<!doctype/i.test(open)) {
+                        e.content = e.content.slice(0, scripts.partAt) + '<!--' + e.content.slice(scripts.partAt + 2) + '--';
+                    }
+                    e.content += part;
+                    // A browser ignores the end tag of a script element of svg or MathML while an element of HTML is
+                    // open in it. So the content also gets the end tags of the elements that are open in the script
+                    // (ends). The end tag of a formatting element can end no element. A browser can keep an element
+                    // of that name in its list of formatting elements that is not open. So the search reads the
+                    // content again after each round, and the content gets the ends that are left.
+                    for (var round = 0; round < 5 && scripts.inScript && scripts.ends; round++) {
+                        e.content += scripts.ends;
+                        if (scripts.open) break;
+                        scripts = scriptsOf(e.content);
+                    }
+                }
+                // A browser can ignore the end tag of a form element in the script, and each end tag after it (scriptsOf,
+                // open). The search then gives only the ends before that one. The script element stays open, and the
+                // marker of TinyMCE after the insert goes into the text of that element. So the caret text goes
+                // before the insert. The same applies when the search still gives ends after those rounds.
+                if (adds && scripts.inScript && (scripts.open || scripts.ends)) {
+                    // Only an insert reads the caret text. TinyMCE also sets the markup that it made of the insert
+                    // at the selection (set), and that markup has the marker.
+                    if (e.selection && !e.set && caret < 0) e.content = '{$caret}' + e.content;
+                    return;
+                }
+                var unclosed, given;
+                // TinyMCE reads the content of a title, style or textarea element as raw text, also in an svg or math
+                // element. A browser reads markup there. Content of a trusted role can end in such an element, with
+                // elements open in it. TinyMCE then writes its own markup after the content, into those elements. So
+                // they get their end tags. The search below, or TinyMCE, ends the element with raw text.
+                if (trusted && !tagStays && !scripts.inScript && scripts.entries && scripts.entries.length) {
+                    unclosed = rawTextAtEnd(e.content);
+                    for (var holder = scripts.entries.length - 1; unclosed && holder >= 0; holder--) {
+                        if (scripts.entries[holder].html || scripts.entries[holder].name !== unclosed) continue;
+                        for (var inner = scripts.entries.length - 1; inner > holder; inner--) e.content += '</' + scripts.entries[inner].name + '>';
+                        // The marker of TinyMCE ends an element of svg or MathML. The element with raw text is then
+                        // an element of HTML for a browser, and the added end tags became its text. So the caret
+                        // text leaves an element of svg or MathML here too.
+                        if (holder < scripts.entries.length - 1 && caret >= 0 && scriptsOf(e.content.slice(0, caret)).foreign) {
+                            e.content = e.content.replace('{$caret}', '');
+                            caret = -1;
+                        }
+                        break;
+                    }
+                }
+                if (!e.selection || tagStays) return;
+                given = e.content;
+                // After "<!--" and then "<script" in its text, a script element needs two end tags (scriptEnd). So
+                // the search runs two times.
+                for (var search = 0; search < 2; search++) {
+                    unclosed = rawTextAtEnd(e.content);
+                    if (unclosed === null) return;
+                    if (!unclosed) break;
+                    // A template element that ignores a script start tag also ignores a script end tag. The end
+                    // tag of that template element ends the text of the script (scriptsOf, ignoredEnds). In an open
+                    // comment or tag, a browser reads those end tags as text. The insert then gets no end, and the
+                    // caret text goes before it, so TinyMCE puts no marker in the script.
+                    var now = scriptsOf(e.content);
+                    // With the caret text in the insert, TinyMCE adds no marker to its end. The insert then gets an end
+                    // tag only where a browser reads it as that tag. A browser reads none after "</", or in the raw text
+                    // of another element.
+                    var model = caret >= 0 ? scriptsOf(e.content.replace('{$caret}', ''), true) : null;
+                    if (model && (/<\/$/.test(e.content) || (model.openText && model.openText !== unclosed))) {
+                        e.content = given;
+                        return;
+                    }
+                    // The content of a role that is not trusted gets no end for an open comment, section or tag. In
+                    // an element of svg or MathML, a browser reads an added end tag as a part of such a token. The
+                    // element then stayed open for TinyMCE, which put its marker in that text. So such an insert
+                    // stays as it came, and the caret text goes before it.
+                    if (!trusted && unclosed !== 'script' && rawTextAtEnd(e.content + '</' + unclosed + '>') === unclosed) {
+                        e.content = given;
+                        if (!e.set && caret < 0) e.content = '{$caret}' + e.content;
+                        return;
+                    }
+                    if (unclosed !== 'script' || !now.ignored) e.content += '</' + unclosed + '>';
+                    else if (!scriptsOf(e.content + now.ignoredEnds).ignored) e.content += now.ignoredEnds;
+                    else {
+                        if (!e.set && caret < 0) e.content = '{$caret}' + e.content;
+                        return;
+                    }
+                }
+                // An added end tag can change how TinyMCE reads the place of the caret text. In raw text, that text
+                // leaves the insert, as above. Where TinyMCE reads no tag, as in a comment or a CDATA section, the
+                // insert stays as it came. So does an insert of a trusted role where a browser reads no tag: a
+                // browser reads the markup of that role first.
+                if (caret < 0 || e.content === given) return;
+                var bare = e.content.replace('{$caret}', '');
+                if (readsRaw(bare, caret)) e.content = bare;
+                else if (!readsTag(bare, caret) || (trusted && scriptsOf(bare.slice(0, caret), true).cut)) e.content = given;
+            };
+            // TinyMCE puts its marker after the markup of an insert. That markup can end in a tag with no end,
+            // such as '<a b="'. TinyMCE then read the marker as attributes of that tag, and a save stored U+200B. A
+            // content load stores such a tag as text. So the "<" of that tag becomes "&lt;" in an insert too.
+            // - A probe tag after the markup tells if TinyMCE reads a tag there (readsProbeTag). TinyMCE ends a
+            //   tag at a ">" in a value with no second quote. So its tag with no end can start later than that
+            //   of a browser. The step goes back from the last "<" until TinyMCE reads the probe tag.
+            // - A browser must read that tag with no end too, or read it in a comment with no end (scriptsOf,
+            //   tail and cut). TinyMCE reads such a comment as text, and then the tag. Raw text stays as it is.
+            // - TinyMCE puts its marker in the place of the caret text, when the insert has that text. The probe
+            //   tag then stands there, and only a tag before that place changes.
+            // - In raw text of TinyMCE, such as the text of a script element, the insert stays as it is (readsRaw).
+            var caretProbe = '<wbr data-cama-probe="' + paragraph_mark + '">';
+            var readsProbeTag = function (markup) {
+                var read = false;
+                try {
+                    new tinymce.html.SaxParser({
+                        validate: false,
+                        start: function (name, attributes) {
+                            if (name === 'wbr' && attributes.map && attributes.map['data-cama-probe'] === paragraph_mark) read = true;
+                        }
+                    }, editor.schema).parse(markup);
+                } catch (error) { return true; }
+                return read;
+            };
+            // The names of the tags that TinyMCE reads in that markup, in their sequence.
+            var tagNames = function (markup) {
+                var names = [];
+                try {
+                    new tinymce.html.SaxParser({
+                        validate: false,
+                        start: function (name) { names.push('<' + name); },
+                        end: function (name) { names.push('>' + name); }
+                    }, editor.schema).parse(markup);
+                } catch (error) { return null; }
+                return names.join(' ');
+            };
+            var tagWithNoEndAsText = function (markup) {
+                if (markup.indexOf('<') < 0) return markup;
+                var caret = markup.indexOf('{$caret}'), bare = markup.replace('{$caret}', ''), place = caret < 0 ? bare.length : caret;
+                // The place of the tag with no end that a browser reads in that markup, or -1. For markup that
+                // ends in an open comment with no such tag, the place is 0, unless the caller asks for a tag only.
+                var tailOf = function (text, tagOnly) {
+                    var kept = scriptSearch, found = scriptsOf(text, true);
+                    scriptSearch = kept;
+                    return found.tail && !found.tailPlain && !found.tail[1] ? found.tail[0] : !tagOnly && found.cut && !found.tail ? 0 : -1;
+                };
+                // The markup can end in the end tag of its open raw text element with no ">", as in
+                // "<textarea>x</textarea". A browser reads that tag as text, so no step below found it, and
+                // TinyMCE put its marker into the element. So that tag gets its ">" and ends the element.
+                var cutEnd = /<\/([a-z][^\t\n\f\r \/>]*)$/i.exec(bare.slice(0, place)), keptSearch = scriptSearch;
+                var openText = cutEnd && scriptsOf(bare.slice(0, place), true).openText;
+                scriptSearch = keptSearch;
+                if (openText && openText === lowerCase(cutEnd[1])) {
+                    bare = bare.slice(0, place) + '>' + bare.slice(place);
+                    return caret < 0 ? bare : bare.slice(0, place + 1) + '{$caret}' + bare.slice(place + 1);
+                }
+                var first = tailOf(bare);
+                if (first < 0 || first >= place || readsRaw(bare, place)) return markup;
+                // That tag can be the end tag of the element whose raw text TinyMCE reads there, as in
+                // "<textarea>x</textarea ". A browser drops that tag and ends the element. As text, the tag left
+                // the element open for TinyMCE, which put its marker into it. So the element gets its end tag.
+                var endName = /^<\/([a-z][^\t\n\f\r \/>]*)/i.exec(bare.slice(first, place));
+                if (endName && rawTextAtEnd(bare.slice(0, first)) === lowerCase(endName[1])) {
+                    bare = bare.slice(0, first) + '</' + lowerCase(endName[1]) + '>';
+                    return caret < 0 ? bare : bare + '{$caret}';
+                }
+                var read = function (text, at) { return readsProbeTag(text.slice(0, at) + caretProbe + text.slice(at)); };
+                for (var at = place, tries = 0; tries < 8 && !read(bare, place); tries++) {
+                    at = bare.lastIndexOf('<', at - 1);
+                    if (at < first) break;
+                    if (!/^<\/?[a-z]/i.test(bare.slice(at, at + 3))) continue;
+                    bare = bare.slice(0, at) + '&lt;' + bare.slice(at + 1);
+                    place += 3;
+                }
+                // A value can hold many "<" characters, and a try for each one took too long. So after the
+                // tries above, a search in two halves finds the tag. The "<" of each tag from a place on
+                // becomes text. The search takes the last such place where TinyMCE reads the probe tag.
+                if (!read(bare, place)) {
+                    var starts = [], tagStart = /<(?=\/?[a-z])/gi, open;
+                    tagStart.lastIndex = first;
+                    while ((open = tagStart.exec(bare)) && open.index < place) starts.push(open.index);
+                    var asText = function (from) {
+                        return bare.replace(/<(?=\/?[a-z])/gi, function (lt, index) { return index >= starts[from] && index < place ? '&lt;' : lt; });
+                    };
+                    var low = 0, high = starts.length;
+                    while (high - low > 1) {
+                        var middle = (low + high) >> 1;
+                        if (read(asText(middle), place + 3 * (starts.length - middle))) low = middle;
+                        else high = middle;
+                    }
+                    if (starts.length) {
+                        bare = asText(low);
+                        place += 3 * (starts.length - low);
+                    }
+                }
+                // A browser also reads a tag where "/" follows the name, as in '<a/b="', and TinyMCE reads text
+                // there. The step that reads the tags of an insert follows the browser (carryNames), and that
+                // tag took the marker. So the "<" of such a tag becomes text too. The tags that TinyMCE reads
+                // must stay the same (tagNames), and raw text of TinyMCE stays as it is.
+                // - Only a start tag changes. The start of a comment stays, else the markup in that comment
+                //   became content.
+                // - One case is different. TinyMCE can read no tag at all in markup that starts with an open
+                //   comment, a "<!", a "<?" or a "</" with no name. A tag with no end in that token then took the
+                //   marker. So the "<" of that token becomes text first, and the next turn finds the tag.
+                for (var more = 0; more < 8 && read(bare, place); more++) {
+                    var next = tailOf(bare, true), hidden = false;
+                    if (next < 0 && tagNames(bare) === '') {
+                        var source = bare + '>', token = browserTokens().exec(source);
+                        hidden = !!token && token.index === 0 && !!token[1] && afterToken(source, token, false) > bare.length && tailOf('&lt;' + bare.slice(1), true) >= 0;
+                    }
+                    if (hidden) next = 0;
+                    if (next < 0 || next >= place || !(hidden || /^<[a-z]/i.test(bare.slice(next, next + 2))) || readsRaw(bare, next)) break;
+                    var without = bare.slice(0, next) + '&lt;' + bare.slice(next + 1);
+                    if (tagNames(without) !== tagNames(bare)) break;
+                    bare = without;
+                    place += 3;
+                }
+                return caret < 0 ? bare : bare.slice(0, place) + '{$caret}' + bare.slice(place);
+            };
+            // TinyMCE puts its marker into a template element that is open at the end of an insert. The content
+            // of a template element is no part of the document, so TinyMCE found no marker there, and a save
+            // stored U+200B. So an insert that ends in an open template element gets the end tag of that element.
+            // - The inert document reads the markup with a comment at its end. The comment is in the content of
+            //   each template element that a browser leaves open (openAtEnd). A template element keeps a
+            //   comment after each start tag, also after a col start tag.
+            // - That document reads the content of a noscript element as markup. So each noscript element
+            //   stays aside during the read (noscriptAside).
+            // - TinyMCE puts its marker after the added end tags. In a table, it found no marker there. So an
+            //   insert whose outer open template element is in a part of a table stays as it is.
+            // - Markup that the inert document reads slowly stays as it is (slowToRead).
+            // - TinyMCE removes a template element for a role that is not trusted, so only a trusted role gets
+            //   that end tag.
+            var probeComment = 'cama-probe-' + paragraph_mark, tablePart = /^(table|tbody|thead|tfoot|tr|colgroup)$/;
+            var openAtEnd = function (markup) {
+                var holder = inertDocument.createElement('template');
+                // An open comment at the end of the markup took the probe comment. So the end of a comment
+                // stands before the probe. With no open comment, a browser reads that end as text.
+                holder.innerHTML = noscriptAside(markup, [], caretContext) + '--><!--' + probeComment + '-->';
+                var nameOf = function (node, root) {
+                    var parent = node.parentNode;
+                    return parent && parent !== root && parent.nodeType === 1 ? parent.localName : '';
+                };
+                // The count of the template elements around the comment, and the name of the element that holds
+                // the outer one.
+                var find = function (root, count, outer) {
+                    var comments = root.ownerDocument.createTreeWalker(root, 128, null, false), comment;
+                    while ((comment = comments.nextNode())) {
+                        if (comment.data === probeComment) return { templates: count, holder: outer };
+                    }
+                    for (var found = root.querySelectorAll('template'), t = 0; t < found.length; t++) {
+                        if (found[t].namespaceURI !== htmlSpace) continue;
+                        var inside = find(found[t].content, count + 1, count ? outer : nameOf(found[t], root));
+                        if (inside) return inside;
+                    }
+                    return null;
+                };
+                return find(holder.content, 0, '');
+            };
+            var withTemplateEnds = function (markup) {
+                if (!/<template/i.test(markup) || markup.indexOf('{$caret}') >= 0 || slowToRead(markup)) return markup;
+                var open = openAtEnd(markup);
+                if (!open || tablePart.test(open.holder)) return markup;
+                for (var added = 0; added < open.templates; added++) markup += '</template>';
+                return markup;
+            };
+            // True when the caret is in an element of svg or MathML that holds no HTML. The list has the start
+            // tags of the elements around the caret.
+            var caretInForeign = function (context) {
+                if (!context) return false;
+                var outer = caretContext;
+                caretContext = context;
+                try {
+                    var spaces = namespaces(true);
+                    opensAround(spaces);
+                    return spaces.foreign();
+                } finally { caretContext = outer; }
+            };
+            // A page draws no element of HTML in a text, tspan or textPath element of svg. It moves such an
+            // element out of the svg element. So there, the editor of a trusted role stores a form of svg for some
+            // elements of HTML:
+            // - A formatting element becomes a tspan element with the attribute of its format (tspanAttribute).
+            // - The content after a br element goes into a tspan element with x and dy attributes, which a page
+            //   draws on a new line (linesIn).
+            // - A p or div element is such a line too (blocksAsBreaks).
+            // An element with no form goes after the outer svg element (htmlAfterForeign). A save does the same for
+            // an element that a script or a key put into the document of the editor (formsInSvgText).
+            var svgSpace = 'http://www.w3.org/2000/svg', holdsSvgText = /^(text|tspan|textPath)$/;
+            var tspanAttribute = { b: ['font-weight', 'bold'], strong: ['font-weight', 'bold'], i: ['font-style', 'italic'], em: ['font-style', 'italic'],
+                u: ['text-decoration', 'underline'], s: ['text-decoration', 'line-through'], strike: ['text-decoration', 'line-through'], span: null };
+            // The outer text, tspan or textPath element of svg around that element, or null. An a element of svg
+            // in such an element is a part of its text: a page draws the text of that link there.
+            var svgTextPart = /^(text|tspan|textPath|a)$/;
+            var outerSvgText = function (node) {
+                for (var outer = null; node && nodeTypeOf(node) === 1 && spaceOfElement(node) === svgSpace && svgTextPart.test(localNameOf(node)); node = parentOf(node)) {
+                    if (holdsSvgText.test(localNameOf(node))) outer = node;
+                }
+                return outer;
+            };
+            var inSvgText = function (node) { return !!outerSvgText(node); };
+            // True when a formatting element of HTML has a form in the text of svg, with each element in it. The
+            // format commands use this rule (formatsAsTspan). An a element in it counts when each element in that
+            // link has a form: the link becomes an a element of svg (linksAsSvg).
+            var linkHasForm = function (link) {
+                for (var kids = childrenOf(link), k = 0; k < kids.length; k++) {
+                    if (nodeTypeOf(kids[k]) !== 1 || spaceOfElement(kids[k]) !== htmlSpace || localNameOf(kids[k]) === 'br') continue;
+                    if (!hasTspanForm(kids[k])) return false;
+                }
+                return true;
+            };
+            var hasTspanForm = function (element) {
+                if (spaceOfElement(element) !== htmlSpace || !hasOwn(tspanAttribute, localNameOf(element))) return false;
+                for (var kids = childrenOf(element), k = 0; k < kids.length; k++) {
+                    if (nodeTypeOf(kids[k]) !== 1 || spaceOfElement(kids[k]) !== htmlSpace || localNameOf(kids[k]) === 'br') continue;
+                    if (localNameOf(kids[k]) === 'a' ? !linkHasForm(kids[k]) : !hasTspanForm(kids[k])) return false;
+                }
+                return true;
+            };
+            // Puts a tspan element of svg in the place of that element, with its attributes and its child nodes.
+            // The list gets each pair of an element and its tspan element. A browser reads an attribute name that
+            // setAttribute refuses, such as "=x". So the attribute nodes move to the tspan element.
+            var toTspan = function (element, pairs) {
+                var name = localNameOf(element), tspan = element.ownerDocument.createElementNS(svgSpace, 'tspan'), given = [].slice.call(attributesIn(element)), k;
+                for (k = 0; k < given.length; k++) tspan.setAttributeNode(Element.prototype.removeAttributeNode.call(element, given[k]));
+                if (tspanAttribute[name] && !tspan.hasAttribute(tspanAttribute[name][0])) tspan.setAttribute(tspanAttribute[name][0], tspanAttribute[name][1]);
+                while (element.firstChild) Node.prototype.appendChild.call(tspan, element.firstChild);
+                Node.prototype.replaceChild.call(parentOf(element), tspan, element);
+                if (pairs) pairs.push([element, tspan]);
+                for (var kids = [].slice.call(childrenOf(tspan)), c = 0; c < kids.length; c++) {
+                    if (nodeTypeOf(kids[c]) === 1 && spaceOfElement(kids[c]) === htmlSpace && hasOwn(tspanAttribute, localNameOf(kids[c]))) toTspan(kids[c], pairs);
+                }
+                return tspan;
+            };
+            // A br element of HTML starts a new line in the text of svg. The content after it goes into a tspan
+            // element with x and dy attributes. That content ends at the next br element or at the end of its parent.
+            // - A br element at the end of an element in the text starts its line after that element (breaksAfter).
+            // - The tspan element of a line keeps the attributes of its br element.
+            // - A br element with no content after it goes: an empty tspan element moves no text.
+            // - With keepLast, the last br element stays when no content is after it (breaksInDocument).
+            // - A br element with a data-mce-bogus attribute is one of TinyMCE, and it stays.
+            var isBreak = function (node) { return nodeTypeOf(node) === 1 && spaceOfElement(node) === htmlSpace && localNameOf(node) === 'br' && !node.getAttribute('data-mce-bogus'); };
+            // The attributes of an element of content. A mark of the editor is no part of them.
+            var editorMarkName = /^data-cama-(paragraph|block|root|rest|lf)$|^data-mce-/;
+            var contentAttributes = function (element) {
+                for (var given = attributesIn(element), kept = [], g = 0; g < given.length; g++) if (!editorMarkName.test(given[g].name)) kept.push(given[g]);
+                return kept;
+            };
+            // The first value of the x attribute of a text, tspan or textPath element, else the given value.
+            var xOf = function (element, x) {
+                var own = holdsSvgText.test(localNameOf(element)) ? (element.getAttribute('x') || '').replace(/^[\s,]+/, '') : '';
+                return own ? own.split(/[\s,]+/)[0] : x;
+            };
+            var breaksAfter = function (parent) {
+                for (var kids = [].slice.call(childrenOf(parent)), k = 0; k < kids.length; k++) {
+                    if (nodeTypeOf(kids[k]) !== 1 || spaceOfElement(kids[k]) !== svgSpace || !svgTextPart.test(localNameOf(kids[k]))) continue;
+                    breaksAfter(kids[k]);
+                    while (kids[k].lastChild && isBreak(kids[k].lastChild)) Node.prototype.insertBefore.call(parent, kids[k].lastChild, nextOf(kids[k]));
+                }
+            };
+            // The editor holds a CDATA section of svg as a comment with a mark (sectionMark), and a page shows the
+            // text of that section. So such a comment with text counts as text: it is content of a line, and a
+            // block after it starts a new line.
+            var sectionShows = function (value) {
+                var mark = 'cama-section-' + paragraph_mark + ':';
+                return value.indexOf(mark) === 0 && /[^\t\n\f\r ]/.test(value.slice(mark.length + 7, -2));
+            };
+            var holdsSection = function (node) {
+                for (var child = node.firstChild; child; child = child.nextSibling) {
+                    if ((nodeTypeOf(child) === 8 && sectionShows(child.data)) || holdsSection(child)) return true;
+                }
+                return false;
+            };
+            var linesIn = function (parent, x, keepLast, nested) {
+                if (!nested) breaksAfter(parent);
+                var kids = [].slice.call(childrenOf(parent)), k;
+                for (k = 0; k < kids.length; k++) {
+                    if (nodeTypeOf(kids[k]) !== 1 || spaceOfElement(kids[k]) !== svgSpace || !svgTextPart.test(localNameOf(kids[k]))) continue;
+                    linesIn(kids[k], xOf(kids[k], x), false, true);
+                }
+                for (k = 0; k < kids.length; k++) {
+                    if (!isBreak(kids[k]) || parentOf(kids[k]) !== parent) continue;
+                    var line = parent.ownerDocument.createElementNS(svgSpace, 'tspan'), given = contentAttributes(kids[k]), next;
+                    for (var g = 0; g < given.length; g++) line.setAttributeNode(given[g].cloneNode());
+                    line.setAttribute('x', x);
+                    line.setAttribute('dy', '1.2em');
+                    while ((next = nextOf(kids[k])) && !isBreak(next)) Node.prototype.appendChild.call(line, next);
+                    if (/[^\t\n\f\r ]/.test(line.textContent) || line.firstElementChild || holdsSection(line)) Node.prototype.replaceChild.call(parent, line, kids[k]);
+                    else if (keepLast && !next) while (line.lastChild) Node.prototype.insertBefore.call(parent, line.lastChild, nextOf(kids[k]));
+                    else {
+                        while (line.firstChild) Node.prototype.insertBefore.call(parent, line.firstChild, kids[k]);
+                        Node.prototype.removeChild.call(parent, kids[k]);
+                    }
+                }
+            };
+            // The x value of a new line. It is that of the nearest text, tspan or textPath element around that node
+            // that has an x attribute, else 0. An element around the text element gives no value: the first line
+            // does not start at the x of an svg or g element. An element of HTML in the text gives none either.
+            var lineStart = function (node) {
+                if (nodeTypeOf(node) !== 1) node = parentOf(node);
+                for (; node && nodeTypeOf(node) === 1 && node !== editor.getBody(); node = parentOf(node)) {
+                    if (spaceOfElement(node) !== svgSpace) continue;
+                    if (!svgTextPart.test(localNameOf(node))) break;
+                    var x = xOf(node, null);
+                    if (x !== null) return x;
+                }
+                return '0';
+            };
+            // True when an element of HTML keeps a form in the text of svg (keepsForm): a formatting element, or a
+            // p, div or br element. An element in it must keep a form too, or must hold no text. An element with no
+            // form and no text goes, and the content around it stays (leavesOf). An example is an img element.
+            var blockInSvgText = /^(p|div)$/, showsText = /[^\t\n\f\r \u200B\uFEFF]/;
+            var ofHtml = function (node) { return nodeTypeOf(node) === 1 && spaceOfElement(node) === htmlSpace; };
+            var formOrBlock = function (name) { return hasOwn(tspanAttribute, name) || blockInSvgText.test(name); };
+            var keepsForm = function (element) {
+                var name = localNameOf(element);
+                if (name === 'br') return true;
+                if (!formOrBlock(name)) return false;
+                for (var kids = childrenOf(element), k = 0; k < kids.length; k++) {
+                    if (!ofHtml(kids[k])) continue;
+                    var kid = localNameOf(kids[k]);
+                    if (formOrBlock(kid) || kid === 'br' ? !keepsForm(kids[k]) : showsText.test(kids[k].textContent)) return false;
+                }
+                return true;
+            };
+            // Takes each element with no form out of that element, into the list.
+            var leavesOf = function (element, out) {
+                for (var kids = [].slice.call(childrenOf(element)), k = 0; k < kids.length; k++) {
+                    if (!ofHtml(kids[k]) || localNameOf(kids[k]) === 'br') continue;
+                    if (formOrBlock(localNameOf(kids[k]))) leavesOf(kids[k], out);
+                    else { Node.prototype.removeChild.call(element, kids[k]); out.push(kids[k]); }
+                }
+            };
+            // A br element goes in the place of the start tag and of the end tag of a p or div element. The start
+            // tag gets none when no text is before it: the first line needs no break. The value "shown" tells
+            // if text is before the next child, and it starts with the answer for the caret. A comment is no
+            // text.
+            // The content of a p or div element with attributes goes into a span element with those attributes.
+            // That element becomes a tspan element, so the attributes stay.
+            var blocksAsBreaks = function (parent, shown) {
+                for (var kid = parent.firstChild, next; kid; kid = next) {
+                    next = nextOf(kid);
+                    var name = ofHtml(kid) ? localNameOf(kid) : '';
+                    if (blockInSvgText.test(name)) {
+                        var made = parent.ownerDocument, end = made.createElement('br'), own = contentAttributes(kid);
+                        if (own.length) {
+                            var wrap = made.createElement('span');
+                            for (var a = 0; a < own.length; a++) wrap.setAttributeNode(own[a].cloneNode());
+                            while (kid.firstChild) Node.prototype.appendChild.call(wrap, kid.firstChild);
+                            Node.prototype.appendChild.call(kid, wrap);
+                        }
+                        var first = kid.firstChild;
+                        if (shown) Node.prototype.insertBefore.call(parent, made.createElement('br'), kid);
+                        while (kid.firstChild) Node.prototype.insertBefore.call(parent, kid.firstChild, kid);
+                        Node.prototype.replaceChild.call(parent, end, kid);
+                        next = first || end;
+                        continue;
+                    }
+                    if (hasOwn(tspanAttribute, name)) blocksAsBreaks(kid, shown);
+                    if (!shown) shown = nodeTypeOf(kid) === 8 ? sectionShows(kid.data) : showsText.test(kid.textContent) || holdsSection(kid);
+                }
+            };
+            // True when text is before the caret in the outer svg text element around it.
+            var shownBeforeCaret = function () {
+                var rng = editor.selection.getRng(), top = outerSvgText(nodeTypeOf(rng.startContainer) === 3 ? parentOf(rng.startContainer) : rng.startContainer);
+                if (!top) return false;
+                var before = editor.getDoc().createRange();
+                before.setStart(top, 0);
+                before.setEnd(rng.startContainer, rng.startOffset);
+                return showsText.test(before.toString()) || holdsSection(before.cloneContents());
+            };
+            // The content after the last br element of an insert can be after the caret, in the document. So that
+            // element goes in as it is, and this step makes its line after the insert. The caret stays before the
+            // node that was after it.
+            var breaksInDocument = function () {
+                var body = editor.getBody(), found = body ? Element.prototype.querySelectorAll.call(body, 'br') : [], holders = [], n;
+                for (n = 0; n < found.length; n++) {
+                    var holder = parentOf(found[n]);
+                    if (!isBreak(found[n]) || !holder || nodeTypeOf(holder) !== 1 || spaceOfElement(holder) !== svgSpace) continue;
+                    // A br element at the end of an element starts its line after that element. So the outer
+                    // svg text element gets the lines.
+                    holder = outerSvgText(holder);
+                    if (holder && holders.indexOf(holder) < 0) holders.push(holder);
+                }
+                if (!holders.length) return;
+                var rng = editor.selection.getRng(), node = rng.startContainer, offset = rng.startOffset;
+                var at = nodeTypeOf(node) === 1 ? childrenOf(node)[offset] || null : null, last = nodeTypeOf(node) === 1 && offset ? childrenOf(node)[offset - 1] : null;
+                for (n = 0; n < holders.length; n++) if (body.contains(holders[n])) linesIn(holders[n], lineStart(holders[n]));
+                var kept = editor.dom.createRng();
+                try {
+                    if (nodeTypeOf(node) !== 1) kept.setStart(node, offset);
+                    else if (at && body.contains(at)) kept.setStartBefore(at);
+                    else if (last && body.contains(last)) kept.setStartAfter(last);
+                    else kept.setStart(node, childrenOf(node).length);
+                    kept.collapse(true);
+                    editor.selection.setRng(kept);
+                } catch (error) { /* The range of TinyMCE stays. */ }
+            };
+            // The formatting elements of HTML in the svg text elements of the document, which have a tspan form.
+            var htmlFormats = function () {
+                var body = editor.getBody(), found = body ? Element.prototype.querySelectorAll.call(body, 'b, strong, i, em, u, s, strike, span') : [], todo = [], n;
+                for (n = 0; n < found.length; n++) {
+                    var holder = parentOf(found[n]);
+                    if (spaceOfElement(found[n]) !== htmlSpace || !holder || nodeTypeOf(holder) !== 1 || !inSvgText(holder)) continue;
+                    if (found[n].getAttribute('data-mce-type') || found[n].getAttribute('data-mce-bogus') || !hasTspanForm(found[n])) continue;
+                    todo.push(found[n]);
+                }
+                return todo;
+            };
+            // svg draws the fill of a text, and not its CSS colour. So the colour of the Text color command
+            // goes into the fill property of its tspan element.
+            // - TinyMCE compares the colour of the command with the style of an element as text. A browser
+            //   reads each colour of a style in one form, such as rgb(255, 0, 0). So the format entry gives
+            //   the colour in that form (fillAsRead).
+            // - An element that had its colour before the command keeps it as written (coloursOf).
+            var fillAsRead = function (value) {
+                var probe = document.createElement('span');
+                probe.style.fill = value || '';
+                return probe.style.fill;
+            };
+            var coloursOf = function (elements) {
+                return tinymce.map(elements, function (element) { return [element, element.style.color]; });
+            };
+            // The link button of TinyMCE puts an a element of HTML into an svg text element. A browser draws no
+            // such element there, and a colour or a format on the linked words stayed in an element of HTML too.
+            // This step puts an a element of svg in the place of each such link, and keeps the selection. The
+            // new element gets the attributes and the child nodes of the link. The step returns true when it
+            // changed a link.
+            var linksAsSvg = function () {
+                var body = editor.getBody(), found = body ? [].slice.call(Element.prototype.querySelectorAll.call(body, 'a')) : [], changed = false;
+                var rng = editor.selection.getRng(), ends = [rng.startContainer, rng.startOffset, rng.endContainer, rng.endOffset];
+                tinymce.each(found, function (link) {
+                    var holder = parentOf(link);
+                    if (spaceOfElement(link) !== htmlSpace || !holder || nodeTypeOf(holder) !== 1 || !inSvgText(holder)) return;
+                    var made = link.ownerDocument.createElementNS(svgSpace, 'a'), given = [].slice.call(attributesIn(link)), k;
+                    for (k = 0; k < given.length; k++) made.setAttributeNode(Element.prototype.removeAttributeNode.call(link, given[k]));
+                    while (link.firstChild) Node.prototype.appendChild.call(made, link.firstChild);
+                    Node.prototype.replaceChild.call(holder, made, link);
+                    if (ends[0] === link) ends[0] = made;
+                    if (ends[2] === link) ends[2] = made;
+                    changed = true;
+                });
+                if (!changed) return false;
+                var kept = editor.dom.createRng();
+                try {
+                    kept.setStart(ends[0], ends[1]);
+                    kept.setEnd(ends[2], ends[3]);
+                    editor.selection.setRng(kept);
+                } catch (error) { /* The range of TinyMCE stays. */ }
+                return true;
+            };
+            // A format command can also put its formatting element into another element of svg or MathML that
+            // holds no HTML. Select all and Bold does that around the title element of an icon. A page ends the
+            // svg element at the tag of such an element, so the next load emptied the svg element. This step
+            // takes each such formatting element away, and its content stays. It keeps the selection.
+            var formatsOutOfForeign = function () {
+                var body = editor.getBody(), found = body ? Element.prototype.querySelectorAll.call(body, 'b, strong, i, em, u, s, strike, span') : [], stray = [], n;
+                for (n = 0; n < found.length; n++) {
+                    var holder = parentOf(found[n]);
+                    if (spaceOfElement(found[n]) !== htmlSpace || found[n].getAttribute('data-mce-type') || found[n].getAttribute('data-mce-bogus')) continue;
+                    if (!holder || nodeTypeOf(holder) !== 1 || spaceOfElement(holder) === htmlSpace || inSvgText(holder)) continue;
+                    var name = lowerCase(localNameOf(holder));
+                    if (spaceOfElement(holder) === svgSpace ? svgHoldsHtml.test(name) : mathHoldsHtml.test(name) || name === 'annotation-xml') continue;
+                    stray.push(found[n]);
+                }
+                if (!stray.length) return;
+                var rng = editor.selection.getRng(), ends = [rng.startContainer, rng.startOffset, rng.endContainer, rng.endOffset];
+                for (n = 0; n < stray.length; n++) {
+                    var around = parentOf(stray[n]), at = [].indexOf.call(childrenOf(around), stray[n]), count = childrenOf(stray[n]).length;
+                    for (var e = 0; e < 4; e += 2) {
+                        if (ends[e] === stray[n]) { ends[e] = around; ends[e + 1] += at; }
+                        else if (ends[e] === around && ends[e + 1] > at) ends[e + 1] += count - 1;
+                    }
+                    while (stray[n].firstChild) Node.prototype.insertBefore.call(around, stray[n].firstChild, stray[n]);
+                    Node.prototype.removeChild.call(around, stray[n]);
+                }
+                var kept = editor.dom.createRng();
+                try {
+                    kept.setStart(ends[0], ends[1]);
+                    kept.setEnd(ends[2], ends[3]);
+                    editor.selection.setRng(kept);
+                } catch (error) { /* The range of TinyMCE stays. */ }
+            };
+            // A format command of TinyMCE puts a formatting element of HTML into an svg text element. This step
+            // puts a tspan element in its place, and keeps the selection. After a Text color command, it gets
+            // the colours before the command.
+            var formatsAsTspan = function (colours) {
+                var todo = htmlFormats(), n;
+                if (!todo.length) return;
+                var rng = editor.selection.getRng(), ends = [rng.startContainer, rng.startOffset, rng.endContainer, rng.endOffset], pairs = [];
+                for (n = 0; n < todo.length; n++) toTspan(todo[n], pairs);
+                for (n = 0; colours && n < pairs.length; n++) {
+                    var colour = pairs[n][1].style.color, old = null;
+                    for (var c = 0; c < colours.length; c++) if (colours[c][0] === pairs[n][0]) old = colours[c][1];
+                    if (!colour || old === colour) continue;
+                    editor.dom.setStyle(pairs[n][1], 'fill', colour);
+                    editor.dom.setStyle(pairs[n][1], 'color', '');
+                }
+                for (n = 0; n < pairs.length; n++) {
+                    if (ends[0] === pairs[n][0]) ends[0] = pairs[n][1];
+                    if (ends[2] === pairs[n][0]) ends[2] = pairs[n][1];
+                }
+                // TinyMCE merges its span element with a span element around it, but not with a tspan element.
+                // So each new colour, size or font put one more tspan element around the text.
+                // - A tspan element that holds only the new one loses the styles that the new one sets.
+                // - Such an element with no attribute left goes, and the new element takes its place.
+                var holdsOnly = function (holder, child) {
+                    for (var kids = childrenOf(holder), k = 0; k < kids.length; k++) {
+                        if (kids[k] !== child && !(nodeTypeOf(kids[k]) === 3 && !kids[k].data.replace(/\uFEFF/g, ''))) return false;
+                    }
+                    return true;
+                };
+                var oneStyle = function (name) { return /^(fill|color|background-color|font-size|font-family)$/.test(name); };
+                for (n = 0; n < pairs.length; n++) {
+                    var inner = pairs[n][1], up = parentOf(inner), styles = [].slice.call(inner.style).filter(oneStyle), above;
+                    while (styles.length && up && spaceOfElement(up) === svgSpace && localNameOf(up) === 'tspan' && holdsOnly(up, inner)) {
+                        for (var q = 0; q < styles.length; q++) editor.dom.setStyle(up, styles[q], '');
+                        if (!up.getAttribute('style')) {
+                            up.removeAttribute('style');
+                            up.removeAttribute('data-mce-style');
+                        }
+                        above = parentOf(up);
+                        if (contentAttributes(up).length) inner = up;
+                        else {
+                            if (ends[0] === up) { ends[0] = inner; ends[1] = 0; }
+                            if (ends[2] === up) { ends[2] = inner; ends[3] = childrenOf(inner).length; }
+                            while (up.firstChild) Node.prototype.insertBefore.call(above, up.firstChild, up);
+                            Node.prototype.removeChild.call(above, up);
+                        }
+                        up = above;
+                    }
+                }
+                var kept = editor.dom.createRng();
+                try {
+                    kept.setStart(ends[0], ends[1]);
+                    kept.setEnd(ends[2], ends[3]);
+                    editor.selection.setRng(kept);
+                } catch (error) { /* The range of TinyMCE stays. */ }
+            };
+            editor.on('init', function () {
+                if (!trusted || !editor.formatter) return;
+                // TinyMCE puts a format only into an element whose child rule permits it. The schema has no
+                // child rule for a tspan element before the editor parses one.
+                if (!editor.schema.children.tspan) editor.schema.children.tspan = tinymce.extend({}, editor.schema.children.span);
+                // With these formats, a button shows the format of a tspan element, and takes it away. A tspan
+                // element can hold its format in an attribute or in its style attribute.
+                var add = function (name, format) { var list = editor.formatter.get(name); if (list) list.push(format); };
+                add('bold', { inline: 'tspan', attributes: { 'font-weight': 'bold' } });
+                add('bold', { inline: 'tspan', styles: { fontWeight: 'bold' } });
+                add('italic', { inline: 'tspan', attributes: { 'font-style': 'italic' } });
+                add('italic', { inline: 'tspan', styles: { fontStyle: 'italic' } });
+                add('underline', { inline: 'tspan', attributes: { 'text-decoration': 'underline' } });
+                add('underline', { inline: 'tspan', styles: { textDecoration: 'underline' } });
+                add('strikethrough', { inline: 'tspan', attributes: { 'text-decoration': 'line-through' } });
+                add('strikethrough', { inline: 'tspan', styles: { textDecoration: 'line-through' } });
+                // The colour buttons and the Clear formatting command name the span element, so a tspan element
+                // gets an entry too. TinyMCE gives an entry that a plugin adds no default value, so each entry
+                // sets its own. The entry for Clear formatting stands before the entry for each element ("*"),
+                // which splits no element. The entry of the text colour names the fill property, which the step
+                // after the command writes (formatsAsTspan).
+                add('forecolor', { inline: 'tspan', styles: { fill: function (vars) { return fillAsRead(vars && vars.value); } }, links: true, remove_similar: true });
+                add('hilitecolor', { inline: 'tspan', styles: { backgroundColor: '%value' }, links: true, remove_similar: true });
+                var clear = editor.formatter.get('removeformat') || [], star = clear.length;
+                tinymce.each(clear, function (entry, index) { if (entry.selector === '*' && index < star) star = index; });
+                clear.splice(star, 0, { selector: 'tspan', attributes: ['font-weight', 'font-style', 'text-decoration', 'style', 'class'], remove: 'empty', split: true, expand: false, deep: true });
+                tinymce.each(['apply', 'toggle', 'remove'], function (method) {
+                    var original = editor.formatter[method];
+                    editor.formatter[method] = function (name) {
+                        var marked = markPositions(), result, colours = name === 'forecolor' ? coloursOf(htmlFormats()) : null;
+                        try { result = original.apply(this, arguments); } finally { if (marked) onePosition(); }
+                        // At a collapsed caret, TinyMCE holds the format in its caret element, and markup that
+                        // goes in there takes the style of that element. So its colour becomes a fill too.
+                        var caretBox = name === 'forecolor' && editor.getBody().querySelector('#_mce_caret');
+                        if (caretBox && inSvgText(parentOf(caretBox))) {
+                            tinymce.each([].slice.call(caretBox.querySelectorAll('span')), function (element) {
+                                if (!element.style.color) return;
+                                editor.dom.setStyle(element, 'fill', element.style.color);
+                                editor.dom.setStyle(element, 'color', '');
+                            });
+                        }
+                        formatsAsTspan(colours);
+                        // A formatting element in a link of HTML gets its form only after that link is a link of
+                        // svg. So the step for the formats runs again.
+                        if (linksAsSvg()) formatsAsTspan(colours);
+                        formatsOutOfForeign();
+                        return result;
+                    };
+                });
+            });
+            // TinyMCE splits a tspan element when a format leaves a part of it, and each part gets a copy of its
+            // attributes. A page draws each part at the position of its x, y, dx and dy attributes. So the parts
+            // after the first one lose the attributes of the position.
+            // - Before a format command, each tspan element with such an attribute gets a number in a mark.
+            //   The parts of one element have the same number.
+            // - A part with no attribute left goes, and its content stays.
+            // - A command that runs during another command reads the marks of the outer command.
+            // - The rotate attribute turns each character, so each part keeps it.
+            // - A page gives the text of an element the length of its textLength attribute. No part of a split
+            //   element holds that text, so each part loses that attribute and the lengthAdjust attribute.
+            var positionNames = ['x', 'y', 'dx', 'dy'], lengthNames = ['textLength', 'lengthAdjust'];
+            var positionMark = 'data-cama-position-' + paragraph_mark, positionsMarked = false;
+            var markPositions = function () {
+                var body = editor.getBody(), found = body && !positionsMarked ? Element.prototype.querySelectorAll.call(body, 'tspan') : [], count = 0;
+                for (var n = 0, names = positionNames.concat(lengthNames); n < found.length; n++) {
+                    if (spaceOfElement(found[n]) !== svgSpace) continue;
+                    for (var p = 0; p < names.length; p++) {
+                        if (!found[n].hasAttribute(names[p])) continue;
+                        found[n].setAttribute(positionMark, String(count++));
+                        break;
+                    }
+                }
+                if (count) positionsMarked = true;
+                return count > 0;
+            };
+            var onePosition = function () {
+                var body = editor.getBody(), found = body ? Element.prototype.querySelectorAll.call(body, '[' + positionMark + ']') : [], seen = {}, bare = [], n, p;
+                positionsMarked = false;
+                for (n = 0; n < found.length; n++) {
+                    var number = found[n].getAttribute(positionMark);
+                    found[n].removeAttribute(positionMark);
+                    if (!hasOwn(seen, number)) { seen[number] = [found[n]]; continue; }
+                    seen[number].push(found[n]);
+                    for (p = 0; p < positionNames.length; p++) found[n].removeAttribute(positionNames[p]);
+                }
+                for (var key in seen) {
+                    if (!hasOwn(seen, key) || seen[key].length < 2) continue;
+                    for (n = 0; n < seen[key].length; n++) {
+                        for (p = 0; p < lengthNames.length; p++) seen[key][n].removeAttribute(lengthNames[p]);
+                        if (!attributesIn(seen[key][n]).length && parentOf(seen[key][n])) bare.push(seen[key][n]);
+                    }
+                }
+                if (!bare.length) return;
+                // The selection stays on the content of a part that goes.
+                var rng = editor.selection.getRng(), ends = [rng.startContainer, rng.startOffset, rng.endContainer, rng.endOffset];
+                for (n = 0; n < bare.length; n++) {
+                    var holder = parentOf(bare[n]), at = [].indexOf.call(childrenOf(holder), bare[n]), count = childrenOf(bare[n]).length;
+                    for (var e = 0; e < 4; e += 2) {
+                        if (ends[e] === bare[n]) { ends[e] = holder; ends[e + 1] += at; }
+                        else if (ends[e] === holder && ends[e + 1] > at) ends[e + 1] += count - 1;
+                    }
+                    while (bare[n].firstChild) Node.prototype.insertBefore.call(holder, bare[n].firstChild, bare[n]);
+                    Node.prototype.removeChild.call(holder, bare[n]);
+                }
+                var kept = editor.dom.createRng();
+                try {
+                    kept.setStart(ends[0], ends[1]);
+                    kept.setEnd(ends[2], ends[3]);
+                    editor.selection.setRng(kept);
+                } catch (error) { /* The range of TinyMCE stays. */ }
+            };
+            // Deletes the selection with its range, and puts the caret at the start of the selection.
+            // - The Delete command of a browser can remove more than the selection, such as the next paragraph
+            //   or the space beside a double-clicked word. In some elements of svg, it removes nothing.
+            // - The delete can leave the block at the end of the selection with no content. Such a block goes
+            //   too, but a table cell stays.
+            var deleteToStart = function () {
+                var cut = editor.selection.getRng(), from = cut.startContainer, at = cut.startOffset;
+                var end = editor.dom.getParent(cut.endContainer, editor.dom.isBlock), held = !!end && !editor.dom.isEmpty(end);
+                cut.deleteContents();
+                cut.setStart(from, at);
+                cut.collapse(true);
+                editor.selection.setRng(cut);
+                while (held && end !== editor.getBody() && editor.dom.isBlock(end) && !/^t[dh]$/i.test(end.nodeName) && !end.contains(from) && editor.dom.isEmpty(end)) {
+                    var up = end.parentNode;
+                    editor.dom.remove(end);
+                    end = up;
+                }
+            };
+            // A page reads each element after one that it moves out of an svg or math element as an element of
+            // HTML. It then reads the content of a script, style or textarea element as text, and of six more
+            // elements. The inert read in the elements around the caret reads each later start tag with the
+            // rules of svg or MathML. It reads that content as markup, so it cut such a text at a tag.
+            //
+            // This function gives the place of the start tag of the first such element whose text the two reads
+            // give in different ways, or -1. From that place on, a page reads the markup with no element of svg
+            // or MathML around it.
+            // - That tag is at the top level of the inert read, after an element of HTML.
+            // - Each such tag name of the markup gets an attribute with its number for that read. So the
+            //   element tells the place of its tag. The attribute has no quote and no ">", so it changes no tag
+            //   when it stands in a value, a comment or a text.
+            // - An element with the same text in the two reads stays an element of svg or MathML, as before.
+            //   After 20 such elements, the function gives the place of the next one with no second read.
+            // - A title element is not in the list. svg has a title element, and it stays at the caret.
+            var textOfHtml = /<(script|style|textarea|xmp|iframe|noembed|noframes|noscript|plaintext)(?=[\t\n\f\r \/>])/gi;
+            var textName = /^(script|style|textarea|xmp|iframe|noembed|noframes|noscript|plaintext)$/, tailMark = 'data-cama-tail-' + paragraph_mark + '-';
+            var htmlTextStart = function (markup, context) {
+                var places = [], starts = [], added = 0;
+                var marked = markup.replace(textOfHtml, function (tag, name, at) {
+                    var mark = ' ' + tailMark + places.length;
+                    places.push(at);
+                    starts.push(at + added);
+                    added += mark.length;
+                    return tag + mark;
+                });
+                if (!places.length || slowToRead(markup)) return -1;
+                var holder = inertDocument.createElement('template'), reader = inertDocument.createElement('div'), moved = false, compared = 0;
+                holder.innerHTML = context.join('');
+                for (var inner = holder.content; inner.lastChild; inner = inner.lastChild);
+                inner.innerHTML = noscriptAside(marked, [], context);
+                // True when the read of HTML gives another text for the element than the inert read gave.
+                var readsOtherText = function (element, from) {
+                    for (var child = element.firstChild; child; child = child.nextSibling) {
+                        if (nodeTypeOf(child) !== 3 && nodeTypeOf(child) !== 4) return true;
+                    }
+                    reader.innerHTML = marked.slice(from);
+                    var first = reader.firstChild;
+                    return !first || nodeTypeOf(first) !== 1 || localNameOf(first) !== localNameOf(element) || first.textContent !== element.textContent;
+                };
+                for (var n = 0, nodes = childrenOf(inner); n < nodes.length; n++) {
+                    var node = nodes[n];
+                    if (nodeTypeOf(node) !== 1) continue;
+                    if (spaceOfElement(node) === htmlSpace) { moved = true; continue; }
+                    if (!moved || !textName.test(localNameOf(node))) continue;
+                    for (var a = 0, number = -1; a < node.attributes.length && number < 0; a++) {
+                        var name = node.attributes[a].name;
+                        if (name.indexOf(tailMark) === 0) number = Number(name.slice(tailMark.length));
+                    }
+                    if (number < 0) return -1;
+                    if (++compared > 20 || readsOtherText(node, starts[number])) return places[number];
+                }
+                return -1;
+            };
+            // Calls a step for the two parts of the markup (htmlTextStart). A page reads the first part in the
+            // elements around the caret, and the second part after them. The step gets no element for the
+            // second part.
+            var inTwoParts = function (markup, context, step) {
+                var tail = typeof markup === 'string' && caretInForeign(context) ? htmlTextStart(markup, context) : -1;
+                return tail < 0 ? step(markup, context) : step(markup.slice(0, tail), context) + step(markup.slice(tail), null);
+            };
+            // Markup that goes in at a caret in an element of svg or MathML that holds no HTML. A page moves some
+            // elements of HTML out of such an element, with the content after them. So such an element goes after
+            // the outer svg or math element, and the caret goes with it.
+            // - The inert document reads the markup in a copy of the elements around the caret. An element of HTML
+            //   at the top level of that reading is one that a page moves out.
+            // - From the first element that goes, each element of HTML, each text and each comment go too. An
+            //   element of svg or MathML stays at the caret: after the svg element, a page reads it as HTML.
+            // - From a later script, style or textarea element whose text a page reads in another way, all the
+            //   markup goes as written (htmlTextStart).
+            // - The part that stays goes in first, as an insert of its own.
+            // - During an insert, TinyMCE sets its own marker at the selection. That markup stays as it is.
+            // The function returns true when it set the content itself.
+            var htmlAfterForeign = function (e) {
+                if (typeof e.content !== 'string' || e.content.indexOf('id="mce_marker"') >= 0) return;
+                var context = sidesOfCaret().context;
+                if (!caretInForeign(context)) return;
+                // TinyMCE deletes a selection after this event, and the caret can then be in another element. So
+                // the selection goes first, with its range (deleteToStart).
+                // - The start of the selection stays in its elements, so the elements around the caret stay
+                //   the same.
+                // - Markup that a script sets at the selection uses that range, so it goes in at that start too.
+                // - Text with no tag gets this step too, else the Delete command of TinyMCE runs for it.
+                if (!editor.selection.isCollapsed()) deleteToStart();
+                if (e.content.indexOf('<') < 0 || slowToRead(e.content)) return;
+                // The inert document reads the content of a noscript element as markup, and a page reads text
+                // there. So each noscript element of HTML stays aside during the read (noscriptAside).
+                var tail = htmlTextStart(e.content, context), rest = tail < 0 ? '' : e.content.slice(tail);
+                var holder = inertDocument.createElement('template'), contents = [], given = noscriptAside(tail < 0 ? e.content : e.content.slice(0, tail), contents, context), n;
+                holder.innerHTML = context.join('');
+                for (var inner = holder.content; inner.lastChild; inner = inner.lastChild);
+                inner.innerHTML = given;
+                noscriptTexts(holder.content, contents);
+                var inText = inSvgText(inner);
+                var nodes = [].slice.call(childrenOf(inner)), first = -1, after = inertDocument.createElement('div'), leaves = [];
+                // In an svg text element, an element of HTML with a form stays. An element with no form and no
+                // text goes, and the content around it stays. Another element with no form goes with the content
+                // after it.
+                for (n = 0; n < nodes.length && first < 0; n++) {
+                    if (!ofHtml(nodes[n])) continue;
+                    if (!inText) first = n;
+                    else if (keepsForm(nodes[n])) leavesOf(nodes[n], leaves);
+                    else if (formOrBlock(localNameOf(nodes[n])) || showsText.test(nodes[n].textContent)) first = n;
+                    else leaves.push(nodes[n]);
+                }
+                for (n = 0; n < leaves.length; n++) Node.prototype.appendChild.call(after, leaves[n]);
+                for (n = first; n >= 0 && n < nodes.length; n++) {
+                    if (nodeTypeOf(nodes[n]) !== 1 || spaceOfElement(nodes[n]) === htmlSpace) Node.prototype.appendChild.call(after, nodes[n]);
+                }
+                if (inText) {
+                    blocksAsBreaks(inner, shownBeforeCaret());
+                    var formats = [].slice.call(childrenOf(inner));
+                    for (n = 0; n < formats.length; n++) {
+                        if (ofHtml(formats[n]) && hasOwn(tspanAttribute, localNameOf(formats[n]))) toTspan(formats[n], null);
+                    }
+                    linesIn(inner, lineStart(editor.selection.getRng().startContainer), true);
+                }
+                // The inert document writes a pre or textarea element with no line feed after its start tag. A
+                // browser drops the first line feed there. So the markup gets that line feed again
+                // (lineFeedForBrowser), with the start tags of the elements around the caret before it.
+                var around = context.join('');
+                var written = function (markup, inContext) {
+                    var read = lineFeedForBrowser(inContext ? around + markup : markup);
+                    return noscriptBack(inContext ? read.slice(around.length) : read, contents);
+                };
+                if (!after.firstChild && !rest) {
+                    if (inner.innerHTML !== given && /<(b|strong|i|em|u|s|strike|span|br|p|div)[\s\/>]/i.test(e.content)) e.content = written(inner.innerHTML, true);
+                    return;
+                }
+                var stays = written(inner.innerHTML.replace('{$caret}', ''), true), goes = written(after.innerHTML, false) + rest;
+                var start = editor.selection.getRng().startContainer, up = nodeTypeOf(start) === 3 ? parentOf(start) : start, outerElement = null;
+                for (; up && nodeTypeOf(up) === 1 && spaceOfElement(up) !== htmlSpace; up = parentOf(up)) outerElement = up;
+                if (!outerElement) return;
+                // The two parts are one change for the author. So the insert of the first part makes no undo
+                // level of its own.
+                if (stays) {
+                    if (e.set) editor.selection.setContent(stays);
+                    else editor.undoManager.ignore(function () { editor.execCommand('mceInsertContent', false, e.paste ? { content: stays, paste: true } : stays); });
+                }
+                var moved = editor.dom.createRng();
+                moved.setStartAfter(outerElement);
+                moved.collapse(true);
+                editor.selection.setRng(moved);
+                // For markup that a script sets at the selection, TinyMCE reads the range before this event. So
+                // the editor sets that content itself, at the new place.
+                if (e.set) {
+                    e.preventDefault();
+                    editor.selection.setContent(goes);
+                    return true;
+                }
+                e.content = goes;
+                return false;
+            };
+            editor.on('SetContent', function (e) { if (trusted && e.selection && editor.schema) breaksInDocument(); });
+            editor.on('BeforeSetContent', function (e) {
+                // At a caret in an element of svg or MathML, the step below writes the markup again, with an end
+                // tag for each element. So the text after a plaintext start tag gets its pre element first.
+                if (trusted && e.selection && editor.schema && typeof e.content === 'string' && e.content.indexOf('id="mce_marker"') < 0) {
+                    var given = caretContext;
+                    caretContext = sidesOfCaret().context;
+                    try {
+                        if (caretInForeign(caretContext)) e.content = plainAsPre(e.content);
+                    } finally { caretContext = given; }
+                }
+                if (trusted && e.selection && editor.schema && htmlAfterForeign(e)) return;
+                var outer = caretContext;
+                caretContext = trusted && e.selection ? sidesOfCaret().context : null;
+                try {
+                    endOpenParts(e);
+                    if (e.selection && !e.set && typeof e.content === 'string' && editor.schema) {
+                        e.content = tagWithNoEndAsText(e.content);
+                        if (trusted) e.content = withTemplateEnds(e.content);
+                    }
+                } finally { caretContext = outer; }
+            });
+            // TinyMCE puts its marker at the end of the markup of an insert, and looks for it in the document
+            // after the insert. The content of a template element is no part of the document. So a marker in such
+            // content stayed, and a save stored U+200B. An example is "<tr><template>x" at a caret in a table
+            // cell, where TinyMCE drops the tr tag. After an insert, each such marker goes, and the caret goes
+            // after the outer template element.
+            editor.on('SetContent', function (e) {
+                if (!e.selection) return;
+                var held = null;
+                var drop = function (root, outer) {
+                    tinymce.each(root.querySelectorAll('template'), function (template) {
+                        if (!template.content) return;
+                        tinymce.each(template.content.querySelectorAll('span#mce_marker'), function (marker) {
+                            marker.parentNode.removeChild(marker);
+                            held = outer || template;
+                        });
+                        drop(template.content, outer || template);
+                    });
+                };
+                drop(editor.getBody());
+                if (!held) return;
+                var range = editor.dom.createRng();
+                range.setStartAfter(held);
+                range.collapse(true);
+                editor.selection.setRng(range);
             });
             // TinyMCE also compares two levels as a browser reads them, and a browser ignores a line feed at
             // the start of a pre element. So the delete of an empty first line was no change for TinyMCE. The
@@ -475,6 +1772,12 @@ function cama_get_tinymce_settings(settings){
             };
             var parentOf = domGetter('parentNode'), previousOf = domGetter('previousSibling'), nextOf = domGetter('nextSibling');
             var childrenOf = domGetter('childNodes'), nodeTypeOf = domGetter('nodeType'), nodeNameOf = domGetter('nodeName');
+            // The same for a property of the class Element.
+            var elementGetter = function (name) {
+                var read = Object.getOwnPropertyDescriptor(Element.prototype, name);
+                return function (element) { return read && read.get ? read.get.call(element) : element[name]; };
+            };
+            var spaceOfElement = elementGetter('namespaceURI'), localNameOf = elementGetter('localName');
             var isListOrItem = function (node, templateStays) {
                 if (nodeTypeOf(node) !== 1) return false;
                 return /^(LI|UL|OL)$/.test(nodeNameOf(node)) || (templateStays === true && nodeNameOf(node) === 'TEMPLATE');
@@ -956,6 +2259,760 @@ function cama_get_tinymce_settings(settings){
             // It calls only the exec method of that pattern. A plugin can give an object of its own
             // with that method, as camaleon_editor does for a script element.
             var isEndPattern = function (pattern) { return !!pattern && typeof pattern.exec === 'function'; };
+            // Only an element that is void for a browser has no content. For TinyMCE, an isindex element
+            // is void too. A browser renames an image start tag to img.
+            var voidElements = /^(area|base|basefont|bgsound|br|col|embed|frame|hr|image|img|input|keygen|link|meta|param|source|track|wbr)$/;
+            // A name in lower case, as a browser reads it. A browser changes only the letters A to Z. The method
+            // toLowerCase also changes other characters, such as U+212A to "k".
+            var lowerCase = function (name) {
+                return name.replace(/[A-Z]+/g, function (upper) { return upper.toLowerCase(); });
+            };
+            // A pattern for the tokens that a browser reads. A token is a whole tag, or the start of a
+            // comment, a doctype, a processing instruction or a CDATA section. The caller adds a ">" to
+            // the markup.
+            // - A tag name ends only at the white space of HTML, at "/" or at ">". A quote starts a value
+            //   only after an attribute name and "=".
+            // - A value with a first quote and no second one goes to the end of the markup. A browser drops such
+            //   a tag. The token then goes past the markup without the added ">", as each tag with no end.
+            // - TinyMCE ends such a value at the first ">". With "asTinymce", the pattern reads it as a value with
+            //   no quotes, which ends at white space or at ">" (withoutOpenTag, scriptsOf).
+            var browserTokens = function (asTinymce) {
+                if (asTinymce) return /<(!--|[!?]|\/(?![a-z]))|<(\/?)([a-z][^\t\n\f\r \/>]*)(?:[\t\n\f\r \/]|(?:=[^\t\n\f\r \/>=]*|[^\t\n\f\r \/>=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*"|'[^']*'|([^\t\n\f\r >]*)))?)*>/gi;
+                return /<(!--|[!?]|\/(?![a-z]))|<(\/?)([a-z][^\t\n\f\r \/>]*)(?:[\t\n\f\r \/]|(?:=[^\t\n\f\r \/>=]*|[^\t\n\f\r \/>=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|([^\t\n\f\r >]*)))?)*(?:>|$)/gi;
+            };
+            // The place after a token that is no tag, as a browser reads it. A comment ends at "-->" or
+            // "--!>", and "<!-->" and "<!--->" are whole comments. With cdata, a CDATA section ends at "]]>".
+            // Each other token ends at its first ">".
+            var afterToken = function (source, token, cdata) {
+                var at = token.index;
+                if (token[1] === '!--') {
+                    var short = /^<!---?>/.exec(source.slice(at, at + 6)), close = /--!?>/g;
+                    close.lastIndex = at + 4;
+                    var found = short ? null : close.exec(source);
+                    return short ? at + short[0].length : found ? found.index + found[0].length : source.length;
+                }
+                var section = cdata && source.slice(at, at + 9) === '<![CDATA[';
+                var stop = section ? source.indexOf(']]>', at) : source.indexOf('>', at);
+                return stop < 0 ? source.length : stop + (section ? 3 : 1);
+            };
+            // Gives the list of namespaces the text of a CDATA section, when the token starts one. "after" is the
+            // place after the token, and "length" the length of the source without the added ">".
+            var sectionText = function (spaces, text, token, after, length) {
+                if (text.slice(token.index, token.index + 9) === '<![CDATA[') spaces.between(text, token.index + 9, after > length ? length : after - 3);
+            };
+            // The elements of HTML that hold raw text for a browser.
+            var textElement = /^(script|style|title|textarea|iframe|xmp|noembed|noframes|noscript)$/;
+            var tableParts = /^(table|tbody|thead|tfoot|tr|td|th|caption|colgroup)$/;
+            var formatting = /^(a|b|big|code|em|font|i|nobr|s|small|strike|strong|tt|u)$/;
+            // An end tag of these names ends each element on top of its element, unless a scope
+            // element (scopeOf) stands between.
+            var endsInScope = /^(address|applet|article|aside|blockquote|button|center|details|dialog|dir|div|dl|fieldset|figcaption|figure|footer|header|hgroup|listing|main|marquee|menu|nav|object|ol|pre|search|section|select|summary|template|ul|p|li|dd|dt|h[1-6]|table|tbody|thead|tfoot|tr|td|th|caption|colgroup)$/;
+            // The names that the list of namespaces gives an element of svg or MathML. For a browser, such an
+            // element that holds HTML, such as foreignObject, is a scope element and a special element
+            // (holderName). No rule names another such element (foreignEntry).
+            var holderName = '#holder', foreignEntry = '#foreign';
+            var scopeNames = 'applet|caption|html|table|td|th|marquee|object|select|template|' + holderName;
+            var scopes = new RegExp('^(' + scopeNames + ')$'), buttonScope = new RegExp('^(' + scopeNames + '|button)$');
+            var inTable = /^(html|table|template)$/;
+            var scopeOfName = {
+                // A template end tag has no scope: it ends each element on top of its element.
+                template: /^$/, table: inTable, tr: inTable, tbody: inTable, thead: inTable, tfoot: inTable,
+                td: inTable, th: inTable, caption: inTable, colgroup: inTable,
+                li: new RegExp('^(' + scopeNames + '|ol|ul)$'), p: buttonScope
+            };
+            var scopeOf = function (name) { return hasOwn(scopeOfName, name) ? scopeOfName[name] : scopes; };
+            // The end tag of another element ends nothing when one of these elements stands on top of its
+            // element. The end tag of a formatting element keeps each of them. For Chrome 159, a dialog
+            // and a search element are not in this list.
+            var special = /^(address|applet|article|aside|blockquote|body|button|caption|center|colgroup|dd|details|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frameset|h[1-6]|head|header|hgroup|html|li|listing|main|marquee|menu|nav|noscript|object|ol|p|pre|section|select|summary|table|tbody|td|template|tfoot|th|thead|tr|ul|#holder)$/;
+            // A start tag of these names ends one element on top of it that the pattern names.
+            var endsOnTop = {
+                option: /^option$/, optgroup: /^option$/,
+                h1: /^h[1-6]$/, h2: /^h[1-6]$/, h3: /^h[1-6]$/, h4: /^h[1-6]$/, h5: /^h[1-6]$/, h6: /^h[1-6]$/
+            };
+            // A start tag of these names ends an open p element, up to a button element or a scope element.
+            var endsP = 'address|article|aside|blockquote|center|details|dialog|dir|div|dl|fieldset|figcaption|figure|footer|header|hgroup|main|menu|nav|ol|search|section|summary|ul|h[1-6]|pre|listing|form|li|dd|dt';
+            var closesP = new RegExp('^(' + endsP + '|p|table|hr|xmp|plaintext)$');
+            // The elements that a browser ends on top when a tag ends each element with an optional end tag.
+            var endedOnTop = /^(dd|dt|li|optgroup|option|p|rb|rp|rt|rtc)$/;
+            // A li, dd or dt tag searches its element below a div, address or p element only.
+            var notItemStop = /^(address|div|p)$/;
+            var itemStop = { test: function (name) { return special.test(name) && !notItemStop.test(name); } };
+            // In a body, a browser ignores the tags of these names.
+            var ignoredInBody = /^(html|head|body|frameset)$/;
+            // Before a start tag of these names, a browser opens no formatting element again (namespaces).
+            var keepsClosed = new RegExp('^(' + endsP + '|p|table|hr|plaintext|textarea|iframe|noembed|noscript|rb|rp|rt|rtc|param|source|track|base|basefont|bgsound|link|meta|noframes|script|style|template|title|html|head|body|frame|frameset|caption|col|colgroup|tbody|td|tfoot|th|thead|tr|button|option|optgroup)$');
+            // A start tag of these names does not set how a template element reads a table part (namespaces).
+            var templateHead = /^(link|meta|script|style|template)$/;
+            // The SVG names with a capital letter. In an svg element, Chrome gives an end tag that name.
+            var svgNameWithCapital = /^(altglyph(def|item)?|animate(color|motion|transform)|clippath|fe(blend|colormatrix|componenttransfer|composite|convolvematrix|diffuselighting|displacementmap|distantlight|dropshadow|flood|func[abgr]|gaussianblur|image|merge|mergenode|morphology|offset|pointlight|specularlighting|spotlight|tile|turbulence)|foreignobject|glyphref|(linear|radial)gradient|textpath)$/;
+            // The place after the "</script" that ends the text of a script element of HTML, or the end of the source.
+            // A browser ends that text at "</script". After "<!--" and then "<script" in the text, the next
+            // "</script" ends only that second level, and "-->" ends both levels.
+            var scriptParts = /<!--|-->|<(\/?)script(?=[\t\n\f\r \/>])/gi;
+            var scriptEnd = function (source, from) {
+                var level = 0, part;
+                scriptParts.lastIndex = from;
+                while ((part = scriptParts.exec(source))) {
+                    if (part[0] === '-->') level = 0;
+                    // The two "-" of "<!--" can also start the "-->" that ends the level, at each level.
+                    else if (part[0] === '<!--') { level = level || 1; scriptParts.lastIndex = part.index + 2; }
+                    else if (!part[1]) { if (level === 1) level = 2; }
+                    else if (level < 2) return scriptParts.lastIndex;
+                    else level = 1;
+                }
+                return source.length;
+            };
+            // The script elements of a source, as a browser reads them. A browser reads the text of a script
+            // element of svg or MathML as markup. So an end tag in a comment or in a CDATA section of that text
+            // ends no element. The search reads the tokens as a browser reads them (browserTokens, namespaces),
+            // and it skips the text of each raw text element of HTML.
+            //
+            // The result also tells what the source ends in. "inScript" is for a script element of svg or
+            // MathML, and "part" for a comment or a section with no end. "tail" is for a tag with no end, and
+            // "rawText" for the text of an element of HTML. The comments in the function give each field.
+            var foreignStart = /<(?:svg|math)(?=[\t\n\f\r \/>])/i, foreignRoot = /^(svg|math)$/i;
+            var templateStart = /<template(?=[\t\n\f\r \/>])/i, colStart = /<col(?=[\t\n\f\r \/>])/i;
+            var scriptSearch = { source: null };
+            // Markup can go in at a caret in an element of svg or MathML, such as a g element. A browser reads that
+            // markup with the rules of that element. So the search then starts with the elements of svg and MathML
+            // around the caret, from the outer one (caretContext). The value holds their start tags, and it is
+            // null for other markup.
+            // - The BeforeSetContent listener and the parse of a trusted role set the value for the time of their
+            //   work. The places in the result of the search stay those of the source.
+            // - A browser reads such markup as a part of a document. There, no tag of the markup ends an element
+            //   around the caret. So those elements stay open in the list of namespaces (keep).
+            var caretContext = null;
+            var opensAround = function (spaces) {
+                tinymce.each(caretContext || [], function (start) {
+                    var around = lowerCase(/^<([^ >]+)/.exec(start)[1]);
+                    spaces.open(around, spaces.of(around, start), start);
+                });
+                spaces.keep();
+                return spaces.size();
+            };
+            var scriptsOf = function (source, all) {
+                var search = scriptSearch, token, context = caretContext ? caretContext.join('') : '';
+                // The same text can come as another String. The search keeps the last one, which makes the next test fast.
+                if (search.source === source && search.context === context && (search.all || !all)) { search.source = source; return search; }
+                // Only a source with an svg or math element needs the list of the elements outside. So does a source
+                // with a template element and a col start tag: such a template element can ignore a script start tag.
+                // Without "all", the search reads only such a source. The object needs each script element (all),
+                // to know a start tag that only TinyMCE reads as a script.
+                var tracks = !!context || source.search(foreignStart) >= 0 || (templateStart.test(source) && colStart.test(source));
+                search = scriptSearch = { source: source, context: context, all: all || tracks, scripts: [], texts: [], part: '', ends: '', inScript: false, noscripts: [] };
+                if (!search.all) return search;
+                var text = search.text = source + '>', tokens = browserTokens(), spaces = namespaces(tracks), open = [], read, skipped = [];
+                var rawNames = editor.schema ? editor.schema.getSpecialElements() : {}, openTexts = [], rawElement = null;
+                var tinymceTokens = browserTokens(true);
+                var aroundSize = opensAround(spaces);
+                // A tail is the place of a tag that the source ends in, with the text that takes its place.
+                // Keeps the first tail, and the start of the text of the script element that is open at that place.
+                // It also keeps whether that place is in an svg or math element. For a plaintext start tag, it keeps the
+                // place after that tag (tailPlain).
+                var tails = function (at, text, plain) {
+                    if (search.tail) return;
+                    search.tail = [at, text];
+                    search.tailScript = open.length ? open[0].text : -1;
+                    search.tailIn = spaces.size() > 0;
+                    search.tailPlain = plain || 0;
+                };
+                // Ends the text of each script element whose start tag a template element ignored (below), when the
+                // tag at that place ended that template element.
+                var reads = function (at) {
+                    while (skipped.length && skipped[skipped.length - 1].level > spaces.templates()) skipped.pop().end = { index: at, length: 0 };
+                };
+                while ((token = (read = tokens.lastIndex, tokens.exec(text)))) {
+                    spaces.between(text, read, token.index);
+                    var tag = token[0], name = token[3] && lowerCase(token[3]), script = null, foreign = spaces.current() !== 'html';
+                    if (token[1]) {
+                        tokens.lastIndex = afterToken(text, token, foreign);
+                        // The source ends in this comment, or in the tag below: a browser reads no tag at that place.
+                        if (tokens.lastIndex > source.length) search.cut = true;
+                        if (foreign) sectionText(spaces, text, token, tokens.lastIndex, source.length);
+                        // The source ends in this comment or section, in an svg or math element. The comment can be in an
+                        // element of HTML there, such as a b element in a title element of svg. "part" is the end that
+                        // the source lacks, such as "-->" or "]]>".
+                        if ((spaces.size() || open.length) && tokens.lastIndex > source.length) {
+                            // A "-" at the end of the text of an open comment is a part of the end of that comment.
+                            var tail = source.slice(Math.max(token.index + 4, source.length - 3));
+                            search.partAt = token.index;
+                            if (token[1] === '!--') search.part = /--!?$/.test(tail) ? '>' : /-$/.test(tail) ? '->' : '-->';
+                            else if (foreign && text.slice(token.index, token.index + 9) === '<![CDATA[') search.part = ']]>';
+                            // A browser reads "<!" as the start of a comment that ends at ">". It reads "</" before a
+                            // character that is no letter in the same way.
+                            else if (token[1] === '!' || (token[1] === '/' && source.length > token.index + 2)) search.part = '>';
+                            // A browser drops "<?" with no ">" after it, and reads "</" at the end of the source as text.
+                            else tails(token.index, token[1] === '?' ? '' : '&lt;/');
+                        }
+                        continue;
+                    }
+                    // A browser drops a tag that the source ends in. TinyMCE ends such a tag at a ">" in a value with a
+                    // first quote and no second one, and reads the markup after it. The search then reads that markup
+                    // too, so the object knows each script element that TinyMCE reads there (asTinymce).
+                    if (token.index + tag.length > source.length) {
+                        search.cut = true;
+                        tails(token.index, '');
+                        tinymceTokens.lastIndex = token.index;
+                        token = tinymceTokens.exec(text);
+                        tag = token[0];
+                        if (token.index + tag.length > source.length) break;
+                        tokens.lastIndex = token.index + tag.length;
+                    }
+                    if (token[2]) {
+                        spaces.end(name);
+                        if (name === 'template' && !spaces.past()) reads(token.index);
+                    } else {
+                        var space = spaces.of(name, tag);
+                        // A "/" at the end of a value with no quotes is a part of that value.
+                        var closed = tag.slice(-2) === '/>' && !(token[4] && token[4].slice(-1) === '/');
+                        // A template element can ignore the start tag (ignores). It also ignores the text and the other
+                        // tags after that tag, but it reads a template element. For TinyMCE, the text of the script
+                        // element goes up to the end tag of the template element that ignored its start tag. So a role
+                        // that is not trusted keeps no part of that text. A comment, a col tag or a template element
+                        // in that text does not change this.
+                        var ignored = space === 'html' && spaces.ignores(name);
+                        if (name === 'script') search.scripts.push(script = { text: tokens.lastIndex, at: token.index, html: space === 'html' && !ignored });
+                        // An element of svg or MathML whose content TinyMCE reads as text, such as title or style (texts).
+                        // A browser reads markup there. Such an element ends as a script element of svg ends
+                        // (rawTextEndPattern).
+                        rawElement = space !== 'html' && name !== 'script' && hasOwn(rawNames, name) ? { text: tokens.lastIndex, at: token.index, name: name, root: spaces.size() ? spaces.at(0).name : '' } : null;
+                        if (rawElement) search.texts.push(rawElement);
+                        if (ignored && script) {
+                            script.level = spaces.templates();
+                            skipped.push(script);
+                            script = null;
+                        }
+                        // A browser reads each character after a plaintext start tag as text, and no tag ends that text.
+                        if (!ignored && space === 'html' && name === 'plaintext') {
+                            tails(token.index, '', token.index + tag.length);
+                            search.plainAt = token.index + tag.length;
+                            break;
+                        }
+                        if (!ignored && space === 'html' && textElement.test(name)) {
+                            if (name === 'script') {
+                                var stop = scriptEnd(text, tokens.lastIndex);
+                                tokens.lastIndex = stop < text.length ? stop - '</script'.length : stop;
+                            } else {
+                                var end = new RegExp('</' + name + '(?=[\\t\\n\\f\\r />])|$', 'ig'), textFrom = tokens.lastIndex;
+                                end.lastIndex = textFrom;
+                                tokens.lastIndex = end.exec(text).index;
+                                if (name === 'noscript') search.noscripts.push([textFrom, Math.min(tokens.lastIndex, source.length)]);
+                            }
+                            // The search reads the end tag of that element here. That tag ends no element of the list.
+                            var endOfText = tokens.lastIndex < text.length ? tokens.exec(text) : null;
+                            // Without a whole end tag, the source ends in the text of that element. Only an element in
+                            // an svg or math element gets the name "rawText".
+                            var cut = endOfText && endOfText.index + endOfText[0].length > source.length;
+                            if (spaces.size() && (!endOfText || cut)) search.rawText = name;
+                            if (!endOfText || cut) search.openText = name;
+                            // A browser drops such an end tag when a character follows its name. It reads "</textarea" at
+                            // the end of the source as text.
+                            if (cut && endOfText.index + 2 + name.length < source.length) tails(endOfText.index, '');
+                        } else if (space === 'html' ? !voidElements.test(name) : !closed) {
+                            spaces.open(name, space, tag);
+                            // The search knows a script element by its entry in the list of namespaces, and not by a
+                            // place in that list. A form end tag takes one element off the list, and the places after
+                            // it change.
+                            if (script) {
+                                script.element = spaces.at(spaces.size() - 1);
+                                open.push(script);
+                            }
+                            if (rawElement) {
+                                rawElement.element = spaces.at(spaces.size() - 1);
+                                openTexts.push(rawElement);
+                            }
+                        } else if (script) {
+                            // A "/" at the end of its start tag ends an element of svg or MathML.
+                            script.end = { index: tokens.lastIndex, length: 0 };
+                        } else if (rawElement) {
+                            rawElement.end = { index: tokens.lastIndex, length: 0 };
+                        }
+                    }
+                    // The token ended each script element that is no longer in the list of open elements. The end of
+                    // the element holds the place of that token. Its length is 0 when the token is no end tag of the
+                    // element. An example is a "<p>" that a browser moves out of an svg element.
+                    while (open.length && open[open.length - 1].element.ended) {
+                        open.pop().end = { index: token.index, length: token[2] && name === 'script' ? tag.length : 0 };
+                    }
+                    while (openTexts.length && openTexts[openTexts.length - 1].element.ended) {
+                        var endedText = openTexts.pop();
+                        endedText.end = { index: token.index, length: token[2] && name === endedText.name ? tag.length : 0 };
+                    }
+                    // Past maxOpenElements open elements in one of the two lists of namespaces, the search stops. It
+                    // also stops past the other limit of the list outside (past). A script element with no end in
+                    // the search then ends as an element of HTML (scriptEnd).
+                    if (spaces.size() > maxOpenElements || spaces.past()) {
+                        search.stopped = true;
+                        break;
+                    }
+                }
+                // A browser also opens its formatting elements again at the text after the last tag.
+                if (!search.stopped && !search.tail) spaces.between(text, read, source.length);
+                search.inScript = !search.stopped && open.length > 0;
+                search.ignored = !search.stopped && skipped.length > 0;
+                // The end tags that end the first script whose start tag a template element ignored. The first one
+                // ends an open element with raw text, such as a script element in a template element in that text.
+                // The others end each template element, down to the one that ignored the start tag.
+                search.ignoredEnds = search.ignored && search.openText ? '</' + search.openText + '>' : '';
+                for (var depth = spaces.templates(); search.ignored && depth >= skipped[0].level; depth--) search.ignoredEnds += '</template>';
+                search.scriptText = search.inScript ? open[0].text : -1;
+                search.scriptAt = search.inScript ? open[0].at : -1;
+                search.foreign = spaces.foreign();
+                // The elements that are open in the svg or math element at the end of the source, from the outer one.
+                // The elements around the caret are not in that list: the source gets no end tag for them.
+                search.entries = [];
+                for (var depth = aroundSize; depth < spaces.size(); depth++) search.entries.push({ name: spaces.at(depth).name, html: spaces.at(depth).space === 'html' });
+                // A browser ignores a form end tag when the form start tag in effect names no open element (formAt).
+                // The form element then stays open, and a browser can also ignore each end tag after it. The search
+                // then gives only the end tags of the elements in it (open). While a template element is open, a form
+                // end tag is as each other end tag. The end tags come from the top of the list. So the loop counts the
+                // template and the form elements that are open at each one.
+                //
+                // Chrome also ends a form element around the first one at that tag, when no special element is between
+                // the two (endIn). That element then gets no end tag (around).
+                var formAt = spaces.formAt(), forms = spaces.forms(), templates = spaces.templates(), around = false;
+                for (var last = spaces.size() - 1; search.inScript && last >= 0 && spaces.at(last) !== open[0].element; last--) {
+                    var entry = spaces.at(last);
+                    if (entry.space === 'html' && entry.name === 'form') {
+                        if (!templates && around) {
+                            around = false;
+                            forms--;
+                            continue;
+                        }
+                        if (!templates && (!formAt || forms < formAt)) {
+                            search.open = true;
+                            break;
+                        }
+                        if (!templates) {
+                            formAt = 0;
+                            around = true;
+                        }
+                        forms--;
+                    } else if (entry.space === 'html' ? special.test(entry.name) : entry.stop) around = false;
+                    if (entry.space === 'html' && entry.name === 'template') templates--;
+                    search.ends += '</' + entry.name + '>';
+                }
+                return search;
+            };
+            // The script element whose text starts at that place, when the search read its start tag there.
+            var scriptAt = function (scripts, from) {
+                var low = 0, high = scripts.length;
+                while (low < high) {
+                    var middle = (low + high) >> 1;
+                    if (scripts[middle].text < from) low = middle + 1; else high = middle;
+                }
+                return low < scripts.length && scripts[low].text === from ? scripts[low] : null;
+            };
+            // TinyMCE ends the text of a script element at the first "</script". With this object in the schema,
+            // TinyMCE ends it where a browser does. TinyMCE sets lastIndex to the start of the text. From the
+            // result of exec, it reads the place of the end tag (index) and the end tag ([0]). That tag is empty
+            // when another tag ends the element.
+            var endTagTokens = browserTokens();
+            var scriptEndPattern = {
+                lastIndex: 0,
+                exec: function (markup) {
+                    var from = this.lastIndex, search = scriptsOf(markup, true), script = scriptAt(search.scripts, from);
+                    // Limit: TinyMCE reads an end tag with white space or an attribute as text. So a "</script >"
+                    // after a script element that another tag ended shows as text for a role that is not trusted.
+                    if (script && !script.html && (script.end || !search.stopped)) {
+                        if (!script.end) return null;
+                        var found = [markup.slice(script.end.index, script.end.index + script.end.length)];
+                        found.index = script.end.index;
+                        return found;
+                    }
+                    // TinyMCE reads some tags as a script start tag that a browser reads in another way. Examples
+                    // are "<script" before a no-break space, and "<script>" in a comment such as "<!x <script>".
+                    // The rule of TinyMCE stays for such a tag: its text ends at the first "</script".
+                    if (!script && !search.stopped) {
+                        var first = /<\/script[^>]*>/gi;
+                        first.lastIndex = from;
+                        return first.exec(markup);
+                    }
+                    var after = scriptEnd(markup, from);
+                    if (after === markup.length) return null;
+                    // The end tag as a browser reads it, with a ">" in a value. A tag that the markup ends in is no tag.
+                    search.text = search.text || markup + '>';
+                    endTagTokens.lastIndex = after - '</script'.length;
+                    var endTag = endTagTokens.exec(search.text);
+                    return endTag.index + endTag[0].length > markup.length ? null : endTag;
+                }
+            };
+            // TinyMCE ends the text of an element such as title, style or textarea at the first end tag with the name
+            // of the element. In an svg or math element, a browser reads the content of such an element as markup.
+            // An end tag in a comment ends no element there. TinyMCE then stored a comment start with no end, which
+            // hid the content after it on a page. With this object in the schema, TinyMCE ends such an element of
+            // svg or MathML where a browser ends it. The object has the form of scriptEndPattern.
+            // - For each other start tag, the object gives the result of the pattern that it replaces. Examples
+            //   are the start tag of an element of HTML, and a start tag that only TinyMCE reads.
+            // - The search runs only for markup with an svg or math element, or with a template element and a col
+            //   tag (scriptsOf). Other markup keeps the pattern, and costs no search.
+            // - A plaintext start tag of HTML ends the search, and no tag ends a plaintext element. So an element
+            //   that is open at that tag has no end for a browser. TinyMCE writes its end tags into the text of
+            //   the plaintext element, and with no end that text grew at each save. So such an element ends at
+            //   the first end tag of the pattern after the plaintext start tag (plainAt). An end tag before
+            //   that start tag ends no element for a browser: it is in a comment or in a value.
+            var rawTextEndPattern = function (pattern) {
+                return {
+                    lastIndex: 0,
+                    exec: function (markup) {
+                        var from = this.lastIndex, search = scriptsOf(markup), raw = search.all ? scriptAt(search.texts, from) : null;
+                        if (raw && (raw.end || !(search.stopped || search.plainAt))) {
+                            if (!raw.end) return null;
+                            var found = [markup.slice(raw.end.index, raw.end.index + raw.end.length)];
+                            found.index = raw.end.index;
+                            return found;
+                        }
+                        pattern.lastIndex = raw && !raw.end && !search.stopped ? search.plainAt : from;
+                        return pattern.exec(markup);
+                    }
+                };
+            };
+            // Each other element with raw text gets an object too (rawTextEndPattern). The media plugin of TinyMCE
+            // sets a RegExp for iframe, video, audio and object in its own PreInit listener, after the listener
+            // below. So the schema puts an object in the place of each RegExp when a caller asks for the patterns.
+            // An object that a plugin sets stays as it is.
+            //
+            // For a role that is not trusted, TinyMCE removes an svg or math element. It keeps some elements of
+            // it as elements of HTML, such as video, audio, iframe and textarea. A later load ends such an element
+            // at its first end tag. So such an element keeps the RegExp of TinyMCE. With an object, the first
+            // save put the content after the element into it, and the second save moved that content out.
+            var keepsAsHtml = function (schema, name) {
+                return !trusted && schema.isValid(name) && schema.isValidChild('body', name);
+            };
+            var endScriptsAsBrowser = function (schema) {
+                var specialOf = schema.getSpecialElements;
+                schema.getSpecialElements = function () {
+                    var specialElements = specialOf.call(schema);
+                    tinymce.each(specialElements, function (pattern, name) {
+                        if (name === 'script' || !(pattern instanceof RegExp) || keepsAsHtml(schema, name)) return;
+                        specialElements[name] = rawTextEndPattern(pattern);
+                    });
+                    return specialElements;
+                };
+                // The schema gets the object also when the "special" setting of a page leaves "script" out (intended).
+                // With no entry for script, TinyMCE reads the text of a script as markup. It then writes "a<b && c>d"
+                // with a strong element, and that text stays in the content of a role that is not trusted.
+                schema.getSpecialElements().script = scriptEndPattern;
+                return schema;
+            };
+            // TinyMCE makes the schema directly before the PreInit event, and reads the first content after it.
+            // TinyMCE runs this setup function before it fires the AddEditor event for the new editor. So a PreInit
+            // listener that a plugin adds at that event runs after this one. An object that the plugin sets there
+            // takes the place of this one.
+            //
+            // TinyMCE reads the content of a noscript element as text. At a save, it writes each character
+            // reference in that text as its character. In an svg or math element, a browser reads markup in a
+            // noscript element. A save then made a tag of "&lt;img&gt;" in a comment, in a text or in a value
+            // there, and a page read that tag. So the serializer gets a copy of the document in which that step
+            // of TinyMCE gives the text as the author wrote it.
+            // - In the copy, each "&" in such a noscript element becomes "&amp;". A text and a value there also
+            //   get the character references that a browser writes for them.
+            // - The copy is in a document that runs no script, as the copy of TinyMCE is. Such a document
+            //   writes the text of a noscript element of HTML with character references. So that text stays as
+            //   it is, and TinyMCE writes its characters.
+            // - A document with no such noscript element gets no copy.
+            // - TinyMCE reads the content of some elements as text, such as style, and writes that text as it
+            //   is. A noscript element in such an element stays as it is too (special). With the character
+            //   references, its text grew at each save.
+            var nbsp = String.fromCharCode(160), rawInHtml = /^(style|script|xmp|iframe|noembed|noframes|plaintext)$/;
+            var attributesIn = elementGetter('attributes');
+            var asReference = function (text, kind) {
+                text = text.replace(/&/g, '&amp;');
+                if (!kind) return text;
+                if (kind === 'value') text = text.replace(/"/g, '&quot;');
+                return text.replace(/</g, '&lt;').replace(/>/g, '&gt;').split(nbsp).join('&nbsp;');
+            };
+            // True when the element holds a noscript element of svg or MathML, also in a template element.
+            var holdsForeignNoscript = function (root) {
+                var search = nodeTypeOf(root) === 11 ? DocumentFragment.prototype.querySelectorAll : Element.prototype.querySelectorAll;
+                var found = search.call(root, 'noscript, template');
+                for (var f = 0; f < found.length; f++) {
+                    var html = spaceOfElement(found[f]) === htmlSpace, name = localNameOf(found[f]);
+                    if (!html && name === 'noscript') return true;
+                    if (html && name === 'template' && found[f].content && holdsForeignNoscript(found[f].content)) return true;
+                }
+                return false;
+            };
+            var writeAsReferences = function (parent, inside, special, held) {
+                var nodes = childrenOf(parent), raw = false, kept = false;
+                if (inside && nodeTypeOf(parent) === 1 && spaceOfElement(parent) === htmlSpace) {
+                    raw = rawInHtml.test(localNameOf(parent));
+                    kept = localNameOf(parent) === 'noscript';
+                }
+                for (var c = 0; c < nodes.length; c++) {
+                    var node = nodes[c], type = nodeTypeOf(node);
+                    if (inside && type === 8) node.data = asReference(node.data, '');
+                    if (inside && type === 3 && !kept) node.data = asReference(node.data, raw ? '' : 'text');
+                    if (type !== 1) continue;
+                    var html = spaceOfElement(node) === htmlSpace, name = localNameOf(node);
+                    if (inside) {
+                        var attributes = attributesIn(node);
+                        for (var a = 0; a < attributes.length; a++) attributes[a].value = asReference(attributes[a].value, 'value');
+                    }
+                    var within = inside || (!html && name === 'noscript' && !held), holds = held || hasOwn(special, lowerCase(name));
+                    writeAsReferences(node, within, special, holds);
+                    if (html && name === 'template' && node.content) writeAsReferences(node.content, within, special, holds);
+                }
+            };
+            var noscriptAsWritten = function (node) {
+                if (!node || nodeTypeOf(node) !== 1 || !holdsForeignNoscript(node)) return node;
+                var copy = document.implementation.createHTMLDocument('').importNode(node, true);
+                writeAsReferences(copy, false, editor.schema.getSpecialElements(), false);
+                return copy;
+            };
+            // True while the serializer of TinyMCE reads a node of a document that runs no script.
+            var readsCopy = false;
+            // A script, a plugin or a key can put an element of HTML into an svg text element with no insert and no
+            // format command. So a save gives such an element its form, on the nodes of TinyMCE (formsInSvgText).
+            // - Those nodes have no namespace. So the name tells which element a page moves out (movesOut).
+            // - An element with no form goes after the outer svg or math element. The content after it stays,
+            //   because it is no part of an insert.
+            // - The functions below follow those of an insert (keepsForm, leavesOf, breaksAfter, blocksAsBreaks).
+            var ofEditor = function (node) { return !!(node.attr('data-mce-type') || node.attr('data-mce-bogus')); };
+            var formNode = function (node) { return node.type === 1 && (hasOwn(tspanAttribute, node.name) || /^(p|div)$/.test(node.name)) && !ofEditor(node); };
+            // True for an element that a page moves out of the text of svg, and that is no br element. A page
+            // moves a font element out only when it has a color, face or size attribute.
+            var movesOut = function (node) {
+                if (node.type !== 1 || node.name === 'br' || ofEditor(node)) return false;
+                if (node.name !== 'font') return breaksOut.test(node.name);
+                return node.attr('color') !== undefined || node.attr('face') !== undefined || node.attr('size') !== undefined;
+            };
+            // The text of a CDATA section shows too, as a section node or as a comment with the mark of a section.
+            var nodeShows = function (node) {
+                if (node.type === 3 || node.type === 4) return /[^\t\n\f\r \u200B\uFEFF]/.test(node.value || '');
+                if (node.type === 8) return sectionShows(node.value || '');
+                for (var child = node.firstChild; child; child = child.next) if (nodeShows(child)) return true;
+                return false;
+            };
+            var nodeKeepsForm = function (node) {
+                for (var child = node.firstChild; child; child = child.next) {
+                    if (movesOut(child) && (formNode(child) ? !nodeKeepsForm(child) : nodeShows(child))) return false;
+                }
+                return true;
+            };
+            var nodeLeaves = function (node, moved) {
+                for (var child = node.firstChild, next; child; child = next) {
+                    next = child.next;
+                    if (!movesOut(child)) continue;
+                    withoutLineFeedMarks(child);
+                    next = child.next;
+                    if (formNode(child)) nodeLeaves(child, moved);
+                    else moved.push(child.remove());
+                }
+            };
+            var nodeShownBefore = function (node) {
+                for (; node && node.name !== 'text'; node = node.parent) {
+                    for (var s = node.prev; s; s = s.prev) if (nodeShows(s)) return true;
+                    if (!node.parent || !/^(text|tspan|textpath|a)$/.test(node.parent.name)) break;
+                }
+                return false;
+            };
+            // The editor puts a wbr element with a mark beside a block in an svg element, for the line feed of the
+            // serializer (indentMark). The mark goes with an element that leaves its place.
+            var lineFeedMark = function (node) { return !!node && node.type === 1 && node.name === 'wbr' && node.attr('data-cama-indent') !== undefined; };
+            var withoutLineFeedMarks = function (node) {
+                if (lineFeedMark(node.prev)) node.prev.remove();
+                if (lineFeedMark(node.next)) node.next.remove();
+            };
+            var breakNode = function () { var br = new tinymce.html.Node('br', 1); br.shortEnded = true; return br; };
+            // A new tspan node in the place of that node, with its attributes and its child nodes.
+            var tspanFor = function (node) {
+                var tspan = new tinymce.html.Node('tspan', 1), given = node.attributes || [];
+                for (var a = 0; a < given.length; a++) tspan.attr(given[a].name, given[a].value);
+                while (node.firstChild) tspan.append(node.firstChild);
+                node.replace(tspan);
+                return tspan;
+            };
+            // The attributes of a node of content. A mark of the editor is no part of them.
+            var nodeAttributes = function (node) {
+                return [].filter.call(node.attributes || [], function (attribute) { return !editorMarkName.test(attribute.name); });
+            };
+            var breakMark = function (node) { return node.name === 'wbr' && node.attr('data-cama-br') === paragraph_mark; };
+            // Moves each br node at the end of an element of the text to the place after that element.
+            var breakNodesAfter = function (holder) {
+                for (var child = holder.firstChild, next; child; child = next) {
+                    next = child.next;
+                    if (child.type !== 1 || !(formNode(child) || /^(tspan|textpath|a)$/.test(child.name))) continue;
+                    breakNodesAfter(child);
+                    // A br element with an attribute has a mark of the editor after it. So the last br element
+                    // can stand before such marks, and it goes with them.
+                    for (;;) {
+                        var br = child.lastChild;
+                        while (br && br.type === 1 && (breakMark(br) || lineFeedMark(br))) br = br.prev;
+                        if (!br || br.type !== 1 || br.name !== 'br' || br.attr('data-mce-bogus')) break;
+                        for (var moving = [], node = br; node; node = node.next) moving.push(node);
+                        for (var m = 0, place = child; m < moving.length; m++) {
+                            holder.insert(moving[m].remove(), place);
+                            place = moving[m];
+                        }
+                    }
+                }
+            };
+            // Gives each node in that node a number, in the order of the content.
+            var numberNodes = function (holder) {
+                for (var node = holder.firstChild, count = 0; node;) {
+                    node.camaOrder = count++;
+                    if (node.firstChild) { node = node.firstChild; continue; }
+                    while (node !== holder && !node.next) node = node.parent;
+                    node = node === holder ? null : node.next;
+                }
+            };
+            // Gives each child of that svg text element its form. The list gets each element with no form. The
+            // steps are those of an insert: the elements that go, the p and div elements, the formats, then the lines.
+            var formsInSvgText = function (holder, x, moved, nested) {
+                var child, next, own = /^(text|tspan|textpath)$/.test(holder.name) ? (holder.attr('x') || '').replace(/^[\s,]+/, '') : '';
+                // The value "shown" tells if text is before the next child in the holder. The test of the
+                // elements around the holder runs one time (before).
+                var shown = false, before = null, a;
+                if (own) x = own.split(/[\s,]+/)[0];
+                for (child = holder.firstChild; child; child = next) {
+                    next = child.next;
+                    if (!movesOut(child)) { shown = shown || nodeShows(child); continue; }
+                    withoutLineFeedMarks(child);
+                    next = child.next;
+                    if (!formNode(child) || !nodeKeepsForm(child)) { moved.push(child.remove()); continue; }
+                    nodeLeaves(child, moved);
+                    if (!/^(p|div)$/.test(child.name)) { shown = shown || nodeShows(child); continue; }
+                    // The content of a p or div element with attributes goes into a span node with them.
+                    var given = nodeAttributes(child), end = breakNode();
+                    if (given.length) {
+                        var wrap = new tinymce.html.Node('span', 1);
+                        for (a = 0; a < given.length; a++) wrap.attr(given[a].name, given[a].value);
+                        while (child.firstChild) wrap.append(child.firstChild);
+                        child.append(wrap);
+                    }
+                    var first = child.firstChild;
+                    if (!shown && before === null) before = nodeShownBefore(holder);
+                    if (shown || before) holder.insert(breakNode(), child, true);
+                    holder.insert(end, child);
+                    child.unwrap();
+                    next = first || end;
+                }
+                for (child = holder.firstChild; child; child = child.next) {
+                    if (formNode(child)) {
+                        var form = tspanAttribute[child.name];
+                        // TinyMCE makes a span element of each strike node after this filter. So a new node
+                        // takes the place of such a node.
+                        if (child.name === 'strike') child = tspanFor(child);
+                        child.name = 'tspan';
+                        if (form && !child.attr(form[0])) child.attr(form[0], form[1]);
+                    }
+                    // An a element of svg is a part of the text. TinyMCE holds the format of a collapsed caret
+                    // in an element of its own, and an insert puts its content there.
+                    if (child.type === 1 && (/^(tspan|textpath|a)$/.test(child.name) || child.attr('data-mce-type') === 'format-caret')) formsInSvgText(child, x, moved, true);
+                }
+                // The step above can put a br element at the end of this holder, for a p or div element there.
+                // So the br elements at the end of each child go after that child now (breakNodesAfter).
+                breakNodesAfter(holder);
+                for (child = holder.firstChild; child; child = next) {
+                    next = child.next;
+                    if (child.type !== 1 || child.name !== 'br' || child.attr('data-mce-bogus')) continue;
+                    // A br element at the end of an element in the text has only marks of the editor after it.
+                    // The pass of the element around it makes its line.
+                    for (var rest = child.next; rest && rest.type === 1 && (breakMark(rest) || lineFeedMark(rest)); rest = rest.next);
+                    if (nested && !rest && /^(tspan|textpath|a)$/.test(holder.name)) continue;
+                    var line = new tinymce.html.Node('tspan', 1), kept = nodeAttributes(child), shows = false, after;
+                    for (a = 0; a < kept.length; a++) line.attr(kept[a].name, kept[a].value);
+                    line.attr('x', x);
+                    line.attr('dy', '1.2em');
+                    // A mark of the editor and a comment are no content of a line. The text of a CDATA section is.
+                    while ((after = child.next) && !(after.type === 1 && after.name === 'br')) {
+                        if (after.type === 1 ? !lineFeedMark(after) && !breakMark(after) : (after.type === 3 || after.type === 4) ? /[^\t\n\f\r ]/.test(after.value || '') : after.type === 8 && sectionShows(after.value || '')) shows = true;
+                        line.append(after);
+                    }
+                    next = child.next;
+                    if (shows) holder.insert(line, child);
+                    else while (line.firstChild) holder.insert(line.firstChild, child, true);
+                    child.remove();
+                }
+            };
+            editor.on('PreInit', function () {
+                endScriptsAsBrowser(editor.schema);
+                if (trusted) {
+                    editor.serializer.addNodeFilter('text,tspan,textpath', function (nodes) {
+                        for (var n = 0, tails = []; n < nodes.length; n++) {
+                            var holder = nodes[n], x = '0', up;
+                            if (!holder.parent || !notHtml(holder)) continue;
+                            // The pass of a text element reads each tspan and textPath element in it.
+                            for (up = holder.parent; up && up.type === 1 && (/^(tspan|textpath|a)$/.test(up.name) || formNode(up) || up.attr('data-mce-type') === 'format-caret'); up = up.parent);
+                            if (holder.name !== 'text' && up && up.type === 1 && up.name === 'text') continue;
+                            // The x value of a line comes from the nearest text, tspan or textPath element that
+                            // has one. An element around the text element gives none (lineStart).
+                            for (up = holder.parent; holder.name !== 'text' && up && up.type === 1 && /^(tspan|textpath|a)$/.test(up.name); up = up.parent) {
+                                var given = up.name === 'a' ? '' : (up.attr('x') || '').replace(/^[\s,]+/, '');
+                                if (given) { x = given.split(/[\s,]+/)[0]; break; }
+                            }
+                            var moved = [], outer = holder, last = null, t;
+                            breakNodesAfter(holder);
+                            numberNodes(holder);
+                            formsInSvgText(holder, x, moved);
+                            if (!moved.length) continue;
+                            // An element with no form goes after the outer svg or math element, in the order of
+                            // the content.
+                            moved.sort(function (a, b) { return (a.camaOrder || 0) - (b.camaOrder || 0); });
+                            while (outer.parent && outer.parent.type === 1 && notHtml(outer.parent)) outer = outer.parent;
+                            for (t = 0; t < tails.length; t++) if (tails[t][0] === outer) last = tails[t];
+                            if (!last) tails.push(last = [outer, outer]);
+                            for (t = 0; t < moved.length && outer.parent; t++) { outer.parent.insert(moved[t], last[1]); last[1] = moved[t]; }
+                        }
+                    });
+                }
+                var serializeGiven = editor.serializer.serialize;
+                editor.serializer.serialize = function (node) {
+                    var given = [].slice.call(arguments), was = readsCopy;
+                    given[0] = copyForSerializer(node, noscriptAsWritten);
+                    var owner = given[0] && given[0].ownerDocument;
+                    readsCopy = was || !!(owner && !owner.defaultView);
+                    try { return serializeGiven.apply(this, given); } finally { readsCopy = was; }
+                };
+                // TinyMCE serializes a copy of its document that runs no script. That copy writes the text of a
+                // noscript element of HTML with character references. TinyMCE writes them as their characters for
+                // each noscript element that it parses. In the text of an element of svg such as title, TinyMCE
+                // parses no element, and that text grew at each save. So this filter writes the characters there.
+                // - The search gives the noscript elements of HTML in that text (scriptsOf, noscripts). It reads
+                //   the text after the start tags of the elements around it, from the outer svg or math element.
+                // - TinyMCE does the same for all the text of a noscript element of svg, so the filter leaves it.
+                // - A plugin can give the schema more elements with raw text in a later PreInit listener, as the
+                //   media plugin of TinyMCE does. So the filter gets its names at the init event.
+                // - TinyMCE serializes that copy only when the editor has a PreProcess listener, and not for a
+                //   read with the no_events option. The template plugin, a default plugin of Camaleon, adds such
+                //   a listener. Without the copy, the text has no added character reference, so the filter
+                //   leaves it. The serializer can also get a copy from this file (readsCopy).
+                editor.on('init', function () {
+                    var rawNames = [];
+                    tinymce.each(editor.schema.getSpecialElements(), function (pattern, name) { if (name !== 'noscript') rawNames.push(name); });
+                    editor.serializer.addNodeFilter(rawNames.join(','), function (nodes, name, args) {
+                        if (!readsCopy && ((args && args.no_events) || !editor.hasEventListeners('PreProcess'))) return;
+                        for (var n = 0; n < nodes.length; n++) {
+                            var text = nodes[n].firstChild, prefix = '', out = '', from = 0;
+                            if (!text || text.type !== 3 || !/<noscript/i.test(text.value) || !notHtml(nodes[n])) continue;
+                            for (var up = nodes[n]; up && up.type === 1; up = up.parent) {
+                                prefix = '<' + up.name + '>' + prefix;
+                                if (foreignRoot.test(up.name) && !notHtml(up.parent)) break;
+                            }
+                            tinymce.each(scriptsOf(prefix + text.value).noscripts, function (content) {
+                                var start = content[0] - prefix.length, end = content[1] - prefix.length;
+                                if (start < from) return;
+                                out += text.value.slice(from, start) + tinymce.html.Entities.decode(text.value.slice(start, end));
+                                from = end;
+                            });
+                            text.value = out + text.value.slice(from);
+                        }
+                    });
+                });
+                // In an svg or math element, a plaintext element can be an element of svg or MathML, which an end
+                // tag ends. Such an element stays (plainAsPre). The svg or math element can be around the caret,
+                // with no element that holds HTML between it and the plaintext element.
+                editor.parser.addNodeFilter('plaintext', function (nodes) {
+                    for (var n = 0; n < nodes.length; n++) {
+                        for (var html = false, around = nodes[n].parent; around && !foreignRoot.test(around.name); around = around.parent) {
+                            html = html || (!!around.parent && (svgHoldsHtml.test(around.name) || mathHoldsHtml.test(around.name)));
+                        }
+                        if (!around && (html || !caretInForeign(caretContext))) nodes[n].name = 'pre';
+                    }
+                });
+            });
             // TinyMCE parses markup that goes in at the caret two times, and the second time with
             // no element around it. So an insert at a caret in a pre element got one space for each
             // group of white space. Lines of pasted code became one line.
@@ -1261,7 +3318,7 @@ function cama_get_tinymce_settings(settings){
                             events.push(attrs[i].name, attrs[i].value);
                         }
                     }
-                }, new tinymce.html.Schema(editor.settings)).parse(markup);
+                }, endScriptsAsBrowser(new tinymce.html.Schema(editor.settings))).parse(markup);
                 return events.join('\u0000');
             };
             // True when the attributes of a tag hold the mark of an empty element. For the parser of
@@ -1269,7 +3326,7 @@ function cama_get_tinymce_settings(settings){
             var emptyMark = function (attributes) { return attributes.indexOf('/') === attributes.length - 1; };
             var firstInMarkup = function (markup) {
                 try {
-                    var rawText = new tinymce.html.Schema(editor.settings).getSpecialElements();
+                    var rawText = endScriptsAsBrowser(new tinymce.html.Schema(editor.settings)).getSpecialElements();
                     var source = markup + '>';
                     // The markup without the later attributes. The number of the try says what a later
                     // attribute leaves in its place.
@@ -1339,13 +3396,61 @@ function cama_get_tinymce_settings(settings){
                 return /<font face="Times New Roman"|class="?Mso|style="[^"]*\bmso-|style='[^'']*\bmso-|w:WordDocument/i.test(markup) ||
                     /class="OutlineElement/.test(markup) || /id="?docs\-internal\-guid\-/.test(markup);
             };
+            // The elements of svg and MathML around the caret of a paste (sidesOfCaret). The first steps of a paste
+            // read the markup with them, as the insert after them does. Before, a paste with a repeated attribute
+            // at a caret in a g element put the next shape into the first one.
+            // - A keyboard paste moves the caret into the paste bin of TinyMCE before the paste event. So a
+            //   listener keeps those elements at the key, before the listener of the paste plugin.
+            // - A second key event can come while the caret is in that bin. The kept value then stays.
+            var keyContext = null, inPasteBin = function () { return !!editor.dom.getParent(editor.selection.getRng().startContainer, '#mcepastebin'); };
+            editor.on('keydown', function (e) {
+                var pasteKey = (tinymce.util.VK.metaKeyPressed(e) && e.keyCode === 86) || (e.shiftKey && e.keyCode === 45);
+                if (trusted && pasteKey && editor.schema && !inPasteBin()) keyContext = sidesOfCaret().context;
+            }, true);
+            var contextOfPaste = function () {
+                if (!trusted || !editor.schema) return null;
+                return inPasteBin() ? keyContext : sidesOfCaret().context;
+            };
             var keepFirstInMarkup = function (written) {
                 if (!written) return written;
                 written = String(written);
-                var markup = carryNames(written, null, 'texts');
-                if (markup === written || wordContent(written)) return firstInMarkup(written);
-                var first = firstInMarkup(markup), restored = restoreNames(first);
-                return first !== markup && carryNames(restored, null, 'texts') === first ? restored : written;
+                var word = wordContent(written);
+                return inTwoParts(written, contextOfPaste(), function (part, context) {
+                    var sides = context && { context: context }, markup = carryNames(part, null, 'texts', false, sides);
+                    if (markup === part || word) return firstInMarkup(part);
+                    var first = firstInMarkup(markup), restored = restoreNames(first);
+                    return first !== markup && carryNames(restored, null, 'texts', false, sides) === first ? restored : part;
+                });
+            };
+            // A browser writes an end tag for each element that it copies, also for a plaintext element. The end
+            // tags of the elements around that element can follow, and the comment "<!--EndFragment-->" of the
+            // clipboard. The paste plugin removes that comment only after this step. Before, the pre element
+            // got all of them as text. So for a paste, the text ends before the last plaintext end tag that only
+            // such tags and that comment follow. They stay after the pre element.
+            //
+            // The search takes the last plaintext end tag first, and then tests only the markup after it. One
+            // pattern for both steps took time with the square of the number of such end tags.
+            var plaintextEnd = /<\/plaintext[\t\n\f\r ]*>/ig, copyTail = /^(?:[\t\n\f\r ]*(?:<\/[a-z][^<>]*>|<!--EndFragment-->))*[\t\n\f\r ]*$/i;
+            var endOfCopy = function (markup) {
+                var end, last = null;
+                plaintextEnd.lastIndex = 0;
+                while ((end = plaintextEnd.exec(markup))) last = end;
+                if (!last) return null;
+                var tail = markup.slice(last.index + last[0].length);
+                return copyTail.test(tail) ? [markup.slice(0, last.index), tail] : null;
+            };
+            // At a caret in an element of svg or MathML, the step reads the paste in the elements around the caret.
+            // Before, a pasted plaintext element of svg became a pre element after the svg element.
+            var plainOfPaste = function (markup) {
+                var outer = caretContext;
+                caretContext = contextOfPaste();
+                try { return plainOfCaret(markup); } finally { caretContext = outer; }
+            };
+            var plainOfCaret = function (markup) {
+                var copied = typeof markup === 'string' && plainStart.test(markup) ? endOfCopy(markup) : null;
+                if (!copied) return plainAsPre(markup);
+                var stored = plainAsPre(copied[0]);
+                return stored === copied[0] ? markup : stored + copied[1];
             };
             editor.on('paste', function (e) {
                 var data = e.clipboardData;
@@ -1357,7 +3462,7 @@ function cama_get_tinymce_settings(settings){
                         // The paste plugin reads markup with only p, div, span and br tags as plain
                         // text, before the PastePreProcess event. So that markup gets each character
                         // reference here in the form that a browser reads (sameReferences, below).
-                        return /^text\/html$/i.test(type) ? sameReferences(keepFirstInMarkup(value)) : value;
+                        return /^text\/html$/i.test(type) ? sameReferences(keepFirstInMarkup(plainOfPaste(value))) : value;
                     }
                 };
             }, true);
@@ -1366,7 +3471,7 @@ function cama_get_tinymce_settings(settings){
                 if (!clipboard) return;
                 var pasteHtml = clipboard.pasteHtml;
                 clipboard.pasteHtml = function (html, internal) {
-                    return pasteHtml.call(this, keepFirstInMarkup(html), internal);
+                    return pasteHtml.call(this, keepFirstInMarkup(plainOfPaste(html)), internal);
                 };
             });
 
@@ -1531,8 +3636,9 @@ function cama_get_tinymce_settings(settings){
             //   "open" adds an element that can have content, and "end" reads an end tag.
             // - The list holds the open elements from the first svg or math element. Outside such
             //   an element, the list is empty.
-            // - An end tag ends the nearest open element with its name. As for a browser, an end
-            //   tag in HTML content does not end an element outside that content.
+            // - An end tag of an element of svg or MathML ends the nearest open element with its name.
+            //   An end tag of an element of HTML follows the scope rules of a browser (endIn). As for a
+            //   browser, an end tag in HTML content does not end an element outside that content.
             var svgHoldsHtml = /^(foreignobject|desc|title)$/, mathHoldsHtml = /^(mi|mo|mn|ms|mtext)$/;
             var htmlEncoding = /^(text\/html|application\/xhtml\+xml)$/i;
             var breaksOut = /^(b|big|blockquote|body|br|center|code|dd|div|dl|dt|em|embed|h[1-6]|head|hr|i|img|li|listing|menu|meta|nobr|ol|p|pre|ruby|s|small|span|strong|strike|sub|sup|table|tt|u|ul|var)$/;
@@ -1586,55 +3692,655 @@ function cama_get_tinymce_settings(settings){
                 }
                 return space !== 'html';
             };
-            var namespaces = function () {
+            // The namespace of each open element of a source, as a browser reads it.
+            // - An end tag of an HTML element around an svg or math element can end that element too, as in
+            //   "<div><svg></div>". So with "tracks", the object also keeps the open elements of HTML outside
+            //   each svg and math element. It opens and ends them with rules of a browser (startsIn, opensIn,
+            //   endedIn, endIn).
+            // - The same rules serve the elements of HTML in an element that holds HTML, such as foreignObject
+            //   (within). There, "<p>a<ul>" ends the p element, and the end tag of the foreignObject element
+            //   then ends that element.
+            // - A caller gives "tracks" for a source that can hold an svg or math element. A caller that reads
+            //   the tokens of TinyMCE tests foreignName: TinyMCE also ends a tag name at a no-break space.
+            //   The search of scriptsOf reads the tokens of a browser, and tests foreignStart.
+            // - scriptsOf and withoutNoscript also give "tracks" for a source with a template element and a col
+            //   start tag. Such a template element can ignore a start tag (ignores).
+            // - A browser sets how a template element reads a table part at the first start tag in that
+            //   element. The object keeps that value for each open template element (modesOf).
+            // - A browser can open a formatting element, such as b, again after another tag ended it. The end
+            //   tag of that element then ends an svg element in it. So the object keeps the list of those
+            //   elements as a browser does (active, reopens, adopts).
+            //   A browser opens them again at text too. So each caller gives the object the text between two
+            //   tags (between).
+            // - Limit: the object has only the rules of a browser that these functions name.
+            // - Limit: past maxOpenElements elements outside, the object keeps that list no longer (past). The
+            //   same applies when its searches read more than maxOutsideWork elements. An end tag of an
+            //   element outside then ends no svg or math element, and the rules serve no list.
+            var foreignName = /<(?:svg|math)/i;
+            // An element of the inert document that reads the start tag of a formatting element (keyOf).
+            var tagReader = inertDocument.createElement('div');
+            // In one of these elements, white space opens no formatting element again (between).
+            var tableNode = /^(table|tbody|tfoot|thead|tr|colgroup)$/;
+            var namespaces = function (tracks) {
                 // count: the number of open elements of each name. An end tag with no open element
                 // of its name then needs no search of the list.
-                var open = [], count = Object.create(null);
-                var drop = function () { count[open.pop().name]--; };
+                var open = [], count = Object.create(null), stops = 0, outside = tracks ? openElements() : null, past = false, work = 0;
+                // The number of the first open elements that no tag of the source ends (keep).
+                var floor = 0;
+                // The list "names" holds the name of each element of HTML in "open", and holderName or
+                // foreignEntry for each other one. The object "htmlCount" holds the number of open elements of
+                // HTML of each name.
+                var names = [], htmlCount = Object.create(null);
+                var selfClosing = tracks ? editor.schema.getSelfClosingElements() : null;
+                // Each open element has a number: "ids" for the list outside, and "id" for an entry of "open". The
+                // list "active" holds the formatting elements that a browser can open again, by that number. A
+                // null in it is a marker: a browser opens no element again that stands before the last marker.
+                var lastId = 0, openIds = Object.create(null), ids = [], active = [], quiet = false;
+                // Takes the elements after the last marker off "active", and that marker.
+                var unmark = function () { while (active.length && active.pop() !== null); };
+                // A browser does that when a cell or a caption ends. The end tag of a template element does it
+                // one time for all the elements that it ends (quiet).
+                var gone = function (name, id) {
+                    delete openIds[id];
+                    if (!quiet && /^(td|th|caption)$/.test(name)) unmark();
+                };
+                if (outside) {
+                    var base = { push: outside.push, popTo: outside.popTo, remove: outside.remove, insert: outside.insert };
+                    outside.id = function (index) { return ids[index]; };
+                    outside.push = function (name, id) {
+                        base.push(name);
+                        ids.length = outside.names.length - 1;
+                        openIds[ids[ids.length] = id || ++lastId] = true;
+                    };
+                    outside.popTo = function (index) {
+                        for (var p = ids.length - 1; p >= index; p--) gone(outside.names[p], ids[p]);
+                        base.popTo(index);
+                        ids.length = Math.min(ids.length, index);
+                    };
+                    outside.remove = function (index) {
+                        delete openIds[ids[index]];
+                        base.remove(index);
+                        ids.splice(index, 1);
+                    };
+                    outside.insert = function (index, name, id) {
+                        base.insert(index, name);
+                        ids.splice(index, 0, id);
+                        openIds[id] = true;
+                    };
+                }
+                var drop = function () {
+                    var entry = open.pop();
+                    entry.ended = true;
+                    names.pop();
+                    count[entry.name]--;
+                    if (entry.space === 'html') htmlCount[entry.name]--;
+                    if (entry.stop) stops--;
+                    gone(entry.space === 'html' ? entry.name : '', entry.id);
+                };
                 // True when a browser reads the start tag of the element in that entry as HTML.
                 var holdsHtml = function (entry, element) {
                     if (entry.space === 'html' || entry.html) return true;
                     if (entry.space !== 'math') return false;
                     return (entry.text && element !== 'mglyph' && element !== 'malignmark') || (entry.name === 'annotation-xml' && element === 'svg');
                 };
+                // Adds an element to the list of the svg or math element.
+                var enter = function (entry) {
+                    var html = entry.space === 'html';
+                    entry.stop = holdsHtml(entry, '') || (entry.space === 'math' && entry.name === 'annotation-xml');
+                    count[entry.name] = (count[entry.name] || 0) + 1;
+                    if (html) htmlCount[entry.name] = (htmlCount[entry.name] || 0) + 1;
+                    if (entry.stop) stops++;
+                    openIds[entry.id = entry.id || ++lastId] = true;
+                    open.push(entry);
+                    names.push(html ? entry.name : entry.stop ? holderName : foreignEntry);
+                };
+                // Ends each element, as an end tag of an HTML element around the svg or math element does.
+                var leave = function () { while (open.length > floor) drop(); };
+                // The list of the svg or math element, with the methods of the list outside (openElements). It
+                // finds and adds only elements of HTML.
+                var within = {
+                    names: names,
+                    has: function (name) { return htmlCount[name] > 0; },
+                    count: function (name) { return htmlCount[name] || 0; },
+                    find: function (name) { return htmlCount[name] ? names.lastIndexOf(name) : -1; },
+                    id: function (index) { return open[index].id; },
+                    remove: function (index) {
+                        var entry = open.splice(index, 1)[0];
+                        names.splice(index, 1);
+                        count[entry.name]--;
+                        htmlCount[entry.name]--;
+                        stops--;
+                        delete openIds[entry.id];
+                    },
+                    insert: function (index, name, id) {
+                        open.splice(index, 0, { name: name, space: 'html', text: false, html: false, stop: true, id: id });
+                        names.splice(index, 0, name);
+                        count[name] = (count[name] || 0) + 1;
+                        htmlCount[name] = (htmlCount[name] || 0) + 1;
+                        stops++;
+                        openIds[id] = true;
+                    },
+                    popTo: function (index) { while (open.length > index) drop(); },
+                    push: function (name, id) {
+                        if (hasOwn(selfClosing, name) && names[names.length - 1] === name) drop();
+                        enter({ name: name, space: 'html', text: false, html: false, id: id });
+                    }
+                };
+                // The place of the element of the list that an end tag of that name ends, or -1. As for a browser, a
+                // scope element of that name stops the search (scopeOf). That rule serves an end tag of
+                // endsInScope, of a formatting element and of a form element. For each other end tag, a special
+                // element stops the search. With a template element open, Chrome reads a form end tag as each
+                // other end tag.
+                var endedIn = function (list, name, other) {
+                    var heading = /^h[1-6]$/.test(name);
+                    var stop = !other && (endsInScope.test(name) || formatting.test(name) || (name === 'form' && !inTemplate())) ? scopeOf(name) : special;
+                    if (!heading && !list.has(name)) return -1;
+                    for (var n = list.names.length - 1, found = -1; n >= 0; n--) {
+                        if (list.names[n] === name || (heading && /^h[1-6]$/.test(list.names[n]))) found = n;
+                        if (found >= 0 || stop.test(list.names[n])) break;
+                    }
+                    work += list.names.length - n;
+                    return found;
+                };
+                // Ends the element of the list at that place, as an end tag of that name does.
+                var endIn = function (list, name, at) {
+                    // A browser takes a form element off its list alone. The elements in it stay open. Before that, it
+                    // ends each element on top that has an optional end tag, such as a p element. With an svg element
+                    // on top of the list outside, the element on top has no optional end tag.
+                    if (name === 'form' && !inTemplate()) {
+                        if (list === within || !open.length) endsOnTopOf(list, '');
+                        list.remove(at);
+                        // Chrome then also reads the tag as each other end tag. So the tag also ends a form element around
+                        // the first one, with the elements in it, when no special element is between the two.
+                        var around = endedIn(list, name, true);
+                        if (around < 0) return;
+                        if (list === outside) leave();
+                        return list.popTo(around);
+                    }
+                    list.popTo(at);
+                    // A browser then takes the elements after the last marker off its list of formatting elements.
+                    if (/^(applet|marquee|object|template)$/.test(name)) unmark();
+                };
+                // Opens each formatting element again that a browser opens again. Those are the elements at the
+                // end of "active" that are not open, after the last marker and the last open element.
+                var reopens = function (list) {
+                    var last = active.length - 1, from = last;
+                    if (last < 0 || active[last] === null || openIds[active[last].id]) return;
+                    while (from > 0 && active[from - 1] !== null && !openIds[active[from - 1].id]) from--;
+                    work += last - from + 1;
+                    for (; from <= last; from++) list.push(active[from].name, active[from].id = ++lastId);
+                };
+                // The attributes of a start tag in one String, as a browser reads them. The inert document reads the
+                // tag, so "<b a=1>" and "<b A='1'>" give the same String. Each read counts as work.
+                var keys = Object.create(null);
+                var keyOf = function (tag) {
+                    if (tag in keys) return keys[tag];
+                    work += 10;
+                    tagReader.innerHTML = tag;
+                    var element = tagReader.firstChild, pairs = [];
+                    for (var a = 0; element && element.attributes && a < element.attributes.length; a++) {
+                        pairs.push(element.attributes[a].name + '\u0000' + element.attributes[a].value);
+                    }
+                    tagReader.innerHTML = '';
+                    return (keys[tag] = pairs.sort().join('\u0001'));
+                };
+                // Adds a formatting element to "active". As a browser, the list keeps a maximum of three elements
+                // with the same name and the same attributes after the last marker.
+                var remembers = function (name, tag, id) {
+                    var key = keyOf(tag);
+                    for (var i = active.length - 1, same = 0, first = -1; i >= 0 && active[i] !== null; i--) {
+                        if (active[i].name !== name || active[i].key !== key) continue;
+                        same++;
+                        first = i;
+                    }
+                    work += active.length - i;
+                    if (same >= 3) active.splice(first, 1);
+                    active.push({ name: name, key: key, id: id });
+                };
+                // The list and the place of the open element with that number, or null.
+                var placeOf = function (id) {
+                    for (var at = open.length - 1; at >= 0 && open[at].id !== id; at--);
+                    if (at >= 0) return { list: within, at: at };
+                    at = ids.lastIndexOf(id);
+                    return at < 0 ? null : { list: outside, at: at };
+                };
+                var activeAt = function (id) {
+                    for (var k = active.length - 1; k >= 0 && (active[k] === null || active[k].id !== id); k--);
+                    return k;
+                };
+                // Ends a formatting element as a browser ends it at the end tag of that name, or at an a or nobr
+                // start tag. The result is false when "active" holds no element of that name after the last marker.
+                // - Without a special element in the formatting element, the tag ends that element with its content.
+                // - With one, the formatting element moves into the first special element. The elements between
+                //   the two stay open when "active" holds them, three of them at most. Then the same steps apply
+                //   again, eight times at most.
+                // - The tag ends nothing when a scope element stands on top of the formatting element.
+                // - First, a browser reads the current element. When that element has the name and "active" does not
+                //   hold it, the tag ends only that element.
+                var adopts = function (name) {
+                    var current = open.length ? within : outside, top = current.names.length - 1;
+                    if (top >= 0 && current.names[top] === name) {
+                        work += active.length;
+                        if (activeAt(current.id(top)) < 0) {
+                            current.popTo(top);
+                            return true;
+                        }
+                    }
+                    for (var round = 0; round < 8; round++) {
+                        for (var index = active.length - 1; index >= 0 && active[index] !== null && active[index].name !== name; index--);
+                        work += active.length - index;
+                        if (index < 0 || active[index] === null) return round > 0;
+                        var entry = active[index], place = placeOf(entry.id), n, block = -1;
+                        if (!place) {
+                            active.splice(index, 1);
+                            return true;
+                        }
+                        var list = place.list, at = place.at, names = list.names;
+                        work += names.length - at;
+                        if (list === outside && stops > 0) return true;
+                        for (n = names.length - 1; n > at; n--) if (scopes.test(names[n])) return true;
+                        for (n = at + 1; n < names.length && block < 0; n++) if (special.test(names[n])) block = n;
+                        if (block < 0) {
+                            if (list === outside) leave();
+                            list.popTo(at);
+                            if ((index = active.indexOf(entry)) >= 0) active.splice(index, 1);
+                            return true;
+                        }
+                        var bookmark = index, kept = false, seen = 0;
+                        for (n = block - 1; n > at; n--) {
+                            var k = activeAt(list.id(n));
+                            if (++seen > 3 && k >= 0) {
+                                active.splice(k, 1);
+                                if (k < bookmark) bookmark--;
+                                k = -1;
+                            }
+                            if (k < 0) {
+                                list.remove(n);
+                                block--;
+                            } else if (!kept) {
+                                bookmark = k + 1;
+                                kept = true;
+                            }
+                        }
+                        index = active.indexOf(entry);
+                        active.splice(index, 1);
+                        active.splice(index < bookmark ? bookmark - 1 : bookmark, 0, entry);
+                        list.remove(at);
+                        list.insert(block, name, entry.id = ++lastId);
+                    }
+                    return true;
+                };
+                // How each open template element of a list reads a table part, as a browser keeps it. The first
+                // start tag in the element sets that value (modeOfTag):
+                // - 'table' for a row group, a caption or a colgroup tag, and 'columns' for a col tag.
+                // - 'rows' for a tr tag, 'row' for a cell tag, and 'body' for each other tag.
+                // Before that tag, the value is ''. A start tag of templateHead sets no value.
+                var modesOutside = [], modesWithin = [], inForm = false, formLevel = 0;
+                var inTemplate = function () { return outside.has('template') || within.has('template'); };
+                // The number of the open form elements. The form start tag that is in effect opened the element at
+                // the place formLevel of them. That element is open while their number is not below that place.
+                var forms = function () { return (outside ? outside.count('form') : 0) + within.count('form'); };
+                // The list whose table or template element decides how a browser reads a start tag. Without such an
+                // element in the svg element, that is the list outside.
+                var tablesOf = function () { return open.length && (within.has('table') || within.has('template')) ? within : outside; };
+                var modesOf = function (list) {
+                    var modes = list === within ? modesWithin : modesOutside, templates = list.count('template');
+                    while (modes.length > templates) modes.pop();
+                    while (modes.length < templates) modes.push('');
+                    return modes;
+                };
+                var modeOfTag = function (name) {
+                    if (name === 'col') return 'columns';
+                    if (name === 'tr') return 'rows';
+                    return name === 'td' || name === 'th' ? 'row' : tableParts.test(name) && name !== 'table' ? 'table' : 'body';
+                };
+                // True when the element on top of the list is a template element that reads only col and
+                // template start tags.
+                var inColumns = function (list) {
+                    var modes = modesOf(list);
+                    return list.names[list.names.length - 1] === 'template' && modes[modes.length - 1] === 'columns';
+                };
+                // What the start tag of a table part does in the nearest table or template element of the list.
+                // The result has the place from which the tag ends the elements (to). It has the tbody and tr
+                // elements that a browser adds for the tag (adds). It tells if the tag opens its element (opens).
+                // The result is null when a browser ignores the tag.
+                // - A template element of the value 'rows' holds rows with no row group. There, the tag of a row
+                //   group, a caption or a colgroup only ends an open row.
+                // - A template element of the value 'row' holds cells with no row. There, each other tag of a
+                //   table part only ends an open cell.
+                var partIn = function (list, name) {
+                    if (!tableParts.test(name) || name === 'table') return null;
+                    var names = list.names, tableAt = list.find('table'), templateAt = list.find('template'), table = Math.max(tableAt, templateAt);
+                    work += (tableAt < 0 ? 0 : names.length - tableAt) + (templateAt < 0 ? 0 : names.length - templateAt);
+                    if (table < 0) return null;
+                    var mode = names[table] === 'table' ? 'table' : modesOf(list)[list.count('template') - 1];
+                    var cell = name === 'td' || name === 'th', inRow = cell || name === 'tr', adds = [];
+                    if (mode === 'row') return cell || /^t[dh]$/.test(names[table + 1]) ? { to: table + 1, adds: adds, opens: cell } : null;
+                    if (mode !== 'table' && mode !== 'rows') return null;
+                    var group = /^(tbody|thead|tfoot)$/.test(names[table + 1]) ? table + 1 : table;
+                    var row = names[group + 1] === 'tr' ? group + 1 : -1;
+                    if (!inRow && mode === 'rows') return row < 0 ? null : { to: row, adds: adds, opens: false };
+                    if (!inRow) return { to: table + 1, adds: adds, opens: true };
+                    if (mode === 'table' && group === table && row < 0) adds.push('tbody');
+                    if (cell && row < 0) adds.push('tr');
+                    return { to: row < 0 ? group + 1 : name === 'tr' ? row : row + 1, adds: adds, opens: true };
+                };
+                // What a table start tag does in the list, as a browser reads it:
+                // - In a cell or a caption, and with no table around it, the tag opens a table (opensTable).
+                // - In a table outside a cell and a caption, the tag first ends that table. The result is then
+                //   the place of that table.
+                // - A template element that holds table parts with no table ignores the tag (ignoresTable).
+                var opensTable = -1, ignoresTable = -2;
+                var tableStartIn = function (list) {
+                    var names = list.names, result = opensTable;
+                    for (var n = names.length - 1; n >= 0 && !/^(td|th|caption)$/.test(names[n]); n--) {
+                        if (names[n] !== 'table' && names[n] !== 'template') continue;
+                        var mode = names[n] === 'template' ? modesOf(list)[list.count('template') - 1] : '';
+                        result = names[n] === 'table' ? n : /^(table|rows|row)$/.test(mode) ? ignoresTable : opensTable;
+                        break;
+                    }
+                    work += names.length - n;
+                    return result;
+                };
+                // In a template element with no table, a table end tag ends an open row, row group or caption.
+                // The result is the place of that element, or -1. In a cell, a browser ignores that tag.
+                var partsEndIn = function (list) {
+                    var names = list.names, found = -1, cell = false;
+                    for (var n = names.length - 1; n >= 0 && !cell && !inTable.test(names[n]); n--) {
+                        cell = names[n] === 'td' || names[n] === 'th';
+                        if (/^(tr|tbody|thead|tfoot|caption)$/.test(names[n])) found = n;
+                    }
+                    work += names.length - n;
+                    return !cell && n >= 0 && names[n] === 'template' ? found : -1;
+                };
+                // Ends each element on top of the list that has an optional end tag, up to an element of the
+                // name "kept".
+                var endsOnTopOf = function (list, kept) {
+                    var names = list.names;
+                    while (names.length && endedOnTop.test(names[names.length - 1]) && names[names.length - 1] !== kept) list.popTo(names.length - 1);
+                };
+                // True when an element of that name is open, with no scope element on top of it.
+                var inScope = function (list, name) {
+                    for (var n = list.has(name) ? list.names.length - 1 : -1; n >= 0 && list.names[n] !== name && !scopes.test(list.names[n]); n--);
+                    work += n < 0 ? 0 : list.names.length - n;
+                    return n >= 0 && list.names[n] === name;
+                };
+                // What a start tag that a browser reads as HTML does before it opens an element.
+                var startsIn = function (list, name) {
+                    var names = list.names, modes = modesOf(list), top = names.length - 1, at;
+                    // In a colgroup element, a start tag that is no col or template start tag ends that element.
+                    if (names[top] === 'colgroup' && name !== 'col' && name !== 'template') list.popTo(top--);
+                    if (names[top] === 'template' && modes[modes.length - 1] === '' && !templateHead.test(name)) modes[modes.length - 1] = modeOfTag(name);
+                    // An input start tag ends an open select element.
+                    if (name === 'input' && (at = endedIn(list, 'select')) >= 0) list.popTo(at);
+                    // An hr start tag ends an open p element. In a select element, it also ends each element on
+                    // top that has an optional end tag.
+                    if (name === 'hr') {
+                        if ((at = endedIn(list, 'p')) >= 0) list.popTo(at);
+                        if (endedIn(list, 'select') >= 0) endsOnTopOf(list, '');
+                    }
+                    // An xmp start tag ends an open p element too. Most callers open no element with raw text (opensIn).
+                    if (name === 'xmp' && (at = endedIn(list, 'p')) >= 0) list.popTo(at);
+                    // Before most start tags, a browser opens its formatting elements again. The start tag of a
+                    // formatting element, of a button and of an option element does that later (opensIn).
+                    if (!keepsClosed.test(name) && !formatting.test(name) && !inColumns(list)) reopens(list);
+                };
+                // Opens an element in the list outside, or in the list of the svg element, with these rules of a browser:
+                // - A browser opens no element for some start tags (ignoredInBody), and for the start tag of a
+                //   table part outside a table.
+                // - In a table, the start tag of a table part ends the elements up to the place of that part
+                //   (partIn). A table start tag can end the table (tableStartIn).
+                // - A template element that reads only col and template start tags opens no other element
+                //   (inColumns).
+                // - A start tag can end a p element (closesP), a list item (itemStop) or the element on top
+                //   (endsOnTop, endedOnTop). An a, nobr, button or select start tag can end an open element of
+                //   its own name.
+                // - After a form start tag, a browser opens no second form element (inForm).
+                var opensIn = function (list, name, tag) {
+                    var names = list.names, at;
+                    if (ignoredInBody.test(name) || (name !== 'template' && inColumns(list))) return;
+                    if (tableParts.test(name) && name !== 'table') {
+                        var part = partIn(list, name);
+                        if (!part) return;
+                        list.popTo(part.to);
+                        for (at = 0; at < part.adds.length; at++) list.push(part.adds[at]);
+                        if (!part.opens) return;
+                    } else {
+                        if (name === 'table') {
+                            var table = tableStartIn(list);
+                            if (table === ignoresTable) return;
+                            if (table >= 0) list.popTo(table);
+                        }
+                        // After a form start tag, a browser ignores each form start tag up to a form end tag. In a
+                        // template element, it ignores none.
+                        if (name === 'form' && inForm && !inTemplate()) return;
+                        // In a table, outside a cell and a caption, a browser ends a form element at its start tag. So the
+                        // tag opens no element there, and ends no p element.
+                        if (name === 'form' && tableStartIn(tablesOf()) !== opensTable) {
+                            if (!inTemplate()) {
+                                inForm = true;
+                                formLevel = forms() + 1;
+                            }
+                            return;
+                        }
+                        // A select start tag in a select element ends that element, and opens no element.
+                        if (name === 'select' && (at = endedIn(list, 'select')) >= 0) return list.popTo(at);
+                        if (closesP.test(name) && (at = endedIn(list, 'p')) >= 0) list.popTo(at);
+                        // Without an open item, the list needs no search.
+                        if (name === 'li' ? list.has('li') : /^d[dt]$/.test(name) && (list.has('dd') || list.has('dt'))) {
+                            work += names.length;
+                            for (at = names.length - 1; at >= 0; at--) {
+                                if (name === 'li' ? names[at] === 'li' : /^(dd|dt)$/.test(names[at])) { list.popTo(at); break; }
+                                if (itemStop.test(names[at])) break;
+                            }
+                            work -= Math.max(at, 0);
+                        }
+                        // In a select element, an option or optgroup start tag ends each element on top that has an
+                        // optional end tag. An option start tag ends no optgroup element.
+                        if (/^opt(ion|group)$/.test(name) && endedIn(list, 'select') >= 0) endsOnTopOf(list, name === 'option' ? 'optgroup' : '');
+                        // In a ruby element, an rb, rp, rt or rtc start tag ends those elements too. An rp or rt
+                        // start tag ends no rtc element.
+                        if (/^r(b|p|t|tc)$/.test(name) && inScope(list, 'ruby')) endsOnTopOf(list, /^r[pt]$/.test(name) ? 'rtc' : '');
+                        if (hasOwn(endsOnTop, name) && names.length && endsOnTop[name].test(names[names.length - 1])) list.popTo(names.length - 1);
+                        if (name === 'button' && (at = endedIn(list, name)) >= 0) list.popTo(at);
+                        // An a start tag ends an a element of "active", also one that the tag does not end as an
+                        // end tag does. A nobr start tag ends an open nobr element.
+                        for (at = active.length - 1; name === 'a' && at >= 0 && active[at] !== null && active[at].name !== 'a'; at--);
+                        var link = name === 'a' && at >= 0 ? active[at] : null;
+                        if (link) {
+                            var linkId = link.id;
+                            adopts('a');
+                            // A browser then takes that element off its two lists, when the steps left it there. The
+                            // steps can leave a copy of the element, which has a new number and stays.
+                            var place = link.id === linkId ? placeOf(linkId) : null;
+                            if (link.id === linkId && (at = active.indexOf(link)) >= 0) active.splice(at, 1);
+                            if (place) place.list.remove(place.at);
+                        }
+                        if (formatting.test(name) || /^(button|option|optgroup)$/.test(name)) reopens(list);
+                        if (name === 'nobr' && inScope(list, 'nobr')) {
+                            adopts('nobr');
+                            reopens(list);
+                        }
+                    }
+                    list.push(name);
+                    if (formatting.test(name)) remembers(name, tag || '', list.id(names.length - 1));
+                    // A browser puts a marker into its list of formatting elements at these start tags.
+                    if (/^(applet|caption|marquee|object|td|template|th)$/.test(name)) active.push(null);
+                    if (name === 'form' && !inTemplate()) {
+                        inForm = true;
+                        formLevel = forms();
+                    }
+                };
+                // Opens an element of HTML in the list outside, or in the list of the svg element.
+                var opensHtml = function (element, tag) {
+                    // A table part can start in an element of the svg element that holds HTML. With no table in
+                    // the svg element, a table outside reads that start tag, which also ends the svg element.
+                    var reads = open.length > 0 && !within.has('table') && !within.has('template');
+                    if (reads && partIn(outside, element)) leave();
+                    // The same applies to a table start tag: a table outside can read it too.
+                    var table = reads && element === 'table' ? tableStartIn(outside) : opensTable;
+                    if (table === ignoresTable) return;
+                    if (table >= 0) leave();
+                    opensIn(open.length ? within : outside, element, tag);
+                    if (outside.names.length > maxOpenElements || work > maxOutsideWork) { outside = null; past = true; }
+                };
                 return {
                     // The namespace of the current element. A browser reads a CDATA section only in an SVG
                     // or MathML element, also in one that holds HTML, such as foreignObject.
                     current: function () { return open.length ? open[open.length - 1].space : 'html'; },
+                    // Reads the text of a source between two tags, or the text of a CDATA section. At text in the
+                    // content of HTML, a browser opens its formatting elements again. White space does not do that
+                    // when the current element is one of tableNode, or a template element that holds table parts.
+                    // Text with another character also ends a colgroup element. Chrome drops each NUL character in
+                    // the content of HTML, so such a character is no text here.
+                    between: function (source, from, to) {
+                        var top = open[open.length - 1];
+                        if (!outside || to <= from || (top && !holdsHtml(top, ''))) return;
+                        var list = top ? within : outside, names = list.names, last = names[names.length - 1], columns = last === 'colgroup';
+                        if ((!active.length && !columns) || inColumns(list)) return;
+                        var read = source.slice(from, to).replace(/\0/g, '');
+                        if (!read) return;
+                        var visible = /[^\t\n\f\r ]/.test(read), modes = modesOf(list);
+                        if (visible && columns) list.popTo(names.length - 1);
+                        var parts = tableNode.test(last) || (last === 'template' && /^(table|rows|row)$/.test(modes[modes.length - 1]));
+                        if (visible || !parts) reopens(list);
+                        if (work > maxOutsideWork) { outside = null; past = true; }
+                    },
+                    // True when a template element that reads only col and template start tags ignores the start
+                    // tag of that name. A browser then reads the text after a tag such as "<script>" as markup.
+                    ignores: function (element) {
+                        return !!outside && element !== 'template' && element !== 'col' && inColumns(open.length ? within : outside);
+                    },
+                    // The number of the open form elements, and the place among them of the element that the form start
+                    // tag in effect opened. That place is 0 when no form start tag is in effect.
+                    forms: forms,
+                    formAt: function () { return inForm ? formLevel : 0; },
+                    // The number of the open template elements of HTML.
+                    templates: function () { return (outside ? outside.count('template') : 0) + within.count('template'); },
+                    // True when the current element is an element of svg or MathML that holds no HTML. A start tag of
+                    // HTML, such as span, then ends that element.
+                    foreign: function () { return open.length > 0 && !holdsHtml(open[open.length - 1], 'span'); },
+                    // The number of the open elements, and the open element at a place of the list.
+                    size: function () { return open.length; },
+                    // The open elements are those around the caret of an insert. A browser reads the markup of an
+                    // insert with the element at the caret, and a tag of that markup ends no element around it.
+                    keep: function () { floor = open.length; },
+                    at: function (index) { return open[index]; },
+                    // True when the list of the elements outside passed one of its two limits. The object then keeps no list.
+                    past: function () { return past; },
                     of: function (element, tag) {
                         var top = open[open.length - 1], html = !top || holdsHtml(top, element);
                         if (!html && (breaksOut.test(element) || (element === 'font' && attributeOfStartTag(tag, fontBreaksOut) !== null))) {
-                            while (open.length && !holdsHtml(open[open.length - 1], '')) drop();
+                            while (open.length > floor && !holdsHtml(open[open.length - 1], '')) drop();
                             html = true;
                         }
                         if (!html) return top.space;
+                        // A caller opens no element for a start tag such as col or input. So the effects of a
+                        // start tag on the open elements are here. In a table, a col start tag opens a colgroup
+                        // element.
+                        if (outside) {
+                            var list = open.length ? within : outside;
+                            quiet = false;
+                            startsIn(list, element);
+                            if (element === 'col' && list.names[list.names.length - 1] !== 'colgroup') opensHtml('colgroup');
+                            if (outside && (outside.names.length > maxOpenElements || work > maxOutsideWork)) { outside = null; past = true; }
+                        }
                         return element === 'svg' || element === 'math' ? element : 'html';
                     },
                     open: function (element, space, tag) {
+                        if (outside && space === 'html') return opensHtml(element, tag);
                         if (!open.length && space === 'html') return;
-                        var encoding = space === 'math' && element === 'annotation-xml' ? attributeOfStartTag(tag, encodingName) : null;
-                        count[element] = (count[element] || 0) + 1;
-                        open.push({
+                        // Such a template element also ignores an svg or math start tag.
+                        if (outside && inColumns(open.length ? within : outside)) return;
+                        var encoding = null;
+                        // A browser reads the character references in the value of the encoding attribute. So the inert
+                        // element reads the tag, as for keyOf.
+                        if (space === 'math' && element === 'annotation-xml') {
+                            tagReader.innerHTML = tag;
+                            if (tagReader.firstChild && tagReader.firstChild.nodeType === 1) encoding = tagReader.firstChild.getAttribute('encoding');
+                            tagReader.innerHTML = '';
+                        }
+                        enter({
                             name: element, space: space, text: space === 'math' && mathHoldsHtml.test(element),
                             html: space === 'svg' ? svgHoldsHtml.test(element) : encoding !== null && htmlEncoding.test(encoding)
                         });
                     },
                     end: function (name) {
+                        var size = open.length, space = size ? open[size - 1].space : 'html';
+                        quiet = name === 'template';
                         // In an svg or math element, a browser reads an end tag of p or br as a
                         // start tag of breaksOut (of). Such a tag ends each element up to a part
                         // that holds HTML.
                         if ((name === 'p' || name === 'br') && open.length && !holdsHtml(open[open.length - 1], '')) {
-                            while (open.length && !holdsHtml(open[open.length - 1], '')) drop();
+                            while (open.length > floor && !holdsHtml(open[open.length - 1], '')) drop();
                         }
-                        if (!count[name]) return;
-                        for (var i = open.length - 1, inHtml = false; i >= 0; i--) {
-                            if (open[i].space !== 'html' && inHtml) return;
+                        // A browser reads a br end tag as a br start tag. That tag opens the formatting elements
+                        // again. A template element with no start tag in it ignores that end tag.
+                        if (name === 'br') {
+                            var content = open.length ? within : outside, modes = outside ? modesOf(content) : [];
+                            if (outside && !(content.names[content.names.length - 1] === 'template' && modes[modes.length - 1] === '')) startsIn(content, 'br');
+                            if (outside && (outside.names.length > maxOpenElements || work > maxOutsideWork)) { outside = null; past = true; }
+                            return;
+                        }
+                        var i = count[name] ? open.length - 1 : -1, inHtml = false, at;
+                        // Without the list outside, an end tag ends the nearest open element with its name.
+                        for (; !outside && i >= 0; i--) {
+                            if (open[i].space !== 'html' && inHtml) break;
                             if (open[i].name === name) {
                                 while (open.length > i) drop();
-                                return;
+                                break;
                             }
                             if (open[i].space === 'html') inHtml = true;
                         }
+                        // In an element of svg or MathML, an end tag ends the nearest such element with its name.
+                        // In a MathML element, Chrome gives an end tag no SVG name with a capital letter. So such
+                        // a tag, as "</foreignObject>", ends no element of svg there. In an svg element, Chrome gives
+                        // the tag that name, and the tag ends no element of MathML.
+                        var capital = svgNameWithCapital.test(name), apart = !capital ? '' : space === 'math' ? 'svg' : space === 'svg' ? 'math' : '';
+                        for (; outside && i >= floor && open[i].space !== 'html'; i--) {
+                            if (open[i].name !== name || open[i].space === apart) continue;
+                            while (open.length > i) drop();
+                            return;
+                        }
+                        // An end tag that ends no element of the svg element can end an element outside. In an svg
+                        // element, Chrome gives an end tag its SVG name with a capital letter, such as foreignObject.
+                        // With that name, the tag ends no element of HTML.
+                        if (!outside || (space === 'svg' && svgNameWithCapital.test(name))) return;
+                        // A form end tag lets the next form start tag open an element again. After a form end tag that
+                        // ended no element, a browser ignores each form end tag up to the next form start tag.
+                        if (name === 'form' && !inTemplate()) {
+                            if (!inForm) return;
+                            inForm = false;
+                            // The tag ends only the element of the form start tag that was in effect. Another tag can end
+                            // that element first.
+                            if (forms() < formLevel) return;
+                        }
+                        // A browser ends a formatting element with its list of such elements (adopts). Without an
+                        // element of that name in that list, the tag is as each other end tag.
+                        var other = formatting.test(name);
+                        if (other && adopts(name)) {
+                            if (work > maxOutsideWork) { outside = null; past = true; }
+                            return;
+                        }
+                        // An element of HTML in the svg element reads the end tag with the rules of the list outside.
+                        if (open.length && (at = endedIn(within, name, other)) >= 0) return endIn(within, name, at);
+                        // In a template element with no table, a table end tag ends an open row, row group or caption.
+                        if (open.length && name === 'table' && (at = partsEndIn(within)) >= 0) return within.popTo(at);
+                        if (open.length && open.length !== size) return;
+                        at = endedIn(outside, name, other);
+                        if (work > maxOutsideWork) { outside = null; past = true; return; }
+                        // Such an end tag does not pass an element that holds HTML, such as foreignObject, or an
+                        // annotation-xml element. The end tag of a template element passes each element. So does
+                        // the end tag of a table part, up to a table or a template element.
+                        var passes = name === 'template' || (tableParts.test(name) && !within.has('table') && !within.has('template'));
+                        if (at < 0 && name === 'table' && passes && (at = partsEndIn(outside)) >= 0) {
+                            leave();
+                            return outside.popTo(at);
+                        }
+                        if (at < 0 || (!passes && stops > 0)) return;
+                        // A browser ends no svg or math element at the end tag of a form element.
+                        if (name !== 'form' || outside.has('template')) leave();
+                        endIn(outside, name, at);
                     }
                 };
             };
@@ -1709,6 +4415,8 @@ function cama_get_tinymce_settings(settings){
                 return out + markup.slice(from);
             };
             var maxOpenElements = 512;
+            // The most elements that the searches of the list outside an svg element read for one source (namespaces).
+            var maxOutsideWork = 1000000;
             // The names of the elements that the parser of TinyMCE keeps open while it reads markup.
             // - A start tag of some elements ends an open element of the same name. An example is
             //   a second p or li start tag with no end tag before it.
@@ -1719,8 +4427,19 @@ function cama_get_tinymce_settings(settings){
                 var names = [], count = Object.create(null), selfClosing = editor.schema.getSelfClosingElements();
                 var list = {
                     names: names,
+                    // True when an element of that name is open.
+                    has: function (name) { return count[name] > 0; },
+                    // The number of the open elements of that name.
+                    count: function (name) { return count[name] || 0; },
                     // The index of the nearest open element of that name, or -1.
                     find: function (name) { return count[name] ? names.lastIndexOf(name) : -1; },
+                    // Takes the element at that index off the list. The elements after it stay.
+                    remove: function (index) { count[names.splice(index, 1)[0]]--; },
+                    // Puts an element of that name at that index. The elements from that index stay after it.
+                    insert: function (index, name) {
+                        names.splice(index, 0, name);
+                        count[name] = (count[name] || 0) + 1;
+                    },
                     // Ends each element from that index. "ended" gets the name and the index of
                     // each one.
                     popTo: function (index, ended) {
@@ -1743,11 +4462,12 @@ function cama_get_tinymce_settings(settings){
                 rawText = rawText || editor.schema.getSpecialElements();
                 markup = spaceForSlash(markup, rawText);
                 if (markup.indexOf('/>') < 0) return markup;
-                var source = markup + '>', out = '', index = 0, match, spaces = namespaces();
+                var source = markup + '>', out = '', index = 0, match, spaces = namespaces(foreignName.test(markup)), read;
                 var voidElements = editor.schema.getShortEndedElements();
                 var opened = openElements(), openNames = opened.names;
                 markupToken.lastIndex = 0;
-                while ((match = markupToken.exec(source))) {
+                while ((match = (read = markupToken.lastIndex, markupToken.exec(source)))) {
+                    spaces.between(source, read, match.index);
                     var tag = match[0], end = match.index + tag.length;
                     // As the parser: a token that needs the added ">" is text.
                     if (end > markup.length) break;
@@ -1757,6 +4477,8 @@ function cama_get_tinymce_settings(settings){
                         if (endedAt >= 0) opened.popTo(endedAt);
                         continue;
                     }
+                    // In an svg or math element, a browser reads the characters of a CDATA section as text.
+                    if (tag.slice(0, 9) === '<![CDATA[' && spaces.current() !== 'html') spaces.between(source, match.index + 9, end - 3);
                     if (!match[1]) continue;
                     var name = match[1].toLowerCase(), attributes = match[2] || '', ns = spaces.of(name, tag);
                     var endTag = hasOwn(rawText, name) && rawText[name];
@@ -1805,13 +4527,15 @@ function cama_get_tinymce_settings(settings){
             var lineFeedForBrowser = function (markup, preMark) {
                 if (!/<(?:pre|textarea)/i.test(markup)) return markup;
                 var rawText = editor.schema.getSpecialElements(), voidElements = editor.schema.getShortEndedElements();
-                var source = markup + '>', out = '', index = 0, match, spaces = namespaces();
+                var source = markup + '>', out = '', index = 0, match, spaces = namespaces(foreignName.test(markup)), read;
                 markupToken.lastIndex = 0;
-                while ((match = markupToken.exec(source))) {
+                while ((match = (read = markupToken.lastIndex, markupToken.exec(source)))) {
+                    spaces.between(source, read, match.index);
                     var tag = match[0], end = match.index + tag.length;
                     // As the parser: a token that needs the added ">" is text.
                     if (end > markup.length) break;
                     if (tag.charAt(1) === '/') { spaces.end(tag.slice(2, -1).toLowerCase()); continue; }
+                    if (tag.slice(0, 9) === '<![CDATA[' && spaces.current() !== 'html') spaces.between(source, match.index + 9, end - 3);
                     if (!match[1]) continue;
                     var name = match[1].toLowerCase(), attributes = match[2] || '', ns = spaces.of(name, tag);
                     var endTag = hasOwn(rawText, name) && rawText[name];
@@ -2019,13 +4743,19 @@ function cama_get_tinymce_settings(settings){
             };
             // "keeps" is true for a caret in an element such as code, whose white space the parser keeps.
             // "spaced" is true for a caret directly after white space in a text, and "inline" for a caret in an
-            // inline element.
+            // inline element. "context" holds the start tags of the elements of svg or MathML around the caret, from
+            // the outer one. It is null for a caret in an element of HTML.
             var sidesOfCaret = function () {
                 var rng = editor.selection.getRng(), whiteSpace = editor.schema.getWhiteSpaceElements();
                 var keeps = editor.dom.getParent(rng.startContainer, function (node) { return hasOwn(whiteSpace, String(nodeNameOf(node))); });
                 var start = rng.startContainer, inText = nodeTypeOf(start) === 3, holder = inText ? parentOf(start) : start;
                 var spaced = inText && /[ \t\r\n]/.test(start.nodeValue.charAt(rng.startOffset - 1)), inline = holder !== editor.getBody() && !editor.dom.isBlock(holder);
-                return { before: showsBeside(start, rng.startOffset, true), after: showsBeside(rng.endContainer, rng.endOffset), keeps: !!keeps, spaced: spaced, inline: inline };
+                var context = null;
+                for (var up = holder; up && nodeTypeOf(up) === 1 && spaceOfElement(up) !== htmlSpace; up = parentOf(up)) {
+                    var encoding = localNameOf(up) === 'annotation-xml' && attributeOf(up, 'encoding');
+                    (context = context || []).unshift('<' + localNameOf(up) + (encoding ? ' encoding="' + editor.dom.encode(encoding) + '"' : '') + '>');
+                }
+                return { before: showsBeside(start, rng.startOffset, true), after: showsBeside(rng.endContainer, rng.endOffset), keeps: !!keeps, spaced: spaced, inline: inline, context: context };
             };
             // The test of that white space. It reads the markup that the editor gets (markGaps), and a
             // copy of the document for the serializer (markGapsOfTree). The two give it each text, each
@@ -2251,6 +4981,10 @@ function cama_get_tinymce_settings(settings){
             //   node there is no markup, and holdsBlock finds a block among the nodes. So only the text of a raw
             //   text element counts.
             var mediaForBrowser = function (markup) { return markup; };
+            // Markup can go in at a caret in an svg or math element. The step for it sets each noscript element
+            // aside for its own read in the inert document (htmlAfterForeign). The editor of a trusted role gives
+            // these three functions a body (withoutNoscript, below).
+            var noscriptAside = function (markup) { return markup; }, noscriptTexts = function () {}, noscriptBack = function (markup) { return markup; };
             var mediaReader = null;
             var mediaHoldsBlock = function (node) {
                 var name = node.attr('data-mce-object') || node.name, first = node.firstChild;
@@ -2531,7 +5265,10 @@ function cama_get_tinymce_settings(settings){
             // - editorComment is true for the text of such a comment.
             // - withoutComments gives the markup without those comments, and with the white space in the
             //   place of each text that stands for it.
+            // - writtenComment gives the markup of a comment of the tree of TinyMCE. For a trusted role, it gives a
+            //   comment that starts with "[CDATA[" the form that a save stores (commentMark, below).
             var editorComment = function () { return false; }, withoutComments = function (markup) { return markup; };
+            var writtenComment = function (node) { return '<!--' + node.value + '-->'; };
 
             // The editor of a trusted role keeps each element, each attribute and each script URL.
             // Else the editor removes markup that the role wrote or chose to keep, also at each
@@ -3121,6 +5858,9 @@ function cama_get_tinymce_settings(settings){
                         var names = {}, body = editor.getBody(), node = editor.selection.getNode();
                         for (; node && node !== body && node.nodeType === 1; node = node.parentNode) {
                             var name = node.nodeName.toLowerCase();
+                            // An element of svg or MathML keeps no rule of TinyMCE. With those rules, TinyMCE
+                            // moved an element of svg out of a g element at the caret.
+                            if (spaceOfElement(node) !== htmlSpace) continue;
                             if (anyBlock.length && Element.prototype.querySelector.call(node, anyBlock.join(','))) break;
                             if (editor.dom.isBlock(node)) {
                                 if (limitsBlocks(name)) names[name] = true;
@@ -3144,6 +5884,92 @@ function cama_get_tinymce_settings(settings){
                     //   decides: a comment with no pre or code element around it goes with the
                     //   white space before it (dropMarks).
                     var spaceMark = 'cama-space-' + paragraph_mark, spaceComment = '<!--' + spaceMark + '-->';
+                    // A browser reads "<![CDATA[x]]>" as a comment in an element of HTML. In an element of SVG or
+                    // MathML, it reads a CDATA section, and a page shows the text of that section. The parser of
+                    // TinyMCE changes each section into a comment that starts with "[CDATA[", and its serializer
+                    // changes each such comment into a section. So the editor stored some comments in a form that
+                    // a page shows:
+                    // - The parser removes a formatting element that holds only a section, such as b. In a
+                    //   foreignObject element, a browser then reads the section as text.
+                    // - A comment such as "<!--[CDATA[x]]-->" in an svg element became a section.
+                    // - A comment such as "<!--[CDATA[a>b]]-->" in an element of HTML became a section, and a
+                    //   browser ends that section at the first ">".
+                    // So each comment that a browser reads as a comment gets a mark at the start of its text
+                    // (carryNames, commentMark). A section that a browser reads as a comment becomes such a
+                    // comment too, and the parser then keeps the formatting element around it.
+                    // - The serializer removes the mark. It writes a section only where a browser reads that
+                    //   section as the same comment. That place is an element of HTML, and the text must end with
+                    //   "]]" and hold no ">". In each other case, the serializer writes a comment (storedComment).
+                    // - TinyMCE parses the markup of an insert two times, and the second parse reads a section
+                    //   of the first one as a comment. So a section that the parser of the editor reads gets a
+                    //   mark of its own (sectionMark). The serializer always writes a section for that mark.
+                    // - The filter of TinyMCE for a section runs before the filter that adds sectionMark. The
+                    //   filter of TinyMCE for a comment reads no comment with a mark.
+                    // - TinyMCE reads no comment in the raw text of an element such as an svg title element. It
+                    //   reads none in the value of a processing instruction either. An insert at a caret in such
+                    //   an element puts a comment with a mark there. TinyMCE can also read markup with such a
+                    //   comment into an instruction. So the serializer removes the mark from those comments too
+                    //   (the init listener below, withoutComments). In that raw text, it writes the comment of a
+                    //   section as a section again.
+                    // - Limit: a script that reads the editor document with the "raw" format gets the marks.
+                    var commentMark = 'cama-comment-' + paragraph_mark + ':', sectionMark = 'cama-section-' + paragraph_mark + ':';
+                    // TinyMCE can read a start tag that the step for the marks does not read. A mark can then go
+                    // into the text of an element of HTML such as textarea. So the parser removes the marks from
+                    // each raw text that it reads (dropMarks). There, the comment of a section has a second mark
+                    // (sectionOrigin), and that text gets the section back. A browser writes the text of a
+                    // textarea element with character references, so the marks leave that form too.
+                    var sectionOrigin = 'of-section:';
+                    var markedSection = new RegExp('<!--' + sectionMark + '\\[CDATA\\[([\\s\\S]*?)\\]\\]-->', 'g');
+                    var madeOfSection = new RegExp('(<|&lt;)!--' + commentMark + sectionOrigin + '\\[CDATA\\[([\\s\\S]*?)\\]\\]--(>|&gt;)', 'g');
+                    var textWithoutMarks = function (value) {
+                        return value.replace(madeOfSection, function (all, start, inner, end) { return start + '![CDATA[' + inner + ']]' + end; })
+                            .replace(markedSection, function (all, inner) { return '<![CDATA[' + inner + ']]>'; })
+                            .split('!--' + commentMark).join('!--');
+                    };
+                    editor.parser.addNodeFilter('#cdata', function (nodes) {
+                        for (var i = 0; i < nodes.length; i++) {
+                            if (nodes[i].type === 8 && nodes[i].value.indexOf('[CDATA[') === 0) nodes[i].value = sectionMark + nodes[i].value;
+                        }
+                    });
+                    // The form that a save gives a comment with a mark: true for a section, and the text. The
+                    // result is null for a comment with no mark.
+                    var storedComment = function (node) {
+                        var ofSection = node.value.indexOf(sectionMark) === 0;
+                        if (!ofSection && node.value.indexOf(commentMark) !== 0) return null;
+                        var text = node.value.slice((ofSection ? sectionMark : commentMark).length);
+                        if (!ofSection && text.indexOf(sectionOrigin) === 0) text = text.slice(sectionOrigin.length);
+                        var section = ofSection || (/\]\]$/.test(text) && text.indexOf('>') < 0 && !(node.parent && node.parent.type === 1 && notHtml(node.parent)));
+                        return [section, section ? text.replace(/^\[CDATA\[|\]\]$/g, '') : text];
+                    };
+                    editor.serializer.addNodeFilter('#comment', function (nodes) {
+                        for (var i = 0; i < nodes.length; i++) {
+                            var node = nodes[i], stored = node.type === 8 ? storedComment(node) : null;
+                            if (!stored) continue;
+                            node.value = stored[1];
+                            if (stored[0]) {
+                                node.name = '#cdata';
+                                node.type = 4;
+                            }
+                        }
+                    });
+                    // A plugin can give the schema more elements with raw text in a later PreInit listener. So this
+                    // filter gets its names at the init event.
+                    editor.on('init', function () {
+                        var names = [];
+                        tinymce.each(editor.schema.getSpecialElements(), function (pattern, name) { names.push(name); });
+                        editor.serializer.addNodeFilter(names.join(','), function (nodes) {
+                            for (var n = 0; n < nodes.length; n++) {
+                                var text = nodes[n].firstChild;
+                                if (!text || text.type !== 3 || text.value.indexOf('!--cama-') < 0) continue;
+                                text.value = textWithoutMarks(text.value);
+                            }
+                        });
+                    });
+                    writtenComment = function (node) {
+                        var stored = storedComment(node);
+                        if (!stored) return '<!--' + node.value + '-->';
+                        return stored[0] ? '<![CDATA[' + stored[1] + ']]>' : '<!--' + stored[1] + '-->';
+                    };
                     // The parser of TinyMCE reads six elements that show nothing as blocks. So it
                     // removed the white space beside such an element between two words, and the
                     // words stood together on the page. The serializer wrote a line feed before
@@ -3206,7 +6032,7 @@ function cama_get_tinymce_settings(settings){
                     parseForFilter = function (parse, markup, special) { return parse(carryNames(markup, special, true, false, sidesOfCaret())); };
                     editorComment = function (value) { return value === spaceMark || value === breakComment; };
                     withoutComments = function (markup) {
-                        return unshield(String(markup).split(spaceComment).join('').split('<!--' + breakComment + '-->').join(''));
+                        return textWithoutMarks(unshield(String(markup).split(spaceComment).join('').split('<!--' + breakComment + '-->').join('')));
                     };
                     var dropMarks = function (root) {
                         var marks = [], node, m;
@@ -3214,6 +6040,7 @@ function cama_get_tinymce_settings(settings){
                             if (node.type === 8 && (node.value === spaceMark || node.value === breakComment)) marks.push(node);
                             // TinyMCE can read the markup after an instruction such as <?php ?> into it.
                             if (node.type === 7 && node.value) node.value = withoutComments(node.value);
+                            if (node.type === 3 && node.raw && node.value.indexOf('!--cama-') >= 0) node.value = textWithoutMarks(node.value);
                         }
                         for (m = 0; m < marks.length; m++) {
                             // The white space before an element that shows nothing stays (showsNoContent).
@@ -3232,9 +6059,6 @@ function cama_get_tinymce_settings(settings){
                     var ownStart = nameStart + paragraph_mark + '-';
                     var ownName = new RegExp(nameStart + paragraph_mark + '((?:-[0-9a-f]+)+)', 'g');
                     var ownWholeName = new RegExp('^' + nameStart + paragraph_mark + '((?:-[0-9a-f]+)+)$');
-                    var lowerCase = function (name) {
-                        return name.replace(/[A-Z]+/g, function (upper) { return upper.toLowerCase(); });
-                    };
                     var carried = function (name) {
                         var codes = [];
                         for (var i = 0; i < name.length; i++) codes.push(name.charCodeAt(i).toString(16));
@@ -3347,7 +6171,29 @@ function cama_get_tinymce_settings(settings){
                         // The namespace of each element (namespaces, above). In an svg or math
                         // element, a "/" before the end of a start tag ends the element, also
                         // for a browser.
-                        var tracker = namespaces(), voidElements = editor.schema.getShortEndedElements();
+                        var tracker = namespaces(foreignName.test(text) || !!(sides && sides.context)), voidElements = editor.schema.getShortEndedElements();
+                        // For an insert, the list starts with the elements around the caret. So a "/" also ends
+                        // an element of svg in markup that goes in at a caret in an svg element.
+                        if (sides && sides.context) {
+                            tinymce.each(sides.context, function (tag) {
+                                var name = lowerCase(/^<([^ >]+)/.exec(tag)[1]);
+                                tracker.open(name, tracker.of(name, tag), tag);
+                            });
+                            tracker.keep();
+                        }
+                        // The markup of an insert or a paste goes into the element at the caret. In an element of
+                        // svg or MathML there, a browser reads a CDATA section as text. So for such a caret, a
+                        // second list of namespaces starts with the elements around it (sides.context). That list
+                        // tells where a browser reads a section as a comment.
+                        var around = null;
+                        if (comments && sides && sides.context) {
+                            around = namespaces(true);
+                            tinymce.each(sides.context, function (tag) {
+                                var name = lowerCase(/^<([^ >]+)/.exec(tag)[1]);
+                                around.open(name, around.of(name, tag), tag);
+                            });
+                            around.keep();
+                        }
                         // The white-space elements of the schema, and the number of them that are
                         // open. An outer one starts a group of white-space texts, and the group
                         // counts when the element holds an inner one (shield).
@@ -3451,6 +6297,8 @@ function cama_get_tinymce_settings(settings){
                         };
                         while ((match = tagStart.exec(text))) {
                             var at = tagStart.lastIndex, kind = 1;
+                            tracker.between(text, gapFrom, match.index);
+                            if (around) around.between(text, gapFrom, match.index);
                             readGap(match.index);
                             // True for white space directly before this token. TinyMCE ignores an end
                             // tag with no open element of its name. So white space before such a tag
@@ -3471,14 +6319,30 @@ function cama_get_tinymce_settings(settings){
                                 tokenEnds[kind].lastIndex = at;
                                 tagStart.lastIndex = tokenEnds[kind].exec(ended) ? Math.min(tokenEnds[kind].lastIndex, text.length) : at;
                                 if (kind === 1 && tagStart.lastIndex === at && openComment < 0) openComment = match.index;
+                                // In an svg or math element, a browser reads the characters of a CDATA section as text.
+                                if (kind === 2 && tracker.current() !== 'html') tracker.between(text, at, tagStart.lastIndex - 3);
+                                if (around && kind === 2 && around.current() !== 'html') around.between(text, at, tagStart.lastIndex - 3);
+                                // A comment that a browser reads as a comment gets the mark of commentMark.
+                                // A section in an element of HTML with no ">" in its text becomes such a comment.
+                                // After a comment start with no end, the loop below drops each edit that starts a
+                                // comment. A section there got only the end of its comment, which ended the open
+                                // comment of the author. So such a section stays as it is.
+                                var tokenEnd = tagStart.lastIndex;
+                                if (comments && kind === 1 && tokenEnd > at && text.substr(at, 7) === '[CDATA[') {
+                                    tagEdits.push([at, at, commentMark]);
+                                } else if (comments && kind === 2 && openComment < 0 && (around || tracker).current() === 'html' && text.substr(tokenEnd - 3, 3) === ']]>' && text.slice(at, tokenEnd - 3).indexOf('>') < 0) {
+                                    tagEdits.push([match.index, at, '<!--' + commentMark + sectionOrigin + '[CDATA[']);
+                                    tagEdits.push([tokenEnd - 1, tokenEnd - 1, '--']);
+                                }
                                 gapFrom = tagStart.lastIndex;
                                 continue;
                             }
                             if (match[6]) {
-                                var closed = match[6].slice(1).toLowerCase(), closedAt = text.indexOf('>', at);
+                                var closed = lowerCase(match[6].slice(1)), closedAt = text.indexOf('>', at);
                                 if (shorterName.test(match[6].slice(1))) tagEdits.push([match.index + 2, at, carriedTag(lowerCase(match[6].slice(1)))]);
                                 gapFrom = closedAt < 0 ? text.length : closedAt + 1;
                                 tracker.end(closed);
+                                if (around) around.end(closed);
                                 // TinyMCE reads an end tag only with a ">" directly after its name.
                                 var endAt = text.charAt(at) === '>' ? opened.find(closed) : -1;
                                 var nearHeading = headingAt.length ? headingAt[headingAt.length - 1] : -1;
@@ -3669,7 +6533,7 @@ function cama_get_tinymce_settings(settings){
                                 if (!ofTinymce && !inName && at < text.length) edits.push([typeAt, typeAt + typeText.length, typeMask]);
                             }
                             // The comment before a block in a pre or code element (spaceMark).
-                            var element = match[5].toLowerCase();
+                            var element = lowerCase(match[5]);
                             // A browser ignores a "/" before the end of the start tag of an HTML
                             // element that can have content. TinyMCE reads the first "/" of the
                             // attributes as the end of the element when it is their last character.
@@ -3679,7 +6543,8 @@ function cama_get_tinymce_settings(settings){
                             // - An HTML element in an svg or math element gets the same rule, such
                             //   as a div element in a foreignObject element (namespaces).
                             var isVoid = hasOwn(voidElements, element), isRaw = hasOwn(special, element);
-                            var ns = tracker.of(element, text.slice(match.index, at));
+                            var ns = tracker.of(element, text.slice(match.index, at + 1));
+                            var nsAround = around ? around.of(element, text.slice(match.index, at + 1)) : null;
                             if (types.length) tailFrom = Math.max(keptEnd, slashAt + 1);
                             var inValue = at < text.length && bare.length > 0 && bare[bare.length - 1][1] === at && text.charAt(at - 1) === '/' && !within(types, at - 1);
                             var closing = inValue;
@@ -3713,8 +6578,9 @@ function cama_get_tinymce_settings(settings){
                             }
                             // An element that a browser reads with no content.
                             var staysEmpty = isVoid || (ns !== 'html' && slashEnd) || pastLimit;
+                            if (around && !isRaw && at < text.length && !(nsAround === 'html' ? isVoid : slashEnd)) around.open(element, nsAround, text.slice(match.index, at + 1));
                             if (!staysEmpty && !isRaw && at < text.length) {
-                                tracker.open(element, ns, text.slice(match.index, at));
+                                tracker.open(element, ns, text.slice(match.index, at + 1));
                                 opened.push(element, closeTag);
                                 if (headingName.test(element)) headingAt.push(tags.length - 1);
                                 if (headingScope.test(element)) scopeAt.push(tags.length - 1);
@@ -3908,8 +6774,11 @@ function cama_get_tinymce_settings(settings){
                     //   moves it out later. So the next start tag does not end these two elements here.
                     // - The parser stops with an error for some markup, such as a tag with the name
                     //   "constructor". The result is then null.
+                    // - Markup can go in at a caret in an element of svg or MathML. The list of namespaces then
+                    //   starts with the elements around the caret (caretContext). A section is then text there too.
                     var tagsForTinymce = function (markup) {
-                        var tags = [], spaces = namespaces();
+                        var tags = [], spaces = namespaces(foreignName.test(markup) || !!caretContext);
+                        opensAround(spaces);
                         var endedByNext = tinymce.extend({}, editor.schema.getSelfClosingElements());
                         var text = function (value) {
                             if (/[^\t\n\f\r ]/.test(value) && tags[tags.length - 1] !== '#') tags.push('#');
@@ -3921,20 +6790,37 @@ function cama_get_tinymce_settings(settings){
                                 validate: false, allow_conditional_comments: true, self_closing_elements: endedByNext,
                                 start: function (name, attributes, empty) {
                                     tags.push('<' + name);
-                                    if (!empty) spaces.open(name, spaces.of(name, ''), '');
+                                    // The object also reads a start tag that opens no element, such as col.
+                                    // The start tag of a formatting element, with the attributes as TinyMCE read them. The
+                                    // object compares two such elements by their attributes.
+                                    var space = spaces.of(name, ''), tag = '';
+                                    for (var a = 0; !empty && formatting.test(name) && a < attributes.length; a++) {
+                                        tag += ' ' + attributes[a].name + '="' + writtenAgain(attributes[a].value) + '"';
+                                    }
+                                    if (!empty) spaces.open(name, space, tag && '<' + name + tag + '>');
                                 },
                                 end: function (name) { tags.push('>' + name); spaces.end(name); },
-                                text: text,
-                                cdata: function (value) { if (spaces.current() !== 'html') text(value); }
+                                // TinyMCE gives the text of an element such as style with a true second value.
+                                text: function (value, raw) {
+                                    if (!raw) spaces.between(value, 0, value.length);
+                                    text(value);
+                                },
+                                cdata: function (value) {
+                                    if (spaces.current() === 'html') return;
+                                    spaces.between(value, 0, value.length);
+                                    text(value);
+                                }
                             }, editor.schema).parse(markup);
                         } catch (error) { return null; }
                         return tags.join(' ');
                     };
                     // The markup without a tag or a comment that has no end at the end of the markup. A quoted
                     // value of that tag can hold a ">". So the search reads the tokens as a browser reads them
-                    // (browserTokens). A token that needs the ">" that the search adds has no end.
+                    // (browserTokens). A token that needs the ">" that the search adds has no end. TinyMCE ends a
+                    // value with a first quote and no second one at the first ">". So the search reads such a value
+                    // as a value with no quotes (asTinymce).
                     var withoutOpenTag = function (markup) {
-                        var source = markup + '>', tokens = browserTokens(), token;
+                        var source = markup + '>', tokens = browserTokens(true), token;
                         while ((token = tokens.exec(source))) {
                             if (token[1]) tokens.lastIndex = afterToken(source, token, false);
                             if (tokens.lastIndex > markup.length) return markup.slice(0, token.index);
@@ -3966,90 +6852,12 @@ function cama_get_tinymce_settings(settings){
                     //   sum passes 100,000,000, about one second. 9,000 i elements with no end tag and with text
                     //   give 81,000,000.
                     var mostOpenElements = 10000, mostReopened = 10000000, mostSteps = 2000000, mostWork = 100000000;
-                    var tableParts = /^(table|tbody|thead|tfoot|tr|td|th|caption|colgroup)$/;
-                    // A start tag of these names ends one element on top of it that the pattern names.
-                    var endsOnTop = {
-                        option: /^option$/, optgroup: /^option$/,
-                        h1: /^h[1-6]$/, h2: /^h[1-6]$/, h3: /^h[1-6]$/, h4: /^h[1-6]$/, h5: /^h[1-6]$/, h6: /^h[1-6]$/
-                    };
-                    var formatting = /^(a|b|big|code|em|font|i|nobr|s|small|strike|strong|tt|u)$/;
-                    // An end tag of these names ends each element on top of its element, unless a scope
-                    // element (scopeOf) stands between.
-                    var endsInScope = /^(address|applet|article|aside|blockquote|button|center|details|dialog|dir|div|dl|fieldset|figcaption|figure|footer|header|hgroup|listing|main|marquee|menu|nav|object|ol|pre|search|section|select|summary|template|ul|p|li|dd|dt|h[1-6]|table|tbody|thead|tfoot|tr|td|th|caption|colgroup)$/;
-                    var scopeNames = 'applet|caption|html|table|td|th|marquee|object|select|template';
-                    var scopes = new RegExp('^(' + scopeNames + ')$'), buttonScope = new RegExp('^(' + scopeNames + '|button)$');
-                    var inTable = /^(html|table|template)$/;
-                    var scopeOfName = {
-                        // A template end tag has no scope: it ends each element on top of its element.
-                        template: /^$/, table: inTable, tr: inTable, tbody: inTable, thead: inTable, tfoot: inTable,
-                        td: inTable, th: inTable, caption: inTable, colgroup: inTable,
-                        li: new RegExp('^(' + scopeNames + '|ol|ul)$'), p: buttonScope
-                    };
-                    var scopeOf = function (name) { return hasOwn(scopeOfName, name) ? scopeOfName[name] : scopes; };
-                    // A start tag of these names ends an open p element, up to a button element or a scope element.
-                    var endsP = 'address|article|aside|blockquote|center|details|dialog|dir|div|dl|fieldset|figcaption|figure|footer|header|hgroup|main|menu|nav|ol|search|section|summary|ul|h[1-6]|pre|listing|form|li|dd|dt';
-                    var closesP = new RegExp('^(' + endsP + '|p|table|hr|xmp|plaintext)$');
                     // A browser opens no formatting element again before a start tag of these names.
                     var noReopen = new RegExp('^(' + endsP + '|p|table|tbody|thead|tfoot|tr|td|th|caption|colgroup|col|hr|template|param|source|track|rb|rtc|rp|rt|base|basefont|bgsound|link|meta|frame|script|style|title|textarea|iframe|noembed|noframes|plaintext)$');
                     // In an element of these names, a browser opens no earlier formatting element again.
                     var markers = /^(applet|object|marquee|template|td|th|caption)$/;
-                    // The elements that a browser ends on top when a tag ends each element with an optional end tag.
-                    var endedOnTop = /^(dd|dt|li|optgroup|option|p|rb|rp|rt|rtc)$/;
-                    // The SVG names with a capital letter. In an svg element, Chrome gives an end tag that name.
-                    var svgNameWithCapital = /^(altglyph(def|item)?|animate(color|motion|transform)|clippath|fe(blend|colormatrix|componenttransfer|composite|convolvematrix|diffuselighting|displacementmap|distantlight|dropshadow|flood|func[abgr]|gaussianblur|image|merge|mergenode|morphology|offset|pointlight|specularlighting|spotlight|tile|turbulence)|foreignobject|glyphref|(linear|radial)gradient|textpath)$/;
-                    // The end tag of another element ends nothing when one of these elements stands on top of its
-                    // element. The end tag of a formatting element keeps each of them. For Chrome 159, a dialog
-                    // and a search element are not in this list.
-                    var special = /^(address|applet|article|aside|blockquote|body|button|caption|center|colgroup|dd|details|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frameset|h[1-6]|head|header|hgroup|html|li|listing|main|marquee|menu|nav|noscript|object|ol|p|pre|section|select|summary|table|tbody|td|template|tfoot|th|thead|tr|ul)$/;
-                    // A li, dd or dt tag searches its element below a div, address or p element only.
-                    var itemStop = { test: function (name) { return special.test(name) && !/^(address|div|p)$/.test(name); } };
                     var rawText = /^(script|style|textarea|title|xmp|iframe|noembed|noframes|plaintext)$/;
-                    // The place after the text of a script element. A browser ends that text at "</script".
-                    // After "<!--" and then "<script" in the text, the next "</script" ends only that
-                    // second level, and "-->" ends both levels.
-                    var scriptParts = /<!--|-->|<(\/?)script(?=[\t\n\f\r \/>])/gi;
-                    var scriptEnd = function (source, from) {
-                        var level = 0, part;
-                        scriptParts.lastIndex = from;
-                        while ((part = scriptParts.exec(source))) {
-                            if (part[0] === '-->') level = 0;
-                            // The two "-" of "<!--" can also start the "-->" that ends the level, at each level.
-                            else if (part[0] === '<!--') { level = level || 1; scriptParts.lastIndex = part.index + 2; }
-                            else if (!part[1]) { if (level === 1) level = 2; }
-                            else if (level < 2) return scriptParts.lastIndex;
-                            else level = 1;
-                        }
-                        return source.length;
-                    };
-                    // Only an element that is void for a browser has no content. For TinyMCE, an isindex element
-                    // is void too. A browser renames an image start tag to img.
-                    var voidElements = /^(area|base|basefont|bgsound|br|col|embed|frame|hr|image|img|input|keygen|link|meta|param|source|track|wbr)$/;
-                    // In a body, a browser ignores the tags of these names.
-                    var ignoredInBody = /^(html|head|body|frameset)$/;
                     var headTags = /^(base|basefont|bgsound|link|meta|noframes|script|style|template|title)$/;
-                    // A pattern for the tokens that a browser reads. A token is a whole tag, or the start of a
-                    // comment, a doctype, a processing instruction or a CDATA section. The caller adds a ">" to
-                    // the markup.
-                    // - A tag name ends only at the white space of HTML, at "/" or at ">". A quote starts a value
-                    //   only after an attribute name and "=".
-                    var browserTokens = function () {
-                        return /<(!--|[!?]|\/(?![a-z]))|<(\/?)([a-z][^\t\n\f\r \/>]*)(?:[\t\n\f\r \/]|(?:=[^\t\n\f\r \/>=]*|[^\t\n\f\r \/>=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*"|'[^']*'|([^\t\n\f\r >]*)))?)*>/gi;
-                    };
-                    // The place after a token that is no tag, as a browser reads it. A comment ends at "-->" or
-                    // "--!>", and "<!-->" and "<!--->" are whole comments. With cdata, a CDATA section ends at "]]>".
-                    // Each other token ends at its first ">".
-                    var afterToken = function (source, token, cdata) {
-                        var at = token.index;
-                        if (token[1] === '!--') {
-                            var short = /^<!---?>/.exec(source.slice(at, at + 6)), close = /--!?>/g;
-                            close.lastIndex = at + 4;
-                            var found = short ? null : close.exec(source);
-                            return short ? at + short[0].length : found ? found.index + found[0].length : source.length;
-                        }
-                        var section = cdata && source.substr(at, 9) === '<![CDATA[';
-                        var stop = section ? source.indexOf(']]>', at) : source.indexOf('>', at);
-                        return stop < 0 ? source.length : stop + (section ? 3 : 1);
-                    };
                     var opensTooMany = function (markup, part) {
                         var tokens = browserTokens(), source = markup + '>';
                         // open: the names of the open elements. kinds: the kind of each open element. 'context' is a
@@ -4383,7 +7191,7 @@ function cama_get_tinymce_settings(settings){
                             }
                             laterTag.lastIndex = from;
                             while ((later = laterTag.exec(source)) && later.index < to) {
-                                var laterName = later[2].toLowerCase(), same = 0;
+                                var laterName = lowerCase(later[2]), same = 0;
                                 if (later[1]) ends++;
                                 else starts += /^(table|td|th)$/.test(laterName) ? 2 : 1;
                                 if (!later[1] && formatting.test(laterName)) {
@@ -4427,7 +7235,7 @@ function cama_get_tinymce_settings(settings){
                                     reader.lastIndex = afterToken(source, found, false);
                                     continue;
                                 }
-                                var name = found[3].toLowerCase(), level = levels[levels.length - 1], tabled = level.base && level.base !== 'body';
+                                var name = lowerCase(found[3]), level = levels[levels.length - 1], tabled = level.base && level.base !== 'body';
                                 if (found[2]) {
                                     if (name === 'template') {
                                         if (level.cell) return -1;
@@ -4546,7 +7354,7 @@ function cama_get_tinymce_settings(settings){
                                 tokens.lastIndex = afterToken(source, token, kinds[kinds.length - 1] === 'foreign');
                                 continue;
                             }
-                            var name = token[3].toLowerCase(), tag = token[0], waits = waiting();
+                            var name = lowerCase(token[3]), tag = token[0], waits = waiting();
                             rebuilt += waits * waits;
                             if (rebuilt > mostReopened) return true;
                             var inner = contexts.length - 1;
@@ -4627,7 +7435,15 @@ function cama_get_tinymce_settings(settings){
                     // An insert and a paste are a part of content: they can be table cells for the cell of
                     // the caret. A browser drops a td tag in a body, and in a td element. In a template element,
                     // it reads each such part as written. TinyMCE then puts the part into its place.
-                    var holderFor = function (inert, part) { return part ? inert.createElement('template') : inert.body; };
+                    // - At a caret in an element of svg or MathML, a browser reads an insert with the rules of that
+                    //   element. So the holder is then a copy of the elements around the caret (caretContext).
+                    var holderFor = function (inert, part) {
+                        var holder = part ? inert.createElement('template') : inert.body;
+                        if (!part || !caretContext) return holder;
+                        holder.innerHTML = caretContext.join('');
+                        for (var inner = holder.content; inner.lastChild; inner = inner.lastChild);
+                        return inner;
+                    };
                     // Chrome reads simple markup with a second, fast parser. That parser reads some character
                     // references in another way than a page: "&ltp; a" in a value becomes "<p; a". A comment
                     // at the end of the markup makes Chrome use the parser of a page. The comment goes after
@@ -4691,19 +7507,29 @@ function cama_get_tinymce_settings(settings){
                     //   markup.
                     // - A tag that needs the ">" that the search adds is no tag for a browser. The search ends
                     //   there.
+                    // - A template element can ignore a noscript start tag after a col start tag (scriptsOf). That
+                    //   noscript element gets no noembed element, and the browser drops the tag with its text.
                     var noscriptMark = 'data-cama-noscript-' + paragraph_mark + '-';
                     var noscriptHolder = new RegExp('<noembed ' + noscriptMark + '(\\d+)=""([^>]*)></noembed>', 'g');
-                    var textElement = /^(script|style|title|textarea|iframe|xmp|noembed|noframes|noscript)$/;
                     var withoutNoscript = function (markup, contents) {
                         if (!/<noscript/i.test(markup)) return markup;
-                        var source = markup + '>', out = '', index = 0, token, spaces = namespaces(), tags = browserTokens();
-                        while ((token = tags.exec(source))) {
-                            if (token[1]) { tags.lastIndex = afterToken(source, token, spaces.current() !== 'html'); continue; }
-                            var tag = token[0], start = tags.lastIndex, name = token[3].toLowerCase();
+                        var tracks = foreignName.test(markup) || (templateStart.test(markup) && colStart.test(markup));
+                        var source = markup + '>', out = '', index = 0, token, spaces = namespaces(tracks || !!caretContext), tags = browserTokens();
+                        var read;
+                        opensAround(spaces);
+                        while ((token = (read = tags.lastIndex, tags.exec(source)))) {
+                            spaces.between(source, read, token.index);
+                            if (token[1]) {
+                                var section = spaces.current() !== 'html';
+                                tags.lastIndex = afterToken(source, token, section);
+                                if (section) sectionText(spaces, source, token, tags.lastIndex, markup.length);
+                                continue;
+                            }
+                            var tag = token[0], start = tags.lastIndex, name = lowerCase(token[3]);
                             if (start > markup.length) break;
                             if (token[2]) { spaces.end(name); continue; }
                             var ns = spaces.of(name, tag);
-                            if (ns !== 'html' || !textElement.test(name)) {
+                            if (ns !== 'html' || !textElement.test(name) || spaces.ignores(name)) {
                                 // A "/" at the end of a value with no quotes is a part of that value.
                                 var closed = tag.slice(-2) === '/>' && !(token[4] && token[4].slice(-1) === '/');
                                 if (ns === 'html' ? !voidElements.test(name) : !closed) spaces.open(name, ns, tag);
@@ -4717,7 +7543,11 @@ function cama_get_tinymce_settings(settings){
                                 end = scriptStop < source.length ? scriptStop - '</script'.length : markup.length;
                             }
                             tags.lastIndex = end;
-                            if (name !== 'noscript') continue;
+                            if (name !== 'noscript') {
+                                // The search reads the end tag of that element here. That tag ends no element of the list.
+                                if (end < markup.length) tags.exec(source);
+                                continue;
+                            }
                             // The end tag as written, when it has its ">". Without it, the element ends with the markup.
                             var whole = end < markup.length && tags.exec(source) && tags.lastIndex <= markup.length;
                             var after = whole ? tags.lastIndex : markup.length;
@@ -4731,12 +7561,42 @@ function cama_get_tinymce_settings(settings){
                         var read = withoutNoscript(markup, []);
                         return opensTooMany(read) ? null : read;
                     };
+                    // The same step for markup that goes in at a caret, with the elements around that caret.
+                    // - Each noembed element then gets the text of its noscript element with no tag, so a test
+                    //   for text in the markup reads that text.
+                    // - The noscript element comes back in the place of its noembed element, also with that text.
+                    var heldNoscript = new RegExp('<noembed ' + noscriptMark + '(\\d+)=""([^>]*)>[^<]*</noembed>', 'g');
+                    noscriptAside = function (markup, contents, context) {
+                        var outer = caretContext;
+                        caretContext = context;
+                        try { return withoutNoscript(markup, contents); } finally { caretContext = outer; }
+                    };
+                    noscriptTexts = function (root, contents) {
+                        for (var c = 0; c < contents.length; c++) {
+                            var held = DocumentFragment.prototype.querySelector.call(root, 'noembed[' + noscriptMark + c + ']');
+                            if (held) held.textContent = contents[c][1].replace(/<[^>]*>/g, '');
+                        }
+                    };
+                    noscriptBack = function (markup, contents) {
+                        return markup.replace(heldNoscript, function (all, number, attributes) { return '<' + contents[number][0] + attributes + '>' + contents[number][1]; });
+                    };
                     // TinyMCE puts a marker for the caret at the end of the markup of an insert. A browser puts
                     // that marker into an element with no end tag, and opens the element again for it. So
                     // the browser does not read the marker. Before a no-break space, TinyMCE adds a space after the
                     // marker, and that space stays with the marker.
                     var caretMarker = /<span id="mce_marker"[^>]*>[^<]*<\/span> ?$/;
+                    // At a caret in an element of svg or MathML, a page can read the end of the markup after that
+                    // element (inTwoParts).
                     asBrowserReads = function (markup, part) {
+                        if (typeof markup !== 'string' || markup.indexOf('<') < 0) return markup;
+                        if (!part) return readByBrowser(markup, part);
+                        return inTwoParts(markup, caretContext, function (source, context) {
+                            var outer = caretContext;
+                            caretContext = context;
+                            try { return readByBrowser(source, part); } finally { caretContext = outer; }
+                        });
+                    };
+                    var readByBrowser = function (markup, part) {
                         if (typeof markup !== 'string' || markup.indexOf('<') < 0) return markup;
                         var marker = (caretMarker.exec(markup) || [''])[0], source = marker ? markup.slice(0, -marker.length) : markup;
                         var tags = tagsForTinymce(source);
@@ -4749,10 +7609,11 @@ function cama_get_tinymce_settings(settings){
                             restored++;
                             return '<' + contents[number][0] + attributes + '>' + contents[number][1];
                         });
-                        // The search of withoutNoscript does not know each element that a browser ends without
-                        // a tag. So the noembed element for a noscript element can be in the text of a CDATA section
-                        // of an svg element. The noscript element cannot come back from that text. TinyMCE then
-                        // reads the markup alone.
+                        // The search of withoutNoscript has only the rules of a browser that the list of namespaces
+                        // has. Past the limits of that list, it has no rule that needs the list. One such rule is the
+                        // end of a p element at a div start tag. So the noembed element for a noscript element can be in the
+                        // text of a CDATA section of an svg element. The noscript element cannot come back from that
+                        // text. TinyMCE then reads the markup alone.
                         if (restored !== contents.length) return markup;
                         // A browser drops a tag with no end at the end of the markup, and TinyMCE keeps it as text.
                         // That difference alone does not change the markup of the author. When TinyMCE reads an
@@ -4762,7 +7623,14 @@ function cama_get_tinymce_settings(settings){
                         var closedTags = tagsForTinymce(withoutOpenTag(source));
                         return readTags === closedTags && tagsWithNoText(tags) === tagsWithNoText(closedTags) ? markup : read + marker;
                     };
+                    // TinyMCE parses markup that goes in at the caret with the name of the element at the caret. For
+                    // that parse, the search gets the elements of svg and MathML around the caret (caretContext).
                     editor.parser.parse = function (markup, args) {
+                        var outer = caretContext;
+                        caretContext = args && (args.context || args.selection) ? sidesOfCaret().context : null;
+                        try { return parseAsBrowser.apply(this, arguments); } finally { caretContext = outer; }
+                    };
+                    var parseAsBrowser = function (markup, args) {
                         // TinyMCE reads only a String. It stops with an error for each other value.
                         if (typeof markup !== 'string') return parseAsTinymce.apply(this, arguments);
                         var parser = this, given = [].slice.call(arguments), strictNames = null;
@@ -4808,9 +7676,15 @@ function cama_get_tinymce_settings(settings){
                             given[0] = carryNames(unshield(restoreAnchors(markup)), null, true, true);
                             root = strictNames ? withRules(strictNames, parse) : parse();
                         }
-                        if (given[0].indexOf(spaceMark) >= 0 || given[0].indexOf(breakComment) >= 0) dropMarks(root);
+                        if (given[0].indexOf(spaceMark) >= 0 || given[0].indexOf(breakComment) >= 0 || given[0].indexOf(commentMark) >= 0) dropMarks(root);
                         if (given[0].indexOf(nameStart) >= 0 || given[0].indexOf(typeMask) >= 0 || given[0].indexOf(shieldStart) >= 0 || given[0].indexOf(tagStartText) >= 0) restoreTree(root);
-                        if (insert && insert.inParagraph && args && args.context && !args.invalid && holdsBlock(root)) args.invalid = true;
+                        // At a caret in an element of svg or MathML that holds no HTML, the markup goes in as it is.
+                        // TinyMCE writes the paragraph again for an insert that is not valid, and the content
+                        // after the caret then left the svg element.
+                        if (insert && insert.inParagraph && args && args.context && !args.invalid && !caretInForeign(caretContext) && holdsBlock(root)) args.invalid = true;
+                        // The parser of TinyMCE also sets that flag itself, as for a link that goes in at a caret in a
+                        // link of svg. So at a caret in an element of svg or MathML, an insert is always valid.
+                        if (args && args.insert && args.context && caretInForeign(caretContext)) args.invalid = false;
                         return root;
                     };
                     // The serializer of TinyMCE writes a line feed before and after some elements,
@@ -5326,7 +8200,7 @@ function cama_get_tinymce_settings(settings){
             //   plugin and the paste_preprocess setting of the page thus run first.
             // - The markup is parsed with a new schema and no validation. The schema of the editor reads
             //   the content of video, audio and object as raw text, and a browser reads it as markup.
-            // - In media content, a paste keeps a link, a plaintext and a style element (intended).
+            // - In media content, a paste keeps a link and a style element (intended).
             // - With a PastePostProcess listener of a page, an old browser writes "<" in an attribute
             //   value as it is. The filter does not guard against that (intended).
             // - Before the filter removes an item that can run code or hide markup, a dialog box shows
@@ -5337,7 +8211,7 @@ function cama_get_tinymce_settings(settings){
                 // filter changed nothing. It also holds the text of each removed item that can run
                 // code or hide markup, for the dialog box.
                 var filterPaste = function (content, asGiven) {
-                    var schema = new tinymce.html.Schema(editor.settings);
+                    var schema = endScriptsAsBrowser(new tinymce.html.Schema(editor.settings));
                     // The elements whose content is raw text for the editor and markup for a browser.
                     var special = schema.getSpecialElements(), editorSpecial = editor.schema.getSpecialElements();
                     var rawInEditor = [];
@@ -5468,7 +8342,7 @@ function cama_get_tinymce_settings(settings){
                             remove(node, '<?' + node.name + (node.value ? ' ' + node.value : '') + '?>');
                         } else if (node.type === 8) {
                             // A mark of the editor is no item, and it stays for the paste plugin.
-                            if (!editorComment(node.value)) remove(node, '<!--' + node.value + '-->');
+                            if (!editorComment(node.value)) remove(node, writtenComment(node));
                         } else if (node.name === 'script') {
                             remove(node, startTag(node) + rawText(node) + '</script>');
                         } else if (node.name === 'base' || metaRefresh(node)) {
@@ -5764,7 +8638,14 @@ function cama_get_tinymce_settings(settings){
                     // the value that a kept paste holds.
                     // For a trusted role, the filter and the paste plugin get the elements that a browser
                     // makes of the paste (asBrowserReads). The list then shows these elements.
-                    var asItCame = e.content, asBrowser = asBrowserReads(sameReferences(asItCame), true);
+                    //
+                    // At a caret in an element of svg or MathML, a browser reads markup with the rules of that
+                    // element. So for a trusted role, the browser reads the paste in the elements around the caret
+                    // (caretContext), as it reads an insert. A "/" at the end of a start tag then ends an element
+                    // of svg there.
+                    var asItCame = e.content, asBrowser, outer = caretContext;
+                    caretContext = trusted ? sidesOfCaret().context : null;
+                    try { asBrowser = asBrowserReads(sameReferences(asItCame), true); } finally { caretContext = outer; }
                     if (!preOfSelection()) asBrowser = firstLinesOfPaste(asBrowser);
                     var without = filterPaste(asBrowser);
                     // The paste plugin parses the paste after this listener (carryNames).

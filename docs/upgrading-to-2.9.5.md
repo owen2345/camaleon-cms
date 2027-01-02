@@ -76,6 +76,10 @@ what theme/plugin developers should know.
 | Has administrators, or roles that the save scan trusts for unfiltered markup, who write scripts or event handlers in a text editor | The text editor of such a role now keeps each element, each attribute and each script URL. Before, TinyMCE removed some of them at each save. A handler that needs no action, such as `onerror` of an image, now runs in the editor of such a role ([details](#the-text-editor-of-a-trusted-role-keeps-all-markup)) |
 | Has trusted roles that save content with missing or wrong end tags in a text editor, such as `<p>a <i>b</p><p>c</p>` | A save now stores what a page shows: `c` in italics here. A block in a paragraph can leave an empty line, and a link around a block in a paragraph becomes two links ([details](#the-text-editor-of-a-trusted-role-reads-markup-as-a-browser)) |
 | Has a role other than an administrator that stores content with a `data-mce-` attribute, such as `data-mce-src`, or with a `data-*` or `aria-*` name that holds a dot, or with an attribute value with no quotes that holds a quote or a no-break space, or with a tag that TinyMCE reads in another way than the browser, or with a character reference such as `&#106q;` or `&ltp;`, or the character U+FEFF, in an attribute value | The save of such a value is now refused, unless the role is trusted for the owner of the value, as for other markup outside the allowlist. Run the scan task ([details](#a-data-mce--attribute-a-name-with-a-dot-or-a-value-that-the-editor-splits-is-refused-at-save)) |
+| Has content with a script that holds `<!--` and then `<script`, or a tag such as `</scripts>`, in its text | The text editor of a trusted role now keeps the whole script at a save. Before, a text editor with no rule of a plugin cut such a script. If an earlier save cut a script, correct it ([details](#a-text-editor-ends-a-script-where-a-browser-ends-it)) |
+| Has content with a `title`, `style` or `textarea` element in an `svg` or `math` element | A text editor now ends such an element where a browser ends it. Before, an end tag in a comment ended it, and a save could store a comment start with no end. If an earlier save did so, end that comment in the source code ([details](#a-text-editor-ends-a-script-where-a-browser-ends-it)) |
+| Has content with a `plaintext` element | In most places, a save in a text editor now stores the text of that element in a `pre` element. A page then shows that text as written there. Before, that element also made text of the rest of the page. After that save, the rest of the page shows as it does on other pages ([details](#a-text-editor-stores-the-text-of-a-plaintext-element-in-a-pre-element)) |
+| Has content with `<![CDATA[` or `<!--[CDATA[` that a trusted role saves in a text editor | A save in the text editor of that role no longer stores a hidden comment in a form that a page shows. If an earlier save did so, correct that content ([details](#the-text-editor-of-a-trusted-role-keeps-a-comment-that-starts-with-cdata-hidden)) |
 | Has content with two attributes of one name on an element, such as two `style` attributes | A save in a text editor now keeps the first one, as a browser shows it. Before, it kept the second `style`, `href` or `src` ([details](#a-text-editor-keeps-the-first-of-two-attributes-with-one-name)) |
 | Has content with a character reference that needs no `;` for a browser, such as `&amp` or `&copy` before a space | A save in a text editor now keeps the value that the page shows, and stores `&amp` as `&amp;`. Before, it stored `&amp;amp`, and the page then showed `&amp` ([details](#a-text-editor-reads-a-character-reference-as-a-browser-reads-it)) |
 | Has content with a `/` before the end of the start tag of an element that can have content, such as `<i class="fa fa-check" />` | A save in a text editor now keeps that element open, as a page shows it. Write `<i class="fa fa-check"></i>` for an element with no content ([details](#a-text-editor-keeps-an-element-open-after-a-slash-in-its-start-tag)) |
@@ -2107,6 +2111,373 @@ For plugin developers: in the editor of a trusted role, `editor.parser.parse` re
 browser reads it. This applies to a call with the `insert` argument and no `selection` argument. A
 plugin that inserts or writes markup with wrong end tags thus gets the elements that a browser makes
 of it.
+
+### A text editor ends a script where a browser ends it
+
+A browser does not always end a `script` element at the first `</script>`. After `<!--` and then
+`<script` in the text of the element, the next `</script>` is a part of that text. A `-->` after that
+`<!--` ends this rule. An example is an old script that hides itself in a comment and writes a second
+script:
+
+```html
+<script><!--
+document.write('<script src="/a.js"></script>');
+--></script>
+```
+
+TinyMCE ended the element at the first `</script>`, and read the rest, `'); -->`, as a paragraph. With
+the default settings of 2.9.4, a save removed the script and stored that paragraph. An editor that
+keeps a `script` element stored the script cut at the first `</script>`. On the page, the cut script
+had no end, so a browser read the content after it as script text and did not show it.
+
+Each text editor now ends the element where a browser ends it. The editor of a trusted role keeps the
+whole script at a save. For a role that is not trusted, the editor removes the whole script. No part of
+its text stays in the content.
+
+This rule has two limits for a script in an `svg` or `math` element. The search of the editor reads 512
+open elements at most, in such an element and around it. It also stops when stray end tags make it read
+more than 1,000,000 open elements. Past a limit, the editor reads a script of that element as a script of
+HTML, as before. A part of the text of such a script can then stay in the content of a role that is not
+trusted.
+
+TinyMCE also ended a script at a tag whose name only starts with `script`, such as `</scripts>` in the
+text of the script. A browser ends no script at such a tag. Each text editor now reads
+`<script>a("</scripts>")</script>` as one script.
+
+**Correct each script that an earlier save cut.** Only an editor that keeps a `script` element stored
+such a script. The text editor now reads such content as the page does.
+
+A script that a save cut after `<!--` and `<script` has no end. The content after it is a part of the
+script, and does not show on the page or in the editor.
+
+1. Find a page that shows no content after such a script.
+2. Open that content as an administrator, and open **Tools > Source code**.
+3. Write the whole script again, and put the content of the page after the end tag of the script.
+
+Do this before a user with a role that is not trusted saves that content. The editor of that user
+removes the script, and with it the content that it holds.
+
+A script that a save cut at a tag such as `</scripts>` has its end tag. The page shows the rest of the
+script as text after it, such as `")`. Open the source code as in step 2, remove that text, and write the
+whole script again.
+
+For content such as `<script>var s = "<!--<script>";</script><p>text</p>`, a browser reads the paragraph
+as a part of the script. The editor now does the same, and the paragraph does not show in the editor.
+To keep the paragraph out of the script, write `"<\!--<script>"` in the script.
+
+In an `svg` or `math` element, a browser reads the text of a script as markup, with comments, CDATA
+sections and tags. An end tag in a comment or in a CDATA section does not end the script. In such an
+element, the editor now reads the text of a script as markup too. For example, the editor of a trusted
+role keeps the script of `<svg><script><!-- </script> --></script></svg>` whole. Before, each editor cut
+that script at the first `</script>`.
+
+A script of a page can insert markup that ends in an open script, as `<svg><script>a` does. The editor
+adds the missing end to such an insert. Before, such an insert could stop with an error for a script of
+an `svg` or `math` element. It could also stop for a script of HTML that needs two end tags, after
+`<!--` and `<script` in its text.
+
+Content can end in an open comment or CDATA section of an `svg` or `math` element, as `<svg><!--x` does.
+A browser reads that comment up to the end of the content. The editor of a trusted role stores the
+comment with its end, as `<svg><!--x--></svg>`. The same applies in an element of HTML in such an
+element, as in `<svg><foreignObject><b><!--x`. Before, that editor stored the comment start of this
+example as text. A browser also reads `<!x` as a comment, and the editor stores it as `<!--x-->`.
+
+Content can also end in a tag with no end in an `svg` or `math` element, as `<svg><g><a b="` does. A
+browser drops that tag, and the editor of a trusted role now drops it too. Before, that editor stored
+such a tag as text.
+
+A script or a paste can also insert markup that ends in a tag with no end outside such an element, as
+`<a b="` does. Each text editor now stores that tag as text, as it does for content. Before, the editor
+stored the character U+200B there. The editor of a role that is not trusted could also stop with an
+error.
+
+One such tag is different: the end tag of an element whose content TinyMCE reads as text, as in
+`<textarea>x</textarea `. A browser drops that tag and ends the element there, and the editor now does
+the same. Such an end tag with no `>` at the end of the markup, as in `<textarea>x</textarea`, ends the
+element too.
+
+Such content can also end in `</` or `<?`. The editor of a trusted role now stores `</` as text, and
+drops `<?`. Before, that editor stored a comment start with no end in their place in some elements of
+`svg`. These are the elements whose content TinyMCE reads as text, such as `title` or `style`.
+
+A script, a paste or a plugin can put markup into the editor at the caret. That caret can be in an
+element of `svg` or MathML, such as a `g` element. A browser reads that markup with the rules of that
+element. The editor of a trusted role now reads it in the same way, so the rules above apply there too.
+Before, an insert such as `<style>x<!--y</style>z` at such a caret stopped with a `TypeError`. The content
+then kept markers of TinyMCE.
+
+The editor of a trusted role reads a paste at such a caret in the same way. One limit at such a caret is
+older, and it stays: the paste filter reads a paste with the rules of HTML. For that filter, the first end
+tag ends a `style`, `title` or `script` element of `svg`, also in a comment. The **Paste without them**
+button then stores the content after that tag as text. The place of an element that goes in at such a
+caret has a section of its own
+([below](#the-text-editor-of-a-trusted-role-keeps-an-element-that-goes-in-at-a-caret-in-an-svg-element)).
+
+An insert can end in an open `template` element, as `<template><b>x` does. For a trusted role, such an
+insert now gets the end tag of that element. Before, that editor stored the character U+200B in the
+element. An insert whose open `template` element is in a part of a table stays as it is. At a caret in a
+table cell, such an insert stored U+200B too, and it now stores none.
+
+TinyMCE reads the content of some elements as text, up to the first end tag with the name of the element.
+These are `title`, `style`, `textarea`, `noscript`, `xmp`, `noembed`, `noframes`, `iframe`, `video`,
+`audio` and `object`. In an `svg` or `math` element, a browser reads the content of such an element as
+markup. There, an end tag in a comment, in a CDATA section or in a value ends no element. Each text editor
+now ends such an element of `svg` or MathML where a browser ends it.
+
+For example, a browser reads `y</title` in `<svg><title>x<!y</title></svg>` as a comment. The editor of a
+trusted role now stores `<svg><title>x<!--y</title--></title></svg>`. Before, it stored a comment start
+with no end. A page then hid the content after it, and each later save added a paragraph with `-->`. A
+save of `<svg><style>x<!-- y</style>z` had the same result. If an earlier save stored such a comment
+start, end the comment in the source code.
+
+At a save, TinyMCE writes each character reference in the text of a `noscript` element as its character.
+In an `svg` or `math` element, a browser reads markup in a `noscript` element. A save then made a tag of
+text such as `&lt;img&gt;` in a comment, in text or in an attribute value there. Each text editor now keeps the text
+of such a `noscript` element as written. Check content with such an element that an earlier save changed.
+
+Outside an `svg` or `math` element, such an element still ends at the first end tag with its name. So
+does an element of HTML in an element of `svg` that holds HTML, such as a `textarea` element in a
+`foreignObject` element.
+
+For a role that is not trusted, TinyMCE removes an `svg` element, and a `style` or `title` element with
+its text. The text after an end tag in a comment or in a value no longer stays in the content, such as
+`-->`. An open comment in such an element hides the content after it on a page. The editor of that role
+now removes that content with the element. The paste dialog box now lists an element with an `on*`
+attribute that a browser reads after a start tag such as `<svg><style>`. Before, it listed the `style`
+element as one item.
+
+For that role, TinyMCE keeps some of these elements as elements of HTML, with no `svg` element around
+them. These are `video`, `audio`, `object`, `iframe`, `textarea`, `noscript` and `noframes`. Such an
+element still ends at the first end tag with its name, because the next load ends it there.
+
+A page can give its own `setup` to `cama_get_tinymce_settings`, or start TinyMCE without that function.
+The editor of such a page still ends a script at the first `</script>`, unless a plugin gives that editor
+its own rule.
+
+On a page that loads the grid editor of the plugin `camaleon_editor`, each text editor uses the rule of
+that plugin. That rule reads a script in an `svg` or `math` element as a script of HTML. So such an
+editor can still cut that script at a `</script>` in a comment or in a CDATA section.
+
+An editor whose TinyMCE setting `special` leaves `script` out also ends a script where a browser ends it.
+Before, TinyMCE read the text of a script in such an editor as markup, and stored `a<b` as the start of a
+tag. Such an editor now keeps the text of a script as written.
+
+For plugin developers: `editor.schema.getSpecialElements().script` is now an object with a `lastIndex`
+property and an `exec` method, and no `RegExp`. TinyMCE sets `lastIndex` to the start of the script text,
+and calls `exec` with the markup. `exec` returns `null` when the script has no end. Else it returns a
+result with the place of the end tag in `index` and that tag in `[0]`. The tag is an empty `String` when
+another tag ends the script, as `<p>` does in `<svg><script>a<p>b</p>`.
+
+To use your own rule, set an object of that form in a `PreInit` listener. Add that listener at the
+`AddEditor` event of TinyMCE. TinyMCE then uses your object to read content, and so do some steps of the
+editor script of Camaleon. Other steps keep the rule of Camaleon, such as the parser of the paste filter.
+
+Make your object end a script where a browser ends it. TinyMCE and each step then read the same script.
+
+`editor.schema.getSpecialElements()` now also gives an object with a `lastIndex` property and an `exec`
+method for each other element with raw text, and no `RegExp`. `getSpecialElements` puts that object in the
+place of each `RegExp` that it finds. So a `RegExp` that your plugin sets for such an element still gives
+the end of that element outside an `svg` or `math` element.
+In such an element, the rule of Camaleon applies. The media plugin of TinyMCE sets such a `RegExp` for
+`iframe`, `video`, `audio` and `object`. To use your own rule in each place, set an object with an `exec`
+method.
+
+For a role that is not trusted, TinyMCE keeps some of these elements as elements of HTML, such as
+`video`. The `RegExp` of such an element stays in the schema. It gives the end of that element also in an
+`svg` or `math` element.
+
+### The text editor of a trusted role keeps an element that goes in at a caret in an `svg` element
+
+A script, a paste or a plugin can put markup into the editor at the caret. That caret can be in an
+element of `svg` or MathML, such as a `g` element. Before, an element that went in there could break the
+`svg` element. For `<circle r="1"/>` at a caret in `<svg><g>ab</g></svg>`, the editor stored the `g`
+element in two parts, and the `svg` tags were lost.
+
+Now an element of `svg` or MathML stays in that element, at the place of the caret. A `/` at the end of
+a start tag ends such an element in that markup, as in content.
+
+A page moves some elements of HTML out of an `svg` or `math` element, such as `p`, `b` and `img`. It
+moves all the content after such an element out too. Before, the editor stored such an element at the
+caret, so the next load changed the content. Now such an element goes after the outer `svg` or `math`
+element, and the caret goes with it. The content after the caret stays in the `svg` element.
+
+The markup can hold more content after such an element. The text and the elements of HTML of that
+content go with it. An element of `svg` or MathML of that content stays at the caret. A page reads a
+`script`, `style` or `textarea` element of that content as HTML, and its content as text. When the rules
+of `svg` give another text, as for a tag in it, all the markup from that element on goes too. Before, the
+editor cut such a text at the tag.
+
+At a caret in an element that holds HTML, such as `foreignObject`, an element of HTML stays at the
+caret. A caret in an element of HTML gets no new result. The editor of a role that is not trusted gets
+none either, because TinyMCE removes an `svg` element for that role.
+
+A `text`, `tspan` or `textPath` element of `svg` is different. A page draws no element of HTML there,
+but a `tspan` element can draw the same result. So in such an element, the editor of a trusted role now
+stores these forms. An `a` element of `svg` in such an element is a part of its text, so its content gets
+the same forms:
+
+- `b` and `strong` as `<tspan font-weight="bold">`
+- `i` and `em` as `<tspan font-style="italic">`
+- `u` as `<tspan text-decoration="underline">`
+- `s` and `strike` as `<tspan text-decoration="line-through">`
+- `span` as `<tspan>`
+- `br` as a line: the content after it goes into a `tspan` element with `x` and `dy="1.2em"` attributes
+- `p` and `div` as a line for their content, and a line for the content after them
+
+Each `tspan` element keeps the attributes of its element, such as `class` and `style`. The rules of a
+line are these:
+
+- The `x` value comes from the nearest `text`, `tspan` or `textPath` element around the line that has an
+  `x` attribute, else it is `0`. The line height is always `1.2em`. Change the `x` and `dy` attributes in
+  the source code for another position.
+- A line holds the content from its `br` element to the next `br` element, or to the end of the element
+  that holds them. A `br` element at the end of a formatting element starts its line after that element.
+- The editor removes a `br` element with no content after it, because an empty `tspan` element moves no
+  text.
+- The content of a `p` or `div` element gets no new line when no text is before it in the `text`
+  element.
+- The text of a CDATA section is text for these rules, and a comment is not.
+
+The Bold, Italic, Underline and Strikethrough buttons give a `tspan` element on a selection in such an
+element too. A second press takes the format away, also for a `tspan` element of stored content. The
+Underline and Strikethrough buttons write the format into the `style` attribute. The Clear formatting
+command takes these formats away too.
+
+One limit stays at a caret with no selection. There, TinyMCE holds the format of a button in an element
+of HTML until the author types. A browser draws no element of HTML in such an element, so the typed text
+gets no format. Paragraphs that go in at that caret after the button go after the `svg` element. Select
+the text first, and then use the button.
+
+`svg` draws the fill of text, and not its CSS colour. So on a selection in such an element, the Text color
+button stores its colour in the `fill` property of a `tspan` element. Markup that goes in at the caret
+after that button gets the same fill. The Background color button shows no colour there: `svg` draws no
+background for text.
+
+The link button puts an `a` element of HTML into such an element, and a browser does not draw it
+there. The editor of a trusted role now puts an `a` element of `svg` in its place, with the same
+attributes. So the editor shows the linked words, and a colour or a format on them gets its form.
+
+A format command can also cover an element of `svg` that is no text element. Select all and Bold does
+that for an icon with a `title` element. Before, the command put its formatting element of HTML into the
+`svg` element, and the next load emptied that element. Now the editor of a trusted role takes such a
+formatting element away, so the `svg` element keeps its content and gets no format.
+
+A format command can split a `tspan` element that has an `x`, `y`, `dx` or `dy` attribute. Only the first
+part then keeps those attributes, so the other parts stay on the same line. Each part loses a
+`textLength` attribute, because no part holds the whole text.
+
+Some elements of HTML have no such form, such as `img`, `sub` and a table:
+
+- One that holds no text, such as `img`, goes after the `svg` element. The text around it stays in the
+  `text` element, also bold text that held it.
+- One that holds text, such as `sub`, goes after the `svg` element with the formatting element that
+  holds it. So `<b>H<sub>2</sub>O</b>` goes after the `svg` element whole. The content after it in the
+  markup goes with it.
+
+A second limit stays for markup that goes in at the caret. There, the start tag of a formatting element
+of HTML ends an `a` or `tspan` element of that markup, as a browser reads it. So
+`<a href="/x"><b>bold</b></a>` stores an empty link, and the bold text stands after it. Markup with
+`<tspan font-weight="bold">` in place of the `b` element keeps the text in the link.
+
+A script or a plugin can also put an element of HTML into such an element in the document of the editor.
+The Shift and Enter keys put a `br` element there. A save now gives each such element its form. At a
+save, an element with no form goes after the `svg` element, and the content after it stays.
+
+Text in a `g` element gets no form, because a page draws no text there.
+
+Stored content needs no change. If a script of your site inserts formatting into a `text` element of
+`svg`, the stored content now has `tspan` elements there.
+
+### A text editor stores the text of a `plaintext` element in a `pre` element
+
+A browser reads each character after a `<plaintext>` tag as text, up to the end of the page. No tag ends
+that element. TinyMCE read that text as markup, and wrote a `</plaintext>` tag after it.
+
+- The text editor of a trusted role changed the tags in that text, such as `<b>` to `<strong>`, and
+  put its lines on one line. A page then showed the changed tags and `</plaintext>` as text.
+- The text editor of a role that is not trusted removed the `plaintext` tag. The text after it became
+  markup.
+
+Each text editor now stores that text in a `pre` element, with the attributes of the `plaintext` tag.
+For example, `<plaintext>y<b>z` becomes `<pre>y&lt;b&gt;z</pre>`. A browser gives a `pre` element and a
+`plaintext` element the same default style. A CSS rule of a theme for `pre` now applies to that text, and
+a rule for `plaintext` no longer does. A `plaintext` tag with no text after it leaves the content.
+
+A paste gets the same `pre` element. A browser writes a `</plaintext>` tag for a `plaintext` element that
+it copies. For a paste, the text of the element ends before that tag.
+
+Some content keeps its markup:
+
+- For a role that is not trusted, a `plaintext` tag in a `noscript` element of `svg` or MathML.
+- A `plaintext` tag after markup that passes a limit of the editor. TinyMCE then reads the text after the
+  tag as markup, as before. For a trusted role, the editor stores a `pre` element in the place of that
+  `plaintext` element. In an `svg` or `math` element, that element stays a `plaintext` element.
+
+The limits are:
+
+- more than 100 formatting tags with no end tag before the `plaintext` tag, such as `<b>`
+- more than 10,000 start tags with no end tag before it, or fewer in markup with very many tags
+- more than 512 open elements in or around an `svg` or `math` element before it
+
+A browser needs a long time to read markup past the first two limits, so the editor does not read it.
+
+TinyMCE permits no `pre` element directly in a `table`, `tbody` or `tr` element. There, the editor of a
+role that is not trusted stores that text in a `p` element, on one line. The tags in that text still show
+as text.
+
+The stored content changes at the next save of that content in a text editor. A `plaintext` element
+also makes text of the rest of the page, after the content: the tags of the theme show as text. After
+that save, the rest of the page shows as it does on other pages.
+
+A `plaintext` element can be an element of SVG or MathML, as in `<svg><plaintext>`. An end tag ends such
+an element, and it does not change. In an element that holds HTML, such as `foreignObject`, a `plaintext`
+element is an element of HTML, and its text goes into a `pre` element.
+
+### The text editor of a trusted role keeps a comment that starts with `[CDATA[` hidden
+
+A browser reads `<![CDATA[x]]>` as a comment in an element of HTML, and a page does not show it. In an
+element of SVG or MathML, a browser reads the same markup as a CDATA section, and a page shows its text.
+TinyMCE wrote each comment that starts with `[CDATA[` as a CDATA section. So a save of a trusted role
+could show hidden text on the page:
+
+- A `b`, `strong`, `em`, `sub`, `sup` or `font` element that held only such a section lost its tags. In a
+  `foreignObject`, `desc`, `mi` or `annotation-xml` element, the page then showed the text of the section.
+- A comment such as `<!--[CDATA[x]]-->` in an `svg` or `math` element became a section, and the page
+  showed `x`.
+- A comment such as `<!--[CDATA[a>b]]-->` in an element of HTML became a section. A browser ends that
+  section at the first `>`, so the page showed `b]]>`.
+
+The text editor of a trusted role now stores such a comment as a CDATA section only in an element of
+HTML. It does so only when the text of the comment ends with `]]` and holds no `>`. A browser then reads
+that section as the same comment. In each other case, the editor stores a comment, such as
+`<!--[CDATA[x]]-->` or `<!--[CDATA[x-->`. An insert and a paste follow the same rule.
+
+A browser ends a CDATA section in an element of HTML at the first `>`. So it reads `<![CDATA[<p></p>]]>`
+as the comment `[CDATA[<p` and then markup. The editor stores that comment as `<!--[CDATA[<p-->`.
+
+These parts do not change:
+
+- `<p><![CDATA[x]]></p>` stays as written.
+- A CDATA section in an element of SVG or MathML stays a section where TinyMCE reads markup, such as in a
+  `text` element. TinyMCE reads the content of some elements as text, such as `style`, `title` and
+  `script`. There, the editor stores the text of the section with no section, as before. A browser reads
+  the same text.
+- The text editor of a role that is not trusted keeps the rules of TinyMCE.
+
+A formatting element that holds only such a comment now keeps its tags. For example,
+`<p><b><![CDATA[x]]></b></p>` becomes `<p><strong><![CDATA[x]]></strong></p>`. Before, the editor stored
+`<p><![CDATA[x]]></p>`.
+
+A save before this release can have stored hidden text as a section in an `svg` or `math` element. The
+editor cannot tell that section from a section that the author wrote, so the section stays. Search the
+content of your site for `<![CDATA[` in an `svg` or `math` element. Where the text must not show, write
+the section as a comment, such as `<!--[CDATA[x]]-->`.
+
+For plugin developers: in the document of the editor, such a comment holds a mark at the start of its
+text. The mark is `cama-comment-`, a random String and `:`. A CDATA section of an `svg` or `math` element
+is a comment in that document too, with the mark `cama-section-`. The editor removes each mark at a save.
+A script that reads that document with the `raw` format gets the marks. Read the content with
+`getContent()` and no `format` option.
 
 ### A text editor keeps a line feed at the start of a `pre` element
 

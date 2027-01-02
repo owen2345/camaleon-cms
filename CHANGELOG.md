@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+- **Fix:** An element that went in at a caret in an `svg` or `math` element could break that element. The text editor of a trusted role now keeps an element of `svg` or MathML at the caret. In a `text` element of `svg`, it stores a format, a line break and a paragraph as `tspan` elements. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#the-text-editor-of-a-trusted-role-keeps-an-element-that-goes-in-at-a-caret-in-an-svg-element).
+
+- **Fix:** A script can insert markup that ends in an open script of an `svg` or `math` element. Such an insert could stop with an error, so the text editor now adds the missing end. For a trusted role, it also ends an open comment or CDATA section of such an element, and drops a tag with no end there. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).
+
+- **Fix:** A script or a paste can put markup in at a caret in an `svg` or `math` element. Such an insert could stop with an error and leave markers of TinyMCE in the content. The text editor of a trusted role now reads that markup as a browser reads it there. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).
+
+- **Fix:** An insert that ends in a tag with no end, such as `<a b="`, stored the character U+200B or stopped with an error. Each text editor now stores that tag as text. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).
+
+- **Fix:** An insert that ends in an open `template` element stored the character U+200B in that element. The text editor of a trusted role now adds the end tag of that element. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).
+
+- **Fix:** A text editor cut a script at the first `</script>` after `<!--` and `<script`, or at a tag such as `</scripts>`. The page then hid or changed the content after it. Each text editor with no rule of a plugin now ends a script where a browser ends it, also in an `svg` or `math` element. Correct a script that an earlier save cut. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).
+
+- **Fix:** In an `svg` or `math` element, a text editor ended a `title`, `style` or `textarea` element at an end tag in a comment. A save could then store a comment start with no end, and a page hid the content after it. Each text editor now ends such an element where a browser ends it. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).
+
+- **Fix:** In a `noscript` element of an `svg` or `math` element, a save wrote text such as `&lt;img&gt;` as a tag. Each text editor now keeps the text of such an element as written. Check content that an earlier save changed. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-ends-a-script-where-a-browser-ends-it).
+
+- **Fix:** After a save in a text editor, a page showed the text after a `<plaintext>` tag with changed tags, and `</plaintext>` as text. Each text editor now stores the text after that tag in a `pre` element, with the limits of the upgrade notes. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#a-text-editor-stores-the-text-of-a-plaintext-element-in-a-pre-element).
+
+- **Fix:** After a save of a trusted role, a page could show the text of a hidden comment that starts with `[CDATA[`. That editor now stores such a comment as a CDATA section only where a page does not show it. Check content that an earlier save changed. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400). [Upgrade notes](docs/upgrading-to-2.9.5.md#the-text-editor-of-a-trusted-role-keeps-a-comment-that-starts-with-cdata-hidden).
+
+- **Fix:** After the markup `<div><svg></div>`, a save in a text editor moved the text after a tag such as `<section/>` out of the `section` element. Each text editor now keeps that text in the element. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
+
+- **Fix:** In an `svg` element, a `foreignObject` element can hold a `p` element and then a block such as `<div>`. After such an element, the text editor of a role that is not trusted kept a part of a script text. That editor now removes the whole script. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
+
+- **Fix:** After content such as `<svg><title><title></title>`, the text editor of a trusted role read a `noscript` element as markup. A save could then make the text after the `svg` element bold. [#1400](https://github.com/owen2345/camaleon-cms/pull/1400).
+
 - **Security bumps:** nokogiri 1.19.7 → 1.20.0 (GHSA-6hw9-9f4r-6qjx, GHSA-gqcm-cgjr-rj43, GHSA-m2m9-x8hc-cr69), mini_magick 5.4.1 → 5.4.2, nio4r 2.7.5 → 2.8.1, parallel 2.3.0 → 2.3.1, rbs 4.4.0 → 4.4.1, regexp_parser 2.13.4 → 2.14.0, rexml 3.5.2 → 3.5.3, rspec-rails 8.1.1 → 8.1.2, rubyzip 3.9.0 → 3.10.1, sqlite3 2.11.0 → 2.12.0, zeitwerk 2.8.3 → 2.8.4. Host apps keep the versions in their own lockfiles. Update nokogiri there too. [#1403](https://github.com/owen2345/camaleon-cms/pull/1403).
 
 - **Tooling:** The `review-loop` skill now reads the `AGENTS.md` of a sibling checkout that has one. That file gives the conventions, the commands of the checks and the suite workflows of the checkout. Development-only. [#1402](https://github.com/owen2345/camaleon-cms/pull/1402).

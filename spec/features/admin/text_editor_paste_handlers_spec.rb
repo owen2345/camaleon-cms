@@ -35,40 +35,47 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
 
   # Pastes the markup at the end of the content with a paste event, as a browser sends it. When the
   # dialog box opens, the helper takes the given choice: :remove (the default button), :keep or :cancel.
-  def paste(markup, choice: :remove, editor: 'post_content')
-    start_paste(markup, editor: editor)
+  # With a selector, the caret is after the first character of the element that it finds in the content.
+  # With a key, the paste key comes before the event, and TinyMCE then moves the caret into its paste bin.
+  def paste(markup, choice: :remove, editor: 'post_content', **place)
+    start_paste(markup, editor: editor, **place)
     choose(choice) if dialog_open?
     editor_content(editor)
   end
 
   # Sends the paste event and makes no choice.
-  def start_paste(markup, editor: 'post_content')
-    page.execute_script(<<~JS, markup, editor)
-      (function (markup, id) {
-        var editor = tinymce.get(id);
-        editor.setContent('<p>written</p>');
+  def start_paste(markup, editor: 'post_content', content: '<p>written</p>', selector: nil, key: false)
+    page.execute_script(<<~JS, markup, editor, content, selector, key)
+      (function (markup, id, content, selector, key) {
+        var editor = tinymce.get(id), mac = tinymce.Env.mac;
+        editor.setContent(content);
         editor.focus();
         editor.selection.select(editor.getBody(), true);
         editor.selection.collapse(false);
+        if (selector) editor.selection.setCursorLocation(editor.getBody().querySelector(selector).firstChild, 1);
+        var pasteKey = { key: 'v', keyCode: 86, which: 86, metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true };
+        if (key) editor.getBody().dispatchEvent(new KeyboardEvent('keydown', pasteKey));
         var clipboard = new DataTransfer();
         clipboard.setData('text/html', markup);
         editor.getBody().dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
-      })(arguments[0], arguments[1])
+      })(arguments[0], arguments[1], arguments[2], arguments[3], arguments[4])
     JS
   end
 
-  # Pastes the markup at the end of the content with the paste command, as a plugin does.
-  def paste_command(markup)
-    page.evaluate_script(<<~JS, markup)
-      (function (markup) {
+  # Pastes the markup with the paste command, as a plugin does. The caret is at the same place as for the
+  # paste helper.
+  def paste_command(markup, content: '<p>written</p>', selector: nil)
+    page.evaluate_script(<<~JS, markup, content, selector)
+      (function (markup, content, selector) {
         var editor = tinymce.get('post_content');
-        editor.setContent('<p>written</p>');
+        editor.setContent(content);
         editor.focus();
         editor.selection.select(editor.getBody(), true);
         editor.selection.collapse(false);
+        if (selector) editor.selection.setCursorLocation(editor.getBody().querySelector(selector).firstChild, 1);
         editor.execCommand('mceInsertClipboardContent', false, { content: markup });
         return editor.getContent();
-      })(arguments[0])
+      })(arguments[0], arguments[1], arguments[2])
     JS
   end
 
@@ -244,6 +251,54 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(on_attributes_as_a_browser_reads(content)).to be_empty, "#{markup} gave #{content}"
       expect(handler_ran).to be_nil
     end
+  end
+
+  # At a caret in an svg element, a browser reads a style element as markup and a CDATA section as text.
+  # The filter gets the paste in the form that a browser reads there. So it finds the img element of the
+  # style element, and it removes the section with the img tag in its text.
+  it 'reads a paste at a caret in an svg element with the rules of svg, and stores no pasted handler' do
+    open_editor_as
+    in_g = { content: '<p><svg><g>ab</g></svg></p>', selector: 'g' }
+    image = '<img src="/favicon.ico" onmouseover="window.top.camaPasteRan = 41">'
+
+    in_style = paste("<g><style>#{image}</style></g>", **in_g)
+    hover_and_click_everything
+    in_section = paste("<![CDATA[>#{image}]]>", **in_g)
+    hover_and_click_everything
+
+    expect(in_style).to eq('<p><svg><g>a<g><style></style></g>b</g></svg><img src="/favicon.ico" /></p>')
+    expect(in_section).to eq('<p><svg><g>ab</g></svg></p>')
+    expect(handler_ran).to be_nil
+  end
+
+  # Two steps read a paste before that listener. One keeps the first of two attributes with one name, and
+  # one stores the text after a plaintext start tag. Before, they read with no element around the caret. The
+  # second shape then went into the first one, and the plaintext element left the svg element.
+  it 'reads a paste at a caret in an svg element as an insert there, for each way of a paste' do
+    open_editor_as
+    in_g = { content: '<p><svg><g>ab</g></svg></p>', selector: 'g' }
+    ways = [->(markup) { paste(markup, **in_g) }, ->(markup) { paste(markup, key: true, **in_g) },
+            ->(markup) { paste_command(markup, **in_g) }]
+
+    ways.each do |way|
+      expect(way.call('<circle r="1" r="2"/><rect width="1"/>'))
+        .to eq('<p><svg><g>a<circle r="1"></circle><rect width="1"></rect>b</g></svg></p>')
+      expect(way.call('<plaintext>abc</plaintext><rect width="1"></rect>'))
+        .to eq('<p><svg><g>a<plaintext>abc</plaintext><rect width="1"></rect>b</g></svg></p>')
+    end
+  end
+
+  # A page reads a script element after a p element as HTML, also in a paste at a caret in an svg element.
+  # Before, the dialog box listed the script element up to a tag in its text, and the rest stayed as text.
+  it 'removes the whole script element that follows a paragraph in a paste at a caret in an svg element' do
+    open_editor_as
+
+    start_paste('<p>k</p><script>var s="</p>";</script>', content: '<p><svg><g>ab</g></svg></p>', selector: 'g')
+    items = dialog_items
+    choose(:remove)
+
+    expect(items).to eq(['<script>var s="</p>";</script>'])
+    expect(editor_content).to eq("<p><svg><g>ab</g></svg></p>\n<p>k</p>")
   end
 
   # A browser uses the first of two attributes with the same name. The filter removes each copy that
@@ -914,18 +969,18 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
       expect(dialog_items).to eq(['<div onclick="a()">', '<div onmouseover="b()">'])
     end
 
-    # A comment, a raw text element and the helper element of an editor can hide markup from the
-    # editor. The dialog box shows them with their text. The editor of a trusted role reads the paste
-    # as a browser reads it (below).
-    it 'shows a comment, a raw text element with markup and a helper element that holds an item' do
+    # A comment and the helper element of an editor can hide markup from the editor. The dialog box shows
+    # them with their text. The editor of a trusted role reads the paste as a browser reads it (below).
+    # A div start tag ends a style element of svg for a browser. So the dialog box shows that div element
+    # as an item of its own, and not as text of the style element.
+    it 'shows a comment, an element after a style element of svg and a helper element that holds an item' do
       open_editor_as_writer
 
       start_paste('<p>pasted</p><!---><div onmouseover="b()">hidden</div>-->' \
                   '<video controls><svg><style><div onmouseover="c()">x</div></style></svg></video>' \
                   '<p a="b"><i id="x" data-mce-bogus="all"><b onclick="d()">x</b></i></p>')
 
-      expect(dialog_items).to eq(['<!---><div onmouseover="b()">hidden</div>-->',
-                                  '<style><div onmouseover="c()">x</div></style>',
+      expect(dialog_items).to eq(['<!---><div onmouseover="b()">hidden</div>-->', '<div onmouseover="c()">',
                                   '<i id="x" data-mce-bogus="all"><b onclick="d()">x</b></i>'])
     end
 
