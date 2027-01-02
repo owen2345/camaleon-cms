@@ -1029,12 +1029,20 @@ function cama_get_tinymce_settings(settings){
             };
             var inSvgText = function (node) { return !!outerSvgText(node); };
             // True when a formatting element of HTML has a form in the text of svg, with each element in it. The
-            // format commands use this rule (formatsAsTspan).
+            // format commands use this rule (formatsAsTspan). An a element in it counts when each element in that
+            // link has a form: the link becomes an a element of svg (linksAsSvg).
+            var linkHasForm = function (link) {
+                for (var kids = childrenOf(link), k = 0; k < kids.length; k++) {
+                    if (nodeTypeOf(kids[k]) !== 1 || spaceOfElement(kids[k]) !== htmlSpace || localNameOf(kids[k]) === 'br') continue;
+                    if (!hasTspanForm(kids[k])) return false;
+                }
+                return true;
+            };
             var hasTspanForm = function (element) {
                 if (spaceOfElement(element) !== htmlSpace || !hasOwn(tspanAttribute, localNameOf(element))) return false;
                 for (var kids = childrenOf(element), k = 0; k < kids.length; k++) {
                     if (nodeTypeOf(kids[k]) !== 1 || spaceOfElement(kids[k]) !== htmlSpace || localNameOf(kids[k]) === 'br') continue;
-                    if (!hasTspanForm(kids[k])) return false;
+                    if (localNameOf(kids[k]) === 'a' ? !linkHasForm(kids[k]) : !hasTspanForm(kids[k])) return false;
                 }
                 return true;
             };
@@ -1242,6 +1250,34 @@ function cama_get_tinymce_settings(settings){
             var coloursOf = function (elements) {
                 return tinymce.map(elements, function (element) { return [element, element.style.color]; });
             };
+            // The link button of TinyMCE puts an a element of HTML into an svg text element. A browser draws no
+            // such element there, and a colour or a format on the linked words stayed in an element of HTML too.
+            // This step puts an a element of svg in the place of each such link, and keeps the selection. The
+            // new element gets the attributes and the child nodes of the link. The step returns true when it
+            // changed a link.
+            var linksAsSvg = function () {
+                var body = editor.getBody(), found = body ? [].slice.call(Element.prototype.querySelectorAll.call(body, 'a')) : [], changed = false;
+                var rng = editor.selection.getRng(), ends = [rng.startContainer, rng.startOffset, rng.endContainer, rng.endOffset];
+                tinymce.each(found, function (link) {
+                    var holder = parentOf(link);
+                    if (spaceOfElement(link) !== htmlSpace || !holder || nodeTypeOf(holder) !== 1 || !inSvgText(holder)) return;
+                    var made = link.ownerDocument.createElementNS(svgSpace, 'a'), given = [].slice.call(attributesIn(link)), k;
+                    for (k = 0; k < given.length; k++) made.setAttributeNode(Element.prototype.removeAttributeNode.call(link, given[k]));
+                    while (link.firstChild) Node.prototype.appendChild.call(made, link.firstChild);
+                    Node.prototype.replaceChild.call(holder, made, link);
+                    if (ends[0] === link) ends[0] = made;
+                    if (ends[2] === link) ends[2] = made;
+                    changed = true;
+                });
+                if (!changed) return false;
+                var kept = editor.dom.createRng();
+                try {
+                    kept.setStart(ends[0], ends[1]);
+                    kept.setEnd(ends[2], ends[3]);
+                    editor.selection.setRng(kept);
+                } catch (error) { /* The range of TinyMCE stays. */ }
+                return true;
+            };
             // A format command of TinyMCE puts a formatting element of HTML into an svg text element. This step
             // puts a tspan element in its place, and keeps the selection. After a Text color command, it gets
             // the colours before the command.
@@ -1340,6 +1376,9 @@ function cama_get_tinymce_settings(settings){
                             });
                         }
                         formatsAsTspan(colours);
+                        // A formatting element in a link of HTML gets its form only after that link is a link of
+                        // svg. So the step for the formats runs again.
+                        if (linksAsSvg()) formatsAsTspan(colours);
                         return result;
                     };
                 });

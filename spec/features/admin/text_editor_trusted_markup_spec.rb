@@ -4829,6 +4829,22 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(text_element_of(stored)).to eq('abcd<tspan style="fill: #ff0000;">X</tspan>')
     end
 
+    # The link button makes an a element of HTML, and a browser draws no such element in svg text. Before, a
+    # colour over that link stayed in elements of HTML, and the editor drew no text.
+    it 'makes an a element of svg of a link that the link button puts into an svg text element' do
+      open_editor_as
+      link = "function (editor) { editor.execCommand('mceInsertLink', false, { href: '/x' }); }"
+      colour = "function (editor) { editor.selection.select(editor.getBody().querySelector('text'), true); " \
+               "editor.execCommand('ForeColor', false, '#ff0000'); }"
+
+      linked, coloured = after_steps('<svg><text>abcd</text></svg>', [link, colour])
+      space = page.evaluate_script("tinymce.get('post_content').getBody().querySelector('text a').namespaceURI")
+
+      expect(text_element_of(linked)).to eq('a<a href="/x">bc</a>d')
+      expect(text_element_of(coloured)).to eq('<tspan style="fill: #ff0000;">a<a href="/x">bc</a>d</tspan>')
+      expect(space).to eq('http://www.w3.org/2000/svg')
+    end
+
     # A script can put a span element with a colour into the text. The editor stores its attributes as written.
     it 'keeps the colour of a span element of a script as written after a Text color command' do
       open_editor_as
