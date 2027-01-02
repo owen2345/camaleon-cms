@@ -34,7 +34,7 @@ element of `svg`. The form of an element of HTML is the markup of `svg` that a p
 - The rules of the paste filter and of the paste dialog box. Both read a paste with the rules of HTML.
 - A content load. It reads the content as a page reads it.
 - The editor of a role that is not trusted. TinyMCE removes an `svg` element for that role.
-- An Undo after a line break in svg text and a paste of text that is copied there. Each gets its own change.
+- An Undo that moves a line break out of `svg`, and a paste that nests a second `svg`. Each gets a fix.
 
 ## Decisions
 

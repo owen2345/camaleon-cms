@@ -37,6 +37,8 @@ The defect is older than the 2.9.5 work on the text editors.
   draws the text with that format.
 - The Bold, Italic, Underline and Strikethrough buttons give such a `tspan` element in an svg text
   element. A second press takes the format away, also for a `tspan` element of stored content.
+- On a selection in an svg text element, the Text color button stores its colour in the `fill` property
+  of a `tspan` element. A second use of that colour takes it away.
 - A `br` element in an svg text element starts a new line. The content after it goes into a `tspan`
   element with `x` and `dy` attributes, which a page draws on a new line.
 - The content of a `p` or `div` element in an svg text element goes on a new line of that kind. The
@@ -58,9 +60,10 @@ None.
 
 ### Modified Capabilities
 
-- `text-editor-trusted-markup`: five new requirements. One gives the place of an element that goes in
+- `text-editor-trusted-markup`: six new requirements. One gives the place of an element that goes in
   at a caret in an element of `svg` or MathML. Three give the stored form of a format, of a line break
-  and of a `p` or `div` element in an svg text element. One gives the place of an element with no form.
+  and of a `p` or `div` element in an svg text element. One gives the stored form of a text colour
+  there. One gives the place of an element with no form.
 
 ## Impact
 

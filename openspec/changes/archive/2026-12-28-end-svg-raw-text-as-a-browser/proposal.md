@@ -46,8 +46,10 @@ None.
 
 ### Modified Capabilities
 
-- `text-editor-script-end`: two new requirements. One gives the end of an element with raw text in an
-  `svg` or `math` element. The other tells how a plugin sets its own rule for such an element.
+- `text-editor-script-end`: four new requirements. One gives the end of an element with raw text in an
+  `svg` or `math` element. One gives the end of an element that TinyMCE keeps for a role that is not
+  trusted. One gives the rule for the text of a `noscript` element at a save. The last tells how a plugin
+  sets its own rule for an element with raw text.
 
 ## Impact
 
