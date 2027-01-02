@@ -851,12 +851,23 @@ function cama_get_tinymce_settings(settings){
             var tagWithNoEndAsText = function (markup) {
                 if (markup.indexOf('<') < 0) return markup;
                 var caret = markup.indexOf('{$caret}'), bare = markup.replace('{$caret}', ''), place = caret < 0 ? bare.length : caret;
-                // The place of the tag with no end that a browser reads in that markup, or -1.
-                var tailOf = function (text) {
+                // The place of the tag with no end that a browser reads in that markup, or -1. For markup that
+                // ends in an open comment with no such tag, the place is 0, unless the caller asks for a tag only.
+                var tailOf = function (text, tagOnly) {
                     var kept = scriptSearch, found = scriptsOf(text, true);
                     scriptSearch = kept;
-                    return found.tail && !found.tailPlain && !found.tail[1] ? found.tail[0] : found.cut && !found.tail ? 0 : -1;
+                    return found.tail && !found.tailPlain && !found.tail[1] ? found.tail[0] : !tagOnly && found.cut && !found.tail ? 0 : -1;
                 };
+                // The markup can end in the end tag of its open raw text element with no ">", as in
+                // "<textarea>x</textarea". A browser reads that tag as text, so no step below found it, and
+                // TinyMCE put its marker into the element. So that tag gets its ">" and ends the element.
+                var cutEnd = /<\/([a-z][^\t\n\f\r \/>]*)$/i.exec(bare.slice(0, place)), keptSearch = scriptSearch;
+                var openText = cutEnd && scriptsOf(bare.slice(0, place), true).openText;
+                scriptSearch = keptSearch;
+                if (openText && openText === lowerCase(cutEnd[1])) {
+                    bare = bare.slice(0, place) + '>' + bare.slice(place);
+                    return caret < 0 ? bare : bare.slice(0, place + 1) + '{$caret}' + bare.slice(place + 1);
+                }
                 var first = tailOf(bare);
                 if (first < 0 || first >= place || readsRaw(bare, place)) return markup;
                 // That tag can be the end tag of the element whose raw text TinyMCE reads there, as in
@@ -900,9 +911,19 @@ function cama_get_tinymce_settings(settings){
                 // there. The step that reads the tags of an insert follows the browser (carryNames), and that
                 // tag took the marker. So the "<" of such a tag becomes text too. The tags that TinyMCE reads
                 // must stay the same (tagNames), and raw text of TinyMCE stays as it is.
+                // - Only a start tag changes. The start of a comment stays, else the markup in that comment
+                //   became content.
+                // - One case is different. TinyMCE can read no tag at all in markup that starts with an open
+                //   comment, a "<!", a "<?" or a "</" with no name. A tag with no end in that token then took the
+                //   marker. So the "<" of that token becomes text first, and the next turn finds the tag.
                 for (var more = 0; more < 8 && read(bare, place); more++) {
-                    var next = tailOf(bare);
-                    if (next < 0 || next >= place || bare.charAt(next) !== '<' || readsRaw(bare, next)) break;
+                    var next = tailOf(bare, true), hidden = false;
+                    if (next < 0 && tagNames(bare) === '') {
+                        var source = bare + '>', token = browserTokens().exec(source);
+                        hidden = !!token && token.index === 0 && !!token[1] && afterToken(source, token, false) > bare.length && tailOf('&lt;' + bare.slice(1), true) >= 0;
+                    }
+                    if (hidden) next = 0;
+                    if (next < 0 || next >= place || !(hidden || /^<[a-z]/i.test(bare.slice(next, next + 2))) || readsRaw(bare, next)) break;
                     var without = bare.slice(0, next) + '&lt;' + bare.slice(next + 1);
                     if (tagNames(without) !== tagNames(bare)) break;
                     bare = without;
@@ -926,7 +947,9 @@ function cama_get_tinymce_settings(settings){
             var probeComment = 'cama-probe-' + paragraph_mark, tablePart = /^(table|tbody|thead|tfoot|tr|colgroup)$/;
             var openAtEnd = function (markup) {
                 var holder = inertDocument.createElement('template');
-                holder.innerHTML = noscriptAside(markup, [], caretContext) + '<!--' + probeComment + '-->';
+                // An open comment at the end of the markup took the probe comment. So the end of a comment
+                // stands before the probe. With no open comment, a browser reads that end as text.
+                holder.innerHTML = noscriptAside(markup, [], caretContext) + '--><!--' + probeComment + '-->';
                 var nameOf = function (node, root) {
                     var parent = node.parentNode;
                     return parent && parent !== root && parent.nodeType === 1 ? parent.localName : '';
@@ -1433,6 +1456,31 @@ function cama_get_tinymce_settings(settings){
                         if (trusted) e.content = withTemplateEnds(e.content);
                     }
                 } finally { caretContext = outer; }
+            });
+            // TinyMCE puts its marker at the end of the markup of an insert, and looks for it in the document
+            // after the insert. The content of a template element is no part of the document. So a marker in such
+            // content stayed, and a save stored U+200B. An example is "<tr><template>x" at a caret in a table
+            // cell, where TinyMCE drops the tr tag. After an insert, each such marker goes, and the caret goes
+            // after the outer template element.
+            editor.on('SetContent', function (e) {
+                if (!e.selection) return;
+                var held = null;
+                var drop = function (root, outer) {
+                    tinymce.each(root.querySelectorAll('template'), function (template) {
+                        if (!template.content) return;
+                        tinymce.each(template.content.querySelectorAll('span#mce_marker'), function (marker) {
+                            marker.parentNode.removeChild(marker);
+                            held = outer || template;
+                        });
+                        drop(template.content, outer || template);
+                    });
+                };
+                drop(editor.getBody());
+                if (!held) return;
+                var range = editor.dom.createRng();
+                range.setStartAfter(held);
+                range.collapse(true);
+                editor.selection.setRng(range);
             });
             // TinyMCE also compares two levels as a browser reads them, and a browser ignores a line feed at
             // the start of a pre element. So the delete of an empty first line was no change for TinyMCE. The

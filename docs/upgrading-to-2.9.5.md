@@ -2193,7 +2193,8 @@ error.
 
 One such tag is different: the end tag of an element whose content TinyMCE reads as text, as in
 `<textarea>x</textarea `. A browser drops that tag and ends the element there, and the editor now does
-the same.
+the same. Such an end tag with no `>` at the end of the markup, as in `<textarea>x</textarea`, ends the
+element too.
 
 Such content can also end in `</` or `<?`. The editor of a trusted role now stores `</` as text, and
 drops `<?`. Before, that editor stored a comment start with no end in their place in some elements of
@@ -2212,7 +2213,8 @@ caret has a section of its own
 
 An insert can end in an open `template` element, as `<template><b>x` does. For a trusted role, such an
 insert now gets the end tag of that element. Before, that editor stored the character U+200B in the
-element. An insert whose open `template` element is in a part of a table stays as it is.
+element. An insert whose open `template` element is in a part of a table stays as it is. At a caret in a
+table cell, such an insert stored U+200B too, and it now stores none.
 
 TinyMCE reads the content of some elements as text, up to the first end tag with the name of the element.
 These are `title`, `style`, `textarea`, `noscript`, `xmp`, `noembed`, `noframes`, `iframe`, `video`,

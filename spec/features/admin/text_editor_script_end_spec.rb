@@ -1546,6 +1546,44 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # TinyMCE reads an open comment as text, and a browser reads a comment. The step for a tag with no end made
+  # text of the "<" of such a comment, so the markup in the comment became content.
+  it 'keeps an open comment at the start of an insert as a comment, with the markup in it' do
+    open_editor_as
+
+    %w[insert paste].each do |how|
+      { '<!--<script>window.top.camaRan = 1</script>' => '<p>a<!--<script>window.top.camaRan = 1</script>-->|b</p>',
+        '<!-- <b>secret</b>' => '<p>a<!-- <b>secret</b>-->|b</p>' }.each do |markup, stored|
+        expect(put_at_caret('<p>ab</p>', 'p', markup, how)).to eq(stored)
+      end
+    end
+    expect(page.evaluate_script('window.camaRan')).to be_nil
+  end
+
+  it 'keeps a whole comment and a whole script element before an open comment or a tag with no end' do
+    open_editor_as
+
+    { '<!--more--><p>intro</p><?php echo 1' => "<p>a<!--more--></p>\n<p>intro</p>\n<p>&lt;?php echo 1|b</p>",
+      '<!-- start --><i>x</i><!-- end' => '<p>a<!-- start --><i>x</i>&lt;!-- end|b</p>',
+      '<script>a="<script>";</script><!--' => '<p>a<script>a="<script>";</script>&lt;!--|b</p>',
+      '<textarea><textarea></textarea><!--' =>
+        '<p>a<textarea>&lt;textarea&gt;</textarea>&lt;!--|b</p>' }.each do |markup, stored|
+      expect(put_at_caret('<p>ab</p>', 'p', markup)).to eq(stored)
+    end
+  end
+
+  # The step read the first "<" of such an insert as the start of a tag with no end. So the code of the script
+  # showed as text.
+  it 'shows no code of a script element before an open comment for a role that is not trusted' do
+    open_editor_as_writer
+
+    { '<script>a="<script>";</script><!--' => '<p>a&lt;!--|b</p>',
+      '<!--more--><p>intro</p><?php echo 1' =>
+        "<p>a<!--more--></p>\n<p>intro</p>\n<p>&lt;?php echo 1|b</p>" }.each do |markup, stored|
+      expect(put_at_caret('<p>ab</p>', 'p', markup)).to eq(stored)
+    end
+  end
+
   # A "<" that starts no tag also counted as a try, and the step stopped after eight tries.
   it 'stores a tag with no end as text, also after many "<" characters in its value' do
     open_editor_as
@@ -1592,6 +1630,29 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # A browser reads an end tag with no ">" at the end of the markup as text. TinyMCE then put its marker into
+  # the element, and a save stored U+200B.
+  it 'ends an element at its end tag with no ">" at the end of an insert' do
+    open_editor_as
+
+    %w[insert paste].each do |how|
+      { '<textarea>x</textarea' => '<p>a<textarea>x</textarea>|b</p>',
+        '<title>t</title' => '<p>a<title>t</title>|b</p>', '<style>a{}</style' => '<p>a<style>a{}</style>|b</p>',
+        '<iframe>i</iframe' => '<p>a<iframe>i</iframe>|b</p>' }.each do |markup, stored|
+        expect(put_at_caret('<p>ab</p>', 'p', markup, how)).to eq(stored)
+      end
+    end
+  end
+
+  it 'ends an element at such an end tag for a role that is not trusted' do
+    open_editor_as_writer
+
+    { '<textarea>x</textarea' => '<p>a<textarea>x</textarea>|b</p>', '<title>t</title' => '<p>a|b</p>',
+      '<iframe>i</iframe' => '<p>a<iframe>i</iframe>|b</p>' }.each do |markup, stored|
+      expect(put_at_caret('<p>ab</p>', 'p', markup)).to eq(stored)
+    end
+  end
+
   # Before, such an insert of a script or xmp element stopped with an error for that role.
   it 'ends such an element for a role that is not trusted, and removes one that TinyMCE does not keep' do
     open_editor_as_writer
@@ -1612,7 +1673,11 @@ RSpec.describe 'The end of a script element in a text editor', :js do
       { '<template>' => '<p>a<template></template>|b</p>',
         '<template><b>x' => '<p>a<template><strong>x</strong></template>|b</p>',
         '<template><template>y' => '<p>a<template><template>y</template></template>|b</p>',
-        '<b><template>x' => '<p>a<strong><template>x</template>|</strong>b</p>' }.each do |markup, stored|
+        '<b><template>x' => '<p>a<strong><template>x</template>|</strong>b</p>',
+        '<template>x<!--' => '<p>a<template>x&lt;!--</template>|b</p>',
+        '<template>x</' => '<p>a<template>x&lt;/</template>|b</p>',
+        '<template><b>x<!--c' =>
+          '<p>a<template><strong>x&lt;!--c</strong></template>|b</p>' }.each do |markup, stored|
         expect(put_at_caret('<p>ab</p>', 'p', markup, how)).to eq(stored)
       end
     end
@@ -1644,6 +1709,19 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(in_table.delete("\n")).to eq('<p>a</p><p>x|</p><p>b</p>')
     expect(in_caption.delete("\n"))
       .to eq('<p>a</p><table><caption><template>x</template>|</caption></table><p>b</p>')
+  end
+
+  # At a caret in a table cell, TinyMCE drops a table part tag of the insert. Its marker then went into the
+  # content of the template element, where TinyMCE does not find it, and a save stored U+200B.
+  it 'stores no marker of TinyMCE for a table part with an open template element at a caret in a table cell' do
+    open_editor_as
+    stored = '<table><tbody><tr><td>a<div><template>x</template>|</div>b</td></tr></tbody></table>'
+
+    %w[<tr> <tbody> <colgroup>].each do |part|
+      in_cell = put_at_caret('<table><tbody><tr><td>ab</td></tr></tbody></table>', 'td', "#{part}<template>x")
+
+      expect(in_cell.delete("\n")).to eq(stored)
+    end
   end
 
   # A template element that ignores a script start tag also ignores a script end tag. So such an insert gets
