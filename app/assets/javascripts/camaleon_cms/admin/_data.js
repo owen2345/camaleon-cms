@@ -533,6 +533,16 @@ function cama_get_tinymce_settings(settings){
             };
             var plainAsPre = function (markup) {
                 if (!plainStart.test(markup)) return markup;
+                // At a caret in an element of svg or MathML, a page can read the tag after that element
+                // (inTwoParts).
+                return inTwoParts(markup, caretContext, function (part, context) {
+                    var outer = caretContext;
+                    caretContext = context;
+                    try { return preOfPlain(part); } finally { caretContext = outer; }
+                });
+            };
+            var preOfPlain = function (markup) {
+                if (!plainStart.test(markup)) return markup;
                 // The search keeps its last result (scriptSearch). This step asks for a search of all the markup, and
                 // the listener asks for a search that can stop early. So the kept result stays as it was.
                 var kept = scriptSearch, found = scriptsOf(markup, true);
@@ -1413,6 +1423,67 @@ function cama_get_tinymce_settings(settings){
                     end = up;
                 }
             };
+            // A page reads each element after one that it moves out of an svg or math element as an element of
+            // HTML. It then reads the content of a script, style or textarea element as text, and of six more
+            // elements. The inert read in the elements around the caret reads each later start tag with the
+            // rules of svg or MathML. It reads that content as markup, so it cut such a text at a tag.
+            //
+            // This function gives the place of the start tag of the first such element whose text the two reads
+            // give in different ways, or -1. From that place on, a page reads the markup with no element of svg
+            // or MathML around it.
+            // - That tag is at the top level of the inert read, after an element of HTML.
+            // - Each such tag name of the markup gets an attribute with its number for that read. So the
+            //   element tells the place of its tag. The attribute has no quote and no ">", so it changes no tag
+            //   when it stands in a value, a comment or a text.
+            // - An element with the same text in the two reads stays an element of svg or MathML, as before.
+            //   After 20 such elements, the function gives the place of the next one with no second read.
+            // - A title element is not in the list. svg has a title element, and it stays at the caret.
+            var textOfHtml = /<(script|style|textarea|xmp|iframe|noembed|noframes|noscript|plaintext)(?=[\t\n\f\r \/>])/gi;
+            var textName = /^(script|style|textarea|xmp|iframe|noembed|noframes|noscript|plaintext)$/, tailMark = 'data-cama-tail-' + paragraph_mark + '-';
+            var htmlTextStart = function (markup, context) {
+                var places = [], starts = [], added = 0;
+                var marked = markup.replace(textOfHtml, function (tag, name, at) {
+                    var mark = ' ' + tailMark + places.length;
+                    places.push(at);
+                    starts.push(at + added);
+                    added += mark.length;
+                    return tag + mark;
+                });
+                if (!places.length || slowToRead(markup)) return -1;
+                var holder = inertDocument.createElement('template'), reader = inertDocument.createElement('div'), moved = false, compared = 0;
+                holder.innerHTML = context.join('');
+                for (var inner = holder.content; inner.lastChild; inner = inner.lastChild);
+                inner.innerHTML = noscriptAside(marked, [], context);
+                // True when the read of HTML gives another text for the element than the inert read gave.
+                var readsOtherText = function (element, from) {
+                    for (var child = element.firstChild; child; child = child.nextSibling) {
+                        if (nodeTypeOf(child) !== 3 && nodeTypeOf(child) !== 4) return true;
+                    }
+                    reader.innerHTML = marked.slice(from);
+                    var first = reader.firstChild;
+                    return !first || nodeTypeOf(first) !== 1 || localNameOf(first) !== localNameOf(element) || first.textContent !== element.textContent;
+                };
+                for (var n = 0, nodes = childrenOf(inner); n < nodes.length; n++) {
+                    var node = nodes[n];
+                    if (nodeTypeOf(node) !== 1) continue;
+                    if (spaceOfElement(node) === htmlSpace) { moved = true; continue; }
+                    if (!moved || !textName.test(localNameOf(node))) continue;
+                    for (var a = 0, number = -1; a < node.attributes.length && number < 0; a++) {
+                        var name = node.attributes[a].name;
+                        if (name.indexOf(tailMark) === 0) number = Number(name.slice(tailMark.length));
+                    }
+                    if (number < 0) return -1;
+                    if (++compared > 20 || readsOtherText(node, starts[number])) return places[number];
+                }
+                return -1;
+            };
+            // Calls a step for the two parts of the markup (htmlTextStart). A page reads the first part in the
+            // elements around the caret, and the second part after them. The step gets no element for the
+            // second part.
+            var inTwoParts = function (markup, context, step) {
+                var tail = typeof markup === 'string' && caretInForeign(context) ? htmlTextStart(markup, context) : -1;
+                return tail < 0 ? step(markup, context) : step(markup.slice(0, tail), context) + step(markup.slice(tail), null);
+            };
             // Markup that goes in at a caret in an element of svg or MathML that holds no HTML. A page moves some
             // elements of HTML out of such an element, with the content after them. So such an element goes after
             // the outer svg or math element, and the caret goes with it.
@@ -1420,6 +1491,8 @@ function cama_get_tinymce_settings(settings){
             //   at the top level of that reading is one that a page moves out.
             // - From the first element that goes, each element of HTML, each text and each comment go too. An
             //   element of svg or MathML stays at the caret: after the svg element, a page reads it as HTML.
+            // - From a later script, style or textarea element whose text a page reads in another way, all the
+            //   markup goes as written (htmlTextStart).
             // - The part that stays goes in first, as an insert of its own.
             // - During an insert, TinyMCE sets its own marker at the selection. That markup stays as it is.
             // The function returns true when it did the set itself.
@@ -1437,7 +1510,8 @@ function cama_get_tinymce_settings(settings){
                 if (e.content.indexOf('<') < 0 || slowToRead(e.content)) return;
                 // The inert document reads the content of a noscript element as markup, and a page reads text
                 // there. So each noscript element of HTML stays aside during the read (noscriptAside).
-                var holder = inertDocument.createElement('template'), contents = [], given = noscriptAside(e.content, contents, context), n;
+                var tail = htmlTextStart(e.content, context), rest = tail < 0 ? '' : e.content.slice(tail);
+                var holder = inertDocument.createElement('template'), contents = [], given = noscriptAside(tail < 0 ? e.content : e.content.slice(0, tail), contents, context), n;
                 holder.innerHTML = context.join('');
                 for (var inner = holder.content; inner.lastChild; inner = inner.lastChild);
                 inner.innerHTML = given;
@@ -1474,11 +1548,11 @@ function cama_get_tinymce_settings(settings){
                     var read = lineFeedForBrowser(inContext ? around + markup : markup);
                     return noscriptBack(inContext ? read.slice(around.length) : read, contents);
                 };
-                if (!after.firstChild) {
+                if (!after.firstChild && !rest) {
                     if (inner.innerHTML !== given && /<(b|strong|i|em|u|s|strike|span|br|p|div)[\s\/>]/i.test(e.content)) e.content = written(inner.innerHTML, true);
                     return;
                 }
-                var stays = written(inner.innerHTML.replace('{$caret}', ''), true), goes = written(after.innerHTML, false);
+                var stays = written(inner.innerHTML.replace('{$caret}', ''), true), goes = written(after.innerHTML, false) + rest;
                 var start = editor.selection.getRng().startContainer, up = nodeTypeOf(start) === 3 ? parentOf(start) : start, outerElement = null;
                 for (; up && nodeTypeOf(up) === 1 && spaceOfElement(up) !== htmlSpace; up = parentOf(up)) outerElement = up;
                 if (!outerElement) return;
@@ -3268,11 +3342,13 @@ function cama_get_tinymce_settings(settings){
             var keepFirstInMarkup = function (written) {
                 if (!written) return written;
                 written = String(written);
-                var context = contextOfPaste(), sides = context && { context: context };
-                var markup = carryNames(written, null, 'texts', false, sides);
-                if (markup === written || wordContent(written)) return firstInMarkup(written);
-                var first = firstInMarkup(markup), restored = restoreNames(first);
-                return first !== markup && carryNames(restored, null, 'texts', false, sides) === first ? restored : written;
+                var word = wordContent(written);
+                return inTwoParts(written, contextOfPaste(), function (part, context) {
+                    var sides = context && { context: context }, markup = carryNames(part, null, 'texts', false, sides);
+                    if (markup === part || word) return firstInMarkup(part);
+                    var first = firstInMarkup(markup), restored = restoreNames(first);
+                    return first !== markup && carryNames(restored, null, 'texts', false, sides) === first ? restored : part;
+                });
             };
             // A browser writes an end tag for each element that it copies, also for a plaintext element. The end
             // tags of the elements around that element can follow, and the comment "<!--EndFragment-->" of the
@@ -7437,7 +7513,18 @@ function cama_get_tinymce_settings(settings){
                     // the browser does not read the marker. Before a no-break space, TinyMCE adds a space after the
                     // marker, and that space stays with the marker.
                     var caretMarker = /<span id="mce_marker"[^>]*>[^<]*<\/span> ?$/;
+                    // At a caret in an element of svg or MathML, a page can read the end of the markup after that
+                    // element (inTwoParts).
                     asBrowserReads = function (markup, part) {
+                        if (typeof markup !== 'string' || markup.indexOf('<') < 0) return markup;
+                        if (!part) return readByBrowser(markup, part);
+                        return inTwoParts(markup, caretContext, function (source, context) {
+                            var outer = caretContext;
+                            caretContext = context;
+                            try { return readByBrowser(source, part); } finally { caretContext = outer; }
+                        });
+                    };
+                    var readByBrowser = function (markup, part) {
                         if (typeof markup !== 'string' || markup.indexOf('<') < 0) return markup;
                         var marker = (caretMarker.exec(markup) || [''])[0], source = marker ? markup.slice(0, -marker.length) : markup;
                         var tags = tagsForTinymce(source);

@@ -1499,6 +1499,37 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
+  # A page moves a p element out of an svg element, and reads each element after it as HTML. There, the
+  # content of a script, style or textarea element is text. Before, the editor read that content with the
+  # rules of svg, and cut it at a tag.
+  it 'keeps the text of a script, style or textarea element after an element that leaves an svg element' do
+    open_editor_as
+    out = "<p><svg><g>ab</g></svg></p>\n<p>k</p>\n"
+    rows = { '<script>var s="</p>";</script>' => %(<p>\n<script>var s="</p>";</script>|</p>),
+             '<style>a::after{content:"<i>"}</style>' => %(<p>\n<style>a::after{content:"<i>"}</style>|</p>),
+             '<textarea><b>x</b></textarea>' => '<p><textarea>&lt;b&gt;x&lt;/b&gt;</textarea>|</p>',
+             '<noscript><p>no scripts</p></noscript>' => '<p><noscript><p>no scripts</p></noscript>|</p>' }
+
+    %w[insert paste set].each do |how|
+      rows.each do |markup, stored|
+        expect(put_at_caret('<svg><g>ab</g></svg>', 'g', "<p>k</p>#{markup}", how)).to eq("#{out}#{stored}")
+      end
+    end
+    expect(put_at_caret('<svg><text>ab</text></svg>', 'text', '<b>k</b><script>var s="<i>";</script>'))
+      .to eq('<p><svg><text>a<tspan font-weight="bold">k</tspan>b</text></svg><script>var s="<i>";</script>|</p>')
+  end
+
+  # An element of svg before such an element stays at the caret. A style element stays there too when the
+  # rules of svg and of HTML give the same text for it.
+  it 'keeps an element of svg at the caret when a script element of HTML follows it' do
+    open_editor_as
+
+    expect(put_at_caret('<svg><g>ab</g></svg>', 'g', '<p>k</p><circle r="1"/><script>a<b</script>'))
+      .to eq(%(<p><svg><g>a<circle r="1"></circle>b</g></svg></p>\n<p>k</p>\n<p>\n<script>a<b</script>|</p>))
+    expect(put_at_caret('<svg><g>ab</g></svg>', 'g', '<p>k</p><style>.a{}</style><circle r="1"/>'))
+      .to eq(%(<p><svg><g>a<style>.a{}</style><circle r="1"></circle>b</g></svg></p>\n<p>k|</p>))
+  end
+
   # A caret in an element of HTML keeps the rules of HTML, also in an element of MathML that holds HTML.
   it 'reads an insert at a caret in an element of HTML with the rules of HTML' do
     open_editor_as

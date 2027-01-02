@@ -2302,7 +2302,10 @@ caret, so the next load changed the content. Now such an element goes after the 
 element, and the caret goes with it. The content after the caret stays in the `svg` element.
 
 The markup can hold more content after such an element. The text and the elements of HTML of that
-content go with it. An element of `svg` or MathML of that content stays at the caret.
+content go with it. An element of `svg` or MathML of that content stays at the caret. A page reads a
+`script`, `style` or `textarea` element of that content as HTML, and its content as text. When the rules
+of `svg` give another text, as for a tag in it, all the markup from that element on goes too. Before, the
+editor cut such a text at the tag.
 
 At a caret in an element that holds HTML, such as `foreignObject`, an element of HTML stays at the
 caret. A caret in an element of HTML gets no new result. The editor of a role that is not trusted gets

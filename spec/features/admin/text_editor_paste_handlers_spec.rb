@@ -288,6 +288,19 @@ RSpec.describe 'Event handlers in markup pasted into a text editor', :js do
     end
   end
 
+  # A page reads a script element after a p element as HTML, also in a paste at a caret in an svg element.
+  # Before, the dialog box listed the script element up to a tag in its text, and the rest stayed as text.
+  it 'removes the whole script element that follows a paragraph in a paste at a caret in an svg element' do
+    open_editor_as
+
+    start_paste('<p>k</p><script>var s="</p>";</script>', content: '<p><svg><g>ab</g></svg></p>', selector: 'g')
+    items = dialog_items
+    choose(:remove)
+
+    expect(items).to eq(['<script>var s="</p>";</script>'])
+    expect(editor_content).to eq("<p><svg><g>ab</g></svg></p>\n<p>k</p>")
+  end
+
   # A browser uses the first of two attributes with the same name. The filter removes each copy that
   # it removes alone: each on* copy, and the href copy with a script URL.
   it 'takes each copy of a repeated on* attribute out of pasted markup' do

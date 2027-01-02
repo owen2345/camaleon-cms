@@ -72,8 +72,8 @@ Options that lost:
 
 An element of `svg` or MathML of the markup stays at the caret, also after an element of HTML. In a place
 after the `svg` element, it is an element of HTML for a page. From the first element that goes by D3 on,
-each element of HTML, each text and each comment go after the `svg` or `math` element. The part that
-stays goes in first, as an insert of its own.
+each element of HTML, each text and each comment go too. From a later element whose text HTML reads in
+another way, such as `script`, all the markup goes. The part that stays goes in first, as its own insert.
 
 ### D5: A set at the selection gets the same result
 
