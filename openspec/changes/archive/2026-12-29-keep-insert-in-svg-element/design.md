@@ -31,7 +31,7 @@ element of `svg`. The form of an element of HTML is the markup of `svg` that a p
 - The child rules of TinyMCE outside an insert. The commands of the editor keep them.
 - A form for an element such as `img`, `sub` or a table. A page draws no such element in svg text.
 - Text in a `g` element. A page draws no text there, and the editor does not know its position.
-- The rules of the paste filter and of the paste dialog box. Both get the paste as D2 reads it.
+- The rules of the paste filter and of the paste dialog box. Both read a paste with the rules of HTML.
 - A content load. It reads the content as a page reads it.
 - The editor of a role that is not trusted. TinyMCE removes an `svg` element for that role.
 - An Undo after a line break in svg text and a paste of text that is copied there. Each gets its own change.
@@ -48,8 +48,8 @@ element of `svg`: a custom element in an `svg` element still fails.
 ### D2: The step that reads the tags starts with the elements around the caret
 
 A `/` at the end of a start tag then ends an element of `svg` or MathML in the insert, as in content.
-The paste listener reads a paste in the same way, before the paste filter. The option that lost is an
-end tag after each such element: the step must then know those elements too.
+Each step of a paste before the paste filter reads the paste in the same way. The option that lost is
+an end tag after each such element: the step must then know those elements too.
 
 ### D3: An element of HTML with no form goes after the outer svg or math element
 

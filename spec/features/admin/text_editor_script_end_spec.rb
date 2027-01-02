@@ -1114,6 +1114,15 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     expect(stored).not_to include('plaintext')
   end
 
+  # A title element of svg holds HTML. So a plaintext tag in it starts text, also at a caret in an svg element.
+  # Before, the search for that tag read with no element around the caret, and the insert stopped with an error.
+  it 'stores the text after a plaintext start tag in a title element that goes in at a caret in an svg element' do
+    open_editor_as
+
+    expect(put_at_caret('<p><svg><g>ab</g></svg></p>', 'g', '<title><plaintext>x</plaintext></title>'))
+      .to eq('<p><svg><g>a<title><pre>x&lt;/plaintext&gt;&lt;/title&gt;</pre></title>|b</g></svg></p>')
+  end
+
   # The paste plugin parses a paste, and writes its markup again with an end tag for the plaintext element.
   # Before, that end tag and the tags that TinyMCE wrote again became the text of the pre element. A character
   # reference in the text after a plaintext start tag is text too.

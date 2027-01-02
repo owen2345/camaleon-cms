@@ -2206,8 +2206,10 @@ element. The editor of a trusted role now reads it in the same way, so the rules
 Before, an insert such as `<style>x<!--y</style>z` at such a caret stopped with a `TypeError`. The content
 then kept markers of TinyMCE.
 
-The editor of a trusted role reads a paste at such a caret in the same way, before the paste filter. So
-the paste dialog box lists the items of that reading. The place of an element that goes in at such a
+The editor of a trusted role reads a paste at such a caret in the same way. One limit at such a caret is
+older, and it stays: the paste filter reads a paste with the rules of HTML. For that filter, the first end
+tag ends a `style`, `title` or `script` element of `svg`, also in a comment. The **Paste without them**
+button then stores the content after that tag as text. The place of an element that goes in at such a
 caret has a section of its own
 ([below](#the-text-editor-of-a-trusted-role-keeps-an-element-that-goes-in-at-a-caret-in-an-svg-element)).
 

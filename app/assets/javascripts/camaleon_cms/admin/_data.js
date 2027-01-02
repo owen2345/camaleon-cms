@@ -542,6 +542,13 @@ function cama_get_tinymce_settings(settings){
                 // A browser reads a carriage return as a line feed, and a NUL character in that text as U+FFFD.
                 var text = markup.slice(found.tailPlain).replace(/\r\n?/g, '\n').replace(/\0/g, '\uFFFD');
                 var reader = inertDocument.createElement('div'), start = '<pre', read = '', from = 0;
+                // At a caret in an element of svg or MathML, a browser reads the markup in that element. There, a
+                // plaintext tag can start an element of svg, or the text of a title element. So the reader is
+                // then a copy of the elements around the caret (caretContext).
+                if (caretContext) {
+                    reader.innerHTML = caretContext.join('');
+                    while (reader.lastChild) reader = reader.lastChild;
+                }
                 tinymce.each(found.noscripts, function (content) {
                     read += markup.slice(from, content[0]);
                     from = content[1];
@@ -3243,13 +3250,29 @@ function cama_get_tinymce_settings(settings){
                 return /<font face="Times New Roman"|class="?Mso|style="[^"]*\bmso-|style='[^'']*\bmso-|w:WordDocument/i.test(markup) ||
                     /class="OutlineElement/.test(markup) || /id="?docs\-internal\-guid\-/.test(markup);
             };
+            // The elements of svg and MathML around the caret of a paste (sidesOfCaret). The first steps of a paste
+            // read the markup with them, as the insert after them does. Before, a paste with a repeated attribute
+            // at a caret in a g element put the next shape into the first one.
+            // - A keyboard paste moves the caret into the paste bin of TinyMCE before the paste event. So a
+            //   listener keeps those elements at the key, before the listener of the paste plugin.
+            // - A second key event can come while the caret is in that bin. The kept value then stays.
+            var keyContext = null, inPasteBin = function () { return !!editor.dom.getParent(editor.selection.getRng().startContainer, '#mcepastebin'); };
+            editor.on('keydown', function (e) {
+                var pasteKey = (tinymce.util.VK.metaKeyPressed(e) && e.keyCode === 86) || (e.shiftKey && e.keyCode === 45);
+                if (trusted && pasteKey && editor.schema && !inPasteBin()) keyContext = sidesOfCaret().context;
+            }, true);
+            var contextOfPaste = function () {
+                if (!trusted || !editor.schema) return null;
+                return inPasteBin() ? keyContext : sidesOfCaret().context;
+            };
             var keepFirstInMarkup = function (written) {
                 if (!written) return written;
                 written = String(written);
-                var markup = carryNames(written, null, 'texts');
+                var context = contextOfPaste(), sides = context && { context: context };
+                var markup = carryNames(written, null, 'texts', false, sides);
                 if (markup === written || wordContent(written)) return firstInMarkup(written);
                 var first = firstInMarkup(markup), restored = restoreNames(first);
-                return first !== markup && carryNames(restored, null, 'texts') === first ? restored : written;
+                return first !== markup && carryNames(restored, null, 'texts', false, sides) === first ? restored : written;
             };
             // A browser writes an end tag for each element that it copies, also for a plaintext element. The end
             // tags of the elements around that element can follow, and the comment "<!--EndFragment-->" of the
@@ -3268,7 +3291,14 @@ function cama_get_tinymce_settings(settings){
                 var tail = markup.slice(last.index + last[0].length);
                 return copyTail.test(tail) ? [markup.slice(0, last.index), tail] : null;
             };
+            // At a caret in an element of svg or MathML, the step reads the paste in the elements around the caret.
+            // Before, a pasted plaintext element of svg became a pre element after the svg element.
             var plainOfPaste = function (markup) {
+                var outer = caretContext;
+                caretContext = contextOfPaste();
+                try { return plainOfCaret(markup); } finally { caretContext = outer; }
+            };
+            var plainOfCaret = function (markup) {
                 var copied = typeof markup === 'string' && plainStart.test(markup) ? endOfCopy(markup) : null;
                 if (!copied) return plainAsPre(markup);
                 var stored = plainAsPre(copied[0]);
