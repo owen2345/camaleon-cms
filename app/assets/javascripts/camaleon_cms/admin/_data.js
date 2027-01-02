@@ -1062,6 +1062,19 @@ function cama_get_tinymce_settings(settings){
                     while (kids[k].lastChild && isBreak(kids[k].lastChild)) Node.prototype.insertBefore.call(parent, kids[k].lastChild, nextOf(kids[k]));
                 }
             };
+            // The editor holds a CDATA section of svg as a comment with a mark (sectionMark), and a page shows the
+            // text of that section. So such a comment with text counts as text: it is content of a line, and a
+            // block after it starts a new line.
+            var sectionShows = function (value) {
+                var mark = 'cama-section-' + paragraph_mark + ':';
+                return value.indexOf(mark) === 0 && /[^\t\n\f\r ]/.test(value.slice(mark.length + 7, -2));
+            };
+            var holdsSection = function (node) {
+                for (var child = node.firstChild; child; child = child.nextSibling) {
+                    if ((nodeTypeOf(child) === 8 && sectionShows(child.data)) || holdsSection(child)) return true;
+                }
+                return false;
+            };
             var linesIn = function (parent, x, keepLast, nested) {
                 if (!nested) breaksAfter(parent);
                 var kids = [].slice.call(childrenOf(parent)), k;
@@ -1076,7 +1089,7 @@ function cama_get_tinymce_settings(settings){
                     line.setAttribute('x', x);
                     line.setAttribute('dy', '1.2em');
                     while ((next = nextOf(kids[k])) && !isBreak(next)) Node.prototype.appendChild.call(line, next);
-                    if (/[^\t\n\f\r ]/.test(line.textContent) || line.firstElementChild) Node.prototype.replaceChild.call(parent, line, kids[k]);
+                    if (/[^\t\n\f\r ]/.test(line.textContent) || line.firstElementChild || holdsSection(line)) Node.prototype.replaceChild.call(parent, line, kids[k]);
                     else if (keepLast && !next) while (line.lastChild) Node.prototype.insertBefore.call(parent, line.lastChild, nextOf(kids[k]));
                     else {
                         while (line.firstChild) Node.prototype.insertBefore.call(parent, line.firstChild, kids[k]);
@@ -1124,7 +1137,8 @@ function cama_get_tinymce_settings(settings){
             };
             // A br element goes in the place of the start tag and of the end tag of a p or div element. The start
             // tag gets none when no text is before it: the first line needs no break. The value "shown" tells
-            // if text is before the next child, and it starts with the answer for the caret.
+            // if text is before the next child, and it starts with the answer for the caret. A comment is no
+            // text.
             // The content of a p or div element with attributes goes into a span element with those attributes.
             // That element becomes a tspan element, so the attributes stay.
             var blocksAsBreaks = function (parent, shown) {
@@ -1147,7 +1161,7 @@ function cama_get_tinymce_settings(settings){
                         continue;
                     }
                     if (hasOwn(tspanAttribute, name)) blocksAsBreaks(kid, shown);
-                    if (!shown) shown = showsText.test(kid.textContent);
+                    if (!shown) shown = nodeTypeOf(kid) === 8 ? sectionShows(kid.data) : showsText.test(kid.textContent) || holdsSection(kid);
                 }
             };
             // True when text is before the caret in the outer svg text element around it.
@@ -1157,7 +1171,7 @@ function cama_get_tinymce_settings(settings){
                 var before = editor.getDoc().createRange();
                 before.setStart(top, 0);
                 before.setEnd(rng.startContainer, rng.startOffset);
-                return showsText.test(before.toString());
+                return showsText.test(before.toString()) || holdsSection(before.cloneContents());
             };
             // The content after the last br element of an insert can be after the caret, in the document. So that
             // element goes in as it is, and this step makes its line after the insert. The caret stays before the
@@ -2560,8 +2574,10 @@ function cama_get_tinymce_settings(settings){
                 if (node.name !== 'font') return breaksOut.test(node.name);
                 return node.attr('color') !== undefined || node.attr('face') !== undefined || node.attr('size') !== undefined;
             };
+            // The text of a CDATA section shows too, as a section node or as a comment with the mark of a section.
             var nodeShows = function (node) {
-                if (node.type === 3) return /[^\t\n\f\r \u200B\uFEFF]/.test(node.value || '');
+                if (node.type === 3 || node.type === 4) return /[^\t\n\f\r \u200B\uFEFF]/.test(node.value || '');
+                if (node.type === 8) return sectionShows(node.value || '');
                 for (var child = node.firstChild; child; child = child.next) if (nodeShows(child)) return true;
                 return false;
             };
@@ -2615,7 +2631,18 @@ function cama_get_tinymce_settings(settings){
                     next = child.next;
                     if (child.type !== 1 || !(formNode(child) || /^(tspan|textpath|a)$/.test(child.name))) continue;
                     breakNodesAfter(child);
-                    while (child.lastChild && child.lastChild.type === 1 && child.lastChild.name === 'br' && !child.lastChild.attr('data-mce-bogus')) holder.insert(child.lastChild.remove(), child);
+                    // A br element with an attribute has a mark of the editor after it. So the last br element
+                    // can stand before such marks, and it goes with them.
+                    for (;;) {
+                        var br = child.lastChild;
+                        while (br && br.type === 1 && (breakMark(br) || lineFeedMark(br))) br = br.prev;
+                        if (!br || br.type !== 1 || br.name !== 'br' || br.attr('data-mce-bogus')) break;
+                        for (var moving = [], node = br; node; node = node.next) moving.push(node);
+                        for (var m = 0, place = child; m < moving.length; m++) {
+                            holder.insert(moving[m].remove(), place);
+                            place = moving[m];
+                        }
+                    }
                 }
             };
             // Gives each node in that node a number, in the order of the content.
@@ -2629,7 +2656,7 @@ function cama_get_tinymce_settings(settings){
             };
             // Gives each child of that svg text element its form. The list gets each element with no form. The
             // steps are those of an insert: the elements that go, the p and div elements, the formats, then the lines.
-            var formsInSvgText = function (holder, x, moved) {
+            var formsInSvgText = function (holder, x, moved, nested) {
                 var child, next, own = /^(text|tspan|textpath)$/.test(holder.name) ? (holder.attr('x') || '').replace(/^[\s,]+/, '') : '';
                 // The value "shown" tells if text is before the next child in the holder. The test of the
                 // elements around the holder runs one time (before).
@@ -2669,18 +2696,25 @@ function cama_get_tinymce_settings(settings){
                     }
                     // An a element of svg is a part of the text. TinyMCE holds the format of a collapsed caret
                     // in an element of its own, and an insert puts its content there.
-                    if (child.type === 1 && (/^(tspan|textpath|a)$/.test(child.name) || child.attr('data-mce-type') === 'format-caret')) formsInSvgText(child, x, moved);
+                    if (child.type === 1 && (/^(tspan|textpath|a)$/.test(child.name) || child.attr('data-mce-type') === 'format-caret')) formsInSvgText(child, x, moved, true);
                 }
+                // The step above can put a br element at the end of this holder, for a p or div element there.
+                // So the br elements at the end of each child go after that child now (breakNodesAfter).
+                breakNodesAfter(holder);
                 for (child = holder.firstChild; child; child = next) {
                     next = child.next;
                     if (child.type !== 1 || child.name !== 'br' || child.attr('data-mce-bogus')) continue;
+                    // A br element at the end of an element in the text has only marks of the editor after it.
+                    // The pass of the element around it makes its line.
+                    for (var rest = child.next; rest && rest.type === 1 && (breakMark(rest) || lineFeedMark(rest)); rest = rest.next);
+                    if (nested && !rest && /^(tspan|textpath|a)$/.test(holder.name)) continue;
                     var line = new tinymce.html.Node('tspan', 1), kept = nodeAttributes(child), shows = false, after;
                     for (a = 0; a < kept.length; a++) line.attr(kept[a].name, kept[a].value);
                     line.attr('x', x);
                     line.attr('dy', '1.2em');
-                    // A mark of the editor and a comment are no content of a line.
+                    // A mark of the editor and a comment are no content of a line. The text of a CDATA section is.
                     while ((after = child.next) && !(after.type === 1 && after.name === 'br')) {
-                        if (after.type === 1 ? !lineFeedMark(after) && !breakMark(after) : after.type === 3 && /[^\t\n\f\r ]/.test(after.value || '')) shows = true;
+                        if (after.type === 1 ? !lineFeedMark(after) && !breakMark(after) : (after.type === 3 || after.type === 4) ? /[^\t\n\f\r ]/.test(after.value || '') : after.type === 8 && sectionShows(after.value || '')) shows = true;
                         line.append(after);
                     }
                     next = child.next;

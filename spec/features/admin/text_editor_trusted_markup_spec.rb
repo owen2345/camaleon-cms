@@ -5021,6 +5021,69 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect([second, before_all.last]).to eq([first, before_all.first])
     end
 
+    # The save made the line of the p element first, and then found no br element after the formatting element.
+    it 'starts a line after a p element in a formatting element at a save, as an insert does' do
+      open_editor_as
+      in_bold = "a<tspan font-weight=\"bold\">#{line}d</tspan></tspan>#{line}c</tspan>"
+      script = "function (editor, text) { text.innerHTML = 'a<b><p>d</p></b>c'; }"
+
+      inserted = put_in('<svg><text x="5" y="15">ac</text></svg>', 'text', '<b><p>d</p></b>')
+      saved = saved_after(with_text, script)
+
+      expect([text_element_of(inserted.first), text_element_of(saved.first)]).to eq([in_bold, in_bold])
+      expect([inserted.last, saved.last]).to eq([inserted.first, saved.first])
+    end
+
+    # A br element with an attribute has a mark of the editor after it. That mark hid the br element at a save.
+    it 'starts a line for a br element with an attribute at the end of a formatting element at a save' do
+      open_editor_as
+      script = <<~JS
+        function (editor, text) { text.innerHTML = 'x<b>a<br class="z"></b>c'; }
+      JS
+
+      saved = saved_after(with_text, script)
+
+      expect(text_element_of(saved.first))
+        .to eq('x<tspan font-weight="bold">a</tspan><tspan class="z" x="5" dy="1.2em">c</tspan>')
+      expect(saved.last).to eq(saved.first)
+    end
+
+    it 'starts no line for a p element that has only a comment before it' do
+      open_editor_as
+
+      saves = put_in(with_text, 'text', '<!--n--><p>k</p>', offset: 0)
+
+      expect(text_element_of(saves.first)).to eq("<!--n-->k#{line}ab</tspan>")
+      expect(saves.last).to eq(saves.first)
+    end
+
+    # The editor holds a CDATA section as a comment. A page shows the text of that section.
+    it 'counts the text of a CDATA section as content of a line, and as text before a p element' do
+      open_editor_as
+      key = <<~JS
+        function (editor, text) {
+          editor.selection.setCursorLocation(text.firstChild, 2);
+          editor.execCommand('InsertLineBreak');
+        }
+      JS
+      insert = <<~JS
+        function (editor, text) {
+          var range = editor.dom.createRng();
+          range.setStart(text, text.childNodes.length);
+          range.collapse(true);
+          editor.selection.setRng(range);
+          editor.insertContent('<p>k</p>');
+        }
+      JS
+
+      after_key = saved_after('<svg><text x="5" y="15">ab<![CDATA[cd]]></text></svg>', key)
+      after_section = saved_after('<svg><text x="5" y="15"><![CDATA[ab]]></text></svg>', insert)
+
+      expect(text_element_of(after_key.first)).to eq("ab#{line}<![CDATA[cd]]></tspan>")
+      expect(text_element_of(after_section.first)).to eq("<![CDATA[ab]]>#{line}k</tspan>")
+      expect([after_key.last, after_section.last]).to eq([after_key.first, after_section.first])
+    end
+
     it 'puts an img element after the svg element, and keeps the bold text that held it' do
       open_editor_as
       stored = '<p><svg><text x="5" y="15">a<tspan font-weight="bold">x</tspan>b</text></svg>' \

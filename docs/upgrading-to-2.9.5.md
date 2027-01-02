@@ -2331,6 +2331,7 @@ line are these:
   text.
 - The content of a `p` or `div` element gets no new line when no text is before it in the `text`
   element.
+- The text of a CDATA section is text for these rules, and a comment is not.
 
 The Bold, Italic, Underline and Strikethrough buttons give a `tspan` element on a selection in such an
 element too. A second press takes the format away, also for a `tspan` element of stored content. The
