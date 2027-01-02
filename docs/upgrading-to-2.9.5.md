@@ -2343,6 +2343,11 @@ element too. A second press takes the format away, also for a `tspan` element of
 Underline and Strikethrough buttons write the format into the `style` attribute. The Clear formatting
 command takes these formats away too.
 
+One limit stays at a caret with no selection. There, TinyMCE holds the format of a button in an element
+of HTML until the author types. A browser draws no element of HTML in such an element, so the typed text
+gets no format. Paragraphs that go in at that caret after the button go after the `svg` element. Select
+the text first, and then use the button.
+
 `svg` draws the fill of text, and not its CSS colour. So on a selection in such an element, the Text color
 button stores its colour in the `fill` property of a `tspan` element. Markup that goes in at the caret
 after that button gets the same fill. The Background color button shows no colour there: `svg` draws no
@@ -2368,6 +2373,11 @@ Some elements of HTML have no such form, such as `img`, `sub` and a table:
 - One that holds text, such as `sub`, goes after the `svg` element with the formatting element that
   holds it. So `<b>H<sub>2</sub>O</b>` goes after the `svg` element whole. The content after it in the
   markup goes with it.
+
+A second limit stays for markup that goes in at the caret. There, the start tag of a formatting element
+of HTML ends an `a` or `tspan` element of that markup, as a browser reads it. So
+`<a href="/x"><b>bold</b></a>` stores an empty link, and the bold text stands after it. Markup with
+`<tspan font-weight="bold">` in place of the `b` element keeps the text in the link.
 
 A script or a plugin can also put an element of HTML into such an element in the document of the editor.
 The Shift and Enter keys put a `br` element there. A save now gives each such element its form. At a
