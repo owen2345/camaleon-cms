@@ -56,7 +56,7 @@ starts with `[CDATA[`, and the second parse reads only that comment. So a sectio
 editor reads gets a second mark, in a node filter of that parser. The serializer always writes a section
 for the second mark.
 
-Each mark holds a random text that the page makes when it loads, as the other marks of the editor do. No
+Each mark holds a random String that the page makes when it loads, as the other marks of the editor do. No
 stored content holds a mark.
 
 Options that lost:

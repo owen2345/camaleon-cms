@@ -75,12 +75,12 @@ after the `svg` element, it is an element of HTML for a page. From the first ele
 each element of HTML, each text and each comment go too. From a later element whose text HTML reads in
 another way, such as `script`, all the markup goes. The part that stays goes in first, as its own insert.
 
-### D5: A set at the selection gets the same result
+### D5: Markup that a script sets at the selection gets the same result
 
 TinyMCE reads the range of `selection.setContent` before it fires the `BeforeSetContent` event. So for
 that call, the listener stops the default action and sets the two parts itself. TinyMCE also calls
 `selection.setContent` itself during an insert. That call carries the marker of TinyMCE, and it stays as
-it is. The option that lost leaves a set as it is: a script then still breaks the `svg` element.
+it is. The option that lost leaves such markup as it is: a script then still breaks the `svg` element.
 
 ### D6: A format in an svg text element is a tspan element
 

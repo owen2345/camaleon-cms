@@ -2474,7 +2474,7 @@ content of your site for `<![CDATA[` in an `svg` or `math` element. Where the te
 the section as a comment, such as `<!--[CDATA[x]]-->`.
 
 For plugin developers: in the document of the editor, such a comment holds a mark at the start of its
-text. The mark is `cama-comment-`, a random text and `:`. A CDATA section of an `svg` or `math` element
+text. The mark is `cama-comment-`, a random String and `:`. A CDATA section of an `svg` or `math` element
 is a comment in that document too, with the mark `cama-section-`. The editor removes each mark at a save.
 A script that reads that document with the `raw` format gets the marks. Read the content with
 `getContent()` and no `format` option.

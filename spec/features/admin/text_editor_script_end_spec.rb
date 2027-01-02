@@ -1369,9 +1369,9 @@ RSpec.describe 'The end of a script element in a text editor', :js do
     end
   end
 
-  # The editor of a trusted role stores what a browser reads of such an insert. That is no tag that the
-  # insert ends in, the text "</", and each open comment and element with its end. The text of a plaintext element goes
-  # into a pre element.
+  # The editor of a trusted role stores what a browser reads of such an insert. That editor drops a tag that
+  # the insert ends in, and stores "</" as text. Each open comment and element gets its end. The text of a
+  # plaintext element goes into a pre element.
   it 'ends an insert in a script element of svg as a browser reads it for a trusted role' do
     open_editor_as
 

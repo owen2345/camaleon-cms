@@ -1766,7 +1766,7 @@ only in an element of HTML. It SHALL do so only when the text of the comment end
 
 ### Requirement: The text editor of a trusted role keeps an element that goes in at a caret in an svg or math element
 
-This requirement applies to an insert, a paste and a set at the selection, at a caret in an element of
+This rule applies to an insert, a paste and markup that a script sets at the selection, at a caret in
 `svg` or MathML. The editor of a trusted role SHALL put an element of `svg` or MathML at the caret. A
 page moves some elements of HTML out of an `svg` or `math` element, such as `p` and `b`. Where the caret
 is in an element that holds no HTML, such an element SHALL go after the outer `svg` or `math` element.

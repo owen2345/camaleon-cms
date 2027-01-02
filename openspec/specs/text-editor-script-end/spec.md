@@ -184,5 +184,5 @@ that markup SHALL leave no marker of TinyMCE in the content.
 
 #### Scenario: A caret in an element of HTML
 
-- **WHEN** a script inserts `<style>x<!--y</style>z` at a caret in a `p` element
-- **THEN** the editor returns the same markup as before this requirement
+- **WHEN** a script inserts `<style>x<!--y</style>z` after the `a` of `<p>ab</p>`
+- **THEN** the editor returns `<p>a<style>x<!--y</style>zb</p>`, as the rules of HTML read that markup

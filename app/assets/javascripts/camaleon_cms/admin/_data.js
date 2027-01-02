@@ -396,7 +396,7 @@ function cama_get_tinymce_settings(settings){
                 return !cut;
             };
             // The name of the element whose content TinyMCE reads as raw text at the end of that markup, such as
-            // textarea. Else an empty text. The result is null when the parser of TinyMCE stops with an error.
+            // textarea. Else an empty String. The result is null when the parser of TinyMCE stops with an error.
             var rawTextAtEnd = function (markup) {
                 var probe = '<wbr data-cama-probe="' + paragraph_mark + '">', last = '', unclosed = '';
                 try {
@@ -1567,7 +1567,7 @@ function cama_get_tinymce_settings(settings){
             //   markup goes as written (htmlTextStart).
             // - The part that stays goes in first, as an insert of its own.
             // - During an insert, TinyMCE sets its own marker at the selection. That markup stays as it is.
-            // The function returns true when it did the set itself.
+            // The function returns true when it set the content itself.
             var htmlAfterForeign = function (e) {
                 if (typeof e.content !== 'string' || e.content.indexOf('id="mce_marker"') >= 0) return;
                 var context = sidesOfCaret().context;
@@ -1576,7 +1576,7 @@ function cama_get_tinymce_settings(settings){
                 // the selection goes first, with its range (deleteToStart).
                 // - The start of the selection stays in its elements, so the elements around the caret stay
                 //   the same.
-                // - A set at the selection uses that range, so its markup goes in at that start too.
+                // - Markup that a script sets at the selection uses that range, so it goes in at that start too.
                 // - Text with no tag gets this step too, else the Delete command of TinyMCE runs for it.
                 if (!editor.selection.isCollapsed()) deleteToStart();
                 if (e.content.indexOf('<') < 0 || slowToRead(e.content)) return;
@@ -1638,8 +1638,8 @@ function cama_get_tinymce_settings(settings){
                 moved.setStartAfter(outerElement);
                 moved.collapse(true);
                 editor.selection.setRng(moved);
-                // TinyMCE reads the range of a set at the selection before this event. So the editor sets that
-                // content itself, at the new place.
+                // For markup that a script sets at the selection, TinyMCE reads the range before this event. So
+                // the editor sets that content itself, at the new place.
                 if (e.set) {
                     e.preventDefault();
                     editor.selection.setContent(goes);
