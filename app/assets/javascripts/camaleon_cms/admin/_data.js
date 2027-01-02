@@ -1278,6 +1278,38 @@ function cama_get_tinymce_settings(settings){
                 } catch (error) { /* The range of TinyMCE stays. */ }
                 return true;
             };
+            // A format command can also put its formatting element into another element of svg or MathML that
+            // holds no HTML. Select all and Bold does that around the title element of an icon. A page ends the
+            // svg element at the tag of such an element, so the next load emptied the svg element. This step
+            // takes each such formatting element away, and its content stays. It keeps the selection.
+            var formatsOutOfForeign = function () {
+                var body = editor.getBody(), found = body ? Element.prototype.querySelectorAll.call(body, 'b, strong, i, em, u, s, strike, span') : [], stray = [], n;
+                for (n = 0; n < found.length; n++) {
+                    var holder = parentOf(found[n]);
+                    if (spaceOfElement(found[n]) !== htmlSpace || found[n].getAttribute('data-mce-type') || found[n].getAttribute('data-mce-bogus')) continue;
+                    if (!holder || nodeTypeOf(holder) !== 1 || spaceOfElement(holder) === htmlSpace || inSvgText(holder)) continue;
+                    var name = lowerCase(localNameOf(holder));
+                    if (spaceOfElement(holder) === svgSpace ? svgHoldsHtml.test(name) : mathHoldsHtml.test(name) || name === 'annotation-xml') continue;
+                    stray.push(found[n]);
+                }
+                if (!stray.length) return;
+                var rng = editor.selection.getRng(), ends = [rng.startContainer, rng.startOffset, rng.endContainer, rng.endOffset];
+                for (n = 0; n < stray.length; n++) {
+                    var around = parentOf(stray[n]), at = [].indexOf.call(childrenOf(around), stray[n]), count = childrenOf(stray[n]).length;
+                    for (var e = 0; e < 4; e += 2) {
+                        if (ends[e] === stray[n]) { ends[e] = around; ends[e + 1] += at; }
+                        else if (ends[e] === around && ends[e + 1] > at) ends[e + 1] += count - 1;
+                    }
+                    while (stray[n].firstChild) Node.prototype.insertBefore.call(around, stray[n].firstChild, stray[n]);
+                    Node.prototype.removeChild.call(around, stray[n]);
+                }
+                var kept = editor.dom.createRng();
+                try {
+                    kept.setStart(ends[0], ends[1]);
+                    kept.setEnd(ends[2], ends[3]);
+                    editor.selection.setRng(kept);
+                } catch (error) { /* The range of TinyMCE stays. */ }
+            };
             // A format command of TinyMCE puts a formatting element of HTML into an svg text element. This step
             // puts a tspan element in its place, and keeps the selection. After a Text color command, it gets
             // the colours before the command.
@@ -1379,6 +1411,7 @@ function cama_get_tinymce_settings(settings){
                         // A formatting element in a link of HTML gets its form only after that link is a link of
                         // svg. So the step for the formats runs again.
                         if (linksAsSvg()) formatsAsTspan(colours);
+                        formatsOutOfForeign();
                         return result;
                     };
                 });

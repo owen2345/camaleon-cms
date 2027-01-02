@@ -4845,6 +4845,30 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       expect(space).to eq('http://www.w3.org/2000/svg')
     end
 
+    # Select all and Bold put a strong element around the title element of an icon. A page ends the svg
+    # element at that tag, so the next load emptied the svg element.
+    it 'puts no formatting element into an svg element that holds no text, for a format over all the content' do
+      open_editor_as
+      icon = '<p><svg width="10" height="10"><title>Logo</title><path d="M0 0h10v10z"></path></svg></p>'
+
+      bold, coloured = page.evaluate_script(<<~JS, "<p>Intro</p>#{icon}")
+        (function (content) {
+          var editor = tinymce.get('post_content');
+          editor.setContent(content);
+          editor.focus();
+          editor.execCommand('SelectAll');
+          editor.execCommand('Bold');
+          var first = editor.getContent();
+          editor.execCommand('SelectAll');
+          editor.execCommand('ForeColor', false, '#ff0000');
+          return [first, editor.getContent()];
+        })(arguments[0])
+      JS
+
+      expect(bold).to eq("<p><strong>Intro</strong></p>\n#{icon}")
+      expect(coloured).to eq("<p><span style=\"color: #ff0000;\"><strong>Intro</strong></span></p>\n#{icon}")
+    end
+
     # A script can put a span element with a colour into the text. The editor stores its attributes as written.
     it 'keeps the colour of a span element of a script as written after a Text color command' do
       open_editor_as

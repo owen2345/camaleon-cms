@@ -28,7 +28,7 @@ element of `svg`. The form of an element of HTML is the markup of `svg` that a p
 
 **Non-Goals:**
 
-- The child rules of TinyMCE outside an insert. The commands of the editor keep them.
+- The child rules of TinyMCE outside an insert. The commands keep them, but for the formats (D8).
 - A form for an element such as `img`, `sub` or a table. A page draws no such element in svg text.
 - Text in a `g` element. A page draws no text there, and the editor does not know its position.
 - The rules of the paste filter and of the paste dialog box. Both read a paste with the rules of HTML.
@@ -111,11 +111,11 @@ element stays a `br` element until the `SetContent` event after the insert, wher
 ### D8: A format command puts the tspan element into the document of the editor
 
 After the `apply` and `toggle` functions of the formatter, the editor reads each svg text element. It
-puts a `tspan` element of `svg` in the place of each formatting element of HTML there. The bold, italic,
-underline and strikethrough formats each get a `tspan` form in the format list of TinyMCE. A button then
-shows the format of a `tspan` element, and takes it away. The schema of TinyMCE gets a child rule for a
-`tspan` element, else TinyMCE puts no second format into such an element. The option that lost changes
-the element only at a save: the selection then shows no format in the editor.
+puts a `tspan` element of `svg` in the place of each formatting element of HTML there. In each other
+element of `svg` or MathML with no HTML, it takes that element away: a page ends the `svg` element at its
+tag. The four formats each get a `tspan` form in the format list, so a button shows and removes such a
+format. The schema gets a child rule for a `tspan` element, else it gets no second format. The option
+that lost changes the element only at a save: the selection then shows no format in the editor.
 
 ### D9: A save gives the same forms, for each path
 

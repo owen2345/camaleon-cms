@@ -2352,6 +2352,11 @@ The link button puts an `a` element of HTML into such an element, and a browser 
 there. The editor of a trusted role now puts an `a` element of `svg` in its place, with the same
 attributes. So the editor shows the linked words, and a colour or a format on them gets its form.
 
+A format command can also cover an element of `svg` that is no text element. Select all and Bold does
+that for an icon with a `title` element. Before, the command put its formatting element of HTML into the
+`svg` element, and the next load emptied that element. Now the editor of a trusted role takes such a
+formatting element away, so the `svg` element keeps its content and gets no format.
+
 A format command can split a `tspan` element that has an `x`, `y`, `dx` or `dy` attribute. Only the first
 part then keeps those attributes, so the other parts stay on the same line. Each part loses a
 `textLength` attribute, because no part holds the whole text.
