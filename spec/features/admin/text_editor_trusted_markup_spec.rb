@@ -4311,6 +4311,21 @@ RSpec.describe 'The markup that the text editor of a trusted role keeps', :js do
       end
     end
 
+    # TinyMCE takes a link in a link as not valid, and then writes the paragraph of the caret again. Before,
+    # the text after the caret left the svg element.
+    it 'keeps the text after the caret in the svg element when a link goes in at a caret in a link of svg' do
+      open_editor_as
+      in_svg = '<p><svg><a href="#a">a</a><a href="#b">x</a><a href="#a">b</a></svg>cd</p>'
+      in_text = '<p><svg><text><a href="#a">a</a><a href="#b">x</a><a href="#a">b</a></text></svg>cd</p>'
+
+      ways.each do |how|
+        expect(put_in('<p><svg><a href="#a">ab</a></svg>cd</p>', 'a', '<a href="#b">x</a>', how: how))
+          .to eq([in_svg, in_svg])
+        expect(put_in('<p><svg><text><a href="#a">ab</a></text></svg>cd</p>', 'a', '<a href="#b">x</a>', how: how))
+          .to eq([in_text, in_text])
+      end
+    end
+
     # A browser reads a paste before the paste filter. At such a caret, it reads the paste with the rules
     # of the element at the caret, as it reads an insert.
     it 'ends an element at a "/" in a paste at a caret in a text or mrow element, as in an insert' do

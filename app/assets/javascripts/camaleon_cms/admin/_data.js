@@ -7610,6 +7610,9 @@ function cama_get_tinymce_settings(settings){
                         // TinyMCE writes the paragraph again for an insert that is not valid, and the content
                         // after the caret then left the svg element.
                         if (insert && insert.inParagraph && args && args.context && !args.invalid && !caretInForeign(caretContext) && holdsBlock(root)) args.invalid = true;
+                        // The parser of TinyMCE also sets that flag itself, as for a link that goes in at a caret in a
+                        // link of svg. So at a caret in an element of svg or MathML, an insert is always valid.
+                        if (args && args.insert && args.context && caretInForeign(caretContext)) args.invalid = false;
                         return root;
                     };
                     // The serializer of TinyMCE writes a line feed before and after some elements,
